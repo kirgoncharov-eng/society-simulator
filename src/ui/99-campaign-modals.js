@@ -729,7 +729,7 @@ const CAMP_MODALS = (() => {
       const t0 = s0.y * 360, t1 = s1.y * 360;
       const lines = (a.bio || []).filter(b => b[0] >= t0 && b[0] < t1).slice(-8);
       const diff = (v, suffix = '') => v > 0.05 ? `<i class="up">+${Math.round(v * 10) / 10}${suffix}</i>` : v < -0.05 ? `<i class="down">−${Math.round(Math.abs(v) * 10) / 10}${suffix}</i>` : '';
-      const repWord = (typeof HERO_REP !== 'undefined' && HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]) || 'обычная';
+      const repWord = heroRepWord(s1.rep);
 
       playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
       const box = $('focus'); box.style.setProperty('--c', C.slate);

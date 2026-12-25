@@ -10,11 +10,12 @@ const yearsW = n => { n = Math.floor(n); const d = n % 10, h = n % 100; return `
 // «3,8 меры», «1 мера», «5 мер»: a comma, as the engine writes it, and the case by the number (КМ8: Astra saw «6,4» beside «6,5»)
 const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return `${String(r).replace('.', ',')} ${n !== Math.round(n) ? 'меры' : n % 10 === 1 && n % 100 !== 11 ? 'мера' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'меры' : 'мер'}`; };
 // ИВ0 «Правда экрана»: the hero's roof in the same words on every screen (HUD, hero sheet, council), from SIM.heroRoof
+const aloneV = () => (typeof SIM.aloneView === 'function' && S ? SIM.aloneView(S) : null); // a life without a village (58-alone)
 function heroRoofWords() {
   const r = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null;
   if (!r || r.live === 'road') {
     const a = S.hero && S._a.get(S.hero.id);
-    if (a && !a.group) return a.guide ? { text: 'У стана', low: 'у стана', warn: false, tip: 'Стан проводника у дороги: своего дома в деревне нет', r } : { text: 'Без крова', low: 'без крова', warn: true, tip: 'Вы без общины: ни поля, ни крова, пока деревня не примет', r };
+    if (a && !a.group) return a.guide ? { text: 'У стана', low: 'у стана', warn: false, tip: 'Стан проводника у дороги: своего дома в деревне нет', r } : aloneV() && aloneV().roof ? { text: aloneV().roof, low: aloneV().roof[0].toLowerCase() + aloneV().roof.slice(1), warn: false, tip: 'Есть где спать и зимовать. Своего поля нет: кормят лес, вода и случайная работа', r } : { text: 'Без крова', low: 'без крова', warn: true, tip: 'Вы живёте без деревни, и зимовать негде. Поставьте шалаш или попроситесь к людям', r };
     return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
   }
   const ho = r.host && S._a.get(r.host.id), hg = ho ? SIM.nameCase(ho, 'genitive') : '';
@@ -154,7 +155,7 @@ function heroKids(a) {
 }
 function heroNeeds(a, g) {
   const out = [];
-  if (!g && !a.guide) out.push(['Своих нет', `${sexW(a, 'Он', 'Она')} без общины: ни поля, ни крова, ни защиты. Пристать к деревне — первое дело.`]);
+  if (!g && !a.guide) out.push(aloneV() ? ['Без деревни', aloneV().n ? `Рядом ${aloneV().names.join(', ')}. ${aloneV().n >= aloneV().need ? 'Этого хватит на свою деревню.' : `Для своей деревни нужно ещё ${aloneV().need - aloneV().n === 1 ? 'одного' : 'двоих'}.`}` : 'Найдёте троих — сможете поставить свою деревню. Или попроситесь к чужим.'] : ['Своих нет', `${sexW(a, 'Он', 'Она')} без общины: ни поля, ни крова, ни защиты. Пристать к деревне — первое дело.`]);
   if (g && g.home && !a.shel && !a.shelter) out.push(['Нет крыши', 'Ночевать негде. Можно проситься на постой к хозяину дома своей общины.']);
   if (g && g.home && g.thirst) out.push(['Вода', `«${g.name}» мучается жаждой.`]);
   if (g && g.home && g.treasury < g.members.length * 2) out.push(['Хлеб', 'В общем амбаре мало хлеба до новой жатвы.']);
@@ -393,6 +394,7 @@ function heroOwnActs(a, g) {
     acts.push(heroTwoStep('leave', 'Уйти из общины', `Уйти из общины совсем? ${back}; примут ли другие — по родне и зерну.`));
   }
   if (!g && !a.guide) {
+    if (!a.robber && aloneV()) acts.push(aloneV().n >= aloneV().need ? `<button type="button" class="main" data-hero-cmd="settle">Поставить свою деревню</button>` : `<button type="button" class="main" data-hero-cmd="seek"${aloneV().look ? ' disabled' : ''}>${aloneV().look ? 'Вы ищете людей' : 'Идти искать людей'}</button>`);
     acts.push(a.robWill !== undefined ? `<button type="button" data-hero-cmd="rob:stop">Бросить разбой</button>` : heroTwoStep('rob', 'Выйти на дорогу', 'Грабить путников? Поймают — могут повесить.'));
     acts.push(heroTwoStep('guide', 'Стать проводником', 'Поставить стан у родника или брода и водить путников?'));
     const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 4);
@@ -406,7 +408,7 @@ function heroTwoStep(cmd, label, ask) {
   // the question and its price are written under «Да: …», not only in a hover title: an iPad has no hover
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>${ask ? `<span class="sure-ask">${esc(ask)}</span>` : ''}` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { elder: 'позвать вождей', visit: 'сходить в гости', fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
+const OWN_LABEL = { elder: 'позвать вождей', visit: 'сходить в гости', fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', seek: 'идти искать людей', settle: 'поставить свою деревню', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
 // who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
 function pickWhy(kind, a, m) {

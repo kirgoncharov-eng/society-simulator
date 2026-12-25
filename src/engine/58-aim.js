@@ -248,20 +248,26 @@ function aimThreats(S, a, g, key) {
 }
 // without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
 // asylumJudge is the very rule the order asylum runs, so the card does not promise what the village will refuse
+const aimList = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} и ${l[l.length - 1]}` : l[0] || '');
 function heroAimAlone(S, a) {
   const G = a.guide;
   const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
-  const acts = [], why = [];
+  const V = aloneView(S), left = V && V.need - V.n, deed = [], doors = [], yes = [], no = [];
   for (const o of near) {
-    const J = asylumJudge(S, a, o, true);
-    acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
-    why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
+    const J = asylumJudge(S, a, o, true); (J.ok ? yes : no).push(J.ok ? `«${o.name}»` : `«${o.name}»: ${J.why[0]}`);
+    doors.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}`, ...(J.ok ? {} : { no: 1 }) }); // no: not the deed to press first
   }
+  doors.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes before one that does not
+  if (V && !G && left <= 0) deed.push({ k: 'cmd', cmd: 'settle', label: 'Поставить свою деревню', tip: 'Вы станете вождём. Первый год трудный: ни домов, ни поля' });
+  else if (V && !G && !a.robber && !V.look) deed.push({ k: 'cmd', cmd: 'seek', label: 'Идти искать людей', tip: 'Уйдёте туда, где видели чужой дым. Это отнимет силы' });
+  const acts = a.wealth < 1 && yes.length ? [...doors, ...deed] : [...deed, ...doors]; // a hungry one thinks of bread first
+  const note = [yes.length ? `Примут в ${aimList(yes)}.` : '', no.length ? `Откажут в ${no.join('; в ')}.` : ''].filter(Boolean).join(' ') || null;
+  const need = left === 1 ? 'одного' : left === 2 ? 'двоих' : 'троих', who = V && V.names.length ? `С вами ${left > 0 ? 'уже ' : ''}${aimList(V.names)}` : 'С вами пока никого';
   const block = G
     ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
-    : 'У вас нет своих: без общины нет ни поля, ни крова.';
-  acts.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes first, as the main deed
-  return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
+    : V ? left > 0 ? `Для своей деревни найдите ещё ${need}. ${who}.${V.look ? V.near ? ' Вы ищете: на дороге свежий след, рядом кто-то есть.' : ' Вы ищете, но вокруг пока никого.' : ''}${V.roof ? '' : ' Зимовать пока негде.'}` : `Сейчас: ${who[0].toLowerCase() + who.slice(1)}. Этого хватит на свою деревню.`
+    : 'У вас нет своих: без деревни нет ни поля, ни крова.';
+  return { key: 'road', title: G ? 'Стан проводника' : 'Своя жизнь без деревни', goal: G ? 'Водить путников или вернуться в деревню' : 'Собрать троих и поставить свою деревню или найти ту, где примут', block, note, acts, open: [], threats: [], who: [] };
 }
 // the price of feeding the children from one's own store: a third of a measure a child a month (families(), 52-people)
 // «Кормить детей из своего запаса» only where it changes something: the store of the village no longer feeds them, their

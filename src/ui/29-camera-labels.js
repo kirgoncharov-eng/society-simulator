@@ -137,6 +137,14 @@ function stepVillageOrbit2D(now) {
 // ИВ4 «Камера у героя»: в 3D камеру ставит 29-hero-view.js, здесь масштаб плоской карты
 const HERO_CAM_2D_Z = 2.5;
 
+// a hero without a village (58-alone): the hut he has raised by his fire, or null
+function loneHut(W0 = S) {
+  const A = W0 && W0.hero && !W0.hero.dead ? W0.hero.alone : null;
+  return A && A.stan === 1 && A.at ? { id: 'lone', kind: 'shelter', x: A.at.x, y: A.at.y, angle: ((W0.hero.id * 37) % 13 - 6) / 10 } : null;
+}
+// where his fire burns these days: not in the winter he spends in another's house
+function loneFire(W0 = S) { const A = W0 && W0.hero && !W0.hero.dead ? W0.hero.alone : null; return A && A.now && !A.host ? A.now : null; }
+const loneSig = W0 => { const h = loneHut(W0), f = loneFire(W0); return h || f ? `|lone:${h ? `${Math.round(h.x)},${Math.round(h.y)}` : ''}:${f ? `${Math.round(f.x)},${Math.round(f.y)}` : ''}` : ''; };
 // Pure read of S (never mutates world or rng): hero's yard (own house, lodger house, shelter, village home, or roaming band)
 function heroYardTarget(W0 = S) {
   if (!W0 || !W0.hero || W0.hero.dead) return null;
@@ -160,6 +168,8 @@ function heroYardTarget(W0 = S) {
       return { x: g.home.x, y: g.home.y, kind: 'village', gid: g.id };
     }
   }
+  const camp = !g && W0.hero.alone && W0.hero.alone.now;
+  if (camp && Math.hypot(a.x - camp.x, a.y - camp.y) < 40) return { x: camp.x, y: camp.y, kind: 'shelter' }; // his fire: the view stands still while he goes round it
   const act = typeof V3 !== 'undefined' && V3.on && V3.actors ? V3.actors.get(a.id) : null;
   if (act && !act.hidden && Number.isFinite(act.x) && Number.isFinite(act.z)) {
     return { x: act.x, y: act.z, kind: 'band' };

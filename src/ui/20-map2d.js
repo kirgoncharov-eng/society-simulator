@@ -965,6 +965,7 @@ function draw(now) {
     ctx.globalAlpha = 1;
   }
   if (typeof drawSketes2D === 'function') drawSketes2D(ctx, S, px);
+  const hut = loneHut(S); if (hut) renderBuilding2D(ctx, hut, null, S, { px, now, zoom: view.z, angle: hut.angle });
   const showPolitics = mapLens === 'world' || mapLens === 'realm';
   for (const g of S.groups) {
     if (!g.home) continue;

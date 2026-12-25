@@ -96,11 +96,13 @@ function nineCoach(v) {
   if (v.clash) return 'Все три приметы есть, а не подходит никто. Значит, одна из них ложная: кто-то подстроил или соврал. Проверяйте.';
   if (three && all.length === 1) return `Всё указывает на одного человека: ${all[0].name}. Но приметы скажут только, кто там был. Зачем, может сказать только ${all[0].sex === 'f' ? 'она сама' : 'он сам'}.`;
   if (v.day === 2) return `Пока вы знаете одну примету, и подходит она двоим. Найдите ещё две: одна на месте, вторую ${v.wit.sex === 'f' ? 'видела' : 'видел'} ${v.wit.name}.`;
-  return 'Одно дело в день. На сходе вам нужно ответить на три вопроса: где был человек той ночью, что на него указывает и зачем ему это.';
+  return 'Одно дело в день. На сходе вам нужно ответить на три вопроса: где был человек той ночью, что на него указывает и зачем ему это. Каждый хороший ответ переубедит одного-двух.';
 }
+// is it enough? every good answer turns one or two of the eight
+const nineHopeP = (v, p) => `<p class="wn-tip wd-hope${p.hope >= v.need ? ' yes' : ''}">${v.bel ? `Сейчас вам ${v.bel === 1 ? 'верит' : 'верят'} ${v.bel} из ${v.top}` : 'Сейчас вам не верит никто'}. ${p.hope > v.bel ? `С такими ответами ${p.hope === 1 ? 'поверит один' : `поверят до ${p.hope}`}` : 'Ответить пока нечем'}, а нужно ${v.need}.${p.hope >= v.need ? ' Этого может хватить.' : ''}</p>`;
 // what he will answer the people with, if he names this one: the three questions of the ninth day
 const nineHas = (v, p) => { const f = p.sex === 'f', row = (q, n, t) => `<li class="${n > 1 ? 'yes' : n ? '' : 'no'}">${nineSvg(n ? 'yes' : 'no', 16)}<span><b>${q}</b> ${t}</span></li>`;
-  return `<h4>Если назвать ${esc(SIM.nameCase(p, 'accusative'))}, на сходе спросят</h4><ul class="wd-has">${row(`Где ${f ? 'она была' : 'он был'} ночью?`, p.has.where, ['ответить нечем', 'есть что сказать, но слабо', 'соседи подтвердят'][p.has.where])}${row(`Что на ${f ? 'неё' : 'него'} указывает?`, p.has.marks, ['ничего', 'примета, но её не проверяли', 'проверенная примета'][p.has.marks])}${row(`Зачем ${f ? 'ей' : 'ему'} это?`, p.has.why, p.has.why ? 'причина есть' : 'пока не знаете')}</ul>`; };
+  return `<h4>Если назвать ${esc(SIM.nameCase(p, 'accusative'))}, на сходе спросят</h4><ul class="wd-has">${row(`Где ${f ? 'она была' : 'он был'} ночью?`, p.has.where, ['ответить нечем', 'есть что сказать, но слабо', 'соседи подтвердят'][p.has.where])}${row(`Что на ${f ? 'неё' : 'него'} указывает?`, p.has.marks, ['ничего', 'примета, но её не проверяли', 'проверенная примета'][p.has.marks])}${row(`Зачем ${f ? 'ей' : 'ему'} это?`, p.has.why, p.has.why ? 'причина есть' : 'пока не знаете')}</ul>${nineHopeP(v, p)}`; };
 function nineSide(v) {
   const p = NINE.sel && v.people.find(x => x.id === NINE.sel);
   if (p) {
@@ -111,7 +113,7 @@ function nineSide(v) {
       ${ways.length ? `<h4>Поговорить с глазу на глаз</h4><p class="wn-tip">Только один раз. Поймёте, что за человек, — услышите правду. Не поймёте — больше ни слова.</p><div class="wn-acts">${ways.map(a => nineBtn(a)).join('')}</div>` : ''}${p.was === 'ok' || p.eyes === 'red' || p.eyes === 'clean' ? '' : nineHas(v, p)}`;
   }
   if (v.ph === 'name') return `<h2>Все собрались. Кого вы назовёте?</h2><p class="wn-text">Человек будет отвечать, а вы доказывать. Потом люди решат, верить ли вам.</p>
-    <div class="wo-who">${v.people.map(q => `<button type="button" class="wn-act" data-nd="act:name:${q.id}"><span class="wn-por">${ninePort(q.id, 'l' + q.id)}</span><span><b class="wn-l">${esc(q.name)}</b><small>${q.gone ? q.sex === 'f' ? 'её здесь уже нет' : 'его здесь уже нет' : `${q.marks.filter(m => m.fit > 0).length} из ${v.signs.filter(s => s.got).length} примет`}</small></span></button>`).join('')}
+    <div class="wo-who">${v.people.map(q => `<button type="button" class="wn-act" data-nd="act:name:${q.id}"><span class="wn-por">${ninePort(q.id, 'l' + q.id)}</span><span><b class="wn-l">${esc(q.name)}</b><small>${q.gone ? q.sex === 'f' ? 'её здесь уже нет' : 'его здесь уже нет' : `${q.marks.filter(m => m.fit > 0).length} из ${v.signs.filter(s => s.got).length} примет · поверят до ${q.hope}`}</small></span></button>`).join('')}
     <button type="button" class="wn-act" data-nd="act:name:0"><span><b class="wn-l">Никто из них</b><small>${v.people.some(q => q.eyes === 'tried') ? 'вы знаете, как было' : 'и люди разойдутся'}</small></span></button></div>`;
   const onCard = a => /^(look|ask|chk\d)$/.test(a.op), wit = v.wit.acts.filter(a => !onCard(a)), place = v.place.filter(a => !onCard(a)), rest = wit.length + place.length; // the marks have their own buttons
   return `<h2>Что сделаете сегодня?</h2><p class="wn-text">${esc(nineCoach(v))}</p>

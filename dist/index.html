@@ -9731,6 +9731,7 @@ function hamletsMonth(S) {
     if (!h.k) continue; // strangers are not taken in for nothing: they come as hired hands when hungry (see monthly)
     const p = (0.25 + 0.45 * L.coop + 0.2 * Math.min(2, h.k)) * ((a.rep || 0) < -0.3 ? 0.35 : 1);
     if (rnd(S) > p) continue;
+    if (S.hero && S.hero.id !== a.id && aloneHeld(S, a)) continue; // 58-alone: he has thrown in his lot with the hero
     if (S.hero && willCall(S, a, h.o, h.o.members.map(id => S._a.get(id)).find(o => o && kin(o, a)), 'kin')) continue; // 58-will
     join(S, a, h.o, h.o.members.map(id => S._a.get(id)).find(o => o && kin(o, a)).id);
     bio(S, a, 'move', `Уходит жить к родне в «${h.o.name}»`);
@@ -16726,20 +16727,26 @@ function aimThreats(S, a, g, key) {
 }
 // without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
 // asylumJudge is the very rule the order asylum runs, so the card does not promise what the village will refuse
+const aimList = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} и ${l[l.length - 1]}` : l[0] || '');
 function heroAimAlone(S, a) {
   const G = a.guide;
   const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
-  const acts = [], why = [];
+  const V = aloneView(S), left = V && V.need - V.n, deed = [], doors = [], yes = [], no = [];
   for (const o of near) {
-    const J = asylumJudge(S, a, o, true);
-    acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
-    why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
+    const J = asylumJudge(S, a, o, true); (J.ok ? yes : no).push(J.ok ? `«${o.name}»` : `«${o.name}»: ${J.why[0]}`);
+    doors.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}`, ...(J.ok ? {} : { no: 1 }) }); // no: not the deed to press first
   }
+  doors.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes before one that does not
+  if (V && !G && left <= 0) deed.push({ k: 'cmd', cmd: 'settle', label: 'Поставить свою деревню', tip: 'Вы станете вождём. Первый год трудный: ни домов, ни поля' });
+  else if (V && !G && !a.robber && !V.look) deed.push({ k: 'cmd', cmd: 'seek', label: 'Идти искать людей', tip: 'Уйдёте туда, где видели чужой дым. Это отнимет силы' });
+  const acts = a.wealth < 1 && yes.length ? [...doors, ...deed] : [...deed, ...doors]; // a hungry one thinks of bread first
+  const note = [yes.length ? `Примут в ${aimList(yes)}.` : '', no.length ? `Откажут в ${no.join('; в ')}.` : ''].filter(Boolean).join(' ') || null;
+  const need = left === 1 ? 'одного' : left === 2 ? 'двоих' : 'троих', who = V && V.names.length ? `С вами ${left > 0 ? 'уже ' : ''}${aimList(V.names)}` : 'С вами пока никого';
   const block = G
     ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
-    : 'У вас нет своих: без общины нет ни поля, ни крова.';
-  acts.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes first, as the main deed
-  return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
+    : V ? left > 0 ? `Для своей деревни найдите ещё ${need}. ${who}.${V.look ? V.near ? ' Вы ищете: на дороге свежий след, рядом кто-то есть.' : ' Вы ищете, но вокруг пока никого.' : ''}${V.roof ? '' : ' Зимовать пока негде.'}` : `Сейчас: ${who[0].toLowerCase() + who.slice(1)}. Этого хватит на свою деревню.`
+    : 'У вас нет своих: без деревни нет ни поля, ни крова.';
+  return { key: 'road', title: G ? 'Стан проводника' : 'Своя жизнь без деревни', goal: G ? 'Водить путников или вернуться в деревню' : 'Собрать троих и поставить свою деревню или найти ту, где примут', block, note, acts, open: [], threats: [], who: [] };
 }
 // the price of feeding the children from one's own store: a third of a measure a child a month (families(), 52-people)
 // «Кормить детей из своего запаса» only where it changes something: the store of the village no longer feeds them, their
@@ -16788,6 +16795,171 @@ function heroAim(S, pick) {
   out.open = open.map(k => ({ key: k, title: aimTitle(k, a) }));
   out.threats = aimThreats(S, a, g, key);
   return out;
+}
+/* ---------- Сам по себе ----------
+   Found by a check that counted years without a scene: a hero who had left his village (the game itself offers him «Уйти и
+   жить самим по себе») lived on for a year and a half, or for all the nine years he had left, and was asked nothing. The
+   most romantic button of the game led to its emptiest part.
+   Now a life without a village is a life. The hero has a camp (S.hero.alone): he meets the people of this island who have
+   nowhere to go either, hears from the village he left, winters, goes hungry, sees carts go by; he may be taken in, go home,
+   or gather three others and raise a village of his own (58-scenes-alone has what is asked).
+   The people are the world's own: those without a village, or at odds with their chief. Who has joined him walks and
+   feeds where he does and is not drawn away by the first neighbour (60-step, interact); hunger may still drive him to
+   another's bread (61-monthly). Every hook stands behind S.hero; what is chance is dramaRoll. */
+const ALONE_GAP = 45;     // days between two turns of such a life: as many in a year as in a village
+const ALONE_BAND = 3;     // so many beside him, and they can raise a village
+const ALONE_FAR = 130;    // paces to the nearest village: his fire is out of its sight
+const ALONE_ROAD = 40;    // days he is away from his camp when he looks for people
+const ALONE_VILLAGE = new Set(['case', 'season', 'boss', 'hands', 'place', 'lodge']);
+const aloneIs = S => { const H = S.hero, a = H && !H.dead && H.decide && S._a.get(H.id); return a && !a.group && !unfree(a) ? a : null; };
+const aloneBand = S => ((S.hero && S.hero.alone) ? S.hero.alone.with : []).map(id => S._a.get(id)).filter(m => m && !m.group);
+// two without a village who trust each other found one by themselves (60-step): not the hero, and not those who are with him
+const aloneHeld = (S, ...ms) => { const a = aloneIs(S), A = a && S.hero.alone; return !!a && ms.some(m => m === a || (A && A.with.includes(m.id))); };
+// where a camp may stand: by food, by water if there is any, out of sight of the villages, as near to (x, y) as can be
+function aloneSite(S, a, x, y) {
+  const homes = S.groups.filter(g => g.home && !g.dead).map(g => g.home);
+  const wet = (px, py) => { if (riverDist(S, px, py) < 60) return 1; for (const dx of [-CS, 0, CS]) for (const dy of [-CS, 0, CS]) if ('sw'.includes(S.ter[cellAt(px + dx, py + dy)])) return 1; return 0; };
+  let best = null, bv = -1e9;
+  for (const n of S.nodes) {
+    if (n.amt < 6) continue;
+    const far = homes.reduce((m, h) => Math.min(m, Math.hypot(h.x - n.x, h.y - n.y)), 1e9), v = -Math.hypot(n.x - x, n.y - y) / 100 - Math.max(0, ALONE_FAR - far) / 25;
+    if (v <= bv) continue;
+    let p = null, w = -1;
+    for (const r of [24, 40]) for (let k = 0; k < 12; k++) { const px = n.x + Math.cos(k * Math.PI / 6) * r, py = n.y + Math.sin(k * Math.PI / 6) * r; if (px < 12 || py < 12 || px > 988 || py > 988 || !reach(S, a.x, a.y, px, py)) continue; const q = wet(px, py); if (q > w) { w = q; p = { x: px, y: py, n: n.id }; } }
+    if (p) { best = p; bv = v; }
+  }
+  return best;
+}
+// where he and those with him are these days: at their host's in winter, on the road to people, at the camp, or where the food is while the camp has none
+function alonePlace(S, a, A) {
+  const h = A.host && S._a.get(A.host.id), hg = h && h.group && S._g.get(h.group), house = hg && houseOf(hg, h.house);
+  if (house) return { x: house.x, y: house.y + 6 };
+  if (A.trip && S.tick >= A.trip.until) A.trip = null;
+  const P = A.trip || A.at; if (!P) return null;
+  const n = S.nodes.find(q => q.id === P.n), near = n && Math.hypot(n.x - P.x, n.y - P.y) < 70;
+  if (!near || n.amt < 4) P.dry = 1; else if (n.amt > 14) P.dry = 0;
+  if (!P.dry) { A.food = null; return P; }
+  const f = A.food && S.nodes.find(q => q.id === A.food.n); if (!f || f.amt < 4) A.food = aloneSite(S, a, P.x, P.y);
+  return A.food || P;
+}
+// where the day leads him (60-step): round the fire
+function aloneSpot(S, m) {
+  const A = S.hero.alone, P = A && A.now; if (!P || m.group || m.id !== A.hid && !A.with.includes(m.id)) return null;
+  const w = m.id * 2.4 + S.tick / 43; return { x: P.x + Math.cos(w) * 9, y: P.y + Math.sin(w) * 9 };
+}
+// every day of his: the camp begins, ends, and those beside him keep to the same place
+function aloneDay(S) {
+  const H = S.hero, a = aloneIs(S), A = H.alone;
+  if (!a) { if (A && !H.dead) { const g = S._g.get((S._a.get(A.hid) || {}).group); H.alone = null; if (g) H.aloneEnd = { t: S.tick, days: S.tick - A.t, g: g.id }; } return; }
+  if (!A || A.hid !== a.id) { aloneBegin(S, a); return; }
+  const sp = a.spouse && S._a.get(a.spouse); if (sp && !sp.group && !A.with.includes(sp.id)) A.with.push(sp.id);
+  if (!A.at && !a.guide) A.at = aloneSite(S, a, a.x, a.y);
+  A.now = a.guide ? null : alonePlace(S, a, A); if (A.now && A.now.n) a.tnode = A.now.n;
+  if (A.now && !A.now.n && S._a.has(A.host.id)) { const h = S._a.get(A.host.id); for (const m of [a, ...aloneBand(S)]) { const v = Math.min(Math.max(0, h.wealth), 0.035); h.wealth -= v; m.wealth += v; } } // one table for the winter
+  for (const id of A.with.slice()) { const m = S._a.get(id); if (m && !m.group) { m.tnode = a.tnode; continue; }
+    A.with.splice(A.with.indexOf(id), 1); const g = m && S._g.get(m.group), d = personOf(S, id); if (d) bio(S, a, 'quit', g ? `${d.name} больше не с вами: ${fem(d, 'ушёл', 'ушла')} в «${g.name}»`.replace('не с вами', `не с ${nameCase(a, 'instrumental')}`) : `${d.name} больше не вернётся к огню`); }
+  if (A.host && (seasonOf(S.tick, S.climate) !== 0 && S.tick - A.host.t > 20 && A.host.done || !S._a.has(A.host.id))) A.host = null;
+  if ((A.stan || A.host) && seasonOf(S.tick, S.climate) === 0) for (const m of [a, ...aloneBand(S)]) m.energy = clamp(m.energy + 0.0006, 0, 1); // a dug-out and a fire keep the frost off
+}
+function aloneBegin(S, a) {
+  const q = a.quit || {}, ex = a.exiled || {}, last = o => Object.keys(o).sort((x, y) => o[y] - o[x])[0], ql = last(q), el = last(ex), out = a.exiledFrom || el && (!ql || ex[el] >= q[ql]), from = +(a.exiledFrom || (out ? el : ql)) || 0, g = S._g.get(from), nm = (S.arch && S.arch[from] || {}).name || '';
+  const near = from && (out ? S.tick - (ex[from] ?? S.tick) : S.tick - (q[from] ?? -1e9)) < 30;
+  S.hero.alone = { hid: a.id, t: S.tick, from: near ? from : 0, name: near ? g ? g.name : nm : '', L: near && g ? g.leader : 0, how: near ? out ? 'exile' : 'quit' : 'lost', with: [], last: S.tick, stan: a.guide ? 1 : 0, n: 0, came: {}, met: {}, ruins: {} };
+  S.hero.alone.seen = aloneSeen(S, S.hero.alone);
+  if (S.hero.asks) S.hero.asks = S.hero.asks.filter(x => !ALONE_VILLAGE.has(x.k)); // what the village asked of him is not his any more
+}
+// the villages he could walk to, the nearest first
+function aloneNear(S, a) { return S.groups.filter(g => g.home && !g.dead && S._a.get(g.leader) && reach(S, a.x, a.y, g.home.x, g.home.y)).sort((p, q) => Math.hypot(p.home.x - a.x, p.home.y - a.y) - Math.hypot(q.home.x - a.x, q.home.y - a.y) || p.id - q.id); }
+// a village that takes him, before one that does not
+function aloneDoor(S, a) { const l = aloneNear(S, a).slice(0, 5).map(g => ({ g, J: asylumJudge(S, a, g, true) })); return l.find(x => x.J.ok) || l[0] || null; }
+// who may come to his fire: one without a village; else one of a village near by who has had enough of his chief
+function aloneGuest(S, a) {
+  const A = S.hero.alone, look = S.tick - (A.look ?? -1e9) < 150, no = new Set([a.id, a.spouse, ...A.with, ...Object.keys(A.met).filter(id => S.tick - A.met[id] < 540).map(Number)]), ok = m => m.age >= 18 && m.age < 62 && !no.has(m.id) && !unfree(m) && !m.guide && !m.away && reach(S, a.x, a.y, m.x, m.y), far = m => Math.hypot(m.x - a.x, m.y - a.y);
+  const pick = l => l.sort((p, q) => far(p) - far(q) || p.id - q.id)[0];
+  const solo = pick(S.agents.filter(m => !m.group && ok(m))); if (solo) return { m: solo, solo: 1 };
+  const sour = pick(S.agents.filter(m => { const g = m.group && S._g.get(m.group), sp = m.spouse && S._a.get(m.spouse); if (sp && sp.group === m.group) return false; const L = g && g.home && S._a.get(g.leader); return L && L !== m && g.members.length >= 6 && ok(m) && m.patron !== L.id && !kin(m, L) && m.spouse !== L.id && (m.trust[L.id] || 0) < (look ? 0.12 : 0) && m.res > (look ? 0.12 : 0.2) && (m.trust[a.id] || 0) > -0.2 && (look || far(m) < 520); }));
+  if (sour || !look) return sour ? { m: sour, solo: 0 } : null;
+  // he has gone to look: then the one who holds to his chief least of all the island
+  const least = S.agents.filter(m => { const g = m.group && S._g.get(m.group), sp = m.spouse && S._a.get(m.spouse), L = g && g.home && S._a.get(g.leader); return L && L !== m && g.members.length >= 5 && !(sp && sp.group === g.id) && ok(m) && !kin(m, L) && (m.trust[a.id] || 0) > -0.2; }).sort((p, q) => { const f = m => (m.trust[S._g.get(m.group).leader] || 0) - (m.trust[a.id] || 0) - m.res; return f(p) - f(q) || p.id - q.id; })[0];
+  return least ? { m: least, solo: 0 } : null;
+}
+function aloneTake(S, a, m) {
+  const g = m.group && S._g.get(m.group), A = S.hero.alone;
+  if (g) { (m.quit = m.quit || {})[g.id] = S.tick; bio(S, m, 'quit', `Уходит из «${g.name}» к огню, где живёт ${a.name}`); leave(S, m, 'move'); const L = S._a.get(g.leader); if (L) bump(L, a, -0.1); }
+  if (!A.with.includes(m.id)) A.with.push(m.id); m.tnode = a.tnode; m.x = a.x + (m.id % 9) - 4; m.y = a.y + (m.id % 7) - 3; bump(m, a, 0.2); bump(a, m, 0.15); bio(S, a, 'met', `${m.name} теперь идёт с ${fem(a, 'ним', 'ней')}`);
+}
+// he goes to live in g, and those beside him with him; false: he may not
+function aloneJoin(S, a, g) {
+  const L = g && !g.dead && S._a.get(g.leader); if (!L) return false;
+  const all = [a, ...aloneBand(S)]; for (const m of all) { if (m.quit) delete m.quit[g.id]; if (m.exiled) delete m.exiled[g.id]; if (m.exiledFrom === g.id) delete m.exiledFrom; delete m.guide; delete m.robber; join(S, m, g, g.leader); bio(S, m, 'returned', `Приходит жить в «${g.name}»`); }
+  return true;
+}
+// he goes where there are people without a village, or tired of their chief: nearer to one of them. One with a hut of his own comes back to it
+function aloneSeek(S, a, A, x) {
+  A.last -= x; A.look = S.tick; const G = aloneGuest(S, a), P = G && aloneSite(S, a, G.m.x, G.m.y);
+  if (P && A.stan) A.trip = { ...P, until: S.tick + ALONE_ROAD }; else if (P) A.at = P;
+  A.near = G ? 1 : 0; return G;
+}
+/* --- his own orders, «Моё дело» (58-aim): to look for people, to raise a village --- */
+function seekCmd(S, o) {
+  const a = aloneIs(S), A = a && S.hero.alone; if (!A || o.by !== a.id || a.guide || a.robber) return { ok: false, why: 'сейчас вы живёте не сами по себе' };
+  if (aloneBand(S).filter(m => m.age >= 15).length >= ALONE_BAND) return { ok: false, why: 'людей уже хватает на свою деревню' };
+  if (S.tick - (A.look ?? -1e9) < ALONE_ROAD) return { ok: false, why: 'вы и так ищете людей' };
+  a.energy = clamp(a.energy - 0.05, 0.05, 1); const G = aloneSeek(S, a, A, 35); bio(S, a, 'met', G ? 'Идёт искать тех, кому тоже некуда вернуться' : 'Ищет людей и никого не находит');
+  return { ok: true, near: G ? 1 : 0 };
+}
+function settleCmd(S, o) {
+  const a = aloneIs(S), A = a && S.hero.alone; if (!A || o.by !== a.id) return { ok: false, why: 'сейчас вы живёте не сами по себе' };
+  if (aloneBand(S).filter(m => m.age >= 15).length < ALONE_BAND) return { ok: false, why: 'для деревни мало людей: с вами должно быть трое' };
+  const c = {}; aloneFound(S, a, c); a.rep = clamp((a.rep || 0) + 0.08, -1, 1); return { ok: !!a.group, name: c.name };
+}
+/* --- the door of its scenes: ['alone', mode, x] (58-scene) --- */
+function aloneDo(S, sc, mode, x) {
+  const a = S._a.get(S.hero.id), A = S.hero.alone, c = sc.c, P = r => scenePerson(S, sc, r); if (!a || !A) return;
+  if (mode === 'stan') { A.stan = c.rx ? 2 : 1; if (c.rx) A.at = { x: c.rx, y: c.ry, n: 0 }; bio(S, a, 'built', c.rx ? `Поселяется в пустой деревне: это была «${c.nm}»` : 'Ставит шалаш вдали от деревень'); }
+  else if (mode === 'unstan') { A.stan = 0; A.at = null; }
+  else if (mode === 'host') A.host = { id: P(x).id, t: S.tick };
+  else if (mode === 'soon') c.near = aloneSeek(S, a, A, x) ? 1 : 0;
+  else if (mode === 'take') { const m = P(x); if (m) aloneTake(S, a, m); }
+  else if (mode === 'free') A.free = 1; // the one left behind has been told not to wait
+  else if (mode === 'ask') { const g = S._g.get(c.g), J = g && !g.dead && asylumJudge(S, a, g, true); c.in = J && J.ok && aloneJoin(S, a, g) ? 1 : 0; c.no = J && !J.ok ? J.why[0] : ''; if (!c.in && g) (a.asked || (a.asked = {}))[g.id] = S.tick; }
+  else if (mode === 'join') { const g = S._g.get(c.g); c.in = aloneJoin(S, a, g) ? 1 : 0; }
+  else if (mode === 'store') { const g = S._g.get(c.g); if (g) { const v = Math.max(0, Math.min(x, g.treasury)); g.treasury -= v; a.wealth += v; c.got = fmtM(v); } } // grain from that village's barn: wages, or a sack by night
+  else if (mode === 'cold') { for (const m of [a, ...aloneBand(S)]) m.energy = clamp(m.energy - x, 0.12, 1); }
+  else if (mode === 'lose') { const m = P(x); if (m) { const i = A.with.indexOf(m.id); if (i >= 0 && m.id !== a.spouse) A.with.splice(i, 1); A.met[m.id] = S.tick; } }
+  else if (mode === 'found') aloneFound(S, a, c);
+}
+// those by his fire become a village: they look for a place and settle as any band does (61-monthly)
+function aloneFound(S, a, c) {
+  const l = aloneBand(S).filter(m => m.age >= 15); if (l.length < 2) return; delete a.guide; delete a.robber;
+  const g = createGroup(S, a, l, null); g.led = 1; for (const m of [a, ...l]) { const v = Math.max(0, m.wealth) * 0.3; m.wealth -= v; g.treasury += v; }
+  const ev = log(S, 'found', `${a.name} и ещё ${l.length} без своей деревни основывают «${g.name}»`, a.x, a.y, g.hue, { why: `Они встретились на дороге: у каждого за спиной деревня, куда нельзя вернуться. ${l.map(m => m.name).join(', ')} идут за ${nameCase(a, 'instrumental')}.`, who: [a.id, ...l.map(m => m.id)], gs: [g.id] });
+  memFounding(S, g, a, ev); c.name = g.name; S.hero.aloneEnd = { t: S.tick, days: S.tick - S.hero.alone.t, g: g.id, own: 1 };
+}
+// what the village he left has lived through since he last heard of it: true, by the people themselves
+const aloneSeen = (S, A) => { const g = S._g.get(A.from); return g ? { t: S.tick, L: g.leader, m: g.members.map(id => [id, (S._a.get(id) || {}).spouse || 0]) } : null; };
+function aloneNews(S, a, A, g, by) {
+  const Z = A.seen, out = []; if (!Z) return out; const old = new Map(Z.m), nm = l => l.slice(0, 2).join(' и ') + (l.length > 2 ? ` и ещё ${l.length - 2}` : ''), own = id => id === a.id || id === by.id || A.with.includes(id);
+  const dead = Z.m.filter(([id]) => !own(id) && !S._a.has(id)).map(([id]) => personOf(S, id)).filter(Boolean), wed = [], gone = [];
+  for (const [id, sp] of Z.m) { const m = S._a.get(id); if (!m || own(id)) continue; if (m.group !== g.id) { gone.push(m); continue; } const s = !sp && m.spouse && S._a.get(m.spouse); if (s && s.group === g.id && !own(s.id) && !wed.some(w => w.includes(m))) wed.push([m, s]); }
+  const born = (S.kids || []).filter(k => k.t > Z.t && old.has(k.mo) && !own(k.mo) && (S._a.get(k.mo) || {}).group === g.id).map(k => S._a.get(k.mo));
+  if (dead.length) out.push(`${dead.length > 1 ? 'умерли' : fem(dead[0], 'умер', 'умерла')} ${nm(dead.map(m => m.name))}`);
+  if (wed.length) out.push(`${wed[0][0].name} и ${wed[0][1].name} поженились${wed.length > 1 ? ', и не они одни' : ''}`);
+  if (born.length) out.push(`у ${nm(born.map(m => nameCase(m, 'genitive')))} пополнение`);
+  if (gone.length) out.push(`${gone.length > 1 ? 'ушли' : fem(gone[0], 'ушёл', 'ушла')} ${nm(gone.map(m => m.name))}: вы ${fem(a, 'не первый', 'не первая')} и не ${fem(a, 'последний', 'последняя')}`);
+  if (g.treasury < g.members.length * 1.5) out.push('в амбаре видно дно');
+  return out;
+}
+// what an answer gives, for the button (58-scenes-plain)
+function aloneGives(S, sc, e, add) {
+  const [, m, x] = e, P = r => { const p = scenePerson(S, sc, r); return p ? p.name : ''; }, g = S._g.get(sc.c.g), v = g ? `«${g.name}»` : 'деревню';
+  if (m === 'stan') add('будет свой угол на зиму', 'good'); else if (m === 'soon') add('скорее встретите людей', 'good'); else if (m === 'take') add(`${P(x)} пойдёт с вами`, 'good'); else if (m === 'join') add(`будете жить в ${v}`, 'good');
+  else if (m === 'cold') add('отнимет много сил', 'pay'); else if (m === 'lose') add(`${P(x)} уйдёт от вас`, 'bad'); else if (m === 'found') add('вы станете вождём новой деревни', 'good'); else if (m === 'unstan') add('своего угла не будет', 'bad'); else if (m === 'host') add('крыша до весны', 'good');
+}
+// for «Моё дело» (58-aim) and for the step to the goal (58-season-own)
+function aloneView(S) {
+  const a = aloneIs(S), A = a && S.hero.alone; if (!A) return null; const l = aloneBand(S).filter(m => m.age >= 15);
+  return { n: l.length, need: ALONE_BAND, names: l.map(m => m.name), stan: A.stan, roof: A.host && S._a.has(A.host.id) ? `У ${nameCase(S._a.get(A.host.id), 'genitive')}` : A.stan === 2 ? 'Пустой дом' : A.stan ? 'Свой шалаш' : '', days: S.tick - A.t, from: A.name, how: A.how, look: S.tick - (A.look ?? -1e9) < ALONE_ROAD, near: !!A.near };
 }
 // КМ9.4: power by the village's rule (for every chief). What a chief may do alone depends on how the village is ruled.
 // Where there is a veche (g.gov === 'assembly') a big building, a raid, buying peace and an alliance go to the gathering:
@@ -18029,13 +18201,19 @@ const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.
 function askOpen(S, k, pred) { for (const x of (S.hero && S.hero.asks) || []) if (x.k === k && (!pred || pred(x))) return x; return null; }
 function askRefused(S, k, who) { const t = S.hero && S.hero.no && S.hero.no[k + ':' + (who || 0)]; return t !== undefined && S.tick - t < ASK_COOL; }
 function askNo(S, k, who) { (S.hero.no || (S.hero.no = {}))[k + ':' + (who || 0)] = S.tick; }
+// how many times within a year the clock has stopped for him: a question, a birth, a death (not the season's council)
+function heroHalt(S) { const H = S.hero; H.halts = (H.halts || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick); }
+const heroHalts = S => (S.hero.halts || []).filter(t => S.tick - t < 360).length;
 // a question to the hero: why it comes (a chronicle line if there is one), the options and what the rule would do
 function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
   askSide(S, x);
-  if (!x.side) { H.stopT = S.tick; if (x.k !== 'season') H.stopW = S.tick; } // stopW: without the season's council, which comes in its own time
+  if (!x.side) {
+    H.stopT = S.tick;
+    if (x.k !== 'season') { H.stopW = S.tick; heroHalt(S); } // without the season's council, which comes in its own time
+  }
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -18607,8 +18785,9 @@ function chronSwanTry(S, a, C) {
   const Z = S.scenes, quiet = S.tick - (Z && Z.last > -1e8 ? Z.last : H.since || 0);
   if (quiet < 90 || taleYear(S) >= CHRON_TOP) return;
   // a long empty stretch calls a swan: half a year of silence — one season in six; and with the tales of Ш8 the silences are
-  // fewer, so a life that has not seen one for long is readier for it (ten years — one silent season in four)
-  const due = quiet < 120 ? 0 : Math.min(0.25, Math.max(0, S.tick - Math.max(C.last, H.since || 0) - SWAN_GAP) / 2520 * 0.25);
+  // fewer, so a life that has not seen one for long is readier for it (six years — three silent seasons in five; it was one in four
+  // after ten years, and a player met a great event once in twelve to fifteen years: most never saw one)
+  const due = quiet < 120 ? 0 : Math.min(0.6, Math.max(0, S.tick - Math.max(C.last, H.since || 0) - SWAN_GAP) / 1080 * 0.6);
   const p = 0.03 + Math.min(0.5, Math.max(0, quiet - 120) / 360 * 0.5) + due;
   if (dramaRoll(S, `swan:${C.sk}`) >= p) return;
   const can = Object.keys(SWAN).filter(k => k !== C.lastK).map(k => [k, SWAN[k].can(S, a, g, C)]).filter(x => x[1]);
@@ -22055,7 +22234,7 @@ function heroDay(S) {
 const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь', frost: 'мороз: не вышел из метели' };
 function heroLife(S, type, text, o) {
   const H = S.hero; if (!H || H.dead) return;
-  const id = H.lifeId = (H.lifeId || 0) - 1;
+  const id = H.lifeId = (H.lifeId || 0) - 1; heroHalt(S);
   H.ev[id] = [S.tick, 'self'];
   const m = (H.mem || (H.mem = {}))[id] = Object.assign({ t: S.tick, type, text, why: '' }, o);
   for (const k in m) if (m[k] === undefined) delete m[k]; // a save keeps the same page
@@ -22861,10 +23040,17 @@ function nineEnd(S, W, how) {
 }
 
 /* --- what the page may know --- */
+// how many more would believe the hero if he named this one and answered all three questions with what he knows now; a mark
+// not yet checked counts as true and weak, so the page never gives away a false one; the blow at him is left out
+function nineHope(W, id, why) {
+  const fit = nineFit(W, id), m = fit.map((f, i) => (f > 0 && !(i === 2 && W.mute) ? W.chk[i] ? 2 : 1 : 0)).filter(Boolean); if (W.sack === id) m.push(W.sackK ? nineSham(W) ? 0 : 2 : 1);
+  m.sort((p, q) => q - p); const own = W.was[id] === 'no' || W.eyes[id] === 'tried' ? 2 : W.eyes[id] === 'slip' ? 1 : 0; // the same mark is not shown twice
+  return Math.max(own + (m[0] || 0), m.length > 1 && m[1] ? 1 + m[0] : 0) + (why ? 1 : 0);
+}
 function nineView(S) {
   const W = nineW(S); if (!W) return null; const x = nineX(S, W, 0), T = s => nineT(s, x, x.w), C = NINE_CASE[W.kind], pid = W.plan === 'sack' ? 0 : W.plan === 'flee' ? W.run : W.plan === 'run' ? W.c : 0;
   const who = id => { const y = nineX(S, W, id), m = y.q, fit = nineFit(W, id), tm = NINE_TEMPER[W.temper[id]]; return { id, name: m.name, sex: m.sex, age: m.age ? Math.floor(m.age) : 0, gone: W.gone === id || !!m.gone, temper: fem(m, ...tm.w), tip: nineT(tm.tip, y, m), marks: W.signs.map((s, i) => ({ text: nineFace(W, i, W.code[id][i], m), fit: fit[i] })),
-    why: nineOpen(W, id) ? y.why : NINE_NONE, known: nineOpen(W, id) ? 1 : 0, was: W.was[id] || '', eyes: W.eyes[id] || '', red: W.eyes[id] === 'red' ? nineT(NINE_RED[W.rk], y, m) : '', sack: W.sack === id ? y.found : '', all: fit.every(f => f >= 0) && fit.some(f => f > 0) ? 1 : 0, acts: nineActs(S, W, id), has: { where: W.was[id] === 'no' ? 2 : W.eyes[id] === 'slip' || W.eyes[id] === 'tried' || fit.some((f, i) => f > 0 && W.chk[i]) ? 1 : 0, marks: fit.some((f, i) => f > 0 && W.chk[i]) ? 2 : fit.some(f => f > 0) ? 1 : 0, why: nineOpen(W, id) ? 2 : 0 } }; };
+    why: nineOpen(W, id) ? y.why : NINE_NONE, known: nineOpen(W, id) ? 1 : 0, was: W.was[id] || '', eyes: W.eyes[id] || '', red: W.eyes[id] === 'red' ? nineT(NINE_RED[W.rk], y, m) : '', sack: W.sack === id ? y.found : '', all: fit.every(f => f >= 0) && fit.some(f => f > 0) ? 1 : 0, acts: nineActs(S, W, id), hope: Math.min(NINE_TOP, W.bel + nineHope(W, id, nineOpen(W, id))), has: { where: W.was[id] === 'no' ? 2 : W.eyes[id] === 'slip' || W.eyes[id] === 'tried' || fit.some((f, i) => f > 0 && W.chk[i]) ? 1 : 0, marks: fit.some((f, i) => f > 0 && W.chk[i]) ? 2 : fit.some(f => f > 0) ? 1 : 0, why: nineOpen(W, id) ? 2 : 0 } }; };
   const v = { day: W.day, last: NINE_LAST, ph: W.ph, kind: W.kind, a: W.a, hero: x.a.name, hurt: W.hurt, title: T(C.title), open: T(C.open), whom: T(C.whom), at: x.at, need: NINE_NEED, top: NINE_TOP, bel: W.bel, crowd: NINE_CROWD[W.bel],
     signs: W.signs.map((s, i) => ({ i, k: s, n: NINE_SIGN[s].n, got: W.got[i], sure: W.chk[i], tip: W.tip[i] && !W.chk[i] ? { ok: W.tip[i] === 'ok' ? 1 : 0, by: W.N[W.pal].name } : null, text: W.got[i] ? nineFace(W, i, nineSeen(W, i), { sex: 'm' }) : '', lost: i === 1 && W.lost1 ? 1 : i === 2 && W.mute ? 1 : 0, from: i === 2 ? x.w.name : '' })),
     people: W.sus.map(who), wit: { id: W.w, name: x.w.name, sex: x.w.sex, mute: W.mute, gone: !!x.w.gone, acts: nineActs(S, W, W.w) }, place: nineActs(S, W, 'place'), home: nineActs(S, W, 'home'), early: nineEarly(W) ? 1 : 0, lock: W.lock ? 1 : 0, sackK: W.sack && W.sackK ? (nineSham(W) ? 'no' : 'ok') : '',
@@ -23050,6 +23236,8 @@ function oathEnd(S, o, st, why) {
     if (b) bump(b, a, 0.15);
     for (const w of W) bump(w, a, 0.05);
     a.oathsKept = (a.oathsKept || 0) + 1;
+    // a word kept before people is talked of as much as one broken; between two it is known to few, a silence kept to nobody
+    if (o.k !== 'silence') a.rep = clamp((a.rep || 0) + (W.length || o.k === 'vow' ? 0.06 : 0.02), -1, 1);
     bio(S, a, 'promise', `Держит слово: ${what}`, o.endEv);
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
@@ -24008,6 +24196,7 @@ function guideMonth(S) {
         if (v > bv) { bv = v; best = g; }
       }
       if (!best || best.treasury < (best.members.length + 1) * 2) continue;
+      if (S.hero && (S.hero.id !== m.id && aloneHeld(S, m) || willCall(S, m, best, a, 'guide'))) continue; // 58-will: the hero is asked; those who are with him stay with him
       const fee = Math.min(Math.max(0, m.wealth) * 0.3, 2);
       m.wealth -= fee; a.wealth += fee; G.fees += fee; G.led++; St.led++; St.fees += fee; m.led = a.id;
       join(S, m, best, best.leader); bump(m, a, 0.3);
@@ -24053,13 +24242,13 @@ function asylumJudge(S, a, g, you) {
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
   // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
   const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
-  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${you ? 'вы ' : ''}${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : you ? 'эта деревня вас уже прогнала' : 'эта деревня его уже прогнала');
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${you ? 'вы сами ушли от них' : `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}`}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : you ? 'эта деревня вас уже прогнала' : 'эта деревня его уже прогнала');
   if (robbed.includes(g.id)) why.push(you ? 'вы грабили её же людей' : 'он грабил её же людей');
   if ((a.rep || 0) < -0.5 && !kinThere) why.push(you ? 'о вас дурная слава' : 'о нём дурная слава');
   // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
   if (!a.robber && !robbed.length) {
-    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${you ? 'вас' : fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
-    if (a.wealth >= ASYLUM_BRING) plus.push(`${you ? 'приходите' : 'приходит'} со своим зерном: ${fmtM(a.wealth)}`);
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(you ? 'там вас помнят: вы ушли сами, вас не гнали' : `там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`${you ? 'приходите' : 'приходит'} со своим зерном (${fmtM(a.wealth)})`);
   }
   if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
@@ -24072,6 +24261,7 @@ function askAsylum(S, a, g, causes) {
     const ev = log(S, 'exile', `«${g.name}» принимает ${a.robber ? 'разбойника ' : ''}${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
     bio(S, a, 'returned', `Находит приют в «${g.name}»`, ev.id);
     if (a.robber) a.rep = (a.rep || 0) - 0.2; delete a.robber; join(S, a, g, J.L.id);
+    if (S.hero && S.hero.id === a.id) for (const m of aloneBand(S)) { join(S, m, g, J.L.id); bio(S, m, 'returned', `Приходит жить в «${g.name}» вместе с ${nameCase(a, 'instrumental')}`); } // 58-alone: nobody is left by the fire
     return { ok: true, ev };
   }
   St.turned++;
@@ -24118,7 +24308,7 @@ function leaveCmd(S, o) {
   if (g.leader === a.id) return { ok: false, why: 'глава не уходит от своих' };
   (a.quit = a.quit || {})[g.id] = S.tick;
   const ev = note(S, 'quit', `${a.name} уходит из «${g.name}»: ${fem(a, 'решил', 'решила')} жить своим умом`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id] });
-  bio(S, a, 'quit', `Уходит из «${g.name}»`, ev.id); leave(S, a, 'move');
+  bio(S, a, 'quit', `Уходит из «${g.name}»`, ev.id); leave(S, a, 'move'); if (S.hero) aloneDay(S);
   return { ok: true };
 }
 function guideCmd(S, o) {
@@ -26004,6 +26194,7 @@ function dealsOf(S, who, all) {
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
+const SCENE_FULL = 4;               // so many times has the clock stopped for him within a year: the rest waits aside
 const SCENE_WAIT = 30;              // days a scene that can wait stays aside (sceneNow)
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
@@ -26097,7 +26288,7 @@ function sceneCheck(S, sc) {
     if (!p) { const d = personOf(S, sc.cast[role]); return `${d ? d.name : 'человека'} уже нет`; }
     if ((def.near || []).includes(role) && p.group !== sc.g) return `${p.name} уже не в той деревне`;
   }
-  if (sc.g != null) { const g = S._g.get(sc.g); if (!g || g.dead) return 'деревни больше нет'; }
+  if (sc.g != null) { const g = S._g.get(sc.g); if (!g || g.dead) return 'деревни больше нет'; if (sc.home && a.group !== sc.g) return 'вы больше не живёте в этой деревне'; }
   return def.need ? def.need(S, sc.c, sc, a) || '' : '';
 }
 
@@ -26145,6 +26336,7 @@ function scenesDay(S) {
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
 function sceneNow(S, def, c) {
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
+  if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside
   const p = def.follow && S.scenes && S.scenes.done[0];
   if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
@@ -26162,6 +26354,7 @@ function sceneOpen(S, def, c, a) {
     sc.cast[role] = id;
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
+  if (sc.g != null && sc.g === a.group && (def.near || []).length) sc.home = 1; // what neighbours ask of a neighbour is over when he has left them (58-alone)
   if (sceneCheck(S, sc)) return null;
   sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
@@ -26306,6 +26499,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
+    else if (k === 'alone') aloneDo(S, sc, e[1], e[2]); // ['alone', mode, x]: a life without a village (58-alone)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
@@ -26371,6 +26565,368 @@ sceneAdd({
   ],
   def: 'c', days: 3, now: 1
 });
+/* ---------- Сам по себе: что спрашивает жизнь вне деревни (58-alone) ---------- */
+// Every scene is about someone who is really there: the one without a village, the neighbour from the old one, the man with
+// the cart, the chief on whose land the fire burns. An answer either feeds him, brings someone to his fire or opens a door;
+// none of them is the right one for everybody.
+// (a full year behind him slows them down, so that the year's eight questions do not all come in its first half)
+const aloneOn = (S, a, gap = ALONE_GAP) => { const A = S.hero.alone; if (gap >= 20) gap += Math.max(0, taleYear(S) - 4) * 14; return A && A.hid === a.id && !a.group && A.first && !A.host && S.tick - A.last >= gap ? A : null; };
+const aloneMark = S => { const A = S.hero.alone; A.last = S.tick; A.n++; };
+const aloneMouths = S => 1 + aloneBand(S).length;
+const aloneFood = (S, a) => { const n = aloneMouths(S), v = Math.max(0, a.wealth), m = Math.round(v / n), y = Math.round(m / 12); return v < 0.5 ? 'зерна у вас не осталось' : `у вас ${fmtM(v)} зерна: ${n > 1 ? `на ${n} ${pl(n, 'рот', 'рта', 'ртов')} ` : ''}хватит ${m < 1 ? 'меньше чем на месяц' : m < 18 ? `на ${m} ${pl(m, 'месяц', 'месяца', 'месяцев')}` : y < 5 ? `на ${y} ${pl(y, 'год', 'года', 'лет')}` : 'на годы'}`; };
+const aloneSpan = d => (d < 60 ? `${d} ${pl(d, 'день', 'дня', 'дней')}` : d < 360 ? `${Math.floor(d / 30)} ${pl(Math.floor(d / 30), 'месяц', 'месяца', 'месяцев')}` : d < 720 ? 'больше года' : `${Math.floor(d / 360)} ${pl(Math.floor(d / 360), 'год', 'года', 'лет')}`);
+const aloneThen = J => (J.ok ? `Примут: ${J.plus[0]}.` : `Откажут: ${J.why[0]}.`);
+const aloneFar = (a, g) => Math.hypot(g.home.x - a.x, g.home.y - a.y);
+const aloneFolk = (S, g, a, ok) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m) && !awayOf(S, m) && (!ok || ok(m)));
+const aloneBy = (l, f) => l.sort((x, y) => f(y) - f(x) || x.id - y.id)[0] || null;
+const aloneScene = def => sceneAdd({ road: true, place: () => null, ...def, prep(S, c, sc, a) { if (def.prep && def.prep(S, c, sc, a) === false) return false; aloneMark(S); return true; } });
+
+/* 1. The first night */
+sceneAdd({
+  key: 'alone.first', road: true, now: 1, follow: 1, days: 3, faces: 1, place: () => null,
+  when(S, a) { const A = S.hero.alone; if (!A || A.hid !== a.id || A.first || S.tick - A.t < 1 || a.group) return null;
+    const D = aloneDoor(S, a); return { g: D ? D.g.id : 0, gn: D ? D.g.name : '', then: D ? aloneThen(D.J) : '', how: A.how, from: A.name, s: seasonOf(S.tick, S.climate), two: aloneBand(S).length }; },
+  roles: { hero: 'hero' },
+  prep(S) { S.hero.alone.first = 1; aloneMark(S); return true; },
+  title: (S, c) => (c.two ? 'Первая ночь без крыши, на двоих' : 'Первая ночь без крыши'),
+  why: (S, c) => [c.how === 'exile' ? `«${c.from}» вас выгнала` : c.how === 'quit' ? `вы ушли из «${c.from}», и просто так назад не возьмут` : 'вашей деревни больше нет', aloneFood(S, S._a.get(S.hero.id)), ['зима: у воды уже лёд', 'весна: ночью ещё холодно', 'лето: ночи тёплые, но они кончатся', 'осень: до снега недалеко'][c.s]],
+  opts: [
+    { id: 'a', label: 'Поставить шалаш у воды', then: 'Будет где спать, сушить рыбу и зимовать.', do: [['alone', 'stan'], ['tire', 'hero', 0.05]], say: '{hero} {you?ставит|ставите} шалаш, {you?роет|роете} яму под огонь и {you?сидит|сидите} рядом до утра. Никто не говорит, что делать. Тихо' },
+    { id: 'b', label: 'Идти в «{=gn}» и проситься', then: '{=then}', need: (S, c) => !!c.g, do: [['alone', 'ask']], say: (S, c) => (c.in ? '«{=gn}» открывает ворота. {hero} {you?ночует|ночуете} под крышей и {you?слушает|слушаете}, как за стеной храпят новые соседи' : `Из «{=gn}» отвечают через забор: ${c.no || 'не до вас'}. {hero} {you?возвращается|возвращаетесь} в лес`) },
+    { id: 'c', label: 'Идти, куда ведёт дорога', then: 'Спать придётся под ёлкой, зато на дороге люди.', do: [['alone', 'soon', 30], ['tire', 'hero', 0.06]], say: '{hero} {you?идёт|идёте}, пока не темнеет. Впереди чей-то дым' }
+  ],
+  def: 'a'
+});
+
+/* 2. Enough of them for a village */
+aloneScene({
+  key: 'alone.found', now: 1, days: 6, cool: 150,
+  when(S, a) { const A = aloneOn(S, a, 6), l = A && aloneBand(S).filter(m => m.age >= 15); if (!l || l.length < ALONE_BAND) return null; const D = aloneDoor(S, a);
+    return { m: (l.find(m => m.id !== a.spouse) || l[0]).id, n: l.length + 1, names: l.map(m => m.name).join(', '), g: D && D.J.ok ? D.g.id : 0, gn: D ? D.g.name : '', then: D ? D.J.plus[0] || '' : '' }; },
+  roles: { hero: 'hero', m: (S, c) => c.m },
+  title: 'Вас уже {=n}. Может, хватит бродить?',
+  why: (S, c) => [`у вашего огня ${c.names}`, '{m} уже чертит палкой, где чей дом', 'пахать и строить можно и вчетвером, просто долго'],
+  opts: [
+    { id: 'a', label: 'Поставить свою деревню', then: 'Первый год будет трудным: ни домов, ни поля. Зато всё своё.', do: [['alone', 'found'], ['trust', 'm', 'hero', 0.15], ['rep', 'hero', 0.08]], say: (S, c) => `До ночи спорят, как её назвать. Утром она уже есть: «${c.name || 'новая деревня'}». Пока это несколько человек и котёл` },
+    { id: 'b', label: 'Проситься всем вместе в «{=gn}»', then: 'Примут: {=then}.', need: (S, c) => !!c.g, do: [['alone', 'join']], say: '«{=gn}» принимает всех. {m} долго не может уснуть под крышей' },
+    { id: 'c', label: 'Пожить так ещё', then: 'Ни вождя, ни сборов. Кому-то это может надоесть.', do: [['trust', 'm', 'hero', -0.05]], say: '{m} кивает и подкладывает дров. О деревне больше не говорят. Пока' }
+  ],
+  def: 'c'
+});
+
+/* 3. Hunger */
+aloneScene({
+  key: 'alone.hunger', cool: 110, now: 1, days: 3,
+  when(S, a) { if (!aloneOn(S, a, 15) || a.wealth >= 0.9) return null; const g = aloneNear(S, a).find(q => q.treasury > 25 && q.treasury > q.members.length * 1.5 && aloneFar(a, q) < 650); if (!g) return null;
+    return { g: g.id, gn: g.name, L: g.leader, p: clamp(0.35 + 0.35 * a.skill, 0.25, 0.75), n: aloneMouths(S) }; },
+  roles: { hero: 'hero', L: (S, c) => c.L },
+  title: 'Есть больше нечего',
+  why: (S, c) => [c.n > 1 ? `вас ${c.n}, и все смотрят на вас` : 'второй день на грибах и коре', `в «${c.gn}» амбар полон`, 'вождь там {L}, и работники {L.dat} всегда нужны'],
+  opts: [
+    { id: 'a', label: 'Наняться к {L.dat} на месяц', then: 'Мешки таскать придётся чужие. Один будет ваш.', do: [['alone', 'store', 5], ['tire', 'hero', 0.1], ['trust', 'L', 'hero', 0.12]], say: '{hero} месяц {you?таскает|таскаете} чужие мешки и {you?уходит|уходите} со своим. {L} говорит: «Приходи ещё»' },
+    { id: 'b', label: 'Взять мешок из их амбара ночью', then: 'Собаки спят. Кажется.', roll: { or: ['не поймают', 'поймают'], p: (S, c) => c.p, win: [['alone', 'store', 6]], winSay: 'Собака узнаёт {hero.acc} и молчит. Мешок тяжёлый, и это самое приятное в нём', lose: [['rep', 'hero', -0.12], ['trust', 'L', 'hero', -0.35], ['tire', 'hero', 0.12]], loseSay: '{hero.acc|Вас} хватают у самой двери. Мешок остаётся в «{=gn}», имя тоже' } },
+    { id: 'c', label: 'Ставить силки и терпеть', then: 'Стыда никакого. Еды, может быть, тоже.', roll: { or: ['что-то попадётся', 'силки останутся пустыми'], p: (S, c, sc, a) => clamp(0.3 + 0.4 * a.skill, 0.2, 0.75), win: [['find', 'hero', 2.2]], winSay: 'На третий день в силке заяц. На пятый — ещё два', lose: [['tire', 'hero', 0.15]], loseSay: 'Зайцы ходят другой дорогой. {hero} {you?ложится|ложитесь} спать, чтобы не думать о еде' } }
+  ],
+  def: 'c'
+});
+
+/* 4. Winter without a roof */
+aloneScene({
+  key: 'alone.winter', cool: 300, now: 1, days: 4,
+  when(S, a) { const A = aloneOn(S, a, 12), s = seasonOf(S.tick, S.climate); if (!A || A.stan || !(s === 0 && seasonTurn(S, S.tick) - S.tick > 25 || s === 3 && seasonTurn(S, S.tick) - S.tick < 25)) return null;
+    let h = null, g = null; for (const q of aloneNear(S, a).slice(0, 4)) { h = aloneBy(aloneFolk(S, q, a, m => m.house && m.id !== a.spouse && (m.trust[a.id] || 0) > -0.1), m => (m.trust[a.id] || 0) + (kin(m, a) ? 0.5 : 0)); if (h) { g = q; break; } } if (!h) return null;
+    const v = 1 + aloneMouths(S); return { g: g.id, gn: g.name, h: h.id, v, vt: fmtM(v), p: clamp(0.3 + 0.4 * a.energy, 0.2, 0.7) }; },
+  roles: { hero: 'hero', h: (S, c) => c.h },
+  title: 'Снег ложится, а крыши нет',
+  why: (S, c) => ['под ёлкой до весны доживают не все', `{h} из «${c.gn}» {h?пустил|пустила} бы на зиму, если заплатить`, aloneFood(S, S._a.get(S.hero.id))],
+  opts: [
+    { id: 'a', label: 'Рыть землянку', then: 'Две недели мёрзлой земли. Тёплый угол останется и на следующие зимы.', do: [['alone', 'stan'], ['tire', 'hero', 0.12]], say: 'Земля звенит, как железо. К концу второй недели {hero} {you?спускается|спускаетесь} вниз, {you?закрывает|закрываете} вход шкурой и впервые {you?снимает|снимаете} шапку' },
+    { id: 'b', label: 'Зимовать у {h.gen}', then: 'Тепло, люди, разговоры. И все увидят, что вы не чужой человек.', need: (S, c, sc, a) => a.wealth >= c.v, do: [['grain', 'hero', 'h', '=v'], ['trust', 'h', 'hero', 0.2], ['rest', 'hero', 0.15], ['alone', 'host', 'h']], say: '{h} {h?стелет|стелет} у печи. До весны {hero} {you?слушает|слушаете} все сплетни «{=gn}» и {you?начинает|начинаете} в них разбираться' },
+    { id: 'c', label: 'Зимовать под ёлкой', then: 'Не стоит ни зёрнышка.', roll: { or: ['зима пройдёт легко', 'мороз доберётся до вас'], p: (S, c) => c.p, win: [['rep', 'hero', 0.03]], winSay: 'Зима выходит мягкой. Весной про {hero.acc} в деревнях говорят: «{hero?Этот|Эта} и в реке не замёрзнет»', lose: [['alone', 'cold', 0.25]], loseSay: 'В самую длинную ночь огонь гаснет. {hero} {hero?доживает|доживает|доживаете} до утра, но пальцы долго не слушаются' } }
+  ],
+  def: 'a'
+});
+// spring in the house where he wintered: stay?
+aloneScene({
+  key: 'alone.host', follow: 1, days: 6,
+  when(S, a) { const A = S.hero.alone; if (!A || !A.host || A.host.done || a.group || seasonOf(S.tick, S.climate) === 0 || S.tick - A.host.t < 20) return null; const h = S._a.get(A.host.id), g = h && h.group && S._g.get(h.group); if (!g || !g.home || g.dead) return null;
+    const J = asylumJudge(S, a, g, true); return { h: h.id, g: g.id, gn: g.name, p: clamp(0.35 + (J.ok ? 0.35 : 0) + 0.3 * (h.trust[a.id] || 0) + 0.3 * (a.rep || 0), 0.15, 0.93) }; },
+  roles: { hero: 'hero', h: (S, c) => c.h },
+  prep(S) { S.hero.alone.host.done = 1; return true; },
+  title: 'Снег сошёл. {h} спрашивает, куда вы теперь',
+  why: (S, c) => ['за зиму вы выучили, у кого в «{=gn}» какая походка', '{h} {h?привык|привыкла} к вам, но ещё одну зиму не {h?обещал|обещала}'],
+  opts: [
+    { id: 'a', label: 'Просить {h.acc} сказать за вас слово в деревне', then: 'Согласятся — останетесь здесь насовсем.', roll: { or: ['вас оставят', 'вам откажут'], p: (S, c) => c.p, win: [['alone', 'join'], ['trust', 'h', 'hero', 0.1]], winSay: '{h} говорит на сходе одно предложение: «{hero?Он|Она} не храпит». Этого хватает', lose: [], loseSay: '{h} возвращается со схода и молча собирает {hero.dat} хлеб в дорогу' } },
+    { id: 'b', label: 'Помочь с пахотой и уйти с зерном', then: 'Расстанетесь друзьями.', do: [['alone', 'store', 3], ['tire', 'hero', 0.08], ['bond', 'h', 'hero', 'friend', 'зимовали под одной крышей', 0.5]], say: 'Последняя борозда выходит ровной. {h} провожает {hero.acc} до леса и ещё стоит там, пока видно' },
+    { id: 'c', label: 'Поблагодарить и вернуться к своему огню', then: 'Весна, дорога, никто не зовёт с утра на работу.', do: [['trust', 'h', 'hero', 0.05], ['rest', 'hero', 0.05]], say: '{hero} {you?уходит|уходите} по последнему снегу. Снаружи пахнет землёй и свободой, в основном землёй' }
+  ],
+  def: 'c'
+});
+
+/* 5. The one he left behind */
+aloneScene({
+  key: 'alone.spouse', cool: 200, days: 12,
+  when(S, a) { const A = aloneOn(S, a), sp = A && a.spouse && S._a.get(a.spouse), g = sp && sp.group && S._g.get(sp.group); if (!g || A.free || !g.home || g.dead || unfree(sp) || awayOf(S, sp)) return null;
+    const L = S._a.get(g.leader), head = L === sp ? 1 : 0, k = (S.kids || []).filter(q => (q.mo === a.id || q.fa === a.id) && (q.mo === sp.id || q.fa === sp.id)), t = sp.trust[a.id] || 0; if (!L) return null;
+    return { sp: sp.id, g: g.id, gn: g.name, head, k: k.length, kn: k[0] ? k[0].name || '' : '', again: (A.came[sp.id] = A.came[sp.id] || 0), p: head ? 0.95 : clamp(0.4 + 0.35 * (L.trust[a.id] || 0) + 0.3 * (a.rep || 0) + 0.25 * t, 0.15, 0.9), q: clamp(0.3 + 0.6 * t - 0.1 * k.length - 0.12 * A.came[sp.id], 0.06, 0.85), L: L.name, Lw: fem(L, 'него', 'неё') }; },
+  roles: { hero: 'hero', sp: (S, c) => c.sp },
+  prep(S, c) { S.hero.alone.came[c.sp]++; return true; },
+  title: (S, c) => (c.again ? '{sp} снова у вашего огня' : '{sp} находит вас по дыму'),
+  why: (S, c) => [c.again ? '{sp?муж|жена} садится на то же место и молчит дольше, чем в прошлый раз' : '{sp?муж|жена} не ругается, и от этого тревожнее', c.k ? `дома ${c.k === 1 ? 'ребёнок' : 'дети'}${c.kn ? `, ${c.kn} спрашивает, где вы` : ''}` : 'дом в «{=gn}» всё ещё ваш, просто в нём пусто', c.head ? '{sp?он|она} теперь вождь, так что решать {sp?ему|ей}' : `решать, пустят ли вас назад, будет ${c.L}`],
+  opts: [
+    { id: 'a', label: 'Вернуться вместе', then: 'Придётся просить {sp?его|её} деревню. И кое-что объяснить дома.', roll: { or: ['вас пустят назад', 'вас не пустят'], p: (S, c) => c.p, win: [['alone', 'join'], ['trust', 'sp', 'hero', 0.15]], winSay: '{hero} {you?идёт|идёте} следом за {sp.ins} до самых ворот. Ворота открывают. Про лес дома больше не говорят', lose: [['trust', 'sp', 'hero', 0.05]], loseSay: 'У ворот {sp.acc} пропускают, а {hero.acc} нет. {sp} долго стоит с той стороны' } },
+    { id: 'b', label: 'Позвать {sp.acc} к себе', then: 'Из дома с печью — к костру. Просите многого.', need: (S, c) => !c.head, roll: { or: ['{sp} останется', '{sp} откажется'], p: (S, c) => c.q, win: [['alone', 'take', 'sp']], winSay: '{sp} оглядывает котёл, ёлку и {hero.acc}. «Котёл надо чистить», — говорит {sp?он|она} и остаётся', lose: [['trust', 'sp', 'hero', -0.05]], loseSay: '«{sp?Я женился не на лесе|Я выходила не за лес}», — говорит {sp}' } },
+    { id: 'c', label: 'Честно сказать, что назад не собираетесь', then: '{sp} перестанет гадать. И приходить.', do: [['trust', 'sp', 'hero', -0.2], ['alone', 'free']], say: '{sp} кивает, будто это и {sp?пришёл|пришла} услышать. Хлеб, который {sp?принёс|принесла}, оставляет' }
+  ],
+  def: 'c'
+});
+sceneVoices('alone.spouse', [{ title: '{sp} приносит чистую рубаху', why: (S, c) => ['рубаха ваша, {sp} её зашил{sp?|а}', c.k ? `про ${c.k === 1 ? 'ребёнка' : 'детей'} рассказывает долго, про себя — два слова` : 'про дом рассказывает долго, про себя — два слова', c.head ? '{sp} там вождь, и вас возьмут, если {sp?он|она} скажет' : `вождь там ${c.L}, просить придётся у {=Lw}`],
+  label: { b: '«Оставайся на ночь. И дальше»', c: '«Не носи больше. Я не вернусь»' }, say: { 'a+': 'До дома идут молча, у ворот {sp} берёт {hero.acc} за руку. Так пускают быстрее', 'b+': '{sp} вешает рубаху на ветку, будто это гвоздь у двери. Теперь это дом', 'b-': '«Холодно тут у тебя», — говорит {sp} и уходит, пока светло', c: 'Рубаху {sp} всё-таки оставляет' } }]);
+
+/* 6. Word from the village he left: what is told is what has happened there */
+aloneScene({
+  key: 'alone.news', who: 'm', cool: 190, days: 12,
+  when(S, a) { const A = aloneOn(S, a); if (!A || !A.from || S.tick - A.t < 40) return null; const g = S._g.get(A.from), L = g && !g.dead && g.home && S._a.get(g.leader); if (!L) return null;
+    const m = aloneBy(aloneFolk(S, g, a, q => q !== L && q.id !== a.spouse && ((q.trust[a.id] || 0) >= 0.12 || kin(q, a))), q => (q.trust[a.id] || 0) + (kin(q, a) ? 0.4 : 0) - 0.35 * (A.came[q.id] || 0)); if (!m) return null;
+    const neu = L.id !== A.L ? 1 : 0, t = m.trust[a.id] || 0, nw = aloneNews(S, a, A, g, m), w = homeWord(a, m), sp = m.spouse && S._a.get(m.spouse);
+    return { g: g.id, gn: g.name, L: L.id, m: m.id, neu, n0: nw[0] || 'новостей мало: все живы и спорят о том же', n1: nw[1] || '', again: A.came[m.id] ? 1 : 0, tie: w ? `{m} — ${w}` : kin(m, a) ? '{m} — ваша родня' : '{m} {m?помнит|помнит} вас добром', p: clamp(0.25 + (neu ? 0.35 : 0) + 0.35 * (L.trust[a.id] || 0) + 0.3 * (a.rep || 0) + 0.15 * t, 0.1, 0.85), q: clamp(0.15 + 0.5 * t - 0.4 * (m.trust[L.id] || 0) - (sp && sp.group === g.id ? 0.3 : 0), 0.05, 0.75) }; },
+  roles: { hero: 'hero', m: (S, c) => c.m, L: (S, c) => c.L },
+  prep(S, c) { const A = S.hero.alone; A.came[c.m] = (A.came[c.m] || 0) + 1; A.seen = aloneSeen(S, A); return true; },
+  title: (S, c) => (c.again ? '{m} опять приходит из «{=gn}»' : '{m} из «{=gn}» {m?нашёл|нашла} ваш дым'),
+  why: (S, c) => [c.n0, c.n1, c.neu ? 'вождём там теперь {L}' : '{L} всё ещё вождь и делает вид, что вас не было', c.tie].filter(Boolean),
+  opts: [
+    { id: 'a', label: 'Просить {m.acc} уговорить {L.acc}: вы хотите домой', then: 'Не выйдет — в деревне узнают, что вы просились.', roll: { or: ['вас пустят назад', '{L} откажет'], p: (S, c) => c.p, win: [['alone', 'join'], ['trust', 'm', 'hero', 0.1]], winSay: 'Через пять дней {m} приходит снова: «{L} сказал{L?|а}: пусть идёт». Дома всё на своих местах, только скамья стоит иначе', lose: [['trust', 'L', 'hero', -0.05]], loseSay: '{m} приходит через пять дней и долго говорит о погоде. Значит, нет' } },
+    { id: 'b', label: 'Позвать {m.acc} к себе', then: 'Бросить дом ради чужого костра решится не каждый.', roll: { or: ['{m} останется с вами', '{m} не решится'], p: (S, c) => c.q, win: [['alone', 'take', 'm']], winSay: '{m} молчит, потом снимает мешок с плеча: «Я и не разбирал{m?|а}»', lose: [['trust', 'm', 'hero', 0.03]], loseSay: '«У меня там всё, — говорит {m}. — Даже то, чего я не люблю»' } },
+    { id: 'c', label: 'Расспросить, накормить и проводить', then: 'О вас не забудут. И будут знать, где вы.', do: [['trust', 'm', 'hero', 0.1]], say: '{m} рассказывает до темноты. На краю леса {m?он оборачивается|она оборачивается} и машет' }
+  ],
+  def: 'c'
+});
+sceneVoices('alone.news', [
+  { if: (S, c) => !!c.again, title: '«Дым видно с нашего холма», — говорит {m}', why: (S, c) => [c.n0, c.n1, c.neu ? 'правит теперь {L}, и всё по-новому' : 'правит {L}, и всё по-старому', '{m} {m?принёс|принесла} хлеб и делает вид, что просто мимо {m?шёл|шла}'].filter(Boolean),
+    label: { a: 'Спросить, нельзя ли вернуться', b: '«Оставайся. Тут хотя бы никто не командует»' }, say: { 'a+': '{m} уходит и возвращается с тремя словами от {L.gen}: «Дверь не заперта»', 'a-': '{L} велел{L?|а} передать, что {L?занят|занята}. Весь год', 'b+': '«Я думал{m?|а}, ты не спросишь», — говорит {m} и ставит свой котелок рядом с {hero?его|её|вашим}', 'b-': '{m} смеётся, потом перестаёт. «Нет, — говорит. — Но спасибо»', c: '{hero} {you?ест|едите} домашний хлеб и {you?слушает|слушаете}. Чужие ссоры издалека почти милые' } },
+  { title: '{m} приносит вести из «{=gn}» и просит воды', why: (S, c) => [c.n0, c.n1, 'о вас там говорят, но {m} не сразу признаётся что', c.neu ? 'на месте вождя сидит {L}, и сидит неуверенно' : '{L} о вас не спрашивал{L?|а}, и все это заметили'].filter(Boolean),
+    say: { 'a+': '{L} думает неделю и машет рукой: «Пусть. Только без речей». {hero} {you?приходит|приходите} без речей', 'a-': 'Ответ {L.gen} {m} пересказывает своими словами, помягче. Но смысл тот же: нет', c: '{hero} {you?провожает|провожаете} {m.acc} до брода. Обратно идти почему-то дольше' } }
+]);
+
+/* 7. One who robs on the roads */
+aloneScene({
+  key: 'alone.robber', cool: 500, days: 6,
+  when(S, a) { if (!aloneOn(S, a) || a.robber) return null; const A = S.hero.alone, m = aloneBy(S.agents.filter(q => q.robber && !q.group && q !== a && q.age >= 18 && !A.with.includes(q.id) && reach(S, a.x, a.y, q.x, q.y)), q => -Math.hypot(q.x - a.x, q.y - a.y)), g = aloneNear(S, a)[0]; if (!m || !g) return null;
+    return { m: m.id, g: g.id, gn: g.name, L: g.leader, p: clamp(0.35 + 0.35 * a.energy, 0.25, 0.7), q: clamp(0.25 + 0.5 * (m.trust[a.id] || 0) + 0.3 * (m.coop || 0), 0.12, 0.7) }; },
+  roles: { hero: 'hero', m: (S, c) => c.m, L: (S, c) => c.L },
+  title: '{m} зовёт вас на большую дорогу',
+  why: (S, c) => ['{m} грабит путников и не стесняется', '«Пополам, — говорит. — Делать почти ничего не надо, только стоять»', `{L}, вождь «${c.gn}», много дал{L?|а} бы, чтобы узнать, где {m?он|она} живёт`],
+  opts: [
+    { id: 'a', label: 'Постоять один раз', then: 'Зерно настоящее. Лица путников тоже.', roll: { or: ['обойдётся', 'кто-то даст сдачи'], p: (S, c) => c.p, win: [['find', 'hero', 5], ['rep', 'hero', -0.15]], winSay: '{hero} {you?стоит|стоите}, {m} говорит, путник отдаёт. Доля честная, если это слово сюда подходит', lose: [['tire', 'hero', 0.25], ['rep', 'hero', -0.12]], loseSay: 'Путник оказывается кузнецом. {m} бежит быстрее, чем {hero}' } },
+    { id: 'b', label: 'Рассказать в «{=gn}», где {m?он|она} прячется', then: '{L} будет вам обязан{L?|а}. {m} тоже запомнит.', do: [['trust', 'L', 'hero', 0.3], ['rep', 'hero', 0.06], ['bond', 'm', 'hero', 'enemy', 'выдали меня деревне', 0.6]], say: '{L} слушает и наливает {hero.dat} второй раз. Шалаш находят пустым, но с тёплым котлом' },
+    { id: 'c', label: '«Бросай это. Живи с нами»', then: 'Лишние руки. Умелые, хоть и не в том.', roll: { or: ['{m} согласится', '{m} посмеётся'], p: (S, c) => c.q, win: [['alone', 'take', 'm'], ['rep', 'hero', 0.05]], winSay: '{m} кладёт дубину в огонь. Горит она долго и хорошо', lose: [], loseSay: '«И есть твои грибы?» — спрашивает {m} и уходит, насвистывая' } }
+  ],
+  def: 'c'
+});
+
+/* 8. The fire burns on somebody's land */
+aloneScene({
+  key: 'alone.land', cool: 540, days: 6,
+  when(S, a) { if (!aloneOn(S, a) || !S.own) return null; const g = S._g.get(S.own[cellAt(a.x, a.y)]), L = g && g.home && !g.dead && S._a.get(g.leader); if (!L || awayOf(S, L)) return null; const J = asylumJudge(S, a, g, true), n = aloneBand(S).length;
+    return { g: g.id, gn: g.name, L: L.id, n, mine: S.hero.alone.from === g.id ? 1 : 0, then: aloneThen(J), p: clamp(0.25 + 0.15 * n + 0.3 * a.energy + 0.3 * (a.rep || 0), 0.15, 0.8) }; },
+  roles: { hero: 'hero', L: (S, c) => c.L },
+  title: (S, c) => (c.mine ? '«Далеко же вы ушли», — говорит {L}' : '«Это наш лес», — говорит {L}'),
+  why: (S, c) => [c.mine ? '{L} — вождь «{=gn}», откуда вы ушли, и с {L?ним|ней} двое с топорами' : '{L} — вождь «{=gn}», и с {L?ним|ней} двое с топорами', 'лес действительно их: зарубки на деревьях старше вас', c.n ? 'ваши люди смотрят на вас' : 'вы тут без своих, и это видно'],
+  opts: [
+    { id: 'a', label: 'Заплатить за дрова и воду: 2 меры', then: 'Дадут жить спокойно.', need: (S, c, sc, a) => a.wealth >= 2, do: [['grain', 'hero', 'L', 2], ['trust', 'L', 'hero', 0.15]], say: '{L} взвешивает мешок в руке и показывает, где вода чище' },
+    { id: 'b', label: '«Лес растёт сам»', then: 'Спорить с вождём у костра удобнее, чем на сходе.', roll: { or: ['{L} отступит', 'вас прогонят'], p: (S, c) => c.p, win: [['rep', 'hero', 0.06], ['trust', 'L', 'hero', -0.08]], winSay: '{L} долго ищет ответ и не находит. Двое с топорами рассматривают ёлку', lose: [['alone', 'unstan'], ['tire', 'hero', 0.1], ['trust', 'L', 'hero', -0.15]], loseSay: 'Огонь заливают. {hero} {you?собирает|собираете} мокрое добро и {you?идёт|идёте} туда, где зарубок нет' } },
+    { id: 'c', label: '«Тогда возьмите меня в деревню»', then: '{=then}', do: [['alone', 'ask']], say: (S, c) => (c.in ? '{L} смеётся первый раз за вечер: «Ну, пошли». Так {hero} {you?переезжает|переезжаете} в «{=gn}»' : `{L} качает головой: ${c.no || 'не выйдет'}. Но огонь не гасит`) }
+  ],
+  def: 'c'
+});
+
+/* 9. A cow that is not his */
+aloneScene({
+  key: 'alone.cow', cool: 620, days: 6,
+  when(S, a) { if (!aloneOn(S, a)) return null; for (const g of aloneNear(S, a).slice(0, 3)) { if (aloneFar(a, g) > 420) break; const o = aloneBy(aloneFolk(S, g, a, m => herdOf(m) >= 1 && m.id !== a.spouse), m => herdOf(m)); if (o) return { o: o.id, g: g.id, gn: g.name, p: 0.55 }; } return null; },
+  roles: { hero: 'hero', o: (S, c) => c.o },
+  title: 'Из тумана выходит корова',
+  why: (S, c) => ['на рогах верёвка, на боку метка: корова {o.gen} из «{=gn}»', '{o} ходит по лесу и зовёт её по имени', aloneFood(S, S._a.get(S.hero.id))],
+  opts: [
+    { id: 'a', label: 'Отвести её к {o.dat}', then: 'Полдня пути с коровой, которая никуда не спешит.', do: [['trust', 'o', 'hero', 0.3], ['rep', 'hero', 0.05], ['tire', 'hero', 0.05]], say: '{o} обнимает корову, потом, подумав, {hero.acc}' },
+    { id: 'b', label: 'Съесть', then: '{o} покричит и подумает на волков. Наверное.', roll: { or: ['подумают на волков', 'узнают про вас'], p: (S, c) => c.p, win: [['find', 'hero', 6], ['cull', 'o', 1]], winSay: 'Мяса хватает надолго. Верёвку {hero} {you?сжигает|сжигаете} отдельно', lose: [['find', 'hero', 6], ['cull', 'o', 1], ['rep', 'hero', -0.12], ['bond', 'o', 'hero', 'enemy', 'съели мою корову', 0.6], ['trust', 'o', 'hero', -0.4]], loseSay: '{o} находит в золе колокольчик. Говорить тут не о чем, и {o?он|она} не говорит' } },
+    { id: 'c', label: 'Доить, пока хозяин ищет', then: 'Молоко ваше, совесть почти чиста.', do: [['find', 'hero', 1], ['trust', 'o', 'hero', 0.05]], say: '{o} приходит через неделю. Корова сыта, {hero} тоже. Молоко никто не обсуждает' }
+  ],
+  def: 'c'
+});
+
+/* 10. One who has run away from home */
+aloneScene({
+  key: 'alone.teen', who: 'm', cool: 900, days: 6,
+  when(S, a) { if (!aloneOn(S, a)) return null; const A = S.hero.alone; for (const g of aloneNear(S, a).slice(0, 4)) { if (aloneFar(a, g) > 460) break;
+      const m = aloneBy(g.members.map(id => S._a.get(id)).filter(q => q && q.age >= 15 && q.age < 18 && !q.spouse && !unfree(q) && !kin(q, a) && !A.met[q.id] && [q.mother, q.father].some(id => { const p = S._a.get(id); return p && p.group === g.id && p.id !== a.id; })), q => q.id); if (!m) continue;
+      const p = [m.mother, m.father].map(id => S._a.get(id)).find(q => q && q.group === g.id); return { m: m.id, p: p.id, g: g.id, gn: g.name }; } return null; },
+  roles: { hero: 'hero', m: (S, c) => c.m, p: (S, c) => c.p },
+  prep(S, c) { S.hero.alone.met[c.m] = S.tick; return true; },
+  title: '{m} {m?сбежал|сбежала} из дома и просится жить к вам',
+  why: (S, c) => ['{m} из «{=gn}», и лет {m.dat} совсем мало', 'с собой нож, две репы и обида', '{p?отец|мать}, {p}, уже ходит по лесу и зовёт'],
+  opts: [
+    { id: 'a', label: 'Отвести домой', then: 'Там накричат, потом накормят. {m} на вас обидится.', do: [['trust', 'p', 'hero', 0.3], ['trust', 'm', 'hero', -0.15], ['rep', 'hero', 0.04]], say: '{p} сначала кричит, потом плачет, потом зовёт {hero.acc} к столу. {m} на {hero.acc} не смотрит' },
+    { id: 'b', label: 'Оставить у себя', then: 'Ещё одни руки у огня. {p} вам этого не простит.', do: [['alone', 'take', 'm'], ['trust', 'p', 'hero', -0.35], ['rep', 'hero', -0.05]], say: 'К вечеру {m} умеет разводить огонь под дождём. {p} приходит, смотрит издали и молча уходит' },
+    { id: 'c', label: '«Днём приходи учиться, ночуй дома»', then: 'Поворчат все трое. И все трое переживут.', do: [['trust', 'm', 'hero', 0.12], ['trust', 'p', 'hero', 0.08], ['tire', 'hero', 0.06]], say: '{m} ходит к {hero.dat} всё лето и носит домой рыбу. {p} берёт рыбу и ничего не говорит' }
+  ],
+  def: 'c'
+});
+
+/* 11. Someone comes to the fire */
+aloneScene({
+  key: 'alone.meet', who: 'm', cool: 60, days: 8,
+  when(S, a) { const A = aloneOn(S, a, S.hero.alone && S.tick - (S.hero.alone.look ?? -1e9) < 150 ? 20 : ALONE_GAP); if (!A) return null; const G = aloneGuest(S, a); if (!G) return null; const m = G.m, g = m.group && S._g.get(m.group), last = (m.bio || []).slice().reverse().find(x => ['quit', 'exiled', 'found'].includes(x[1])), n = aloneBand(S).filter(q => q.age >= 15).length + 1, left = ALONE_BAND - n;
+    const w = !G.solo ? `{m} из «${g.name}» и не ладит с вождём, это ${S._a.get(g.leader).name}` : m.robber ? 'о {m.pre} говорят, что {m?он грабил|она грабила} на дорогах' : last && last[1] === 'exiled' ? '{m?его выгнали|её выгнали} из деревни, за что — {m?говорит|говорит} неохотно' : last && last[1] === 'quit' ? '{m?ушёл|ушла} из своей деревни, а дальше ничего не {m?придумал|придумала}' : 'своей деревни у {m.gen} нет';
+    const again = S.hero.alone.came[m.id] || S.hero.alone.met[m.id] ? 1 : 0;
+    return { m: m.id, again, w: again ? `{m} уже {m?сидел|сидела} у вашего огня. Теперь {m?пришёл|пришла}${!G.solo ? ` из «${g.name}»` : ''} с мешком` : w, left, p: G.solo ? 0.95 : clamp((again ? 0.65 : 0.5) + 0.5 * (m.trust[a.id] || 0) + 0.3 * (a.rep || 0) + 0.3 * m.res, 0.25, 0.88) }; },
+  roles: { hero: 'hero', m: (S, c) => c.m },
+  prep(S, c) { S.hero.alone.met[c.m] = S.tick; return true; },
+  title: (S, c) => (c.again ? '{m} возвращается к вашему огню' : 'К вашему огню выходит {m}'),
+  why: (S, c) => [c.w, ['{m?худой и злой|худая и злая}, но сапоги начищены', 'смеётся не к месту, зато часто', 'молчит и смотрит на котёл', 'под мышкой живая курица, и {m} не объясняет'][c.m % 4], aloneFood(S, S._a.get(S.hero.id))],
+  opts: [
+    { id: 'a', label: 'Позвать с собой', then: (S, c) => (c.left > 0 ? `Ещё один рот и ещё одни руки. Для своей деревни останется найти ${c.left === 1 ? 'одного' : 'двоих'}.` : 'Ещё один рот и ещё одни руки. Этого хватит на свою деревню.'),
+      roll: { or: ['{m} согласится', '{m} откажется'], p: (S, c) => c.p, win: [['alone', 'take', 'm']], winSay: '{m} садится к огню и спрашивает, что на ужин. Так и остаётся', lose: [['trust', 'm', 'hero', 0.05]], loseSay: '«Подумаю», — говорит {m} и уходит думать. Следы ведут обратно, откуда {m?пришёл|пришла}' } },
+    { id: 'b', label: 'Накормить и отпустить: 1 мера', then: 'Сытый человек помнит, кто его накормил.', need: (S, c, sc, a) => a.wealth >= 1.2, do: [['grain', 'hero', 'm', 1], ['trust', 'm', 'hero', 0.2], ['bond', 'm', 'hero', 'debt', 'накормили меня у костра, когда было нечего есть', 0.45], ['rep', 'hero', 0.02]], say: '{m} ест молча, потом говорит, где видел{m?|а} хорошую воду. Утром {m?его|её} уже нет' },
+    { id: 'c', label: '«Иди своей дорогой»', then: 'Зато котёл весь ваш.', do: [['trust', 'm', 'hero', -0.1]], say: '{m} пожимает плечами и уходит. {hero} ещё долго {you?слышит|слышите} шаги: дорога-то тут одна' }
+  ],
+  def: 'c'
+});
+sceneVoices('alone.meet', [
+  { title: (S, c) => (c.again ? '{m} снова здесь и садится без приглашения' : '{m} стоит там, куда не достаёт свет костра'), why: (S, c) => [c.w, ['на щеке свежая царапина', 'в руках шапка, и {m} её мнёт', 'пахнет от {m.gen} дождём и луком', 'здоровается почему-то с котлом'][(c.m >> 2) % 4], aloneFood(S, S._a.get(S.hero.id))],
+    label: { a: '«Садись, места хватит всем»', c: '«Здесь занято»' }, say: { 'a+': '{m} подходит и садится с той стороны, где дым. К утру за огнём уже спорят, кто храпел', 'a-': '{m} греет руки, благодарит и уходит. Не все, кто замёрз, ищут дом', b: '{m} съедает всё и вылизывает ложку. «Я запомню», — говорит, и похоже, что правда', c: '{m} отступает в темноту. Темнота {m?его|её} принимает, как всех' } },
+  { title: (S, c) => (c.again ? 'Через кусты ломится {m}: дорогу {m?он|она} уже знает' : 'Через кусты кто-то ломится. Это {m}'), why: (S, c) => [c.w, ['говорит, что {m?шёл|шла} на запах каши', 'говорит, что просто гуляет, ночью, в лесу', 'первым делом спрашивает, есть ли соль', 'умеет петь, о чём сразу предупреждает'][(c.m >> 1) % 4], aloneFood(S, S._a.get(S.hero.id))],
+    label: { b: 'Дать каши на дорогу: 1 мера' }, say: { 'a+': '{m} приносит из темноты мешок, который там {m?спрятал|спрятала}. Значит, знал{m?|а}, что позовут', 'a-': '«У вас весело, — говорит {m}, — но меня репа ждёт»', b: '{m} уходит сытым шагом. Каша кончилась, зато есть кому о ней рассказать', c: '{m} ломится через кусты обратно. Обижается {m?он|она} тоже громко' } }
+]);
+
+/* 12. A cart on the road */
+aloneScene({
+  key: 'alone.cart', who: 't', cool: 260, days: 5,
+  when(S, a) { if (!aloneOn(S, a)) return null; let best = null, bd = 420;
+    for (const w of S.ways || []) { if (w.kind !== 'trade') continue; const p = S._g.get(w.a), q = S._g.get(w.b); if (!p || !q || !p.home || !q.home || p.dead || q.dead) continue; const pts = wayPts(w), m = pts[Math.floor(pts.length / 2)], d = m ? Math.hypot(m.x - a.x, m.y - a.y) : 1e9; if (d < bd && reach(S, a.x, a.y, m.x, m.y)) { bd = d; best = [p, q]; } } if (!best) return null;
+    const A = S.hero.alone, [p, q] = best, t = aloneBy(aloneFolk(S, p, a, m => m.id !== p.leader && m.id !== a.spouse && m.wealth > 2), m => m.wealth - 100 * (A.came[m.id] || 0)); if (!t) return null; const J = asylumJudge(S, a, q, true);
+    return { t: t.id, from: p.name, g: q.id, gn: q.name, p1: clamp(0.5 + 0.35 * a.skill, 0.4, 0.9), p2: clamp((J.ok ? 0.75 : 0.35) + 0.4 * (a.rep || 0) - (exiledBy(S, a, q.id) ? 0.25 : 0), 0.08, 0.92), p3: clamp(0.2 + 0.3 * a.energy + 0.08 * aloneBand(S).length, 0.15, 0.7) }; },
+  roles: { hero: 'hero', t: (S, c) => c.t },
+  prep(S, c) { const A = S.hero.alone; A.came[c.t] = (A.came[c.t] || 0) + 1; return true; },
+  title: '{t} везёт зерно в «{=gn}» и боится леса',
+  why: (S, c) => [`{t?сам|сама} из «${c.from}», дороги не {t?знает|знает}`, 'на возу мешки и горшки', '{t?заметил вас первым|заметила вас первой} и на всякий случай улыбается'],
+  opts: [
+    { id: 'a', label: 'Провести обоз за две меры зерна', then: 'Лес вы знаете. Броды — не очень.', roll: { or: ['обоз дойдёт целым', 'воз застрянет'], p: (S, c) => c.p1, win: [['find', 'hero', 2], ['trust', 't', 'hero', 0.2], ['rep', 'hero', 0.03]], winSay: 'Обоз доходит целым. {t} отсыпает две меры и рассказывает про {hero.acc} на каждом дворе', lose: [['tire', 'hero', 0.12], ['trust', 't', 'hero', -0.05]], loseSay: 'Воз садится в брод по самую ось. {hero} {you?стоит|стоите} по пояс в воде и {you?слушает|слушаете}, что {t} думает о проводниках' } },
+    { id: 'b', label: 'Ехать с {t.ins} в «{=gn}» насовсем', then: '{t} скажет там за вас слово.', roll: { or: ['вас там примут', 'вас не пустят'], p: (S, c) => c.p2, win: [['alone', 'join'], ['trust', 't', 'hero', 0.1]], winSay: '{t} говорит у ворот: «Со мной». Этого в «{=gn}» хватает', lose: [], loseSay: 'У ворот «{=gn}» обоз пропускают, а {hero.acc} нет. {t} разводит руками' } },
+    { id: 'c', label: 'Выйти из кустов с топором', then: 'Пять мер разом. И слава, от которой не отмыться.', roll: { or: ['{t} отдаст всё', '{t} отобьётся'], p: (S, c) => c.p3, win: [['grain', 't', 'hero', 5], ['rep', 'hero', -0.18], ['bond', 't', 'hero', 'enemy', 'ограбили меня на лесной дороге', 0.7], ['trust', 't', 'hero', -0.6]], winSay: '{t} отдаёт всё, не дожидаясь слов. У {hero.gen} руки трясутся дольше, чем у {t?него|неё}', lose: [['tire', 'hero', 0.3], ['rep', 'hero', -0.15], ['trust', 't', 'hero', -0.5]], loseSay: '{t} бьёт вожжами раньше, чем {hero} {you?успевает|успеваете} открыть рот. Оглобля тяжёлая' } }
+  ],
+  def: 'a'
+});
+sceneVoices('alone.cart', [
+  { title: 'На дороге скрипит воз: {t} едет в «{=gn}»', why: (S, c) => [`за спиной у {t.gen} «${c.from}», впереди незнакомый лес`, 'одно колесо вот-вот отвалится', '{t} спрашивает, не видели ли вы здесь разбойников, и смотрит на ваш топор'],
+    label: { a: 'Починить колесо и проводить: две меры', c: '«Видел. Один стоит перед тобой»' }, say: { 'a+': 'Колесо держится до самых ворот и отваливается уже там. {t} платит сверху улыбкой', 'a-': 'Колесо отваливается на середине брода. {t} смотрит, как мешки пьют воду', 'b+': '{hero} {you?въезжает|въезжаете} в «{=gn}» на возу, как важный гость. Слезать не хочется', 'c-': '{t} не верит. И зря берётся за кнут: точнее, зря для {hero.gen}' } }
+]);
+sceneVoices('alone.cart', [
+  { title: '{t} останавливает воз и кричит: «Эй, живой кто есть?»', why: (S, c) => [`везёт зерно из «${c.from}» в «${c.gn}»`, 'кричать в лесу страшно, не кричать ещё страшнее', 'лошадь уже видит вас и не против'],
+    label: { a: '«Есть. Две меры, и дойдёшь живым»', c: 'Ответить свистом и выйти с топором' }, say: { 'a+': '{t} всю дорогу рассказывает о своей тёще. {hero} честно {hero?заработал|заработала|заработали} эти две меры', 'a-': '{hero} {you?ведёт|ведёте} короткой дорогой. Короткая дорога кончается болотом', 'b-': '{t} сдаёт мешки, а про {hero.acc} забывает. Или делает вид' } }
+]);
+
+/* 13. Two at one fire */
+aloneScene({
+  key: 'alone.spat', who: 'p', cool: 240, days: 4,
+  when(S, a) { if (!aloneOn(S, a, 25)) return null; const l = aloneBand(S).filter(m => m.age >= 16 && m.id !== a.spouse).sort((x, y) => x.id - y.id); if (l.length < 2) return null; return { p: l[0].id, q: l[1].id, w: dramaPick(S, 'alone:spat', ['кому спать у входа', 'кто съел последнюю рыбу', 'чья очередь идти за водой', 'кто из них храпит']) }; },
+  roles: { hero: 'hero', p: (S, c) => c.p, q: (S, c) => c.q },
+  title: '{p} и {q} спорят, {=w}',
+  why: () => ['спорят третий вечер', 'оба ждут, что скажете вы'],
+  opts: [
+    { id: 'a', label: 'Встать за {p.acc}', then: '{p} запомнит. {q} тоже.', do: [['trust', 'p', 'hero', 0.15], ['trust', 'q', 'hero', -0.12]], say: '{q} перетаскивает шкуру на другой край стана. Ненадолго' },
+    { id: 'b', label: 'Сделать самому и закрыть спор', then: 'Спать у входа, идти за водой, есть меньше. Зато тихо.', do: [['trust', 'p', 'hero', 0.08], ['trust', 'q', 'hero', 0.08], ['tire', 'hero', 0.06]], say: 'Спор кончается: спорить с тем, кто уже встал, не о чем' },
+    { id: 'c', label: 'Не вмешиваться', then: 'Сами разберутся. Как-нибудь.', roll: { or: ['помирятся', 'кто-то уйдёт'], p: 0.6, win: [['trust', 'p', 'q', 0.1], ['trust', 'q', 'p', 0.1]], winSay: 'К утру {p} и {q} смеются над чем-то своим', lose: [['alone', 'lose', 'q']], loseSay: 'Утром место {q.gen} пустое. Рыба цела' } }
+  ],
+  def: 'b'
+});
+
+/* 14. Wolves by the fire */
+aloneScene({
+  key: 'alone.wolf', faces: 1, cool: 430, now: 1, days: 2,
+  when(S, a) { if (!aloneOn(S, a) || ![0, 3].includes(seasonOf(S.tick, S.climate))) return null; const n = aloneBand(S).length; return { n, again: S.hero.alone.wolves || 0, p: clamp(0.25 + 0.35 * a.energy + 0.12 * n, 0.2, 0.85) }; },
+  prep(S) { S.hero.alone.wolves = 1; return true; },
+  roles: { hero: 'hero' },
+  title: 'За огнём стоят волки',
+  why: (S, c) => ['сначала были глаза, теперь слышно дыхание', c.n ? `вас ${c.n + 1}, и дров до утра не хватит` : 'дров до утра не хватит', aloneFood(S, S._a.get(S.hero.id))],
+  opts: [
+    { id: 'a', label: 'Бросить им еду: 1 мера', then: 'Уйдут сытыми. Могут вернуться за добавкой.', need: (S, c, sc, a) => a.wealth >= 1, do: [['spend', 'hero', 1]], say: 'Волки едят быстро и уходят, не попрощавшись' },
+    { id: 'b', label: 'Стоять с головнёй до рассвета', then: 'Никто не пострадает. Спать будете днём.', do: [['tire', 'hero', 0.1]], say: 'К рассвету головня короче ладони. Волков нет, и {hero} не {you?помнит|помните}, когда они ушли' },
+    { id: 'c', label: 'Пойти прямо на них', then: 'Шкура стоит две меры зерна. Рука дороже.', roll: { or: ['добудете шкуру', 'волк порвёт руку'], p: (S, c) => c.p, win: [['find', 'hero', 2], ['rep', 'hero', 0.05]], winSay: 'Вожак не ждал такого. Шкура у {hero.gen}, а рассказ пойдёт по деревням сам', lose: [['tire', 'hero', 0.28]], loseSay: 'Волк быстрее. {hero} {you?отбивается|отбиваетесь}, но рука заживать будет до весны' } }
+  ],
+  def: 'b'
+});
+sceneVoices('alone.wolf', [{ if: (S, c) => !!c.again, title: 'Волки пришли. Кажется, те же самые', why: (S, c) => ['стоят там же, где в прошлый раз, и ведут себя как соседи', c.n ? `вас ${c.n + 1}, их больше` : 'вы без своих, а их много', aloneFood(S, S._a.get(S.hero.id))],
+  say: { a: 'Старый волк берёт еду последним. {hero} {you?ловит|ловите} себя на том, что {you?дал|дали} ему имя', b: 'Ночь длинная. Под утро {hero} и волки зевают по очереди', 'c+': 'Стая уходит без вожака. Шкура тёплая, и радости в ней меньше, чем {you?думалось|думалось}', 'c-': 'Стая помнит {hero.acc} с прошлого раза и на этот раз не ждёт. Рука цела, но надолго не годится' } }]);
+
+/* 15. The weather takes the roof */
+aloneScene({
+  key: 'alone.storm', cool: 560, days: 5,
+  when(S, a) { const A = aloneOn(S, a); if (!A || !A.stan || a.guide || S.tick - A.t < 100) return null; let h = null, g = null; for (const q of aloneNear(S, a).slice(0, 3)) { h = aloneBy(aloneFolk(S, q, a, m => (m.trust[a.id] || 0) > 0.05), m => (m.trust[a.id] || 0)); if (h) { g = q; break; } } if (!h) return null;
+    return { h: h.id, gn: g.name, s: seasonOf(S.tick, S.climate), p: clamp(0.35 + 0.6 * (h.trust[a.id] || 0) + 0.2 * (a.rep || 0), 0.2, 0.9) }; },
+  roles: { hero: 'hero', h: (S, c) => c.h },
+  title: (S, c) => ['Крыша провалилась под снегом', 'Река вышла и зашла к вам', 'Гроза разобрала вашу крышу', 'Ветер унёс вашу крышу'][c.s],
+  why: (S, c) => ['сухого места осталось на одну ногу', `ближе всех к вам {h} из «${c.gn}», и руки у {h?него|неё} есть`],
+  opts: [
+    { id: 'a', label: 'Чинить без чужой помощи', then: 'Неделя работы под открытым небом.', do: [['tire', 'hero', 0.14]], say: 'Новая крыша выходит кривой, зато {hero} {you?знает|знаете} в ней каждую ветку' },
+    { id: 'b', label: 'Позвать на помощь {h.acc}', then: 'Просить труднее, чем строить. Но быстрее.', roll: { or: ['{h} придёт', '{h} не придёт'], p: (S, c) => c.p, win: [['trust', 'h', 'hero', 0.12]], winSay: '{h} приходит с топором и пирогом. К вечеру крыша лучше прежней', lose: [['alone', 'unstan'], ['trust', 'h', 'hero', -0.03]], loseSay: '{h} обещает зайти завтра. Дождь заходит сегодня' } },
+    { id: 'c', label: 'Значит, пора дальше', then: 'Здесь вас больше ничего не держит.', do: [['alone', 'unstan'], ['alone', 'soon', 35]], say: '{hero} {you?уходит|уходите} налегке. Шалаш ещё немного стоит без крыши, потом ложится' }
+  ],
+  def: 'a'
+});
+sceneVoices('alone.storm', [{ title: (S, c) => 'Крыши больше нет. Стены думают', why: (S, c) => [['снег лёг на неё за одну ночь', 'весенняя вода подмыла столбы', 'гроза прошла прямо по вам', 'осенний ветер забрал всё, что плохо привязано'][c.s], `в «${c.gn}» живёт {h}, и топор у {h?него|неё} острый`],
+  say: { a: 'К пятому дню {hero} {you?строит|строите} уже не хуже плотника, просто медленнее', 'b+': '{h} молча чинит, молча ест и уходит. «Лесу привет», — говорит уже издалека', 'b-': '{h} занят{h?|а}: свою крышу тоже чинит', c: '{hero} {you?забирает|забираете} котёл и топор. Остальное пусть достраивает лес' } }]);
+
+/* 16. A village where nobody lives any more */
+aloneScene({
+  key: 'alone.ruin', faces: 1, cool: 420, days: 8,
+  when(S, a) { const A = aloneOn(S, a); if (!A) return null; const r = (S.ruins || []).filter(q => q.houses && q.houses.length > 1 && !A.ruins[`${q.t}:${q.name}`] && Math.hypot(q.x - a.x, q.y - a.y) < 460 && reach(S, a.x, a.y, q.x, q.y)).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0]; if (!r) return null;
+    return { k: `${r.t}:${r.name}`, rx: r.x, ry: r.y, nm: r.name, ago: aloneSpan(S.tick - r.t), hs: r.houses.length, mine: A.name === r.name ? 1 : 0, stan: A.stan, p: clamp(0.3 + 0.25 * a.skill + 0.2 * Math.max(0, 1 - (S.tick - r.t) / 3600), 0.2, 0.75) }; },
+  roles: { hero: 'hero' },
+  prep(S, c) { S.hero.alone.ruins[c.k] = 1; return true; },
+  title: 'Пустая деревня: это была «{=nm}»',
+  why: (S, c) => [c.mine ? 'когда-то вы жили здесь, и ноги сами идут к вашему дому' : `людей здесь нет уже ${c.ago}`, `домов ${c.hs}, двери открыты, на одной ещё висит чей-то пояс`, 'трава на улице выше колена'],
+  opts: [
+    { id: 'a', label: 'Поискать, что оставили', then: 'Уходя, люди всегда что-нибудь забывают.', roll: { or: ['что-нибудь найдёте', 'здесь уже искали'], p: (S, c) => c.p, win: [['find', 'hero', 4]], winSay: 'Под полом третьего дома стоит горшок с зерном, накрытый детской миской. {hero} {you?берёт|берёте} зерно и {you?ставит|ставите} миску обратно', lose: [['tire', 'hero', 0.05]], loseSay: 'Все горшки пусты. Здесь искали и до {hero.gen}, и искали аккуратнее' } },
+    { id: 'b', label: 'Поселиться в целом доме', then: 'Крыша есть. Соседей нет, и это слышно.', need: (S, c) => !c.stan, do: [['alone', 'stan'], ['tire', 'hero', 0.03]], say: '{hero} {you?выбирает|выбираете} дом, где печь цела. Ночью скрипит соседняя дверь. Утром {hero} её {you?подпирает|подпираете}' },
+    { id: 'c', label: 'Посидеть на крыльце и уйти', then: 'Брать отсюда ничего не хочется.', do: [['rest', 'hero', 0.08]], say: '{hero} {you?сидит|сидите}, пока не садится солнце, и {you?закрывает|закрываете} за собой калитку. Забора вокруг неё уже нет' }
+  ],
+  def: 'c'
+});
+
+/* 17. What is told of him */
+aloneScene({
+  key: 'alone.tale', cool: 800, days: 8,
+  when(S, a) { const A = aloneOn(S, a); if (!A || S.tick - A.t < 200) return null; for (const g of aloneNear(S, a).slice(0, 3)) { if (aloneFar(a, g) > 520) break; const m = aloneBy(aloneFolk(S, g, a, q => q.id !== a.spouse && !A.came[q.id]), q => -Math.abs(q.trust[a.id] || 0)); if (m) return { m: m.id, g: g.id, gn: g.name, w: ['едите сырую рыбу и видите в темноте', 'понимаете медведей, а они вас', 'закопали клад и сторожите его', 'прокляты и потому не мёрзнете'][Math.floor(dramaRoll(S, 'alone:tale') * 4)], p: clamp(0.45 + 0.4 * (a.rep || 0) + 0.2 * a.energy, 0.2, 0.85) }; } return null; },
+  roles: { hero: 'hero', m: (S, c) => c.m },
+  title: '{m} {m?пришёл|пришла} посмотреть, правда ли это вы',
+  why: (S, c) => [`в «${c.gn}» рассказывают, что вы ${c.w}`, '{m} {m?поспорил|поспорила} на миску каши, что подойдёт к вам близко', 'за кустом хихикают ещё двое'],
+  opts: [
+    { id: 'a', label: 'Подтвердить всё', then: 'Страшно интересно. И просто страшно.', roll: { or: ['поверят и полюбят', 'поверят и испугаются'], p: (S, c) => c.p, win: [['rep', 'hero', 0.08], ['trust', 'm', 'hero', 0.12]], winSay: '{m} выигрывает миску каши. Через неделю под {hero?его|её|вашей} ёлкой кто-то оставляет пирог', lose: [['rep', 'hero', -0.08]], loseSay: '{m} бледнеет и пятится. Теперь дорогу к {hero.dat} обходят, а детей {hero.ins} пугают' } },
+    { id: 'b', label: 'Позвать к огню всех троих и показать, что вы человек', then: 'Уйдёт еда. Зато будет кому поздороваться.', need: (S, c, sc, a) => a.wealth >= 1, do: [['spend', 'hero', 1], ['trust', 'm', 'hero', 0.2], ['rep', 'hero', 0.04]], say: 'К полуночи {m} уже спорит с {hero.ins} о грибах. Остальные двое спят. Легенда кончилась, началось знакомство' },
+    { id: 'c', label: 'Зарычать', then: 'Дёшево и весело.', do: [['trust', 'm', 'hero', -0.08], ['rest', 'hero', 0.04]], say: 'Трое бегут до самой «{=gn}», {hero} {you?смеётся|смеётесь} до утра. Давно так не {hero?смеялся|смеялась|смеялись}' }
+  ],
+  def: 'c'
+});
+
+/* 18. A quiet evening: what is all this for */
+aloneScene({
+  key: 'alone.quiet', faces: 1, cool: 240, days: 10,
+  when(S, a) { const A = aloneOn(S, a, 60); if (!A || S.tick - A.t < 110) return null; const D = aloneDoor(S, a); if (!D) return null; const n = aloneBand(S).filter(m => m.age >= 15).length; return { g: D.g.id, gn: D.g.name, then: aloneThen(D.J), d: S.tick - A.t, stan: A.stan ? 1 : 0, left: Math.max(1, ALONE_BAND - n) }; },
+  roles: { hero: 'hero' },
+  title: 'Тихий вечер. Куда дальше?',
+  why: (S, c) => [`вы живёте без деревни ${aloneSpan(c.d)}`, c.stan ? 'от шалаша к воде уже есть тропинка, и протоптали её вы' : 'за это время вы нигде не спали дважды', 'слышно, как в «{=gn}» лают собаки'],
+  opts: [
+    { id: 'a', label: 'Пойти к «{=gn}» и проситься', then: '{=then}', do: [['alone', 'ask']], say: (S, c) => (c.in ? '«{=gn}» принимает {hero.acc}. Первые дни {hero} {you?просыпается|просыпаетесь} от того, что слишком тепло' : `В «{=gn}» качают головой: ${c.no || 'не до вас'}. Обратно идти почему-то легче`) },
+    { id: 'b', label: 'Идти искать людей', then: (S, c) => `Для своей деревни вам нужно ещё ${c.left === 1 ? 'одного человека' : c.left === 2 ? 'двоих' : 'троих'}.`, do: [['alone', 'soon', 35], ['tire', 'hero', 0.05]], say: (S, c) => (c.near ? '{hero} {you?идёт|идёте} туда, где вечером был чужой дым' : '{hero} {you?идёт|идёте} три дня и {you?возвращается|возвращаетесь}. Людей тут мало, и все заняты') },
+    { id: 'c', label: 'Остаться: здесь хорошо', then: 'Никто не зовёт, никто не гонит.', do: [['rest', 'hero', 0.15]], say: '{hero} {you?слушает|слушаете} воду. Никто ничего не хочет, и это редкость' }
+  ],
+  def: 'c'
+});
+sceneVoices('alone.quiet', [
+  { title: 'Третий день дождь. Есть время подумать', why: (S, c) => [`без деревни вы уже ${aloneSpan(c.d)}`, 'все дела переделаны, кроме одного: решить, чего вы хотите', 'ближе всех «{=gn}», до неё полдня'],
+    say: { a: (S, c) => (c.in ? '{hero} {you?стучит|стучите} в ворота «{=gn}» мокрым кулаком. Открывают: в дождь отказывать неловко' : `В «{=gn}» выслушивают и отвечают: ${c.no || 'не до вас'}. Зато дождь кончился`), b: (S, c) => (c.near ? 'Дождь кончается на середине пути. {hero} {you?разводит|разводите} огонь там, где ходят люди' : 'Дождь идёт вместе с {hero.ins}. Людей не видно: умные сидят дома'), c: '{hero} {you?чинит|чините} сапоги, {you?варит|варите} уху и {you?понимает|понимаете}, что день был хороший' } }
+]);
 /* ---------- «Прежний вождь»: what the hero who has taken the place does with the one who had it ---------- */
 // Played by hand (2026-12-25): after a winter of nerves the hero won, the deposed chief went on living three doors away
 // with the fullest store and half of the village behind him — and all the game offered was «задать пир». A victory now
@@ -28170,6 +28726,27 @@ const SCENE_PLAIN = {
   'woods.again': (S, c) => `Этого зверя вы знаете: ${c.meet > 1 ? 'он уходил уже не раз' : 'однажды он уже ушёл'}. Чем лучше вы его знаете, тем больше у вас удачи. ${c.vow ? 'Сегодня есть случай сдержать обещание.' : 'Можно взять его сейчас, а можно разойтись миром.'}`,
   'woods.yard': 'Зверь, который ушёл от вас в лесу, теперь ходит к деревне. Пострадал чужой двор, и люди ждут, что скажете вы: охотник здесь вы.',
   'woods.guests': 'Люди из соседней деревни охотятся там, где охотитесь вы. Как вы с ними обойдётесь сейчас, так они поведут себя и потом.',
+  /* a life without a village */
+  'alone.first': 'Вы больше не живёте в деревне. Никто не кормит вас из общего амбара, но и приказывать некому. Можно поставить свой угол, попроситься к чужим или искать таких же, как вы: найдёте троих — сможете основать свою деревню.',
+  'alone.found': 'Вокруг вас собралось достаточно людей, чтобы поставить собственную деревню. Вы станете её вождём. Можно и дальше жить без деревни или попроситься всем вместе к чужим.',
+  'alone.hunger': 'Ваша еда кончилась. В соседней деревне «{=gn}» зерна много, но вы там чужой человек. Решите, как достать еду: заработать, украсть или потерпеть.',
+  'alone.winter': 'Скоро морозы, а у вас нет тёплого места. Без него зима отнимает много сил и может убить. Выберите, где зимовать.',
+  'alone.host': 'Зиму вы прожили в доме {h.gen}. Теперь тепло, и пора решать: остаться в «{=gn}» насовсем или вернуться к своей жизни.',
+  'alone.spouse': 'Когда вы ушли, {sp} не {sp?пошёл|пошла} с вами и до сих пор живёт в «{=gn}». Теперь {sp?он пришёл|она пришла} поговорить, как вам двоим быть дальше.',
+  'alone.news': '{m} живёт в «{=gn}», откуда вы ушли, и хорошо к вам относится. Через {m?него|неё} можно попроситься обратно или позвать {m?его|её} к себе.',
+  'alone.robber': '{m} живёт тем, что отбирает зерно у путников на дорогах, и зовёт вас в долю. Согласитесь — получите зерно, но о вас пойдёт дурная слава.',
+  'alone.land': 'Ваш костёр стоит на земле деревни «{=gn}». {L} там вождь и хочет, чтобы вы заплатили или ушли.',
+  'alone.cow': 'К вам пришла чужая корова. По метке видно, чья: {o} из «{=gn}» ищет её. Никто пока не знает, что она у вас.',
+  'alone.teen': '{m} из «{=gn}» {m?поссорился|поссорилась} с родителями и хочет жить у вас. {p} будет искать. От вашего ответа зависит, кто из них станет вам верить.',
+  'alone.meet': '{m} ищет, к кому прибиться. Если с вами соберутся трое, вы сможете основать свою деревню. Но каждого надо кормить.',
+  'alone.cart': '{t} везёт зерно в другую деревню мимо вашего костра. Можно заработать, можно уехать с обозом и остаться там жить, а можно ограбить.',
+  'alone.spat': 'С вами живут {p} и {q}, и они поссорились. Если не помирить, кто-то из них может уйти.',
+  'alone.wolf': 'Ночью к вашему костру пришли голодные волки. Стен у вас нет, поэтому решать надо сейчас.',
+  'alone.storm': 'Непогода сломала ваше жильё. Надо решить, чинить его или искать новое место.',
+  'alone.ruin': 'Вы набрели на деревню, откуда все ушли или где все умерли. Она стояла на острове на самом деле. Можно поискать еду, поселиться в пустом доме или пройти мимо.',
+  'alone.tale': 'О вас в «{=gn}» ходят небылицы, потому что вы живёте в лесу. {m} и ещё двое пришли проверить. От ответа зависит, будут вас там любить или бояться.',
+  'alone.quiet': 'Сейчас вам ничто не угрожает. Можно спокойно решить, как жить дальше: проситься в деревню, искать людей или остаться здесь.',
+
   'farewell.word': 'Близкий вам человек ушёл из деревни и прижился в другой. Он подал весть, и вам решать, что будет дальше: помнить, повидаться или звать обратно.',
   'woods.invite': 'Когда-то вы обошлись с {z.ins} по-хорошему, хотя могли и прогнать. Теперь вас зовут в гости, и это случай подружиться с соседней деревней.',
   'woods.snares': 'Кто-то испортил ваши ловушки, и вы знаете кто: {z}, с которым вы не поделили лес. Можно мириться, можно отвечать тем же, можно не связываться.',
@@ -28268,9 +28845,10 @@ function plainEffects(S, sc, eff) {
     else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
     else if (k === 'lean' || k === 'elder') elderGives(S, sc, e, add);
     else if (k === 'woods') woodsGives(S, sc, e, add);
+    else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
     else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.'))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
-    else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale)/.test(sc.key)) food = 'мяса'; } }
+    else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale|alone\.cow)/.test(sc.key)) food = 'мяса'; } }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
     else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
@@ -30476,7 +31054,7 @@ Object.assign(CASES, OWN_CASES);
 // The answer showed who trusts him more and what it cost, and never whether he is closer to his own aim. Two aims are
 // counted in the world itself: those who would stand with him, and the logs for his house.
 function goalCount(S, a) {
-  const H = S.hero, g = a && a.group && S._g.get(a.group), k = H.task && H.task.k; if (!g || !g.home || g.dead) return null;
+  const H = S.hero, g = a && a.group && S._g.get(a.group), k = H.task && H.task.k; if (!g && a) { const v = aloneView(S); return v ? { k: 'band', n: v.n, need: v.need } : null; } if (!g || !g.home || g.dead) return null;
   if (k === 'canvass') { const P = heroPower(S); return P && P.L ? { k, n: P.n, of: P.of, need: Math.floor(P.need * P.of) + 1 } : null; }
   if (k === 'roof' && !hasOwnRoof(S, g, heroFamily(S, g, a)[1])) return { k, n: Math.round((H.logs || 0) * 10) / 10, need: roofCost(g) };
   return null;
@@ -30484,6 +31062,7 @@ function goalCount(S, a) {
 function goalStep(was, now) {
   if (!was || !now || was.k !== now.k || Math.abs(was.n - now.n) < 0.05) return null;
   const f = v => String(v).replace('.', ','), up = now.n > was.n;
+  if (now.k === 'band') return { up: up ? 1 : 0, txt: now.n >= now.need ? `с вами теперь ${now.n}: этого хватит на свою деревню` : `с вами теперь ${now.n === 1 ? 'один человек' : now.n ? 'двое' : 'нет никого'}, на свою деревню нужно трое` };
   return { up: up ? 1 : 0, txt: now.k === 'canvass' ? `за вас теперь ${now.n} из ${now.of}, было ${was.n}${now.n >= now.need ? '. Хватит, чтобы взять власть' : `; чтобы взять власть, нужно ${now.need}`}`
     : now.n >= now.need ? 'брёвен на избу хватает' : `брёвен теперь ${f(now.n)} из ${now.need}, было ${f(was.n)}` };
 }
@@ -33964,7 +34543,7 @@ function willLeave(S, g, L, m) {
   const sp = willSpouseHere(S, m), fr = friendVillage(S, m), to = fr && willTakes(S, m, fr.g) ? fr : null, p = willHears(L, m);
   const opts = [['talk', `Пойти к ${nameCase(L, 'dative')} и сказать всё в глаза`, `Услышит — станет легче обоим. Рассердится — будете в ссоре. Такой разговор выходит ${willTimes(p)}.`]];
   if (to) opts.push(['go', `Перебраться в «${to.g.name}», к ${nameCase(to.m, 'dative')}`, `Вас примут${sp ? ' всей семьёй' : ''}. Всё, что вы начали здесь, останется здесь.`]);
-  opts.push(['walk', 'Уйти и жить самим по себе', `Ни общего амбара, ни соседей, ни вождя.${sp ? ((sp.trust[m.id] || 0) > 0 ? ` ${sp.name} пойдёт с вами.` : ` ${sp.name} с вами не пойдёт: ${fem(sp, 'он', 'она')} вам не верит.`) : ''}`]);
+  opts.push(['walk', 'Уйти и жить самим по себе', `Ни общего амбара, ни соседей, ни вождя. Можно собрать таких же и поставить свою деревню или проситься к чужим.${sp ? ((sp.trust[m.id] || 0) > 0 ? ` ${sp.name} пойдёт с вами.` : ` ${sp.name} с вами не пойдёт: ${fem(sp, 'он', 'она')} вам не верит.`) : ''}`]);
   opts.push(['keep', 'Стерпеть и остаться', `Ничего не изменится, кроме вас: к плохому тоже привыкают.`]);
   willAsk(S, 'leave', { who: L.id, g1: g.id, g2: to ? to.g.id : undefined, p, def: 'keep', title: `Вам тесно под рукой ${nameCase(L, 'genitive')}`,
     why: ['вы давно недовольны порядками', `${nameCase(L, 'dative')} вы не верите`, g.take > 0.18 ? `${fem(L, 'он', 'она')} забирает себе ${P0(g.take)} общего урожая` : ''].filter(Boolean), opts });
@@ -33987,7 +34566,7 @@ function willExit(S, g, m, L) {
   const ev = note(S, 'quit', `${m.name} уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id] }).id;
   bio(S, m, 'quit', `Уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, ev); (m.quit = m.quit || {})[g.id] = S.tick;
   if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, ev, 'quit');
-  leave(S, m, 'move');
+  leave(S, m, 'move'); if (S.hero) aloneDay(S);
 }
 
 /* --- there is nothing to burn, the family is going to where the forest is (57-woodland) --- */
@@ -34003,10 +34582,11 @@ function willWood(S, g, dest, ms, H) {
 function willCall(S, a, g, m, how) {
   if (!willHero(S, a)) return false;
   const og = a.group && S._g.get(a.group); if (og && og.leader === a.id) return true;
+  if (!og && S.hero.alone && S.hero.alone.from === g.id && how !== 'hire') return true; // home is asked for by its own scenes: «вас не пустят» yesterday is no invitation today
   if (askOpen(S, 'will', x => x.what === 'call') || (how === 'pay' && !willTakes(S, a, g))) return true;
   const per = x => Math.max(0, Math.round(x.treasury / Math.max(1, x.members.length))), sp = willSpouseHere(S, a), him = nameCase(m, 'genitive');
-  const T = { pay: `${m.name} зовёт вас в «${g.name}»: там сытнее`, lone: `${m.name} зовёт вас жить в «${g.name}»`, kin: `Родня зовёт вас в «${g.name}»`, hire: `В «${g.name}» дают работу за еду`, split: `${m.name} уводит людей и зовёт вас с собой` };
-  const why = how === 'split' ? [og ? `в «${og.name}» раскол` : '', `за ${fem(m, 'ним', 'ней')} уходят в «${g.name}»`, (a.trust[m.id] || 0) > 0.15 ? `вы верите ${nameCase(m, 'dative')}` : ''] : [og && per(og) >= per(g) ? 'там каждому достаётся больше, чем у вас' : `в амбаре «${g.name}» ${per(g)} ${pl(per(g), 'мера', 'меры', 'мер')} на человека${og ? `, у вас ${per(og)}` : ''}`, og ? '' : 'сейчас вы живёте без деревни', how === 'hire' ? 'у вас самих есть нечего' : ''];
+  const T = { pay: `${m.name} зовёт вас в «${g.name}»: там сытнее`, lone: `${m.name} зовёт вас жить в «${g.name}»`, kin: `Родня зовёт вас в «${g.name}»`, hire: `В «${g.name}» дают работу за еду`, split: `${m.name} уводит людей и зовёт вас с собой`, guide: `${m.name} берётся отвести вас в «${g.name}»`, mate: `${m.name} ${fem(m, 'нашёл', 'нашла')} хлеб в «${g.name}» и зовёт вас` };
+  const why = how === 'guide' ? [`${fem(m, 'он', 'она')} водит путников к деревням и берёт за дорогу долю зерна`, `в амбаре «${g.name}» ${per(g)} ${pl(per(g), 'мера', 'меры', 'мер')} на человека`] : how === 'mate' ? [`${m.name} — ${homeWord(a, m) || fem(m, 'ваш', 'ваша')}, и дома было нечего есть`, `в «${g.name}» дают работу за еду`] : how === 'split' ? [og ? `в «${og.name}» раскол` : '', `за ${fem(m, 'ним', 'ней')} уходят в «${g.name}»`, (a.trust[m.id] || 0) > 0.15 ? `вы верите ${nameCase(m, 'dative')}` : ''] : [og && per(og) >= per(g) ? 'там каждому достаётся больше, чем у вас' : `в амбаре «${g.name}» ${per(g)} ${pl(per(g), 'мера', 'меры', 'мер')} на человека${og ? `, у вас ${per(og)}` : ''}`, og ? '' : 'сейчас вы живёте без деревни', how === 'hire' ? 'у вас самих есть нечего' : ''];
   willAsk(S, 'call', { who: m.id, g1: og ? og.id : undefined, g2: g.id, how, def: how === 'hire' ? 'go' : 'keep', title: T[how], why: why.filter(Boolean),
     opts: [['go', how === 'split' ? `Уйти с ${fem(m, 'ним', 'ней')}` : `Перебраться в «${g.name}»`, og ? `${sp ? `${sp.name} пойдёт с вами. ` : ''}Дом и начатые дела останутся здесь.` : 'Соседи, общий амбар и чужой вождь.'],
       ['keep', og ? 'Остаться' : 'Жить одному, как жили'.replace('одному', fem(a, 'одному', 'одной')), how === 'split' ? `Вы останетесь, а ${m.name} запомнит, что вы не пошли.` : og ? `${him ? `Скажете ${nameCase(m, 'dative')} «спасибо, нет».` : ''}` : 'Ни амбара, ни вождя.']] }, how === 'split' ? `split${g.id}` : '');
@@ -34232,7 +34812,8 @@ function willResolve(S, a, x, opt, late, said) {
   }
   if (x.what === 'call') {
     if (opt !== 'go') { if (x.how === 'split' && o) bump(o, a, -0.2); return said(x.how === 'split' && o ? `${o.name} ${fem(o, 'ушёл', 'ушла')} без вас` : 'Вы остались там, где были'); }
-    if (!T) return gone; if (!a.group) { join(S, a, T, o && o.group === T.id ? o.id : T.leader); bio(S, a, 'move', `Приходит жить в «${T.name}»`); return said(`Теперь вы живёте в «${T.name}»`); }
+    if (!T) return gone; if (x.how === 'guide' && o && o.guide) { const fee = Math.min(Math.max(0, a.wealth) * 0.3, 2); a.wealth -= fee; o.wealth += fee; o.guide.fees += fee; o.guide.led++; a.led = o.id; }
+    if (!a.group) { join(S, a, T, o && o.group === T.id ? o.id : T.leader); bio(S, a, 'move', `Приходит жить в «${T.name}»`); return said(`Теперь вы живёте в «${T.name}»`); }
     const sp = willSpouseHere(S, a), hard = x.how === 'split' || x.how === 'hire', r = hard ? { moved: true } : moveCmd(S, { by: a.id, to: T.id }); if (!r.moved) return said(`Не вышло: ${r.why || 'вас не приняли'}`, false);
     if (hard) { if (!g || g.leader === a.id) return gone; (a.quit = a.quit || {})[g.id] = S.tick; join(S, a, T, o && o.group === T.id ? o.id : T.leader); if (sp && sp.role !== 'leader') join(S, sp, T, a.id); if (o) bump(o, a, 0.2); }
     return said(`Теперь вы живёте в «${T.name}»${sp && sp.group === T.id ? `, и ${sp.name} с вами` : ''}`);
@@ -36738,6 +37319,8 @@ const HERO_CMD = {
   // КМ3: one's own trade — leave the community, keep a guide's stan, dig the sealed spring, take to the road, ask shelter, confess
   leave: { args: { by: 'id' }, run: (S, o) => leaveCmd(S, o) },
   guide: { args: { by: 'id' }, run: (S, o) => guideCmd(S, o) },
+  seek: { args: { by: 'id' }, run: (S, o) => seekCmd(S, o) }, // 58-alone: without a village — to look for people, to raise one of his own
+  settle: { args: { by: 'id' }, run: (S, o) => settleCmd(S, o) },
   dig: { args: { by: 'id', stop: 'bool' }, run: (S, o) => digCmd(S, o) },
   rob: { args: { by: 'id', stop: 'bool' }, run: (S, o) => robCmd(S, o) },
   asylum: { args: { by: 'id', to: 'id' }, run: (S, o) => asylumCmd(S, o) },
@@ -37012,6 +37595,7 @@ function step(S, plans) {
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
   if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (S.hero) aloneDay(S); // 58-alone: a life without a village
   if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
@@ -37136,6 +37720,8 @@ function move(S, plans, light, season, traders, directedFisher) {
     } else if (a.guide) {
       // КМ3: a guide keeps to his stan by the spring or the ford
       tx = a.guide.x + Math.cos(tick / 37 + a.id) * 16; ty = a.guide.y + Math.sin(tick / 41 + a.id) * 16;
+    } else if (S.hero && S.hero.alone && aloneSpot(S, a)) {
+      const q = aloneSpot(S, a); tx = q.x; ty = q.y; // 58-alone: round his fire
     } else {
       let n = nodeOf(S, a.tnode);
       if (!n || n.amt < 4 || (tick + a.id) % 90 === 0) {
@@ -37233,7 +37819,7 @@ function interact(S, a, b) {
     }
   } else if (!ga && !gb) {
     const d = 0.08 * (a.coop + b.coop) / 2 - 0.012; bump(a, b, d); bump(b, a, d);
-    if (!a.guide && !b.guide && (a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05) {
+    if (!a.guide && !b.guide && (a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05 && !(S.hero && aloneHeld(S, a, b))) {
       const sc = m => m.ambition * 0.7 + m.skill * 0.3 + m.status * 0.05;
       const L = sc(a) >= sc(b) ? a : b, o = L === a ? b : a;
       const g = createGroup(S, L, [o]);
@@ -37244,7 +37830,7 @@ function interact(S, a, b) {
     const s = ga ? b : a, m = ga ? a : b, g = S._groupsById[m.group], L = S._agentsById[g.leader];
     bump(s, m, 0.035 * s.coop + 0.008); bump(m, s, 0.02 * m.coop);
     const open = 0.18 + 0.5 * L.coop - 0.004 * g.members.length;
-    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && (byeAway(S, s, g) || willCall(S, s, g, m, 'lone')))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
+    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && (byeAway(S, s, g) || S.hero.id !== s.id && aloneHeld(S, s) || willCall(S, s, g, m, 'lone')))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
   } else {
     const h = S.hostility[key(ga, gb)] || 0, al = allied(S, ga, gb);
     const d = al ? 0.02 : h > 0.4 ? -0.03 * h : 0.012 * (a.coop + b.coop) / 2 - 0.004;
@@ -37584,7 +38170,7 @@ function monthly(S) {
     } else {
       bio(S, a, 'move', `Голодая, нанимается работать за еду в «${best.name}»`);
     }
-    if (sp && g0 && sp.group === g0.id && sp.role !== 'leader' && !sp.war && !g0.dead) {
+    if (sp && g0 && sp.group === g0.id && sp.role !== 'leader' && !sp.war && !g0.dead && !(S.hero && willCall(S, sp, best, a, 'mate'))) { // 58-will: the hero is asked whether he goes after her
       join(S, sp, best, best.leader);
       bio(S, sp, 'move', `Уходит с ${sp.sex === 'f' ? 'мужем' : 'женой'} в «${best.name}» за куском хлеба`);
     }
@@ -38380,7 +38966,7 @@ function restore(str) {
   return S;
 }
 
-return { byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -46745,6 +47331,7 @@ function draw(now) {
     ctx.globalAlpha = 1;
   }
   if (typeof drawSketes2D === 'function') drawSketes2D(ctx, S, px);
+  const hut = loneHut(S); if (hut) renderBuilding2D(ctx, hut, null, S, { px, now, zoom: view.z, angle: hut.angle });
   const showPolitics = mapLens === 'world' || mapLens === 'realm';
   for (const g of S.groups) {
     if (!g.home) continue;
@@ -51634,6 +52221,14 @@ function stepVillageOrbit2D(now) {
 // ИВ4 «Камера у героя»: в 3D камеру ставит 29-hero-view.js, здесь масштаб плоской карты
 const HERO_CAM_2D_Z = 2.5;
 
+// a hero without a village (58-alone): the hut he has raised by his fire, or null
+function loneHut(W0 = S) {
+  const A = W0 && W0.hero && !W0.hero.dead ? W0.hero.alone : null;
+  return A && A.stan === 1 && A.at ? { id: 'lone', kind: 'shelter', x: A.at.x, y: A.at.y, angle: ((W0.hero.id * 37) % 13 - 6) / 10 } : null;
+}
+// where his fire burns these days: not in the winter he spends in another's house
+function loneFire(W0 = S) { const A = W0 && W0.hero && !W0.hero.dead ? W0.hero.alone : null; return A && A.now && !A.host ? A.now : null; }
+const loneSig = W0 => { const h = loneHut(W0), f = loneFire(W0); return h || f ? `|lone:${h ? `${Math.round(h.x)},${Math.round(h.y)}` : ''}:${f ? `${Math.round(f.x)},${Math.round(f.y)}` : ''}` : ''; };
 // Pure read of S (never mutates world or rng): hero's yard (own house, lodger house, shelter, village home, or roaming band)
 function heroYardTarget(W0 = S) {
   if (!W0 || !W0.hero || W0.hero.dead) return null;
@@ -51657,6 +52252,8 @@ function heroYardTarget(W0 = S) {
       return { x: g.home.x, y: g.home.y, kind: 'village', gid: g.id };
     }
   }
+  const camp = !g && W0.hero.alone && W0.hero.alone.now;
+  if (camp && Math.hypot(a.x - camp.x, a.y - camp.y) < 40) return { x: camp.x, y: camp.y, kind: 'shelter' }; // his fire: the view stands still while he goes round it
   const act = typeof V3 !== 'undefined' && V3.on && V3.actors ? V3.actors.get(a.id) : null;
   if (act && !act.hidden && Number.isFinite(act.x) && Number.isFinite(act.z)) {
     return { x: act.x, y: act.z, kind: 'band' };
@@ -54624,11 +55221,12 @@ const yearsW = n => { n = Math.floor(n); const d = n % 10, h = n % 100; return `
 // «3,8 меры», «1 мера», «5 мер»: a comma, as the engine writes it, and the case by the number (КМ8: Astra saw «6,4» beside «6,5»)
 const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return `${String(r).replace('.', ',')} ${n !== Math.round(n) ? 'меры' : n % 10 === 1 && n % 100 !== 11 ? 'мера' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'меры' : 'мер'}`; };
 // ИВ0 «Правда экрана»: the hero's roof in the same words on every screen (HUD, hero sheet, council), from SIM.heroRoof
+const aloneV = () => (typeof SIM.aloneView === 'function' && S ? SIM.aloneView(S) : null); // a life without a village (58-alone)
 function heroRoofWords() {
   const r = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null;
   if (!r || r.live === 'road') {
     const a = S.hero && S._a.get(S.hero.id);
-    if (a && !a.group) return a.guide ? { text: 'У стана', low: 'у стана', warn: false, tip: 'Стан проводника у дороги: своего дома в деревне нет', r } : { text: 'Без крова', low: 'без крова', warn: true, tip: 'Вы без общины: ни поля, ни крова, пока деревня не примет', r };
+    if (a && !a.group) return a.guide ? { text: 'У стана', low: 'у стана', warn: false, tip: 'Стан проводника у дороги: своего дома в деревне нет', r } : aloneV() && aloneV().roof ? { text: aloneV().roof, low: aloneV().roof[0].toLowerCase() + aloneV().roof.slice(1), warn: false, tip: 'Есть где спать и зимовать. Своего поля нет: кормят лес, вода и случайная работа', r } : { text: 'Без крова', low: 'без крова', warn: true, tip: 'Вы живёте без деревни, и зимовать негде. Поставьте шалаш или попроситесь к людям', r };
     return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
   }
   const ho = r.host && S._a.get(r.host.id), hg = ho ? SIM.nameCase(ho, 'genitive') : '';
@@ -54768,7 +55366,7 @@ function heroKids(a) {
 }
 function heroNeeds(a, g) {
   const out = [];
-  if (!g && !a.guide) out.push(['Своих нет', `${sexW(a, 'Он', 'Она')} без общины: ни поля, ни крова, ни защиты. Пристать к деревне — первое дело.`]);
+  if (!g && !a.guide) out.push(aloneV() ? ['Без деревни', aloneV().n ? `Рядом ${aloneV().names.join(', ')}. ${aloneV().n >= aloneV().need ? 'Этого хватит на свою деревню.' : `Для своей деревни нужно ещё ${aloneV().need - aloneV().n === 1 ? 'одного' : 'двоих'}.`}` : 'Найдёте троих — сможете поставить свою деревню. Или попроситесь к чужим.'] : ['Своих нет', `${sexW(a, 'Он', 'Она')} без общины: ни поля, ни крова, ни защиты. Пристать к деревне — первое дело.`]);
   if (g && g.home && !a.shel && !a.shelter) out.push(['Нет крыши', 'Ночевать негде. Можно проситься на постой к хозяину дома своей общины.']);
   if (g && g.home && g.thirst) out.push(['Вода', `«${g.name}» мучается жаждой.`]);
   if (g && g.home && g.treasury < g.members.length * 2) out.push(['Хлеб', 'В общем амбаре мало хлеба до новой жатвы.']);
@@ -55007,6 +55605,7 @@ function heroOwnActs(a, g) {
     acts.push(heroTwoStep('leave', 'Уйти из общины', `Уйти из общины совсем? ${back}; примут ли другие — по родне и зерну.`));
   }
   if (!g && !a.guide) {
+    if (!a.robber && aloneV()) acts.push(aloneV().n >= aloneV().need ? `<button type="button" class="main" data-hero-cmd="settle">Поставить свою деревню</button>` : `<button type="button" class="main" data-hero-cmd="seek"${aloneV().look ? ' disabled' : ''}>${aloneV().look ? 'Вы ищете людей' : 'Идти искать людей'}</button>`);
     acts.push(a.robWill !== undefined ? `<button type="button" data-hero-cmd="rob:stop">Бросить разбой</button>` : heroTwoStep('rob', 'Выйти на дорогу', 'Грабить путников? Поймают — могут повесить.'));
     acts.push(heroTwoStep('guide', 'Стать проводником', 'Поставить стан у родника или брода и водить путников?'));
     const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 4);
@@ -55020,7 +55619,7 @@ function heroTwoStep(cmd, label, ask) {
   // the question and its price are written under «Да: …», not only in a hover title: an iPad has no hover
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>${ask ? `<span class="sure-ask">${esc(ask)}</span>` : ''}` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { elder: 'позвать вождей', visit: 'сходить в гости', fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
+const OWN_LABEL = { elder: 'позвать вождей', visit: 'сходить в гости', fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', seek: 'идти искать людей', settle: 'поставить свою деревню', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
 // who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
 function pickWhy(kind, a, m) {
@@ -55528,7 +56127,7 @@ function heroPath(a, g) {
   steps.push({
     key: 'home', title: 'Осесть на острове', done: !!(g && g.home),
     doneText: g ? `Община «${g.name}» осела и ставит деревню.` : '',
-    now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'У вас нет своих. Без общины нет ни поля, ни крова, ни защиты. Попросите приюта у ближней деревни: кнопки во вкладке «Герой».')
+    now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'Вы живёте без деревни. Соберите троих и поставьте свою или попроситесь к чужим: кнопки во вкладке «Герой».')
       : 'Пока община ищет берег, пустите время. Когда она осядет, вы выберете, чем займётесь в этот сезон.',
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
@@ -55762,7 +56361,7 @@ function aimRender() {
   el.dataset.aim = A.key;
   el.classList.toggle('is-min', aimFolded());
   const tabs = A.open && A.open.length > 1 ? `<div class="aim-tabs" role="tablist">${A.open.map(o => `<button type="button" role="tab" class="aim-tab${o.key === A.key ? ' on' : ''}" aria-selected="${o.key === A.key}" data-aim-key="${o.key}">${esc(o.title)}</button>`).join('')}</div>` : '';
-  const rest = A.acts.length - 1, acts = A.acts.length ? `<div class="ca-opts aim-acts${AIM.more ? ' is-all' : ''}">${A.acts.slice(0, AIM.more ? 9 : 1).map((x, i) => aimActHtml(x, i === 0)).join('')}${rest > 0 ? `<button type="button" class="aim-more" data-aim-more aria-expanded="${AIM.more}">${AIM.more ? 'Свернуть' : `Другие шаги · ${rest}`}</button>` : ''}</div>` : '';
+  const rest = A.acts.length - 1, acts = A.acts.length ? `<div class="ca-opts aim-acts${AIM.more ? ' is-all' : ''}">${A.acts.slice(0, AIM.more ? 9 : 1).map((x, i) => aimActHtml(x, i === 0 && !x.no)).join('')}${rest > 0 ? `<button type="button" class="aim-more" data-aim-more aria-expanded="${AIM.more}">${AIM.more ? 'Свернуть' : `Другие шаги · ${rest}`}</button>` : ''}</div>` : '';
   const threat = t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${t.act ? aimActHtml(t.act, false) + (t.act.k === 'oath' && t.act.tip ? `<small class="aim-tip">${esc(t.act.tip)}</small>` : '') : ''}</div>`;
   // a promise with a term and a button of its own is said before the deeds of the season: it is what people came for
   const due = (A.threats || []).filter(t => t.act && t.act.k === 'oath').map(threat).join(''), threats = (A.threats || []).filter(t => !(t.act && t.act.k === 'oath')).map(threat).join('');
@@ -57090,7 +57689,8 @@ function choiceBar() {
   const w = choiceWaiting(); if (!w.length) return '';
   return `<p class="hg-ask">${w.map(x => `<button type="button" class="main" data-ask-open="${x.id}">${ASK_ICON[x.k] || '◆'} Решить: ${esc(x.title)}</button>`).join('')}</p>`;
 }
-const HERO_REP = ['о вас дурная слава', 'о вас шепчутся', 'слава обычная', 'о вас добрая слава'];
+// by the measure of the island: ninety-nine in a hundred stand between -0.5 and 0.13 (a near-zero is «nothing special», not a whisper)
+const heroRepWord = r => (r <= -0.3 ? 'о вас дурная слава' : r <= -0.06 ? 'о вас шепчутся' : r < 0.06 ? 'о вас говорят как обо всех' : r < 0.2 ? 'о вас говорят хорошее' : 'о вас добрая слава');
 const HERO_ST = ['вас не замечают', 'вес как у всех', 'к вашему слову прислушиваются', 'вы из первых людей'];
 // who is his friend and who his foe: a tie is felt from either side (he may not know it himself yet, but the card has just
 // told the player «Реор теперь ваша подруга»), and a foe on one side is no friend
@@ -57106,8 +57706,8 @@ function heroTies(a) {
 // what people think of the hero: the counts a player can move with his answers
 function heroStanding(a) {
   const T = heroTies(a), names = L => (L.length ? `: ${L.slice(0, 8).map(m => m.name).join(', ')}` : '');
-  const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
-  return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые${esc(names(T.friends))}">друзей ${T.friends.length}</span> · <span title="Враги и соперники${esc(names(T.foes))}">врагов ${T.foes.length}</span></p>`;
+  const rep = heroRepWord(a.rep || 0), st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
+  return `<p class="hero-stand"><span title="Что о вас говорят соседи. Растёт, когда вы держите слово, помогаете и судите честно. От этого зависят голоса на сходе, сватовство и удача в разговорах">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые${esc(names(T.friends))}">друзей ${T.friends.length}</span> · <span title="Враги и соперники${esc(names(T.foes))}">врагов ${T.foes.length}</span></p>`;
 }
 document.addEventListener('click', async ev => {
   const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
@@ -57295,7 +57895,7 @@ function yearCard(a, s0) {
   const d = (v, w) => v > 0.05 ? `<b class="up">▲ ${w}</b>` : v < -0.05 ? `<b class="down">▼ ${w}</b>` : '';
   const moves = [
     `запас ${measW(s1.w)} ${d(s1.w - s0.w, `${Math.round(Math.abs(s1.w - s0.w))}`)}`,
-    `${HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]} ${d(s1.rep - s0.rep, '')}`,
+    `${heroRepWord(s1.rep)} ${d(s1.rep - s0.rep, '')}`,
     `друзей ${s1.f}${s1.f !== s0.f ? ` ${d(s1.f - s0.f, Math.abs(s1.f - s0.f))}` : ''}`,
     `врагов ${s1.e}${s1.e !== s0.e ? ` ${s1.e > s0.e ? '<b class="down">+' + (s1.e - s0.e) + '</b>' : '<b class="up">−' + (s0.e - s1.e) + '</b>'}` : ''}`
   ];
@@ -58726,11 +59326,13 @@ function nineCoach(v) {
   if (v.clash) return 'Все три приметы есть, а не подходит никто. Значит, одна из них ложная: кто-то подстроил или соврал. Проверяйте.';
   if (three && all.length === 1) return `Всё указывает на одного человека: ${all[0].name}. Но приметы скажут только, кто там был. Зачем, может сказать только ${all[0].sex === 'f' ? 'она сама' : 'он сам'}.`;
   if (v.day === 2) return `Пока вы знаете одну примету, и подходит она двоим. Найдите ещё две: одна на месте, вторую ${v.wit.sex === 'f' ? 'видела' : 'видел'} ${v.wit.name}.`;
-  return 'Одно дело в день. На сходе вам нужно ответить на три вопроса: где был человек той ночью, что на него указывает и зачем ему это.';
+  return 'Одно дело в день. На сходе вам нужно ответить на три вопроса: где был человек той ночью, что на него указывает и зачем ему это. Каждый хороший ответ переубедит одного-двух.';
 }
+// is it enough? every good answer turns one or two of the eight
+const nineHopeP = (v, p) => `<p class="wn-tip wd-hope${p.hope >= v.need ? ' yes' : ''}">${v.bel ? `Сейчас вам ${v.bel === 1 ? 'верит' : 'верят'} ${v.bel} из ${v.top}` : 'Сейчас вам не верит никто'}. ${p.hope > v.bel ? `С такими ответами ${p.hope === 1 ? 'поверит один' : `поверят до ${p.hope}`}` : 'Ответить пока нечем'}, а нужно ${v.need}.${p.hope >= v.need ? ' Этого может хватить.' : ''}</p>`;
 // what he will answer the people with, if he names this one: the three questions of the ninth day
 const nineHas = (v, p) => { const f = p.sex === 'f', row = (q, n, t) => `<li class="${n > 1 ? 'yes' : n ? '' : 'no'}">${nineSvg(n ? 'yes' : 'no', 16)}<span><b>${q}</b> ${t}</span></li>`;
-  return `<h4>Если назвать ${esc(SIM.nameCase(p, 'accusative'))}, на сходе спросят</h4><ul class="wd-has">${row(`Где ${f ? 'она была' : 'он был'} ночью?`, p.has.where, ['ответить нечем', 'есть что сказать, но слабо', 'соседи подтвердят'][p.has.where])}${row(`Что на ${f ? 'неё' : 'него'} указывает?`, p.has.marks, ['ничего', 'примета, но её не проверяли', 'проверенная примета'][p.has.marks])}${row(`Зачем ${f ? 'ей' : 'ему'} это?`, p.has.why, p.has.why ? 'причина есть' : 'пока не знаете')}</ul>`; };
+  return `<h4>Если назвать ${esc(SIM.nameCase(p, 'accusative'))}, на сходе спросят</h4><ul class="wd-has">${row(`Где ${f ? 'она была' : 'он был'} ночью?`, p.has.where, ['ответить нечем', 'есть что сказать, но слабо', 'соседи подтвердят'][p.has.where])}${row(`Что на ${f ? 'неё' : 'него'} указывает?`, p.has.marks, ['ничего', 'примета, но её не проверяли', 'проверенная примета'][p.has.marks])}${row(`Зачем ${f ? 'ей' : 'ему'} это?`, p.has.why, p.has.why ? 'причина есть' : 'пока не знаете')}</ul>${nineHopeP(v, p)}`; };
 function nineSide(v) {
   const p = NINE.sel && v.people.find(x => x.id === NINE.sel);
   if (p) {
@@ -58741,7 +59343,7 @@ function nineSide(v) {
       ${ways.length ? `<h4>Поговорить с глазу на глаз</h4><p class="wn-tip">Только один раз. Поймёте, что за человек, — услышите правду. Не поймёте — больше ни слова.</p><div class="wn-acts">${ways.map(a => nineBtn(a)).join('')}</div>` : ''}${p.was === 'ok' || p.eyes === 'red' || p.eyes === 'clean' ? '' : nineHas(v, p)}`;
   }
   if (v.ph === 'name') return `<h2>Все собрались. Кого вы назовёте?</h2><p class="wn-text">Человек будет отвечать, а вы доказывать. Потом люди решат, верить ли вам.</p>
-    <div class="wo-who">${v.people.map(q => `<button type="button" class="wn-act" data-nd="act:name:${q.id}"><span class="wn-por">${ninePort(q.id, 'l' + q.id)}</span><span><b class="wn-l">${esc(q.name)}</b><small>${q.gone ? q.sex === 'f' ? 'её здесь уже нет' : 'его здесь уже нет' : `${q.marks.filter(m => m.fit > 0).length} из ${v.signs.filter(s => s.got).length} примет`}</small></span></button>`).join('')}
+    <div class="wo-who">${v.people.map(q => `<button type="button" class="wn-act" data-nd="act:name:${q.id}"><span class="wn-por">${ninePort(q.id, 'l' + q.id)}</span><span><b class="wn-l">${esc(q.name)}</b><small>${q.gone ? q.sex === 'f' ? 'её здесь уже нет' : 'его здесь уже нет' : `${q.marks.filter(m => m.fit > 0).length} из ${v.signs.filter(s => s.got).length} примет · поверят до ${q.hope}`}</small></span></button>`).join('')}
     <button type="button" class="wn-act" data-nd="act:name:0"><span><b class="wn-l">Никто из них</b><small>${v.people.some(q => q.eyes === 'tried') ? 'вы знаете, как было' : 'и люди разойдутся'}</small></span></button></div>`;
   const onCard = a => /^(look|ask|chk\d)$/.test(a.op), wit = v.wit.acts.filter(a => !onCard(a)), place = v.place.filter(a => !onCard(a)), rest = wit.length + place.length; // the marks have their own buttons
   return `<h2>Что сделаете сегодня?</h2><p class="wn-text">${esc(nineCoach(v))}</p>
@@ -62321,6 +62923,7 @@ function terraceHeights(W0, baseH) {
 function buildClearingCheck(W0) {
   // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, inter-village roads, springs, or fields!
   const circles = [];
+  const hutAt = typeof loneHut === 'function' ? loneHut(W0) : null; if (hutAt) circles.push({ x: hutAt.x, z: hutAt.y, r: 11 }); // the hero without a village lives here (58-alone)
   for (const g of W0.groups || []) {
     if (!g.home) continue;
     circles.push({ x: g.home.x, z: g.home.y, r: 11.5 });
@@ -63374,6 +63977,7 @@ function paint3DTexture(W0) {
   const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(184,154,108,0.78)' : 'rgba(174,146,100,0.72)';
   const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(128,100,62,0.38)' : 'rgba(126,104,68,0.34)';
   const rutCol = winter ? 'rgba(110,104,96,0.38)' : autumn ? 'rgba(94,64,36,0.58)' : 'rgba(98,74,44,0.50)';
+  const huts = [loneHut(W0)].filter(Boolean);
   for (const g of W0.groups) {
     if (!g.home) continue;
     // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
@@ -63388,7 +63992,7 @@ function paint3DTexture(W0) {
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
     }
     // Soft trampled-earth & hearth-ash pads beneath temporary lean-to shelters so camps sit grounded (Р5)
-    for (const sh of g.shelters || []) {
+    for (const sh of huts.splice(0).concat(g.shelters || [])) { // the hero's lone hut is painted along with the first village
       const rad = 7.2;
       const gr = t.createRadialGradient(sh.x, sh.y, rad * 0.18, sh.x, sh.y, rad);
       gr.addColorStop(0, winter ? 'rgba(96,88,78,0.42)' : 'rgba(88,68,44,0.44)');
@@ -63974,7 +64578,7 @@ function rebuildStatic(W0, now) {
   const wreck = firstWreck(W0);
   const activeRites = (W0.rites || []).filter(r => W0.tick < r.until);
   const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
-  const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';');
+  const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';') + loneSig(W0);
   const placeSig = (W0.places || []).filter(p => p.old || p.mon).map(p => `${p.id}:${p.sacred ? 1 : 0}${p.defiled ? 2 : 0}${p.seal?.st || ''}`).join(',');
   const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
   const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
@@ -64009,7 +64613,9 @@ function rebuildStatic(W0, now) {
       ? new THREE.Color(C.dark ? 0xd2b44e : 0xe4c65a)
       : new THREE.Color(C.dark ? 0x6fa048 : 0x88bc54);
 
-  const stateHue = new Map((W0.states || []).map(st => [st.id, st.hue]));
+  const stateHue = new Map((W0.states || []).map(st => [st.id, st.hue])), hut = loneHut(W0), fire = loneFire(W0);
+  if (hut) renderBuilding3D(kit, hut, null, W0, { nightGlow, winter: season === 0, lod });
+  if (fire && (nightGlow || season === 0) && lod >= 1) { const fx = hut ? hut.x - Math.sin(hut.angle) * 3.36 : fire.x, fz = hut ? hut.y + Math.cos(hut.angle) * 3.36 : fire.y; bonfires.push([fx, gh(fx, fz) + 0.75, fz, 0.5]); }
   for (const g of W0.groups) {
     if (!g.home) continue;
     const gHue = g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g.state && stateHue.has(g.state) ? stateHue.get(g.state) : g.hue);
@@ -69556,7 +70162,7 @@ const DAY_SCENE = (() => {
           .replace(/^Ходите по дворам.*/i, 'Собирает своих');
       }
     }
-    return g && g.home ? '' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без общины';
+    return g && g.home ? '' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без деревни';
   }
 
   // СХ.4: gather up to 3 notable neighbors around the hero with what they do, KМ10 favor needs, and gathering stance
@@ -73046,7 +73652,7 @@ const CAMP_HUD = (() => {
         return { text: short, tip: w.tail ? `${w.label} — ${w.tail}` : w.label };
       }
     }
-    if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Без общины', tip: 'Ищет деревню, которая примет' };
+    if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Живёте без деревни', tip: 'Соберите троих и поставьте свою деревню или найдите ту, где примут' };
     if (!g.home) return g.led ? { text: 'Ищете место', tip: 'Вы увели своих и ищете, где поставить деревню' } : { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
     // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
     const asks = (S.hero && S.hero.asks) || [];
@@ -75908,7 +76514,7 @@ const CAMP_MODALS = (() => {
       const t0 = s0.y * 360, t1 = s1.y * 360;
       const lines = (a.bio || []).filter(b => b[0] >= t0 && b[0] < t1).slice(-8);
       const diff = (v, suffix = '') => v > 0.05 ? `<i class="up">+${Math.round(v * 10) / 10}${suffix}</i>` : v < -0.05 ? `<i class="down">−${Math.round(Math.abs(v) * 10) / 10}${suffix}</i>` : '';
-      const repWord = (typeof HERO_REP !== 'undefined' && HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]) || 'обычная';
+      const repWord = heroRepWord(s1.rep);
 
       playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
       const box = $('focus'); box.style.setProperty('--c', C.slate);

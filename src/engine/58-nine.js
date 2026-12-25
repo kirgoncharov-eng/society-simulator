@@ -309,10 +309,17 @@ function nineEnd(S, W, how) {
 }
 
 /* --- what the page may know --- */
+// how many more would believe the hero if he named this one and answered all three questions with what he knows now; a mark
+// not yet checked counts as true and weak, so the page never gives away a false one; the blow at him is left out
+function nineHope(W, id, why) {
+  const fit = nineFit(W, id), m = fit.map((f, i) => (f > 0 && !(i === 2 && W.mute) ? W.chk[i] ? 2 : 1 : 0)).filter(Boolean); if (W.sack === id) m.push(W.sackK ? nineSham(W) ? 0 : 2 : 1);
+  m.sort((p, q) => q - p); const own = W.was[id] === 'no' || W.eyes[id] === 'tried' ? 2 : W.eyes[id] === 'slip' ? 1 : 0; // the same mark is not shown twice
+  return Math.max(own + (m[0] || 0), m.length > 1 && m[1] ? 1 + m[0] : 0) + (why ? 1 : 0);
+}
 function nineView(S) {
   const W = nineW(S); if (!W) return null; const x = nineX(S, W, 0), T = s => nineT(s, x, x.w), C = NINE_CASE[W.kind], pid = W.plan === 'sack' ? 0 : W.plan === 'flee' ? W.run : W.plan === 'run' ? W.c : 0;
   const who = id => { const y = nineX(S, W, id), m = y.q, fit = nineFit(W, id), tm = NINE_TEMPER[W.temper[id]]; return { id, name: m.name, sex: m.sex, age: m.age ? Math.floor(m.age) : 0, gone: W.gone === id || !!m.gone, temper: fem(m, ...tm.w), tip: nineT(tm.tip, y, m), marks: W.signs.map((s, i) => ({ text: nineFace(W, i, W.code[id][i], m), fit: fit[i] })),
-    why: nineOpen(W, id) ? y.why : NINE_NONE, known: nineOpen(W, id) ? 1 : 0, was: W.was[id] || '', eyes: W.eyes[id] || '', red: W.eyes[id] === 'red' ? nineT(NINE_RED[W.rk], y, m) : '', sack: W.sack === id ? y.found : '', all: fit.every(f => f >= 0) && fit.some(f => f > 0) ? 1 : 0, acts: nineActs(S, W, id), has: { where: W.was[id] === 'no' ? 2 : W.eyes[id] === 'slip' || W.eyes[id] === 'tried' || fit.some((f, i) => f > 0 && W.chk[i]) ? 1 : 0, marks: fit.some((f, i) => f > 0 && W.chk[i]) ? 2 : fit.some(f => f > 0) ? 1 : 0, why: nineOpen(W, id) ? 2 : 0 } }; };
+    why: nineOpen(W, id) ? y.why : NINE_NONE, known: nineOpen(W, id) ? 1 : 0, was: W.was[id] || '', eyes: W.eyes[id] || '', red: W.eyes[id] === 'red' ? nineT(NINE_RED[W.rk], y, m) : '', sack: W.sack === id ? y.found : '', all: fit.every(f => f >= 0) && fit.some(f => f > 0) ? 1 : 0, acts: nineActs(S, W, id), hope: Math.min(NINE_TOP, W.bel + nineHope(W, id, nineOpen(W, id))), has: { where: W.was[id] === 'no' ? 2 : W.eyes[id] === 'slip' || W.eyes[id] === 'tried' || fit.some((f, i) => f > 0 && W.chk[i]) ? 1 : 0, marks: fit.some((f, i) => f > 0 && W.chk[i]) ? 2 : fit.some(f => f > 0) ? 1 : 0, why: nineOpen(W, id) ? 2 : 0 } }; };
   const v = { day: W.day, last: NINE_LAST, ph: W.ph, kind: W.kind, a: W.a, hero: x.a.name, hurt: W.hurt, title: T(C.title), open: T(C.open), whom: T(C.whom), at: x.at, need: NINE_NEED, top: NINE_TOP, bel: W.bel, crowd: NINE_CROWD[W.bel],
     signs: W.signs.map((s, i) => ({ i, k: s, n: NINE_SIGN[s].n, got: W.got[i], sure: W.chk[i], tip: W.tip[i] && !W.chk[i] ? { ok: W.tip[i] === 'ok' ? 1 : 0, by: W.N[W.pal].name } : null, text: W.got[i] ? nineFace(W, i, nineSeen(W, i), { sex: 'm' }) : '', lost: i === 1 && W.lost1 ? 1 : i === 2 && W.mute ? 1 : 0, from: i === 2 ? x.w.name : '' })),
     people: W.sus.map(who), wit: { id: W.w, name: x.w.name, sex: x.w.sex, mute: W.mute, gone: !!x.w.gone, acts: nineActs(S, W, W.w) }, place: nineActs(S, W, 'place'), home: nineActs(S, W, 'home'), early: nineEarly(W) ? 1 : 0, lock: W.lock ? 1 : 0, sackK: W.sack && W.sackK ? (nineSham(W) ? 'no' : 'ok') : '',

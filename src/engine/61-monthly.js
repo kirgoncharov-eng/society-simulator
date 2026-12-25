@@ -86,7 +86,7 @@ function monthly(S) {
     } else {
       bio(S, a, 'move', `Голодая, нанимается работать за еду в «${best.name}»`);
     }
-    if (sp && g0 && sp.group === g0.id && sp.role !== 'leader' && !sp.war && !g0.dead) {
+    if (sp && g0 && sp.group === g0.id && sp.role !== 'leader' && !sp.war && !g0.dead && !(S.hero && willCall(S, sp, best, a, 'mate'))) { // 58-will: the hero is asked whether he goes after her
       join(S, sp, best, best.leader);
       bio(S, sp, 'move', `Уходит с ${sp.sex === 'f' ? 'мужем' : 'женой'} в «${best.name}» за куском хлеба`);
     }

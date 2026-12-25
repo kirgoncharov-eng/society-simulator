@@ -164,7 +164,7 @@ Object.assign(CASES, OWN_CASES);
 // The answer showed who trusts him more and what it cost, and never whether he is closer to his own aim. Two aims are
 // counted in the world itself: those who would stand with him, and the logs for his house.
 function goalCount(S, a) {
-  const H = S.hero, g = a && a.group && S._g.get(a.group), k = H.task && H.task.k; if (!g || !g.home || g.dead) return null;
+  const H = S.hero, g = a && a.group && S._g.get(a.group), k = H.task && H.task.k; if (!g && a) { const v = aloneView(S); return v ? { k: 'band', n: v.n, need: v.need } : null; } if (!g || !g.home || g.dead) return null;
   if (k === 'canvass') { const P = heroPower(S); return P && P.L ? { k, n: P.n, of: P.of, need: Math.floor(P.need * P.of) + 1 } : null; }
   if (k === 'roof' && !hasOwnRoof(S, g, heroFamily(S, g, a)[1])) return { k, n: Math.round((H.logs || 0) * 10) / 10, need: roofCost(g) };
   return null;
@@ -172,6 +172,7 @@ function goalCount(S, a) {
 function goalStep(was, now) {
   if (!was || !now || was.k !== now.k || Math.abs(was.n - now.n) < 0.05) return null;
   const f = v => String(v).replace('.', ','), up = now.n > was.n;
+  if (now.k === 'band') return { up: up ? 1 : 0, txt: now.n >= now.need ? `с вами теперь ${now.n}: этого хватит на свою деревню` : `с вами теперь ${now.n === 1 ? 'один человек' : now.n ? 'двое' : 'нет никого'}, на свою деревню нужно трое` };
   return { up: up ? 1 : 0, txt: now.k === 'canvass' ? `за вас теперь ${now.n} из ${now.of}, было ${was.n}${now.n >= now.need ? '. Хватит, чтобы взять власть' : `; чтобы взять власть, нужно ${now.need}`}`
     : now.n >= now.need ? 'брёвен на избу хватает' : `брёвен теперь ${f(now.n)} из ${now.need}, было ${f(was.n)}` };
 }

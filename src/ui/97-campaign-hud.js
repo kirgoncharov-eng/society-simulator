@@ -399,7 +399,7 @@ const CAMP_HUD = (() => {
         return { text: short, tip: w.tail ? `${w.label} — ${w.tail}` : w.label };
       }
     }
-    if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Без общины', tip: 'Ищет деревню, которая примет' };
+    if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Живёте без деревни', tip: 'Соберите троих и поставьте свою деревню или найдите ту, где примут' };
     if (!g.home) return g.led ? { text: 'Ищете место', tip: 'Вы увели своих и ищете, где поставить деревню' } : { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
     // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
     const asks = (S.hero && S.hero.asks) || [];

@@ -57,6 +57,7 @@ function hamletsMonth(S) {
     if (!h.k) continue; // strangers are not taken in for nothing: they come as hired hands when hungry (see monthly)
     const p = (0.25 + 0.45 * L.coop + 0.2 * Math.min(2, h.k)) * ((a.rep || 0) < -0.3 ? 0.35 : 1);
     if (rnd(S) > p) continue;
+    if (S.hero && S.hero.id !== a.id && aloneHeld(S, a)) continue; // 58-alone: he has thrown in his lot with the hero
     if (S.hero && willCall(S, a, h.o, h.o.members.map(id => S._a.get(id)).find(o => o && kin(o, a)), 'kin')) continue; // 58-will
     join(S, a, h.o, h.o.members.map(id => S._a.get(id)).find(o => o && kin(o, a)).id);
     bio(S, a, 'move', `Уходит жить к родне в «${h.o.name}»`);

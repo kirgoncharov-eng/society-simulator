@@ -249,7 +249,8 @@ function choiceBar() {
   const w = choiceWaiting(); if (!w.length) return '';
   return `<p class="hg-ask">${w.map(x => `<button type="button" class="main" data-ask-open="${x.id}">${ASK_ICON[x.k] || '◆'} Решить: ${esc(x.title)}</button>`).join('')}</p>`;
 }
-const HERO_REP = ['о вас дурная слава', 'о вас шепчутся', 'слава обычная', 'о вас добрая слава'];
+// by the measure of the island: ninety-nine in a hundred stand between -0.5 and 0.13 (a near-zero is «nothing special», not a whisper)
+const heroRepWord = r => (r <= -0.3 ? 'о вас дурная слава' : r <= -0.06 ? 'о вас шепчутся' : r < 0.06 ? 'о вас говорят как обо всех' : r < 0.2 ? 'о вас говорят хорошее' : 'о вас добрая слава');
 const HERO_ST = ['вас не замечают', 'вес как у всех', 'к вашему слову прислушиваются', 'вы из первых людей'];
 // who is his friend and who his foe: a tie is felt from either side (he may not know it himself yet, but the card has just
 // told the player «Реор теперь ваша подруга»), and a foe on one side is no friend
@@ -265,8 +266,8 @@ function heroTies(a) {
 // what people think of the hero: the counts a player can move with his answers
 function heroStanding(a) {
   const T = heroTies(a), names = L => (L.length ? `: ${L.slice(0, 8).map(m => m.name).join(', ')}` : '');
-  const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
-  return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые${esc(names(T.friends))}">друзей ${T.friends.length}</span> · <span title="Враги и соперники${esc(names(T.foes))}">врагов ${T.foes.length}</span></p>`;
+  const rep = heroRepWord(a.rep || 0), st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
+  return `<p class="hero-stand"><span title="Что о вас говорят соседи. Растёт, когда вы держите слово, помогаете и судите честно. От этого зависят голоса на сходе, сватовство и удача в разговорах">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые${esc(names(T.friends))}">друзей ${T.friends.length}</span> · <span title="Враги и соперники${esc(names(T.foes))}">врагов ${T.foes.length}</span></p>`;
 }
 document.addEventListener('click', async ev => {
   const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
@@ -454,7 +455,7 @@ function yearCard(a, s0) {
   const d = (v, w) => v > 0.05 ? `<b class="up">▲ ${w}</b>` : v < -0.05 ? `<b class="down">▼ ${w}</b>` : '';
   const moves = [
     `запас ${measW(s1.w)} ${d(s1.w - s0.w, `${Math.round(Math.abs(s1.w - s0.w))}`)}`,
-    `${HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]} ${d(s1.rep - s0.rep, '')}`,
+    `${heroRepWord(s1.rep)} ${d(s1.rep - s0.rep, '')}`,
     `друзей ${s1.f}${s1.f !== s0.f ? ` ${d(s1.f - s0.f, Math.abs(s1.f - s0.f))}` : ''}`,
     `врагов ${s1.e}${s1.e !== s0.e ? ` ${s1.e > s0.e ? '<b class="down">+' + (s1.e - s0.e) + '</b>' : '<b class="up">−' + (s0.e - s1.e) + '</b>'}` : ''}`
   ];

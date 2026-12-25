@@ -54,7 +54,7 @@ for (const seed of SEEDS) {
     }
     // he left by his will and has grain: his own village takes him back
     // his own village keeps the world rule (five years before it takes back one who left) and says so
-    const own = A.acts.find(x => x.arg === g0); if (own) assert.ok(/ушёл от них сам|ушла от них сама/.test(own.tip) && !/прогнала/.test(own.tip), `${seed}: his own village: ${own.tip}`);
+    const own = A.acts.find(x => x.arg === g0); if (own) assert.ok(/вы сами ушли от них/.test(own.tip) && !/прогнала/.test(own.tip), `${seed}: his own village: ${own.tip}`);
     done = true; break;
   }
   assert.ok(done, `${seed}: nobody could become a guide`);

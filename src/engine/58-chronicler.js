@@ -175,8 +175,9 @@ function chronSwanTry(S, a, C) {
   const Z = S.scenes, quiet = S.tick - (Z && Z.last > -1e8 ? Z.last : H.since || 0);
   if (quiet < 90 || taleYear(S) >= CHRON_TOP) return;
   // a long empty stretch calls a swan: half a year of silence — one season in six; and with the tales of Ш8 the silences are
-  // fewer, so a life that has not seen one for long is readier for it (ten years — one silent season in four)
-  const due = quiet < 120 ? 0 : Math.min(0.25, Math.max(0, S.tick - Math.max(C.last, H.since || 0) - SWAN_GAP) / 2520 * 0.25);
+  // fewer, so a life that has not seen one for long is readier for it (six years — three silent seasons in five; it was one in four
+  // after ten years, and a player met a great event once in twelve to fifteen years: most never saw one)
+  const due = quiet < 120 ? 0 : Math.min(0.6, Math.max(0, S.tick - Math.max(C.last, H.since || 0) - SWAN_GAP) / 1080 * 0.6);
   const p = 0.03 + Math.min(0.5, Math.max(0, quiet - 120) / 360 * 0.5) + due;
   if (dramaRoll(S, `swan:${C.sk}`) >= p) return;
   const can = Object.keys(SWAN).filter(k => k !== C.lastK).map(k => [k, SWAN[k].can(S, a, g, C)]).filter(x => x[1]);

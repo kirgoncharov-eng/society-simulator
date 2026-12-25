@@ -19,13 +19,19 @@ const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.
 function askOpen(S, k, pred) { for (const x of (S.hero && S.hero.asks) || []) if (x.k === k && (!pred || pred(x))) return x; return null; }
 function askRefused(S, k, who) { const t = S.hero && S.hero.no && S.hero.no[k + ':' + (who || 0)]; return t !== undefined && S.tick - t < ASK_COOL; }
 function askNo(S, k, who) { (S.hero.no || (S.hero.no = {}))[k + ':' + (who || 0)] = S.tick; }
+// how many times within a year the clock has stopped for him: a question, a birth, a death (not the season's council)
+function heroHalt(S) { const H = S.hero; H.halts = (H.halts || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick); }
+const heroHalts = S => (S.hero.halts || []).filter(t => S.tick - t < 360).length;
 // a question to the hero: why it comes (a chronicle line if there is one), the options and what the rule would do
 function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
   askSide(S, x);
-  if (!x.side) { H.stopT = S.tick; if (x.k !== 'season') H.stopW = S.tick; } // stopW: without the season's council, which comes in its own time
+  if (!x.side) {
+    H.stopT = S.tick;
+    if (x.k !== 'season') { H.stopW = S.tick; heroHalt(S); } // without the season's council, which comes in its own time
+  }
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;

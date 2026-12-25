@@ -209,6 +209,7 @@ function terraceHeights(W0, baseH) {
 function buildClearingCheck(W0) {
   // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, inter-village roads, springs, or fields!
   const circles = [];
+  const hutAt = typeof loneHut === 'function' ? loneHut(W0) : null; if (hutAt) circles.push({ x: hutAt.x, z: hutAt.y, r: 11 }); // the hero without a village lives here (58-alone)
   for (const g of W0.groups || []) {
     if (!g.home) continue;
     circles.push({ x: g.home.x, z: g.home.y, r: 11.5 });
@@ -1262,6 +1263,7 @@ function paint3DTexture(W0) {
   const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(184,154,108,0.78)' : 'rgba(174,146,100,0.72)';
   const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(128,100,62,0.38)' : 'rgba(126,104,68,0.34)';
   const rutCol = winter ? 'rgba(110,104,96,0.38)' : autumn ? 'rgba(94,64,36,0.58)' : 'rgba(98,74,44,0.50)';
+  const huts = [loneHut(W0)].filter(Boolean);
   for (const g of W0.groups) {
     if (!g.home) continue;
     // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
@@ -1276,7 +1278,7 @@ function paint3DTexture(W0) {
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
     }
     // Soft trampled-earth & hearth-ash pads beneath temporary lean-to shelters so camps sit grounded (Р5)
-    for (const sh of g.shelters || []) {
+    for (const sh of huts.splice(0).concat(g.shelters || [])) { // the hero's lone hut is painted along with the first village
       const rad = 7.2;
       const gr = t.createRadialGradient(sh.x, sh.y, rad * 0.18, sh.x, sh.y, rad);
       gr.addColorStop(0, winter ? 'rgba(96,88,78,0.42)' : 'rgba(88,68,44,0.44)');
@@ -1862,7 +1864,7 @@ function rebuildStatic(W0, now) {
   const wreck = firstWreck(W0);
   const activeRites = (W0.rites || []).filter(r => W0.tick < r.until);
   const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
-  const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';');
+  const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';') + loneSig(W0);
   const placeSig = (W0.places || []).filter(p => p.old || p.mon).map(p => `${p.id}:${p.sacred ? 1 : 0}${p.defiled ? 2 : 0}${p.seal?.st || ''}`).join(',');
   const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
   const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
@@ -1897,7 +1899,9 @@ function rebuildStatic(W0, now) {
       ? new THREE.Color(C.dark ? 0xd2b44e : 0xe4c65a)
       : new THREE.Color(C.dark ? 0x6fa048 : 0x88bc54);
 
-  const stateHue = new Map((W0.states || []).map(st => [st.id, st.hue]));
+  const stateHue = new Map((W0.states || []).map(st => [st.id, st.hue])), hut = loneHut(W0), fire = loneFire(W0);
+  if (hut) renderBuilding3D(kit, hut, null, W0, { nightGlow, winter: season === 0, lod });
+  if (fire && (nightGlow || season === 0) && lod >= 1) { const fx = hut ? hut.x - Math.sin(hut.angle) * 3.36 : fire.x, fz = hut ? hut.y + Math.cos(hut.angle) * 3.36 : fire.y; bonfires.push([fx, gh(fx, fz) + 0.75, fz, 0.5]); }
   for (const g of W0.groups) {
     if (!g.home) continue;
     const gHue = g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g.state && stateHue.has(g.state) ? stateHue.get(g.state) : g.hue);

@@ -70,6 +70,8 @@ const HERO_CMD = {
   // КМ3: one's own trade — leave the community, keep a guide's stan, dig the sealed spring, take to the road, ask shelter, confess
   leave: { args: { by: 'id' }, run: (S, o) => leaveCmd(S, o) },
   guide: { args: { by: 'id' }, run: (S, o) => guideCmd(S, o) },
+  seek: { args: { by: 'id' }, run: (S, o) => seekCmd(S, o) }, // 58-alone: without a village — to look for people, to raise one of his own
+  settle: { args: { by: 'id' }, run: (S, o) => settleCmd(S, o) },
   dig: { args: { by: 'id', stop: 'bool' }, run: (S, o) => digCmd(S, o) },
   rob: { args: { by: 'id', stop: 'bool' }, run: (S, o) => robCmd(S, o) },
   asylum: { args: { by: 'id', to: 'id' }, run: (S, o) => asylumCmd(S, o) },
