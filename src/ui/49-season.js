@@ -25,7 +25,9 @@ function seasonParts(a) {
   else if (T.k === 'canvass') tail = T.sup != null ? `за вас ${T.sup} из ${T.of}, нужно ${T.need}` : '';
   else if (T.tail != null) tail = T.tail; // m84: the works of a role say themselves
   else if (T.k === 'serve') tail = T.leader && T.leader !== a.name ? `староста ${T.leader} посылает, куда нужно` : 'дел хватает';
-  return { label: SEASON_WORK[T.k] || T.k, tail, last: (T.notes || []).slice(-1)[0] || '', s: T.s, habit: v.habit && v.habit.k ? v.habit : null, quiet: !!T.quiet };
+  // the building he began the season with stands already: the deed is over, though the season is not
+  const HT = S.hero.task, O = T.k === 'build' && HT && !S.hero.build && (S.hero.orders || []).filter(o => o.k === 'build' && o.bk === HT.bk).pop();
+  return { label: O && O.st === 'done' ? 'Стройка закончена' : SEASON_WORK[T.k] || T.k, tail, last: (T.notes || []).slice(-1)[0] || '', s: T.s, habit: v.habit && v.habit.k ? v.habit : null, quiet: !!T.quiet };
 }
 // …and in one line
 function seasonLine(a) {

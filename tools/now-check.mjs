@@ -1,5 +1,5 @@
 // «Сейчас» (разбор 8): one window instead of five on the campaign screen. node tools/now-check.mjs [папка для снимков]
-// A life is played on a Mac and on an iPad screen (DAYS=2200: six years, about two minutes); at every look: at most one
+// A life is played on a Mac, an iPad and an iPhone screen (DAYS=2200: six years, about two minutes); at every look: at most one
 // of the five windows is seen, nothing the
 // player presses is covered by anything else and nothing leaves the screen. Then the screen is crowded on purpose:
 // the letters queue instead of wiping each other out, a button opens its window and folds it, a question comes first.
@@ -83,8 +83,8 @@ async function run(name, opts, pick) {
   return seen;
 }
 try {
-  const pad = devices['iPad Pro 11 landscape'];
-  const only = process.env.ONLY, R = await Promise.all([!only || only === 'mac' ? run('mac', { viewport: { width: 1440, height: 900 } }, 1) : null, !only || only === 'ipad' ? run('ipad', { ...pad, deviceScaleFactor: 1 }, 2) : null].filter(Boolean));
+  const pad = devices['iPad Pro 11 landscape'], phone = devices['iPhone 13'];
+  const only = process.env.ONLY, R = await Promise.all([!only || only === 'mac' ? run('mac', { viewport: { width: 1440, height: 900 } }, 1) : null, !only || only === 'ipad' ? run('ipad', { ...pad, deviceScaleFactor: 1 }, 2) : null, !only || only === 'phone' ? run('phone', { ...phone, deviceScaleFactor: 1 }, 1) : null].filter(Boolean));
   const all = new Set(R.flatMap(m => [...m.keys()]));
   assert.ok(['asks', 'mind'].every(k => all.has(k)) && ['note', 'report', 'voice'].some(k => all.has(k)), `не все окна показались: ${[...all]}`);
 } finally { await browser.close(); }

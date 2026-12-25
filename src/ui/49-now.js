@@ -59,6 +59,8 @@ function nowTick() {
   if (open === 'mind' && NOW.pick || NOW.pick === '-' && NOW.open === 'mind') NOW.taught = life;
   NOW.open = open;
   document.body.dataset.now = open;
+  const tight = !!open && innerWidth <= 900 && innerHeight <= 960; // a phone has room for one window: «Моё дело» keeps its title
+  if (NOW.tight !== tight) { NOW.tight = tight; if (typeof aimRender === 'function') aimRender(); }
   const pane = !document.body.classList.contains('drawer-closed'); // the drawer covers the windows: no button is «open»
   const seen = open === 'news' ? news[0] : open;
   for (const k of Object.keys(nowEl)) { const e = nowEl[k](); if (e) e.classList.toggle('now-open', k === seen); }
@@ -89,6 +91,13 @@ function nowSit(el, n) {
   if (st.getPropertyValue('--now-a') !== a) st.setProperty('--now-a', a);
   if (st.getPropertyValue('--now-b') !== b) st.setProperty('--now-b', b);
   if (st.getPropertyValue('--dock-a') !== d) st.setProperty('--dock-a', d);
+  // …and «Моё дело» stands under the village's name and what is written below it
+  if (innerWidth <= 900 && $('campTop')) {
+    const t = `${Math.round($('campTop').getBoundingClientRect().bottom) + 6}px`;
+    if (st.getPropertyValue('--top-b') !== t) st.setProperty('--top-b', t);
+    const aim = $('campAim'), ab = aim && aim.getClientRects().length ? aim.getBoundingClientRect().bottom : $('campTop').getBoundingClientRect().bottom, m = `${Math.round(ab) + 8}px`;
+    if (st.getPropertyValue('--aim-b') !== m) st.setProperty('--aim-b', m);
+  }
   // the card grows and shrinks with the hero's day: the buttons move in the same frame
   const l = `${Math.round(Math.max(r ? r.right : 0, 396)) + 12}px`;
   if (st.getPropertyValue('--now-l') !== l) st.setProperty('--now-l', l);

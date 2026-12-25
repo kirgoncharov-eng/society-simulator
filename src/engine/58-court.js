@@ -164,7 +164,8 @@ function askCourt(S, a, g, kind, A, B, cu) {
   const def = cu || (lean >= 0.5 ? K.a : K.b);
   const side = (m, o) => m === a ? 'в свою пользу' : `в пользу ${nameCase(m, 'genitive')}`;
   const tie = m => m === a ? '' : kin(a, m) ? ` ${m.name} вам родня.` : (m.trust[a.id] || 0) > 0.3 ? ` ${m.name} вам верит.` : (m.trust[a.id] || 0) < -0.2 ? ` ${m.name} вас недолюбливает.` : '';
-  const cost = o => { const w = o === K.a ? A : B, l = o === K.a ? B : A; return kind === 'mezha' || (kind === 'potrava' && o === 'herder') ? `${l.name} отдаст ${nameCase(w, 'dative')} ${qty(K.cost, 'food')}, если у ${fem(l, 'него', 'неё')} есть.` : kind === 'dolg' ? (o === 'repay' ? `${B.name} отдаст ${nameCase(A, 'dative')} что есть, до 4 мер.` : `${A.name} подождёт до урожая.`) : `Следующая свободная изба — ${nameCase(w, 'dative')}.`; };
+  const gives = m => m === a ? 'Вы отдадите' : `${m.name} отдаст`, to = m => m === a ? 'вам' : nameCase(m, 'dative'); // he may be a side himself: then it is said to him
+  const cost = o => { const w = o === K.a ? A : B, l = o === K.a ? B : A; return kind === 'mezha' || (kind === 'potrava' && o === 'herder') ? `${gives(l)} ${to(w)} ${qty(K.cost, 'food')}, если у ${l === a ? 'вас' : fem(l, 'него', 'неё')} есть.` : kind === 'dolg' ? (o === 'repay' ? `${gives(B)} ${to(A)} что есть, до 4 мер.` : A === a ? 'Вы подождёте до урожая.' : `${A.name} подождёт до урожая.`) : `Следующая свободная изба — ${w === a ? 'ваша' : nameCase(w, 'dative')}.`; };
   const cw = o => cu ? (cu === o ? ' Так велит обычай.' : ` Против обычая: ${party ? 'деревня увидит, что вы ломаете его себе в пользу; нарушенный дважды обычай забудут' : 'проигравший обидится на вас, а не на обычай'}.`) : '';
   const opt = o => { const w = o === K.a ? A : B; return [o === K.a ? 'a' : 'b', `${ucFirst(side(w))}: ${K.win[o]}`, `${cost(o)}${tie(w)}${cw(o)}`]; };
   ask(S, 'court', {
@@ -182,7 +183,7 @@ function courtResolve(S, a, x, opt, late, said) {
   const out = opt === 'b' ? K.b : K.a, cu = courtCustom(S, g, x.kind);
   if (cu && cu !== out) S.hero.brokeCustom = { t: S.tick, g: g.id, what: K.labels ? K.labels[cu] || x.kind : x.kind }; // КМ10.3: a promise to judge by custom
   courtRule(S, g, x.kind, A, B, out, a, true);
-  return said(`${late ? 'Решили без вас, как велят старшие: ' : 'Вы рассудили: '}${(out === K.a ? A : B).name} — ${K.win[out]}`);
+  return said(`${late ? 'Решили без вас, как велят старшие: ' : 'Вы рассудили: '}${(out === K.a ? A : B) === a ? 'правда ваша' : (out === K.a ? A : B).name} — ${K.win[out]}`);
 }
 
 // КМ9.5: what the chief's tab shows — the village's customs, who declared them, and how often they were broken

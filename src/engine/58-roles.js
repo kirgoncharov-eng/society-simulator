@@ -87,12 +87,13 @@ function heroBuildSite(S, g) {
 function heroBuildWood(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && g.wood < buildNeed(g, B.k) + 1; }
 
 /* --- whom a chief could raid, or make peace with --- */
-function raidTarget(S, g) {
+// slack: an order given in the morning is carried out at the day's end, and a neighbour a hair poorer by then is still the one
+function raidTarget(S, g, slack = 1) {
   let best = null, bv = 0; const mine = g.treasury / Math.max(1, g.members.length);
   for (const B of S.groups) {
     if (B === g || !B.home || B.dead || B.monastery || allied(S, g.id, B.id) || B.lord === g.id || B.members.length < 3) continue;
     const k = key(g.id, B.id), h = S.hostility[k] || 0, rich = B.treasury / Math.max(1, B.members.length);
-    if ((S.truce[k] || 0) > S.tick || (h < 0.12 && rich < mine * 1.5 + 2)) continue; // a peaceful neighbour is raided only for his bread
+    if ((S.truce[k] || 0) > S.tick || (h < 0.12 * slack && rich < (mine * 1.5 + 2) * slack)) continue; // a peaceful neighbour is raided only for his bread
     if (Math.hypot(B.home.x - g.home.x, B.home.y - g.home.y) > 460 || !reach(S, g.home.x, g.home.y, B.home.x, B.home.y)) continue;
     const v = h * 2 + rich / 10; if (v > bv) { bv = v; best = B; }
   }
@@ -143,7 +144,7 @@ function roleOptions(S, a, g) {
     const B = raidTarget(S, g);
     if (B && n >= 5) {
       const h = S.hostility[key(g.id, B.id)] || 0, nb = warband(S, g).length; data.raid = B.id;
-      opts.push(['raid', `Готовить набег на «${B.name}»`, `${h >= 0.12 ? `Между деревнями ${hostWord(h)}.` : 'Между деревнями мир.'} У них в амбаре ${fmtM(B.treasury)}. Воинов у вас ${nb}, ${oddsWord(raidOdds(S, g, B))}.${say('raid:' + B.id, chiefPrice(S, a, g, 'raid'))}`]);
+      opts.push(['raid', `Готовить набег на «${B.name}»`, `${h >= 0.12 ? `Между деревнями ${hostWord(h)}.` : 'Между деревнями мир.'} У них в амбаре ${fmtM(Math.round(B.treasury))}. Воинов у вас ${nb}, ${oddsWord(raidOdds(S, g, B))}.${say('raid:' + B.id, chiefPrice(S, a, g, 'raid'))}`]);
     }
     const P = peaceTarget(S, g);
     if (P) {
@@ -266,7 +267,10 @@ function roleEnd(S, a, g, T, lines) {
       const need = g ? buildNeed(g, k) : 0;
       const ot = orderTail(S, B.o); // КМ9.1: the journal's reason
       if (ot) lines.push(ot); else lines.push(g && g.wood < need ? `${BUILD_NOM[k]}: брёвен ${Math.floor(g.wood)} из ${need}, ждут леса` : T.s === 0 ? `${BUILD_NOM[k]}: начнут, как сойдёт мороз` : `${BUILD_NOM[k]}: пока не начали — ждут очереди`);
-    } else lines.push('ваше распоряжение о стройке отменено');
+    } else {
+      const O = lastBuild(S, k); // it ended within the season: the order has already left his hands (58-orders, orderBuilt)
+      lines.push(O && O.st === 'done' ? `${BUILD_DONE[k]} — по вашему слову` : O && O.rk === 'left' ? O.why : 'ваше распоряжение о стройке отменено');
+    }
   } else if (T.k === 'raid') {
     if (!T.war && !(T.notes || []).length) lines.push(T.off ? 'вы отложили поход' : 'поход не собрался');
   } else if (T.k === 'peace') {
@@ -319,7 +323,7 @@ function askWar(S, A, best, own) {
   ask(S, 'war', {
     g2: B.id, own: own ? 1 : 0, def: 'b',
     title: own ? `Войско собрано: идти на «${B.name}»?` : `Молодые рвутся в набег на «${B.name}»`,
-    why: [best.h >= 0.12 ? `между деревнями ${hostWord(best.h)}` : 'между деревнями мир — набег сделает их врагами', `воинов ${best.fighters.length}; ${oddsWord(best.odds)}`, `у «${B.name}» в амбаре ${fmtM(B.treasury)}`, B.walls ? 'у них частокол' : ''].filter(Boolean),
+    why: [best.h >= 0.12 ? `между деревнями ${hostWord(best.h)}` : 'между деревнями мир — набег сделает их врагами', `воинов ${best.fighters.length}; ${oddsWord(best.odds)}`, `у «${B.name}» в амбаре ${fmtM(Math.round(B.treasury))}`, B.walls ? 'у них частокол' : ''].filter(Boolean),
     opts: [['a', 'Вести войско самому', 'Победа — добыча и слава вам. Но в бою вас могут ранить или убить.'],
       ['b', 'Послать воинов', 'Поведёт старший из воинов, вы останетесь дома. Добыча — в общий амбар.'],
       ['c', own ? 'Отложить поход' : 'Удержать молодых', own ? 'Воины разойдутся по домам.' : 'Молодые будут недовольны: вождь, мол, боится.']]
@@ -454,11 +458,12 @@ function heroRoles(S) {
   return v;
 }
 // what a role's season has come to so far, for the goal bar
+const lastBuild = (S, k) => ((S.hero && S.hero.orders) || []).filter(O => O.k === 'build' && O.bk === k).pop() || null;
 function roleTail(S, a, g, T) {
   if (!g) return '';
   if (T.k === 'rule') return `недовольных ${unhappy(S, g)} из ${g.members.length - 1}`;
   if (T.k === 'build') {
-    const B = S.hero.build; if (!B || B.k !== T.bk) return '';
+    const B = S.hero.build; if (!B || B.k !== T.bk) { const O = lastBuild(S, T.bk); return O && O.st === 'done' ? BUILD_DONE[T.bk] : ''; }
     const ot = orderTail(S, B.o); if (ot) return ot; // КМ9.1: the journal's reason
     if (B.begun) { const st = g.site && g.site.id === B.site ? g.site : null; return st && st.need ? `${BUILD_NOM[B.k]}: готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `${BUILD_NOM[B.k]}: начали`; }
     const need = buildNeed(g, B.k); return g.wood < need ? `${BUILD_NOM[B.k]}: брёвен ${Math.floor(g.wood)} из ${need}` : `${BUILD_NOM[B.k]}: скоро начнут`;

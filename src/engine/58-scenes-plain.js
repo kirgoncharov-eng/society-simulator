@@ -35,6 +35,9 @@ const SCENE_PLAIN = {
   'crown.yards': '{L} не {L?смирился|смирилась} с тем, что главой стали вы, и ходит по домам, где ещё не решили, за кого они. Сейчас власть у вас, но через несколько лет эти голоса будут важны.',
   'crown.far': 'Прежний вождь {L} {L?увёл|увела} часть людей и {L?основал|основала} свою деревню. Там голод, и они просят о помощи тех, от кого ушли.',
 
+  /* the full store */
+  'store.full': 'Зерна в деревне больше, чем она может сохранить, и лишнее каждый месяц гниёт. Вы вождь, решать вам: раздать его, отвезти соседям, взять себе или оставить как есть.',
+
   /* the stones: only what the hero has been told by now */
   'stones.first': 'Рядом с деревней есть холм со старыми камнями. {nb} пересчитывал{nb?|а} их, и каждый раз выходило разное число. Можно разобраться, а можно не тратить на это день.',
   'stones.again': '{nb} снова считал{nb?|а} камни на холме, и там опять что-то изменилось. Кто-то или что-то их двигает, и {nb} зовёт вас разобраться.',
@@ -61,7 +64,7 @@ const SCENE_PLAIN = {
   'ties.late': '{debtor} {debtor?должен|должна} вам зерно, но отдать вовремя не сможет. Просит отсрочку. Ваше решение запомнят и {debtor}, и соседи.',
   'ties.wake': 'Человек, который был вам должен зерно, умер. По обычаю долг переходит к наследнику — это {heir}. Решите, брать ли его и когда.',
   'ties.heir': 'Ваш умерший родственник обещал зерно, и {creditor} {creditor?пришёл|пришла} за ним к вам. По обычаю обещание переходит к наследнику.',
-  'ties.borrow': 'У {borrower.gen} кончается еда. {borrower} просит в долг и обещает вернуть после урожая. Залога нет, только слово.',
+  'ties.borrow': (S, c) => c.fed ? 'У {borrower.gen} дома почти пусто, и семья ест из общего {=barnG}. {borrower} хочет завести свой запас: просит в долг и обещает вернуть после урожая. Залога нет, только слово.' : 'У {borrower.gen} кончается еда. {borrower} просит в долг и обещает вернуть после урожая. Залога нет, только слово.',
 
   /* the yard */
   'yard.kinword': '{kin} живёт в другой деревне, и там плохой год. Прямо о помощи не просит, но намекает. Помочь или нет — решать вам.',
@@ -182,7 +185,8 @@ const CROWN_CAMP = {
   '=foes': (L, up, me) => me ? [`те, кто не любит ${nameCase(L, 'accusative')}, ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
   '=thin': (L, up, me) => me ? [`эти дворы станут верить вам ${up ? 'больше' : 'меньше'}`, up ? 'good' : 'bad'] : up ? [`эти дворы станут верить ${nameCase(L, 'dative')} больше`, 'bad'] : null
 };
-const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
+// roll.or: ['не заметят', 'заметят'] — what the die is about, where «получится» would not say it (he gets the grain either way)
+const plainOdds = (p, or) => { const [y, n] = or || ['получится', 'не получится']; return p >= 0.9 ? `почти наверняка ${y}` : p >= 0.62 ? `скорее ${y}` : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? `скорее ${n}` : `почти наверняка ${n}`; };
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
   let grain = 0, crowd = 0, tire = 0;
@@ -192,7 +196,8 @@ function plainEffects(S, sc, eff) {
     if (k === 'grain') { const P = S._a.get(A), v = Math.min(e[3] === 'all' ? Infinity : num(e[3]), A === hero ? has : P ? P.wealth : 0); if (A === hero) grain -= v; else if (B === hero) grain += v; }
     else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); else if (k === 'store' && A != null && S._a.has(A)) add(`в общий запас +${fmtM(yardNum(Math.min(num(e[2]), Math.max(0, S._a.get(A).wealth))))}`, 'gain'); }
     else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
-    else if (k === 'hostile' && sc.key === 'crown.far') add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
+    else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
+    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full')) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
@@ -233,7 +238,7 @@ function sceneGives(S, sc, o, a) {
   const g = { now: plainEffects(S, sc, read(o.do)), odds: '', win: [], lose: [] };
   if (o.roll) {
     const veil = PLAIN_VEIL.has(`${sc.key}:${o.id}`), p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1);
-    g.odds = veil ? 'как повезёт' : plainOdds(p); g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
+    g.odds = veil ? 'как повезёт' : plainOdds(p, o.roll.or); if (o.roll.or) [g.yes, g.no] = o.roll.or; g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
   }
   return g.now.length || g.odds ? g : null;
 }

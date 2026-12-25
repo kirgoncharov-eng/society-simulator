@@ -294,7 +294,7 @@ const CASES = {
     const o = S.groups.filter(o => o !== g && o.home && !o.dead && o.treasury < o.members.length * 0.8 && S._a.get(o.leader) && hostOf(S, g, o) < 0.9 && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 460)[0];
     if (!o) return null;
     const give = Math.round(Math.min(5, g.treasury * 0.15) * 10) / 10, LO = S._a.get(o.leader);
-    return { g2: o.id, who: LO.id, give, title: `«${o.name}» голодает и просит хлеба`, def: 'b', why: [`у них в амбаре ${fmtM(Math.max(0, o.treasury))} на ${o.members.length} едоков`, `у вас — ${fmtM(g.treasury)}`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+    return { g2: o.id, who: LO.id, give, title: `«${o.name}» голодает и просит хлеба`, def: 'b', why: [`у них в амбаре ${fmtM(Math.round(Math.max(0, o.treasury)))} на ${o.members.length} едоков`, `у вас — ${fmtM(g.treasury)}`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', `Дать ${fmtM(give)} из общего амбара`, 'Вражда остынет, их вождь запомнит добро. Своим достанется меньше.'], ['b', 'Отказать', 'Свой хлеб — своим. Они запомнят и это.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2), LO = S._a.get(x.who); if (!o || o.dead) return '';
@@ -325,7 +325,7 @@ const CASES = {
   offering: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
     if (g.leader !== a.id || !g.faith || g.treasury < 4) return null;
     const pr = caseAdults(S, g, a).find(m => m.job === 'pray'); if (!pr) return null;
-    return { who: pr.id, title: `${pr.name} требует жертвы богам`, def: 'a', why: ['чтобы год был урожайным', `в амбаре ${fmtM(g.treasury)}`, trustLine(a, pr)],
+    return { who: pr.id, title: `${pr.name} требует жертвы богам`, def: 'a', why: ['чтобы год был урожайным', `в амбаре ${fmtM(Math.round(g.treasury))}`, trustLine(a, pr)],
       opts: [['a', 'Принести жертву: 2 меры', 'Боги довольны, жрец за вас, деревня крепче держится вместе.'], ['b', 'Отказать', `${pr.name} станет говорить против вас.`]] };
   }, run(S, a, g, T, x, opt) {
     const pr = S._a.get(x.who); if (!pr) return '';

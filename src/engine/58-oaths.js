@@ -230,7 +230,7 @@ function oathsDay(S) {
     if (o.st !== 'open') continue;
     if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
     const K = OATH_KINDS[o.k], done = K.done && K.done(S, o);
-    if (done) { oathEnd(S, o, 'kept', done); continue; }
+    if (done) { oathEnd(S, o, 'kept', done); oathToHero(S, o); continue; }
     if (o.st !== 'open') continue; // it has ended by itself
     if (o.k === 'silence') {
       if (!S._a.has(o.to)) oathEnd(S, o, 'void', 'собеседника больше нет');
@@ -239,7 +239,14 @@ function oathsDay(S) {
     }
     if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
+    if (o.st !== 'open') oathToHero(S, o);
   }
+}
+// a neighbour's grain owed to the hero has come back on its day, or has not: he hears of it — a line, never a stop (49-life)
+function oathToHero(S, o) {
+  const H = S.hero, d = S._a.get(o.by); if (!H || !H.decide || o.to !== H.id || !d || o.k !== 'grain') return;
+  const v = fmtM(o.what.v), ok = o.st === 'kept', w = ok ? `${d.name} ${fem(d, 'вернул', 'вернула')} вам ${v} зерна, как ${fem(d, 'обещал', 'обещала')}` : `Срок вышел, а ${d.name} не ${fem(d, 'вернул', 'вернула')} вам ${v} зерна`;
+  heroLife(S, 'word', `${d.name} ${ok ? '' : 'не '}${fem(d, 'возвращает', 'возвращает')} зерно, которое ${fem(d, 'обещал', 'обещала')}`, { who: [d.id, H.id], gs: d.group ? [d.group] : [], x: d.x, y: d.y, why: o.wit.length ? 'слово было дано при людях' : 'слово было дано с глазу на глаз', you: w });
 }
 // a death (60-step): the giver's words pass to his heir or end; the words given to the dead pass to his heir or end
 function oathHeir(S, a) {

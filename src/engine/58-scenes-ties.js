@@ -212,23 +212,24 @@ sceneAdd({
 
 /* 6. In spring a neighbour who trusts him asks for grain till the harvest, on his word (no pledge: that is a ряд) */
 sceneAdd({
-  key: 'ties.borrow', who: 'borrower', near: ['borrower'], p: 0.5, pKey: c => `${c.borrower}:${c.y}`,
+  key: 'ties.borrow', who: 'borrower', near: ['borrower'], cool: 540, p: 0.5, pKey: c => `${c.borrower}:${c.y}`,
   when(S, a) {
     const d = S.tick % 360, y = Math.floor(S.tick / 360), g = a.group && S._g.get(a.group);
     if (d < 120 || d > 240 || !g || a.wealth < 8) return null;
-    const B = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 20 && m.age < 65 && m.wealth < tiesMouths(S, m) * 1.5 && m.wealth > -4 && a.wealth >= m.wealth * 2 + 6
+    const B = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 20 && m.age < 65 && m.wealth < tiesMouths(S, m) * 1.5 && m.wealth > -4 && a.wealth >= m.wealth * 2 + 6 && bondW(m, a) >= 0
       && (kin(m, a) || trustOf(S, m, a) >= 0.25) && !grainTo(S, a.id).some(o => o.by === m.id) && !echoMem(S, `borrow:${m.id}:${y}`) && !echoMem(S, `borrow:${m.id}:${y - 1}`))
       .sort((x, z) => trustOf(S, z, a) - trustOf(S, x, a) || x.id - z.id)[0];
-    return B ? { borrower: B.id, y, bh: fmtM(Math.max(0, B.wealth)), mouths: tiesMouths(S, B) } : null;
+    const fed = g.treasury > g.members.length * 3; // nobody starves while the common store feeds those who have nothing
+    return B ? { borrower: B.id, y, bh: fmtM(Math.max(0, B.wealth)), mouths: tiesMouths(S, B), fed: fed ? 1 : 0, barnG: g.granary ? 'амбара' : 'запаса', barnP: g.granary ? 'амбаре' : 'запасе', bt: fmtM(Math.round(g.treasury)), chief: g.leader === a.id ? 1 : 0, all: g.members.filter(id => id !== a.id && id !== B.id && (S._a.get(id) || {}).age >= 16) } : null;
   },
   roles: { borrower: (S, c) => c.borrower },
   prep(S, c, sc, a) {
     S.scenes.mem[`borrow:${c.borrower}:${c.y}`] = 1;
     c.bn = clamp(Math.round(a.wealth * 0.2), 2, 8); c.bnT = fmtM(c.bn); c.half = Math.round(c.bn / 2 * 10) / 10; c.halfT = fmtM(c.half);
-    c.due = tiesHarvest(S) - 150 > 30 ? tiesHarvest(S) - 150 : tiesHarvest(S); c.at = dateTo(S.tick + c.due, S.climate); c.have = fmtM(a.wealth);
+    c.due = tiesHarvest(S) - 150 > 30 ? tiesHarvest(S) - 150 : tiesHarvest(S); c.at = dateTo(S.tick + c.due, S.climate); c.have = fmtM(a.wealth); c.poor = a.wealth < tiesMouths(S, a) * 5 ? 1 : 0;
   },
   title: '{borrower} просит у вас зерна до жатвы',
-  why: (S, c) => [`у {borrower.gen} ${c.bh} на ${c.mouths} ${pl(c.mouths, 'рот', 'рта', 'ртов')}, до нового хлеба далеко`, `просит ${c.bnT} на слово, без заклада: вернуть до ${c.at}`, `у вас ${c.have}`],
+  why: (S, c) => [`у {borrower.gen} ${c.bh} на ${c.mouths} ${pl(c.mouths, 'рот', 'рта', 'ртов')}, до нового хлеба далеко`, c.fed && c.chief ? `в общем ${c.barnP} ${c.bt}, ключ у вас` : '', `просит ${c.bnT} на слово, без заклада: вернуть до ${c.at}`, `у вас ${c.have}`],
   opts: [
     { id: 'a', label: 'Дать {=bnT} на слово до жатвы', then: 'Вернёт, если будет урожай. Не вернёт — слово нарушит {borrower?он|она}.',
       do: [['grain', 'hero', 'borrower', '=bn'], ['oathGrain', 'borrower', 'hero', '=bn', '=due'], ['trust', 'borrower', 'hero', 0.05]],
@@ -236,8 +237,11 @@ sceneAdd({
     { id: 'b', label: 'Дать {=halfT} даром', then: 'Меньше, но без долга. Такое помнят.',
       do: [['grain', 'hero', 'borrower', '=half'], ['trust', 'borrower', 'hero', 0.1], ['bond', 'borrower', 'hero', 'debt', '{hero?дал|дала|дали} зерна даром в трудную весну', 0.4]],
       say: '{hero} {you?даёт|даёте} {borrower.dat} {=halfT} зерна даром' },
-    { id: 'c', label: 'Отказать: самим едва хватает', then: '{borrower} запомнит отказ.',
-      do: [['trust', 'borrower', 'hero', -0.05]], say: '{hero} {you?отказывает|отказываете} {borrower.dat}: самим едва хватает' }
+    { id: 'd', label: 'Дать {=bnT} из общего {=barnG}', then: 'Ваш запас цел, и возвращать нечего. Но зерно это общее, и соседи всё видят.', need: (S, c) => c.fed && c.chief,
+      do: [['barn', 'gift'], ['trust', 'borrower', 'hero', 0.08], ['trustAll', '=all', 'hero', -0.03]],
+      say: '{hero} {you?отсыпает|отсыпаете} {borrower.dat} {=bnT} из общего {=barnG}. К вечеру об этом знают все' },
+    { id: 'c', label: (S, c) => c.poor ? 'Отказать: самим едва хватает' : 'Отказать', then: '{borrower} запомнит отказ.',
+      do: [['trust', 'borrower', 'hero', -0.05]], say: '{hero} {you?отказывает|отказываете} {borrower.dat}' }
   ],
   def: 'c', days: 3
 });
