@@ -17,6 +17,12 @@ const DEV = {
   ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 40, stage: true },
   phone: { opt: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, place: 0, id: 55, stage: false },
 };
+// somebody of the village proposes to the hero, both free: the question and the day
+const proposal = page => page.evaluate(() => {
+  window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), free = a => { const s = a.spouse && S._a.get(a.spouse); if (s) s.spouse = null; a.spouse = null; return a; }, o = free(S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.sex !== me.sex && a.age > 17 && a.age < 50 && !(a.mother && a.mother === me.mother) && a.mother !== me.id && a.father !== me.id && me.mother !== a.id && me.father !== a.id)); free(me); if (H.woo) H.woo.ph = 'end';
+  H.askId = (H.askId || 0) + 1; const f = me.sex === 'f' ? me : o, m = f === me ? o : me; H.asks = [{ id: H.askId, k: 'wed', t: S.tick, until: S.tick + 15, who: o.id, f: f.id, m: m.id, def: 'yes', title: me.sex === 'f' ? `${o.name} сватается к вам` : `${o.name} хочет пойти за вас`, why: [`${o.age | 0} лет`], opts: [['yes', 'Согласиться', 'Свадьба, общий двор.'], ['no', 'Отказать', 'Обидится.']] }];
+  window.__labChoice.open = null; document.getElementById('focus').hidden = true; window.__labWorker.reset(); return { id: H.askId, who: o.id, day: S.tick, shown: window.__labLife.shown().length };
+});
 async function run(name, { opt, place, id, stage }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000);
   await page.addInitScript(f => { window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
@@ -49,6 +55,10 @@ async function run(name, { opt, place, id, stage }) {
     // the words for a change of mind: a turn is said whole, a weak tie is not
     const ph = await page.evaluate(() => { const p = window.__labCame.phrase; return [p('Ваша соперница', 'Обязана вам', true, 1), p('Ваш друг', 'Ваш враг', false, -1), p('Ваш враг', 'Из вашей общины', false, 1), p('Из вашей общины', 'Доверяет вам', true, 1), p('Вы в долгу', 'Из соседей', false, 0), p('Обязан вам', 'Вы в долгу', false, 0)]; });
     assert.deepEqual(ph, ['была вашей соперницей, теперь обязана вам', 'был вашим другом, теперь ваш враг', 'больше вам не враг', 'теперь доверяет вам', '— вы больше ничего не должны', '— теперь вы в долгу']);
+    // «сватается к вам» — «да»: the card of the outcome tells of the wedding, and the chronicle's card does not tell it again
+    await calm(); const w = await proposal(page); await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, w.id);
+    await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await page.waitForFunction(() => window.__labCame.open() && /свадьбу/.test(document.querySelector('.sg-out')?.textContent || '')); await shot('yes');
+    await page.waitForFunction(() => !window.__labCame.open(), null, { timeout: 30000 }); for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.ok(!(await page.evaluate(n => window.__labLife.shown().slice(n), w.shown)).some(e => e.type === 'marriage'), `${name}: о свадьбе сказано дважды`); }
     assert.deepEqual(errs, [], name); console.log(`${name}: карточка и итог на ней («${o.text.slice(0, 60)}…»); ${Math.round((Date.now() - T0) / 1000)} с`); return;
   }
   // the people themselves, from head to foot, not only their portraits
@@ -88,11 +98,7 @@ async function run(name, { opt, place, id, stage }) {
   }
   // «сватается к вам» — «да»: the morning is the wedding by the fire; the chronicle's card does not come after it
   if (name === 'ipad') {
-    await calm(); const w = await page.evaluate(() => {
-      window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), free = a => { const s = a.spouse && S._a.get(a.spouse); if (s) s.spouse = null; a.spouse = null; return a; }, o = free(S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.sex !== me.sex && a.age > 17 && a.age < 50 && !(a.mother && a.mother === me.mother) && a.mother !== me.id && a.father !== me.id && me.mother !== a.id && me.father !== a.id)); free(me); if (H.woo) H.woo.ph = 'end';
-      H.askId = (H.askId || 0) + 1; const f = me.sex === 'f' ? me : o, m = f === me ? o : me; H.asks = [{ id: H.askId, k: 'wed', t: S.tick, until: S.tick + 15, who: o.id, f: f.id, m: m.id, def: 'yes', title: me.sex === 'f' ? `${o.name} сватается к вам` : `${o.name} хочет пойти за вас`, why: [`${o.age | 0} лет`], opts: [['yes', 'Согласиться', 'Свадьба, общий двор.'], ['no', 'Отказать', 'Обидится.']] }];
-      window.__labChoice.open = null; document.getElementById('focus').hidden = true; window.__labWorker.reset(); return { id: H.askId, who: o.id, day: S.tick, shown: window.__labLife.shown().length };
-    });
+    await calm(); const w = await proposal(page);
     await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, w.id); await live('ask'); await shot('proposal');
     await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await live('end'); await shot('yes'); const q = await st();
     assert.equal(q.key, 'life.marriage', 'после «да» — свадьба у костра'); assert.ok(q.cast.includes(w.who), 'на своей свадьбе нет пары'); assert.match(await page.locator('.sg-out').textContent(), /свадьбу/); await boardClean(page, 'ipad, свадьба после «да»', await page.locator('#stage .wn-tok').count(), ['#focus']);
