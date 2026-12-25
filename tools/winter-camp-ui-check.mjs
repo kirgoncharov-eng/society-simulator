@@ -11,7 +11,7 @@ import { move, die } from './winter-players.mjs';
 import { winterBoard } from './winter-board.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
-const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 1, id: 90, play: 'timid', seed: 5 }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, place: 2, id: 46, play: 'liar', seed: 5 } };
+const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 1, id: 46, play: 'timid', seed: 5 }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, place: 2, id: 46, play: 'liar', seed: 5 } };
 // the page may have a day of its own on the way: then the asked days are asked again
 const days = (page, n) => page.evaluate(async n => { const to = window.__lab().tick + n; for (let i = 0; i < 20 && window.__lab().tick < to; i++) try { await window.__labAdvance(to - window.__lab().tick); } catch (e) { await new Promise(r => setTimeout(r, 100)); } window.__labPause(); }, n);
 // the page of the winter waits while a card is open, and on a slow page «Кто вы» may open after it was closed: closed again, as the player does

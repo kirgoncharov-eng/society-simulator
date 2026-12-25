@@ -38,7 +38,8 @@ try {
   const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); return !window.__labStage().on && !window.__labCame.open(); })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
   // the dock is redrawn with the next refresh: on a slow page the button may come a few frames later
   // and the page of the winter against the chief, which comes by itself once in a life and hides the dock, is answered «Ещё не время»
-  const dockBtn = label => p.waitForFunction(l => { if (document.body.classList.contains('winter-on')) { document.querySelector('[data-wn=later]')?.click(); return false; } const b = [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)); if (b) b.click(); return !!b; }, label, { timeout: 15000 });
+  // and a card played in the village (a child is born) hides the dock too: it is closed or answered first, as the player does
+  const dockBtn = label => p.waitForFunction(l => { if (document.body.classList.contains('winter-on')) { document.querySelector('[data-wn=later]')?.click(); return false; } if (window.__labStage().on) { (document.querySelector('[data-stage-next]') || document.querySelector('#focus #go') || document.querySelector('#focus #cmEvX') || document.querySelector('#focus [data-ask-opt]'))?.click(); return false; } const b = [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)); if (b) b.click(); return !!b; }, label, { timeout: 15000 });
   const st = () => p.evaluate(() => window.__labTempo.state());
   const held = [];
   // 1. a pause by the player's hand holds through the answer to a question

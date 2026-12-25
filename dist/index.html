@@ -57490,7 +57490,9 @@ function heroTick() {
 window.__labHero = id => heroBecome(id);
 window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };
 /* ---------- КМ1.5: короткий вход «Первая крыша» в обычную кампанию ---------- */
-const FIRST_ROOF = { seed: 5000, day: 210, hero: 64, rent: 1.5 };
+// a known day of a known island: this one still sleeps in a hut of branches, and one house of the village would take him in.
+// The rules of the world change, and then another is found (hero-camera-check opens the scene and goes red without him)
+const FIRST_ROOF = { seed: 3141, day: 210, hero: 51, rent: 1.5 };
 let roofRun = null;
 function roofCard(title, details, actions = '') {
   const box = $('focus');
@@ -57538,13 +57540,13 @@ async function startFirstRoof() {
   if (roofRun?.busy) return;
   const run = roofRun = { phase: 'load', busy: true };
   roofStop(); world(FIRST_ROOF.seed, {}, {});
-  roofCard('Артель Исан обживается', '<p>Остров проживает первые месяцы. Вы начнёте у шалаша Рохи.</p>');
+  roofCard('Деревня обживается', '<p>Остров проживает первые месяцы. Вы начнёте у шалаша на краю деревни.</p>');
   if (!await roofAdvance(run, FIRST_ROOF.day)) return;
   const { hero, rent } = FIRST_ROOF, a = S._a.get(hero);
   const g = a && S._g.get(a.group);
-  const offer = a?.name === 'Роха' && a.shelter && !a.house && g?.home ? firstRoofOffer(S, a, g) : null;
+  const offer = a && a.shelter && !a.house && g?.home ? firstRoofOffer(S, a, g) : null;
   if (!offer) {
-    run.busy = false; roofFallback(run, 'Сейчас в деревне Рохи не у кого попроситься на постой. Можно начать обычную кампанию.'); return;
+    run.busy = false; roofFallback(run, 'Сейчас в деревне не у кого попроситься на постой. Можно начать обычную кампанию.'); return;
   }
   const { name, sex } = S._a.get(offer.to);
   run.offer = offer;
@@ -57554,7 +57556,7 @@ async function startFirstRoof() {
   if (typeof resetChoiceUi === 'function') resetChoiceUi();
   const decide = await mainRunner.queueIntent({ id: `roof-decide-${S.tick}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
   if (!decide || roofRun !== run) {
-    run.busy = false; roofFallback(run, 'Не получилось передать управление Рохой. Обычный старт доступен.'); return;
+    run.busy = false; roofFallback(run, 'Не получилось передать вам этого человека. Обычный старт доступен.'); return;
   }
   if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true });
   else startPersonFollow(hero);
@@ -57568,7 +57570,7 @@ async function startFirstRoof() {
   ui(true);
   run.phase = 'choose'; run.busy = false;
   roofCard('До холодов нужна крыша',
-    `<p>Вы Роха из «${esc(g.name)}». Пока вы живёте в шалаше. В запасе: <b>${esc(measW(a.wealth))} зерна</b>.</p>
+    `<p>Вы ${esc(a.name)} из «${esc(g.name)}». Пока вы живёте в шалаше. В запасе: <b>${esc(measW(a.wealth))} зерна</b>.</p>
      <p>У ${esc(run.hostGen)} своя изба. Можно попроситься на постой. Если ${esc(name)} согласится, переедете сразу, а <b>${esc(measW(rent))} зерна отдадите после жатвы</b>. Или оставьте запас себе и пока ночуйте в шалаше.</p>`,
     roofButton('offer', 'Попроситься на постой', true) + roofButton('stay', 'Остаться в шалаше'));
 }
@@ -57584,7 +57586,7 @@ function roofOutcome(run, deal, requested, rejection) {
   roofCard(lodged ? 'Ночь под крышей' : requested ? `Ответ ${run.hostGen}` : 'Пока в шалаше', detail +
     (reason ? `<p>${esc(reason)}</p>` : '') +
     (a ? `<p>В запасе: <b>${esc(measW(a.wealth))} зерна</b>. ${lodged ? 'Плата ещё не списана.' : 'Дальше решаете вы.'}</p>` : ''),
-    roofButton('continue', 'Продолжить за Роху', true));
+    roofButton('continue', a ? `Продолжить за ${SIM.nameCase(a, 'accusative')}` : 'Продолжить', true));
   run.phase = 'done'; run.busy = false; ui(true);
 }
 document.addEventListener('click', async ev => {
@@ -57618,7 +57620,7 @@ document.addEventListener('click', async ev => {
         (run.phase === 'waiting' && action === 'answer'))) return;
   run.busy = true; roofStop();
   for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  if (!heroA()) { run.busy = false; roofFallback(run, 'Рохи больше нет в этой деревне.'); return; }
+  if (!heroA()) { run.busy = false; roofFallback(run, 'Вашего героя больше нет в этой деревне.'); return; }
   if (action === 'stay') {
     if (await roofAdvance(run, 2)) roofOutcome(run, null, false);
   } else if (action === 'offer') {
