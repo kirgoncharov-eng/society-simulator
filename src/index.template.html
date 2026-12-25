@@ -2411,6 +2411,8 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
   .camp-asks{left:8px;right:8px;width:auto;bottom:206px;max-height:30vh}
   .camp-aim{left:8px;right:8px;width:auto;top:var(--top-b,84px);bottom:auto;max-height:34vh;padding:8px 10px}
   .camp-aim .aim-title{font-size:15px}
+  /* the card is short here and its words may be long: the button stays in sight, the words scroll above it */
+  .camp-aim .aim-acts:not(.is-all){position:sticky;bottom:-8px;z-index:1;margin:4px -10px 0;padding:6px 10px 8px;background:#f7efdc;box-shadow:0 -8px 10px -4px #f7efdc}
 }
 
 /* ---------- С1.2: Сцена живого дня (тропа, цена пути, осмотр Миро, шкала дня) ---------- */
