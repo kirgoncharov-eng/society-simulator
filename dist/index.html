@@ -3880,6 +3880,8 @@ function mkName(S) {
 const one = n => n % 10 === 1 && n % 100 !== 11;
 const cells = d => { const n = Math.max(1, Math.round(d / 20)); return `${n} ${one(n) ? 'клетке' : 'клетках'}`; };
 const pl = (n, a, b, c) => one(n) ? a : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? b : c;
+// «на 21 едока, на 24 едока, на 26 едоков» (but «на 3 едоков»: only a compound number keeps the short form)
+const fewOf = n => one(n) || (n > 20 && n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)), eatersW = n => (fewOf(n) ? 'едока' : 'едоков');
 const yrs = n => `${n} ${one(n) ? 'год' : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? 'года' : 'лет'}`;
 const P0 = v => Math.round(v * 100) + '%';
 const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.length : 0;
@@ -10261,7 +10263,8 @@ function families(S) {
     if (carer) { k.g = carer.group; k.x = carer.x; k.y = carer.y; }
     const g = S._g.get(k.g);
     let hungry = false;
-    if (carer && carer.feedKids && carer.wealth > 0.5) carer.wealth -= 0.33; // КМ4: fed from the parent's own store first
+    const feeder = carer && carer.feedKids ? carer : fa && fa.feedKids && fa.group === k.g ? fa : null; // the father's word counts while the mother lives, too (разбор 9: his order did nothing)
+    if (feeder && feeder.wealth > 0.5) feeder.wealth -= 0.33; // КМ4: fed from the parent's own store first
     else if (g && g.home && g.treasury > g.members.length * 1.5) g.treasury -= 0.33;
     else if (carer && carer.wealth > 0.5) carer.wealth -= 0.33;
     else if (g && g.treasury > 1) g.treasury -= 0.33;
@@ -16652,10 +16655,10 @@ function aimOf(S, key, a, g) {
     const old = small.reduce((m, k) => Math.max(m, (S.tick - k.t) / 360), 0), ward = (S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined);
     out.goal = 'Вырастить детей: взрослый ребёнок продолжит род';
     const wf = ward && wardFoe(S, a);
-    out.block = `Детей ${small.length}${small.every(k => k.name) && small.length < 5 ? ` (${small.map(k => k.name).join(', ')})` : ''}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${wf ? ` Опекуном вы назвали ${nameCase(wf, 'accusative')}, а ${fem(wf, 'он', 'она')} теперь против вас: если вы умрёте, детей ${fem(wf, 'возьмёт он', 'возьмёт она')}.` : ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В амбаре «${g.name}» мало хлеба: детей кормят из общего.` : ''}`;
+    out.block = `Детей ${small.length}${small.every(k => k.name) && small.length < 5 ? ` (${small.map(k => k.name).join(', ')})` : ''}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${wf ? ` Опекуном вы назвали ${nameCase(wf, 'accusative')}, а ${fem(wf, 'он', 'она')} теперь против вас: если вы умрёте, детей ${fem(wf, 'возьмёт он', 'возьмёт она')}.` : ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В общем ${g.granary ? 'амбаре' : 'запасе'} хлеба мало: детей семья кормит сама.` : ''}`;
     if (!ward || wf) push({ k: 'form', form: 'guardian', label: wf ? 'Назвать другого опекуна' : 'Назвать опекуна' });
     if (wf) out.who = [wf.id];
-    if (!a.feedKids) push({ k: 'cmd', cmd: 'feed', label: feedLabel(S, a) });
+    if (feedHelps(S, a, g)) push({ k: 'cmd', cmd: 'feed', label: feedLabel(S, a) });
     if (grown.length) out.who = grown.slice(0, 2).map(o => o.id);
     return out;
   }
@@ -16673,8 +16676,8 @@ function aimThreats(S, a, g, key) {
     const yes = aimRefuge(S, a, g, x => !(x.sick > 0)).find(r => !r.why.length);
     if (yes) out.push({ k: 'plague', text: `В «${g.name}» мор`, act: { k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Увести семью от мора: «${yes.g.name}»` } });
   }
-  if (g.treasury < g.members.length * 1.5 && kidsOf(S, a) && !a.feedKids && key !== 'heir')
-    out.push({ k: 'famine', text: `В общем ${g.granary ? 'амбаре' : 'запасе'} «${g.name}» ${measN(Math.round(g.treasury))} на ${g.members.length} ${pl(g.members.length, 'едока', 'едоков', 'едоков')}`, act: { k: 'cmd', cmd: 'feed', label: feedLabel(S, a) } });
+  if (key !== 'heir' && feedHelps(S, a, g))
+    out.push({ k: 'famine', text: `Детям не хватает хлеба: у ${nameCase(S._a.get(a.spouse), 'genitive')} ${measN(S._a.get(a.spouse).wealth)}, в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)}`, act: { k: 'cmd', cmd: 'feed', label: feedLabel(S, a) } });
   if (g.leader === a.id && key !== 'hold') {
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean), angry = mem.filter(m => m.id !== a.id && (m.res || 0) > 0.55).length;
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
@@ -16705,6 +16708,12 @@ function heroAimAlone(S, a) {
   return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
 }
 // the price of feeding the children from one's own store: a third of a measure a child a month (families(), 52-people)
+// «Кормить детей из своего запаса» only where it changes something: the store of the village no longer feeds them, their
+// mother has nothing left, and he has (a mother feeds them from hers without any order, 52-people)
+function feedHelps(S, a, g = S._g.get(a.group)) {
+  if (!g || a.feedKids || a.wealth <= AIM_LOW || g.treasury > g.members.length * 1.5) return false;
+  const w = a.spouse && S._a.get(a.spouse); return !!w && w.group === a.group && w.wealth < 2 && (S.kids || []).some(k => k.mo === w.id && k.fa === a.id);
+}
 function feedLabel(S, a) { const n = (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id).length; return `Кормить детей из своего запаса: ${fmtM(n * 0.33 * 12)} в год`; }
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
 const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
@@ -17356,11 +17365,11 @@ const HER_BUILD = new Set(['tower', 'workshop', 'bath', 'fboat']); // «на н�
 const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 function chiefBuildNeed(S, g, k) {
   const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
-  if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : '';
+  if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${eatersW(n)}` : '';
   if (k === 'granary') return !g.granary && n >= 4 ? 'амбара нет, и хлеб портится до весны' : '';
   if (k === 'palisade') return !g.walls && g.houses.length >= 3 && th > 0.2 ? 'деревне грозят, а стен нет' : '';
   if (k === 'tower') return !fortOf(g, 'tower') && th > 0.3 ? 'врасплох застанут: дозорной вышки нет' : '';
-  if (k === 'fboat') { const b = g.fboats || 0; return (g.landing || g.shoreAt) && b < Math.ceil(n / 6) ? `лодок ${b} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : ''; }
+  if (k === 'fboat') { const b = g.fboats || 0; return (g.landing || g.shoreAt) && b < Math.ceil(n / 6) ? `лодок ${b} на ${n} ${eatersW(n)}` : ''; }
   if (k === 'workshop') return !g.workshop && g.stoneCell != null && n >= 5 ? 'мастерской нет: орудия старые' : '';
   if (k === 'bath') return !buildOf(g, 'bath') && n >= 8 ? 'бани нет: хворых больше' : '';
   // разбор 4: under a fanatic faith the priest of the new shrine may take the rule (57-faith priestMonth): it is said
@@ -17394,7 +17403,11 @@ function chiefSiteSee(S, g, k) {
 // what the village waits for from its chief, the most pressing first: { k, text, act? }
 function chiefNeeds(S, a, g) {
   const out = [], n = g.members.length, H = S.hero, T = H && H.task;
-  if (g.treasury < n * 1.5) out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` });
+  // a low common store is no hunger by itself (it is shared out every month, and people eat at home): said is what it does
+  if (g.treasury < n * 1.5) {
+    const bare = g.members.filter(id => { const m = S._a.get(id); return m && m.id !== a.id && m.wealth < 1; }).length;
+    out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ': пока он так мал, стройки стоят'}` });
+  }
   const F = chiefFade(S, a, g); if (F) out.push({ k: 'fade', text: fadeText(S, g, F) });
   const un = unhappy(S, g);
   if (n >= 4 && un / Math.max(1, n - 1) >= CHIEF_UNREST) out.push({ k: 'unrest', text: `недовольных ${un} из ${n - 1}` });
@@ -17487,7 +17500,7 @@ function chiefPrice(S, a, g, k) {
     const f = faithOf(S, g.faith);
     if (f && f.zeal === 'zealous' && ((a.piety || 0) < 0.35 || a.faith !== g.faith)) out.push(`вера здесь ревностная, а вы ${a.faith !== g.faith ? 'чужой веры' : 'богов забыли'}: жрец сможет осудить вас перед людьми`);
   }
-  if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем ${g.granary ? 'амбаре' : 'запасе'} останется ${measN(Math.max(0, left))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}${left < n * 1.5 ? ' — это мало' : ''}`); }
+  if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем ${g.granary ? 'амбаре' : 'запасе'} останется ${measN(Math.max(0, left))} на ${n} ${eatersW(n)}${left < n * 1.5 ? ' — это мало' : ''}`); }
   if (k === 'raid') {
     const R = raidTarget(S, g), nb = warband(S, g).length, h = R ? S.hostility[key(g.id, R.id)] || 0 : 0;
     if (R) out.push(`уйдут ${nb} ${pl(nb, 'воин', 'воина', 'воинов')}, кто-то может не вернуться; ${h >= 0.12 ? `вражда с «${R.name}» станет злее` : `«${R.name}» станет врагом надолго`}`);
@@ -17541,7 +17554,7 @@ function giveCmd(S, o) {
     bump(m, a, hungry ? 0.03 : 0.015); m.res = Math.max(0, m.res - (hungry ? 0.04 : 0.02));
   }
   const ev = log(S, 'aid', `${a.name} ${fem(a, 'отдаёт', 'отдаёт')} в общий амбар «${g.name}» ${fmtM(v)} из своего запаса`, g.home.x, g.home.y, g.hue, {
-    why: sent([`в амбаре было ${measN(g.treasury - v)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}`, hungry ? 'в скудный год щедрость главы помнят долго' : 'щедрость главы деревня видит']), who: [a.id], gs: [g.id] });
+    why: sent([`в амбаре было ${measN(g.treasury - v)} на ${n} ${eatersW(n)}`, hungry ? 'в скудный год щедрость главы помнят долго' : 'щедрость главы деревня видит']), who: [a.id], gs: [g.id] });
   bio(S, a, 'aid', `Отдаёт в общий амбар ${fmtM(v)}`, ev.id);
   return { ok: true, v };
 }
@@ -17551,7 +17564,7 @@ function chiefAim(S, a, g, out, push) {
   const H = S.hero, T = H.task, n = g.members.length, need = chiefNeeds(S, a, g), R = heroRival(S);
   out.goal = `Вести «${g.name}»: деревня ждёт от вас дела`;
   const ruling = T && T.key === seasonKey(S) && T.k === 'rule';
-  let now = !T || T.key !== seasonKey(S) ? 'дело на сезон ещё не выбрано' : ruling ? `правите, недовольных ${unhappy(S, g)} из ${n - 1}` : roleTail(S, a, g, T) || CHIEF_DOING[T.k] || 'своё дело на сезон';
+  let now = !T || T.key !== seasonKey(S) ? 'дело на сезон ещё не выбрано' : ruling ? `правите, недовольных ${unhappy(S, g)} из ${n - 1}` : roleTail(S, a, g, T).replace(/^([^:]{2,30}): /, '$1 — ') || CHIEF_DOING[T.k] || 'своё дело на сезон';
   // a building he ordered earlier goes on while he does another thing: it is said too
   const B = H.build && H.build.g === g.id && !(T && T.k === 'build' && T.bk === H.build.k) ? H.build : null;
   if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(roleTail(S, a, g, { k: 'build', bk: B.k }).replace(/^[^:]*: /, '')) || 'ждёт'}`;
@@ -20870,7 +20883,7 @@ function askHands(S, a, g, B) {
   ask(S, 'hands', {
     g2: g.id, o: B.o, bk: B.k, site: st.id ?? null, c: st.c ?? null, def: 'a', est: { rb: Math.round(rb * 1000) / 1000, gr: Math.round(gr * 1000) / 1000, gg: Math.round(gg * 1000) / 1000 },
     title: `Сколько рук на ${BUILD_ACC[B.k]}?`,
-    why: [`в деревне ${g.members.length}, в поле сейчас ${pb.ploughmen}`, `в амбаре ${measW(g.treasury)}`, 'что вы скажете, держится до конца стройки, пока вы глава'],
+    why: [`в деревне ${g.members.length}, в поле сейчас ${pb.ploughmen}`, `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)}`, 'что вы скажете, держится до конца стройки, пока вы глава'],
     opts
   });
 }
@@ -22974,7 +22987,7 @@ function idleWhy(S, g, st) {
   if (!buildAllowed(S, g, st, cs)) return cs === 'frozen' ? ['стоит: в мороз не строят', 'idle-frost'] : ['стоит: все руки в поле', 'idle-field'];
   if (g.fields.length && inHarvest(S.tick) && !urgentBuild(S, g, st)) return ['стоит до конца жатвы', 'idle-harvest'];
   const lean = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
-  if (lean && st.kind !== 'field' && st.kind !== 'clear') return [`стоит: в деревне скудно (в амбаре ${fmtM(g.treasury)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}), все руки на еде`, 'idle-lean'];
+  if (lean && st.kind !== 'field' && st.kind !== 'clear') return [`стоит: в деревне скудно (в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}), все руки на еде`, 'idle-lean'];
   // the builders' turn comes after water, the watch, the herd and the boats: say where the hands are
   const by = {}; for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 14 && HANDS_WORD[m.job]) by[m.job] = (by[m.job] || 0) + 1; }
   const busy = Object.entries(by).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 3).map(([j, k]) => `${HANDS_WORD[j]} ${ordNum(k)}`);
@@ -25463,13 +25476,16 @@ function scenesDay(S) {
     if (why) { sceneDrop(S, sc, why); continue; }
     if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
   }
-  if (Z && Z.open.length) return;
-  if (chronOn(S) && taleYear(S) >= CHRON_TOP) return; // eight questions a year are a life; more are a queue
+  // eight questions a year are a life; more are a queue. What follows from his own great deed (def.over: the chief he has put
+  // down) waits neither for the year nor for a neighbour's quiet request that lies unanswered on the page's list
+  const busy = Z && Z.open.length > 0 || chronOn(S) && taleYear(S) >= CHRON_TOP;
+  if (busy && Z && Z.open.some(sc => (SCENES[sc.key] || {}).over)) return;
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
   const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
+    if (busy && !def.over) continue;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
@@ -25523,11 +25539,23 @@ function sceneOpen(S, def, c, a) {
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
     ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
+  sceneHide(S, sc, def, x);
   Z.open.push(sc);
   if (def.tale) taleAsked(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.open = (St.open || 0) + 1;
   return sc;
 }
+// A face on the card is a person the card speaks of. One it never names (the one who took the grain and is not suspected
+// yet, two hunters where «кроме вас, здесь никого») puzzles the player or gives the secret away: he is not shown until he
+// is named. def.faces — the unnamed are there to be seen (strangers in the surf)
+const sceneNames = (S, id, text) => { const p = personOf(S, id); return !!p && text.includes(p.name.slice(0, -1)); };
+function sceneHide(S, sc, def, x) {
+  if (def.faces) return;
+  const text = [x.title, x.about, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])].join(' '), hid = Object.keys(sc.cast).filter(r => !sceneNames(S, sc.cast[r], text));
+  if (hid.length) sc.hid = hid;
+  if (hid.some(r => sc.cast[r] === x.who)) { const r = Object.keys(sc.cast).find(q => !hid.includes(q)); if (r) x.who = sc.cast[r]; else delete x.who; }
+}
+const sceneSeen = (S, sc, text) => Object.entries(sc.cast).filter(([r, id]) => !(sc.hid || []).includes(r) || text && sceneNames(S, id, text));
 function sceneDrop(S, sc, why) {
   const Z = S.scenes, H = S.hero;
   Z.open.splice(Z.open.indexOf(sc), 1);
@@ -25559,7 +25587,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   if (sc.roll && !sc.roll.win) chronHeavy(S, 'не вышло задуманное'); // Ш6: a hard fork, then a quiet season
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = (def.at && def.at(S, sc.c, sc)) || (g && g.home ? g.home : a);
-  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
+  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...sceneSeen(S, sc, words).map(x => x[1])], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
   const you = sceneText(S, sc, text, true) || words; // the same to the player himself
   if (def.tale) taleSaid(S, sc, words, you); // Ш8: the tale walks on from his answer
@@ -25633,6 +25661,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'quit') { const A = P(e[1]), B = P(e[2]), b = A && B && bondOf(A, B); if (b && b[0] === 'debt') delete A.bonds[B.id]; } // ['quit', A, B]: A no longer owes B a kindness (Ш5, «двор»)
     else if (k === 'tale') taleDoor(S, sc, e[1], e[2]); // ['tale', to, set]: the tale goes on from here (Ш8, 58-tale)
     else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
+    else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
@@ -25658,7 +25687,7 @@ function sceneVoiceTexts(S) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: sceneSeen(S, sc).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
@@ -25698,6 +25727,230 @@ sceneAdd({
   ],
   def: 'c', days: 3, now: 1
 });
+/* ---------- «Прежний вождь»: what the hero who has taken the place does with the one who had it ---------- */
+// Played by hand (2026-12-25): after a winter of nerves the hero won, the deposed chief went on living three doors away
+// with the fullest store and half of the village behind him — and all the game offered was «задать пир». A victory now
+// opens the next story. What the new chief decides in the first days (a seat at his side, a judgement, a way out,
+// silence) comes back in a season as another choice, each of them different:
+//   crown.what — the first days: what to do with him · crown.count — he keeps the common bread, and the bread does not tally
+//   crown.strike — his people come for what was taken by the judgement · crown.yards — he goes round the yards
+//   crown.far — hunger in the village he founded
+// S.hero.crown = { L, g, t, st: 'new'|'count'|'strike'|'yards'|'far'|'end', due, sin?, saved?, bad?, talk? }. It is written
+// only where the hero himself takes the place (61-monthly coup, 58-winter). Everything goes through the world: the grain
+// is the store's, the people who follow him are those who lean to him by the world's own measure (supportOf).
+// Whether he steals is thrown once, when he gets the key, and hangs on what he is like and on what was between them; the
+// signs the player sees are true to it most of the time, so it can be guessed, but not read off.
+const CROWN_FIRST = 3, CROWN_LAST = 120; // days to the next step at least; how long it waits for its hour
+const crownOf = S => (S.hero && !S.hero.dead && S.hero.crown) || null;
+function crownTaken(S, g, L, ch) {
+  const H = S.hero; if (!H || H.id !== ch.id || !H.decide) return;
+  if (L.group !== g.id || L.age < 16) { delete H.crown; return; }
+  H.crown = { L: L.id, g: g.id, t: S.tick, st: 'new', due: S.tick + CROWN_FIRST };
+}
+// the village of the story as it is today: null when the story has no ground left under it
+function crownNow(S, a, st) {
+  const C = crownOf(S); if (!C || C.st !== st || S.tick < C.due) return null;
+  const g = S._g.get(C.g), L = S._a.get(C.L);
+  if (!g || g.dead || !g.home || g.leader !== a.id || !L || S.tick > C.due + (st === 'far' ? 540 : CROWN_LAST)) { C.st = 'end'; return null; }
+  return st !== 'far' && L.group !== g.id ? null : { C, g, L };
+}
+const crownGrown = (S, g, a, L) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m !== L && m.age >= 16 && m.id !== a.spouse && !kin(m, a)).sort((x, y) => x.id - y.id);
+// those who would rather follow the old one: the world's own measure of who stands with whom
+const crownFolk = (S, g, a, L) => { const F = new Set(supportOf(S, a, L, g.members.map(id => S._a.get(id)).filter(m => m && m !== a)).map(m => m.id)); return crownGrown(S, g, a, L).filter(m => F.has(m.id)); };
+const crownOwn = (m, a, L) => m.name !== a.name && m.name !== L.name; // a story is told by names: no namesakes in it
+const crownN = n => `${n} ${pl(n, 'человек', 'человека', 'человек')}`, crownEat = g => `${g.members.length} ${fewOf(g.members.length) ? 'человека' : 'человек'}`;
+const crownBase = (S, a, N) => { const F = crownFolk(S, N.g, a, N.L); return { L: N.L.id, folk: F.map(m => m.id), n: F.length, nt: crownN(F.length), of: N.g.members.length, wt: measN(yardNum(Math.max(0, N.L.wealth))), tt: measN(yardNum(N.g.treasury)), eat: crownEat(N.g), store: N.g.granary ? 'общем амбаре' : 'общем запасе' }; };
+const crownNeed = (S, c, sc) => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); return !g || g.leader !== a.id ? 'вы больше не глава' : ''; };
+// what the winter proved about him (58-winter-words WN_SIN), told of him by name
+const CROWN_SIN = { barn: '{L} торговал{L?|а} общим зерном', wreck: '{L} бросил{L?|а} людей на тонущем корабле', deal: '{L} обещал{L?|а} соседям вашу землю' };
+const crownNames = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} и ${l[l.length - 1]}`;
+
+/* 1. The first days */
+sceneAdd({
+  key: 'crown.what', over: true, follow: true, now: true, days: 10, who: 'L',
+  when(S, a) {
+    const N = crownNow(S, a, 'new'); if (!N) return null;
+    const { C, L } = N, fine = C.sin ? Math.floor(Math.min(20, L.wealth * 0.6)) : 0;
+    const c = { ...crownBase(S, a, N), sin: C.sin && CROWN_SIN[C.sin] || '', saved: C.saved ? 1 : 0, talk: C.talk ? 1 : 0, fine, finet: fmtM(fine) };
+    c.foes = crownGrown(S, N.g, a, L).filter(m => !c.folk.includes(m.id) && ((m.trust[L.id] || 0) < -0.1 || bondW(m, L) < 0)).slice(0, 8).map(m => m.id);
+    c.rest = crownGrown(S, N.g, a, L).filter(m => !c.folk.includes(m.id)).map(m => m.id);
+    const near = c.folk.map(id => S._a.get(id)).sort((x, y) => (y.trust[L.id] || 0) - (x.trust[L.id] || 0) || x.id - y.id)[0];
+    c.to = near ? `не домой, а к ${nameCase(near, 'dative')}` : 'к себе и долго не зажигает огня';
+    c.goes = c.n >= CROWN_BAND ? 'пусть уводит своих' : 'пусть ищет себе другую деревню';
+    c.goesT = c.n >= CROWN_BAND ? `С ${fem(L, 'ним', 'ней')} ${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${c.nt} и доля запаса. Врага за спиной не останется, но рук будет меньше, а рядом встанет чужая деревня.` : `${L.name} уйдёт ${fem(L, 'один', 'одна')}. Врага за спиной не останется, а ${fem(L, 'его', 'её')} хлеб уйдёт вместе с ${fem(L, 'ним', 'ней')}.`;
+    return c;
+  },
+  roles: { hero: 'hero', L: (S, c) => c.L }, near: ['L'], need: crownNeed,
+  title: (S, c) => c.talk ? '{L} говорит прямо: «Или место рядом с вами, или дорога»' : '{L} стоит у вашей двери и ждёт, что вы скажете',
+  why: ['ещё недавно вождём был{L?|а} {L}',
+    (S, c) => c.n ? `за {L.ins} {=nt} из ${c.of}` : 'за {L.ins} в деревне больше никого',
+    'в запасе у {L.gen} {=wt}, в {=store} {=tt} на {=eat}',
+    (S, c) => c.sin ? `на сходе вы доказали: ${c.sin}` : '', (S, c) => c.saved ? 'зимой вы вытащили {L?его|её} ребёнка из воды' : ''],
+  opts: [
+    { id: 'a', label: 'Посадить рядом: пусть считает общий хлеб', then: 'Люди увидят, что вы не мстите. Но весь хлеб деревни будет в {L?его|её} руках.',
+      do: [['mend', 'L', 'hero', '{hero?не стал мстить|не стала мстить|не стали мстить}'], ['trustAll', '=folk', 'hero', 0.3], ['trustAll', '=foes', 'hero', -0.12], ['crown', 'key']],
+      say: '{hero} {you?отдаёт|отдаёте} {L.dat} ключ от общего хлеба. {L} долго смотрит на ключ: «Я бы так не сделал{L?|а}»' },
+    { id: 'b', label: 'Судить при всех: пусть вернёт деревне {=finet}', then: 'Хлеба в {=store} прибавится. {L} и {L?его|её} люди этого не забудут.', need: (S, c) => !!c.sin && c.fine >= 2,
+      do: [['store', 'L', '=fine'], ['trustAll', '=folk', 'hero', -0.2], ['trustAll', '=rest', 'hero', 0.1], ['bond', 'L', 'hero', 'enemy', 'при всех {hero?забрал|забрала|забрали} мой хлеб', 0.9], ['crown', 'fine']],
+      say: '{L} {L?сам|сама} носит мешки, а деревня считает вслух. На последнем {L} улыбается {hero.dat}: «Сочтёмся»' },
+    { id: 'c', label: 'Проводить с миром: {=goes}', then: '{=goesT}', do: [['crown', 'leave']],
+      say: (S, c) => `{L} уходит на рассвете${c.n >= CROWN_BAND ? ', и за {L.ins} {=nt}' : ''}. У последнего дома {L?он|она} оборачивается, но обратно не просится` },
+    { id: 'd', label: 'Ничего не говорить', then: 'Ссоры сегодня не будет. Но {L} останется со своей обидой и со своими людьми.', do: [['trust', 'L', 'hero', -0.05], ['crown', 'wait']],
+      say: '{hero} {you?проходит|проходите} мимо. {L} стоит у двери дотемна, потом идёт {=to}' }
+  ],
+  def: 'd'
+});
+const CROWN_BAND = 3; // fewer do not found a village
+
+/* 2. He keeps the common bread, and one morning there is less of it than there should be */
+sceneAdd({
+  key: 'crown.count', over: true, follow: true, days: 10, who: 'L',
+  when(S, a) {
+    const N = crownNow(S, a, 'count'); if (!N || N.g.treasury < 8) return null;
+    const { C, g, L } = N, c = crownBase(S, a, N), bad = !!C.bad, sign = (k, p) => dramaRoll(S, `crown:${k}:${C.t}`) < p;
+    const th = crownGrown(S, g, a, L).filter(m => !c.folk.includes(m.id) && !unfree(m) && crownOwn(m, a, L)).sort((x, y) => x.wealth - y.wealth || x.id - y.id)[0]; if (!th) return null;
+    c.th = th.id; c.bad = bad ? 1 : 0; c.miss = yardNum(clamp(g.treasury * 0.15, 2, 6)); c.misst = fmtM(c.miss); c.half = yardNum(c.miss / 2);
+    c.self = sign('self', bad ? 0.2 : 0.8) ? 1 : 0; c.dusk = sign('dusk', bad ? 0.8 : 0.25) ? 1 : 0;
+    const t = L.trust[a.id] || 0; c.mood = t > 0.3 ? 'говорит с вами тепло' : t > 0.05 ? 'говорит с вами ровно, без обиды' : 'говорит с вами коротко и смотрит мимо';
+    return c;
+  },
+  roles: { hero: 'hero', L: (S, c) => c.L, th: (S, c) => c.th }, near: ['L', 'th'], need: crownNeed,
+  prep(S, c, sc) { const g = S._g.get(sc.g), p = S._a.get(c.bad ? c.L : c.th); g.treasury -= c.miss; p.wealth += c.miss; }, // it is gone from the store for real, and it is in somebody's house
+  title: (S, c) => c.self ? '{L} приходит {L?сам|сама}: «Хлеба меньше, чем должно быть»' : 'Утром вы пересчитали общий хлеб. Он не сходится',
+  why: ['не хватает: {=misst}', (S, c) => c.self ? '{L} {L?сам сказал|сама сказала} об этом, хотя {L?его|её} никто не спрашивал' : '{L} держит ключ, но о недостаче не сказал{L?|а} ни слова',
+    (S, c) => c.dusk ? 'соседи видели {L.acc} у запаса после темноты' : 'замок цел, а доска в задней стене ходит под рукой', '{L} {=mood}'],
+  opts: [
+    { id: 'a', label: 'Спросить {L.acc} при всех', then: 'Если взял{L?|а} {L?он|она}, люди от {L?него|неё} отвернутся. Если нет, вы опозорите {L?его|её} зря.',
+      do: (S, c) => c.bad ? [['store', 'L', '=miss'], ['trustAll', '=folk', 'L', -0.4], ['trustAll', '=folk', 'hero', 0.15], ['rep', 'hero', 0.06], ['bond', 'L', 'hero', 'enemy', 'при всех {hero?назвал|назвала|назвали} меня вором', 0.8], ['crown', 'end']]
+        : [['bond', 'L', 'hero', 'enemy', 'зря {hero?назвал|назвала|назвали} меня вором при всей деревне', 0.9], ['trust', 'L', 'hero', -0.4], ['trustAll', '=folk', 'hero', -0.3], ['rep', 'hero', -0.05], ['crown', 'yards']],
+      say: (S, c) => c.bad ? '{L} молчит слишком долго. Мешок находят у {L?него|неё} под лавкой, и свои же отходят от {L.gen} на шаг' : '{L} выворачивает на стол всё, что есть в доме. Пропажи там нет. «Ищите дальше», — говорит {L?он|она} и кладёт ключ рядом' },
+    { id: 'b', label: 'Спросить {L.acc} с глазу на глаз', then: 'Без позора. Если взял{L?|а} {L?он|она}, вернёт только половину. Если нет — скажет, на кого думает.',
+      do: (S, c) => c.bad ? [['store', 'L', '=half'], ['trust', 'L', 'hero', 0.05], ['crown', 'end']] : [['store', 'th', '=miss'], ['bond', 'L', 'hero', 'friend', '{hero?поверил|поверила|поверили} мне, а не слухам', 0.7], ['trust', 'L', 'hero', 0.3], ['trustAll', '=folk', 'hero', 0.15], ['crown', 'end']],
+      say: (S, c) => c.bad ? '{L} смотрит в пол. Утром у запаса стоит мешок, вдвое меньше пропавшего. Больше об этом не говорят' : '«Не я. Но я знаю кто», — говорит {L}. К вечеру {th} приносит всё обратно и просит не рассказывать детям' },
+    { id: 'c', label: 'Ночью проследить {hero?самому|самой}', then: 'Правду узнаете точно и хлеб вернёте. Но {L} поймёт, что вы {L?ему|ей} не верите.',
+      do: (S, c) => [['store', c.bad ? 'L' : 'th', '=miss'], ['tire', 'hero', 0.12], ...(c.bad ? [['bond', 'L', 'hero', 'rival', '{hero?ходил|ходила|ходили} за мной по ночам', 0.5]] : [['trust', 'L', 'hero', -0.2]]), ['crown', 'end']],
+      say: (S, c) => c.bad ? 'На третью ночь {L} выходит с мешком и видит {hero.acc}. Мешок возвращается, ключ тоже. Никто не кричит' : 'На третью ночь у запаса {hero} {you?видит|видите} {th.acc}. Утром {L} говорит: «Следы у стены ваши. Могли бы просто спросить»' },
+    { id: 'd', label: 'Промолчать', then: 'Ссоры не будет. Хлеб не вернётся, и кто взял, тот поймёт, что можно.', do: [['crown', 'end']],
+      say: '{hero} {you?переставляет|переставляете} мешки так, чтобы пустое место не бросалось в глаза. Но кто-то его уже заметил' }
+  ],
+  def: 'd'
+});
+
+/* 3. His people come for what the judgement took */
+sceneAdd({
+  key: 'crown.strike', over: true, follow: true, days: 10, who: 'x',
+  when(S, a) {
+    const N = crownNow(S, a, 'strike'); if (!N) return null;
+    const { C, L } = N, c = crownBase(S, a, N); if (c.n < CROWN_BAND) return null;
+    const x = c.folk.map(id => S._a.get(id)).filter(m => crownOwn(m, a, L)).sort((p, q) => leanOf(S, a, L, q) - leanOf(S, a, L, p) || p.id - q.id)[0], w = avg(c.folk.map(id => S._a.get(id)), m => m.trust[a.id] || 0);
+    if (!x) return null;
+    c.x = x.id; c.half = yardNum((C.fine || 4) / 2); c.halft = fmtM(c.half); c.p = clamp(0.45 + 0.4 * (a.rep || 0) + 0.4 * w, 0.15, 0.85);
+    c.rest = crownGrown(S, N.g, a, L).filter(m => !c.folk.includes(m.id)).map(m => m.id);
+    return c;
+  },
+  roles: { hero: 'hero', x: (S, c) => c.x, L: (S, c) => c.L }, near: ['L', 'x'], need: crownNeed,
+  title: '{x} {x?пришёл не один|пришла не одна}: «С {L.ins} обошлись не по совести»',
+  why: ['за {L.acc} {=nt} из {=of}', 'просят вернуть {L.dat} половину: {=halft}', 'в {=store} {=tt} на {=eat}', 'не договоритесь — могут уйти и увести {L.acc} с собой'],
+  opts: [
+    { id: 'a', label: 'Вернуть {L.dat} половину', then: 'Они останутся и успокоятся. Те, кто голосовал за вас, спросят, зачем был суд.', need: (S, c, sc) => S._g.get(sc.g).treasury >= c.half,
+      do: [['crown', 'half'], ['trustAll', '=folk', 'hero', 0.25], ['trustAll', '=rest', 'hero', -0.07], ['bond', 'L', 'hero', 'rival', '{hero?взял|взяла|взяли} и {hero?вернул|вернула|вернули}, а осадок остался', 0.4], ['crown', 'end']],
+      say: '{x} сам{x?|а} относит мешки к {L.dat}. Назад {x?он|она} идёт уже без спешки и здоровается' },
+    { id: 'b', label: 'Не держать: кто хочет, пусть уходит с {L.ins}', then: 'Уйдут {=nt} и {L}, а с ними доля запаса. Спорить станет не с кем, но и работать будет меньше людей.', do: [['crown', 'leave']],
+      say: '«Дорога там», — {you?говорит|говорите} {hero}. Собираются молча. К полудню в деревне слышно, как мало в ней осталось людей' },
+    { id: 'c', label: 'Напомнить им, за что судили', then: 'Согласятся — останутся и станут верить вам больше. Нет — соберут вещи.',
+      roll: { p: (S, c) => c.p, win: [['trustAll', '=folk', 'hero', 0.2], ['trustAll', '=folk', 'L', -0.2], ['crown', 'end']], lose: [['crown', 'leave']],
+        winSay: '{hero} {you?говорит|говорите} коротко и ничего не {you?прибавляет|прибавляете}. {x} долго молчит. «Это правда», — говорит {x?он|она} наконец и садится', loseSay: '«Мы всё это уже слышали», — отвечает {x}. К полудню {=nt} уходят вместе с {L.ins}' } },
+    { id: 'd', label: 'Сказать, что подумаете', then: 'Сегодня никто не уйдёт. Но они поймут, что ответа нет.', do: [['trustAll', '=folk', 'hero', -0.1], ['crown', 'yards']],
+      say: '«Думайте», — говорит {x}. На улице {x?его|её} уже ждут, и никто не спрашивает, что вы сказали' }
+  ],
+  def: 'd'
+});
+
+/* 4. Left alone, he goes round the yards */
+sceneAdd({
+  key: 'crown.yards', over: true, follow: true, days: 10, who: 'L',
+  when(S, a) {
+    const N = crownNow(S, a, 'yards'); if (!N) return null;
+    const { C, g, L } = N, c = crownBase(S, a, N), T = crownGrown(S, g, a, L).filter(m => !unfree(m) && !awayOf(S, m)).map(m => [m, leanOf(S, a, L, m)]).filter(([, v]) => Math.abs(v) < 0.45).sort((p, q) => Math.abs(p[1]) - Math.abs(q[1]) || p[0].id - q[0].id).slice(0, 3).map(([m]) => m);
+    if (!T.length) return null;
+    c.thin = T.map(m => m.id); c.names = crownNames(T.map(m => nameCase(m, 'genitive'))); c.v = 2; c.sum = 2 * T.length; c.sumt = fmtM(c.sum); c.vt = fmtM(2); c.again = C.again ? 1 : 0;
+    c.p = clamp(0.5 + 0.35 * (a.rep || 0) + 0.35 * avg(T, m => m.trust[a.id] || 0), 0.15, 0.85);
+    c.talk = g.treasury < g.members.length ? 'при мне хлеба было больше' : g.take > 0.18 ? `новая власть берёт себе ${P0(g.take)} урожая` : 'посмотрим, что от этой власти останется к весне';
+    return c;
+  },
+  roles: { hero: 'hero', L: (S, c) => c.L }, near: ['L'], need: crownNeed,
+  title: '{L} третий вечер ходит по дворам',
+  why: ['был{L?|а} у {=names}', 'говорит: «{=talk}»', 'за {L.ins} уже {=nt} из {=of}'],
+  opts: [
+    { id: 'a', label: 'Прийти туда же и сесть за тот же стол', then: 'Спор будет при хозяевах. Кто убедит, тому они и поверят.',
+      roll: { p: (S, c) => c.p, win: [['trustAll', '=thin', 'hero', 0.3], ['trustAll', '=thin', 'L', -0.12], ['crown', 'end']], lose: [['trustAll', '=thin', 'hero', -0.12], ['trustAll', '=thin', 'L', 0.1], ['crown', 'end']],
+        winSay: '{hero} {you?садится|садитесь} напротив. {L} говорит о прошлом, {hero} — о том, кто завтра чинит крышу. Хозяева решают быстро', loseSay: '{L} уступает {hero.dat} место у огня и молчит. От этого {hero?его|её|ваши} слова звучат как оправдание' } },
+    { id: 'b', label: 'Позвать {L.acc} и спросить, чего {L?он|она} хочет', then: 'Скажет прямо, и решать придётся сразу.', need: (S, c) => !c.again, do: [['crown', 'talk']],
+      say: '{L} садится, не снимая шапки: «Спросили бы сразу, не пришлось бы ходить по дворам»' },
+    { id: 'c', label: 'Отнести этим дворам по {=vt} зерна', then: 'Хлеб убедит лучше слов. Но придут и за вторым.', need: (S, c, sc, a) => a.wealth >= c.sum + 1,
+      do: [['spend', 'hero', '=sum'], ['crown', 'dole'], ['trustAll', '=thin', 'hero', 0.25], ['crown', 'end']],
+      say: 'Когда {L} приходит в четвёртый раз, на столе уже стоит {hero?его|её|ваш} мешок. Разговор выходит короткий' },
+    { id: 'd', label: 'Пусть ходит', then: 'Ссоры не будет. Но слушать {L?его|её} станут внимательнее.', do: [['trustAll', '=thin', 'L', 0.15], ['crown', 'end']],
+      say: '{L} ходит ещё неделю. Потом перестаёт: теперь ходят уже к {L?нему|ней}' }
+  ],
+  def: 'd'
+});
+
+/* 5. He left with his people, and there is hunger where they settled */
+sceneAdd({
+  key: 'crown.far', over: true, follow: true, days: 20, who: 'L',
+  when(S, a) {
+    const N = crownNow(S, a, 'far'); if (!N) return null;
+    const { C, g, L } = N, q = L.group !== g.id && S._g.get(L.group); if (!q || q.dead || !q.home || q.leader !== L.id) return null;
+    const M = q.members.map(id => S._a.get(id)).filter(Boolean), own = M.reduce((s, m) => s + Math.max(0, m.wealth), 0) + q.treasury; if (own / M.length > 3.5 || g.treasury < g.members.length * 1.2) return null;
+    const v = Math.max(3, Math.floor(Math.min(g.treasury * 0.25, M.length * 1.5))), back = M.filter(m => m !== L && m.age >= 16 && !kin(m, L) && m.id !== L.spouse && !unfree(m) && (m.trust[a.id] || 0) > -0.4).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id).slice(0, 6);
+    return { L: L.id, q: q.id, g1: g.id, where: q.name, v, vt: fmtM(v), back: back.map(m => m.id), bn: back.length, bt: crownN(back.length), have: measN(yardNum(own)), mouths: crownEat(q), tt: measN(yardNum(g.treasury)), eat: crownEat(g), store: g.granary ? 'общем амбаре' : 'общем запасе', p: clamp(0.35 + 0.5 * avg(back, m => m.trust[a.id] || 0) + (own < M.length ? 0.2 : 0), 0.15, 0.85), rest: crownGrown(S, g, a, L).map(m => m.id) };
+  },
+  roles: { hero: 'hero', L: (S, c) => c.L }, near: [], need: crownNeed,
+  title: 'Из деревни {L.gen} пришли пешком: хлеб у них кончился',
+  why: ['в «{=where}» {=have} зерна на {=mouths}', '{L} {L?сам не пришёл|сама не пришла}, только {L?велел|велела} не просить лишнего', 'в {=store} у вас {=tt} на {=eat}'],
+  opts: [
+    { id: 'a', label: 'Послать им {=vt} из общего запаса', then: 'Они переживут зиму, и вражде конец. Свои спросят, почему чужим.', do: [['crown', 'aid'], ['hostile', '=g1', '=q', -1], ['bond', 'L', 'hero', 'debt', '{hero?прислал|прислала|прислали} хлеба, когда мы голодали', 0.8], ['trust', 'L', 'hero', 0.4], ['trustAll', '=rest', 'hero', -0.04], ['crown', 'end']],
+      say: 'Мешки уносят на плечах. Через неделю у {hero?его|её|вашей} двери стоит пустая корзина, вымытая, и в ней ключ от общего хлеба, старый' },
+    { id: 'b', label: 'Позвать назад людей, но без {L.gen}', then: 'Поверят — вернутся {=bt}. Не поверят — {L} узнает, что вы переманивали.', need: (S, c) => c.bn > 0,
+      roll: { p: (S, c) => c.p, win: [['crown', 'back'], ['trust', 'L', 'hero', -0.3], ['crown', 'end']], lose: [['hostile', '=g1', '=q', 0.3], ['trust', 'L', 'hero', -0.3], ['crown', 'end']],
+        winSay: 'Они возвращаются по одному, с узлами, и каждый сначала идёт к своему старому дому', loseSay: '«Мы не для того уходили», — говорят они. Дома {L} слушает их рассказ молча' } },
+    { id: 'c', label: 'Отказать: самим мало', then: 'Ваш хлеб цел. Они запомнят, кто не дал.', do: [['hostile', '=g1', '=q', 0.2], ['trust', 'L', 'hero', -0.2], ['crown', 'end']],
+      say: 'Они кивают, как будто этого и ждали, и уходят до темноты' }
+  ],
+  def: 'c'
+});
+
+/* --- the doors of this story --- */
+function crownDo(S, sc, mode) {
+  const C = crownOf(S), a = S._a.get(S.hero.id), g = S._g.get(sc.g), L = S._a.get(sc.cast.L), c = sc.c; if (!C || !a || !g || !L) return;
+  const go = (st, days) => { C.st = st; C.due = S.tick + days; };
+  if (mode === 'key') { // whether he steals: a warm, cooperative man whose child you saved hardly will; a proud one who was judged by you may
+    const p = clamp(0.62 - 0.55 * L.coop + 0.2 * L.ambition - (C.saved ? 0.3 : 0) - 0.25 * (L.trust[a.id] || 0), 0.08, 0.85);
+    C.bad = dramaRoll(S, `crown:bad:${C.t}`) < p ? 1 : 0; go('count', 50);
+  } else if (mode === 'fine') { C.fine = c.given; go('strike', 20); }
+  else if (mode === 'wait') go('yards', 40);
+  else if (mode === 'yards') go('yards', 40);
+  else if (mode === 'talk') { C.talk = 1; C.again = 1; go('new', 0); }
+  else if (mode === 'half') { const v = Math.max(0, Math.min(c.half, g.treasury)); g.treasury -= v; L.wealth += v; }
+  else if (mode === 'dole') { for (const id of c.thin) { const m = S._a.get(id); if (m) m.wealth += c.v; } }
+  else if (mode === 'aid') { const q = S._g.get(c.q), v = Math.max(0, Math.min(c.v, g.treasury)); if (q) { g.treasury -= v; q.treasury += v; } }
+  else if (mode === 'back') { const q = S._g.get(c.q); taleAside(S, `crown:back:${C.t}`, () => { for (const id of c.back) { const m = S._a.get(id); if (m && q && m.group === q.id) { join(S, m, g, a.id); bump(m, a, 0.2); } } }); }
+  else if (mode === 'leave') { crownLeave(S, g, a, L, c.folk); if (L.group && L.group !== g.id && c.n >= CROWN_BAND) go('far', 200); else C.st = 'end'; }
+  else C.st = 'end';
+}
+// he goes in peace with those who would rather follow him; alone, if they are too few to found a village
+function crownLeave(S, g, a, L, folk) {
+  const F = folk.map(id => S._a.get(id)).filter(m => m && m.group === g.id && m !== a), gs = [g.id];
+  taleAside(S, `crown:leave:${L.id}`, () => {
+    if (F.length < CROWN_BAND) { leave(S, L, 'move'); L.x += 40; return; }
+    const ng = createGroup(S, L, F, g.id); ng.led = 1; gs.push(ng.id); S.hostility[key(g.id, ng.id)] = 0.25; S.stats.schisms++;
+  });
+  const ng = L.group && S._g.get(L.group), ev = log(S, ng ? 'schism' : 'quit', ng ? `${L.name} уходит из «${g.name}» с миром, за ${fem(L, 'ним', 'ней')} ${pl(F.length, 'идёт', 'идут', 'идут')} ${crownN(F.length)}: ${fem(L, 'он', 'она')} основывает «${ng.name}»` : `${L.name} уходит из «${g.name}» искать себе другую деревню`, a.x, a.y, ng ? ng.hue : g.hue,
+    { who: [L.id, a.id, ...F.map(m => m.id)], gs, sides: 1, why: sent([`${fem(L, 'он был вождём', 'она была вождём')}, пока место не ${fem(a, 'занял', 'заняла')} ${a.name}`, `${a.name} ${fem(a, 'не стал', 'не стала')} ${fem(L, 'его', 'её')} держать`]) });
+  if (ng) { if (!ng.powerEv) powerEvent(S, ng, ev.id); memFounding(S, ng, L, ev, 'schism'); }
+  const b = bondOf(L, a); if (b && b[0] === 'enemy') { delete L.bonds[a.id]; bond(S, L, a, 'rival', `${fem(a, 'занял', 'заняла')} моё место, но ${fem(a, 'отпустил', 'отпустила')} с миром`, 0.4, false, ev.id); }
+}
 /* ---------- Ш5, первый фрагмент: «эхо пира» — what was said at the table comes back (кампания v2) ---------- */
 // The slice of 8–12 scenes the author asked to see whole before the rest. Every scene grows out of what the world now
 // holds after a feast (58-scenes-feast): a vow in the register of words, its witnesses, the boaster's own vow, a grudge
@@ -26488,6 +26741,13 @@ const SCENE_PLAIN = {
   'court.loser': '{loser} считает решение суда несправедливым и ищет, кто скажет это вслух. Поддержите — поссоритесь с {winner.ins}, откажете — обидите {loser.acc}.',
   'tempt.hoard': 'Хозяин этого дома умер, наследников нет, а вы нашли спрятанное зерно. Никто об этом не знает, и решать вам: отдать или оставить себе.',
 
+  /* the one who was chief before you */
+  'crown.what': 'Вы стали главой вместо {L.gen}. {L} по-прежнему живёт в деревне, и часть людей слушает {L?его|её}, а не вас. От вашего ответа зависит, кем {L?он|она} станет: помощником, врагом или соседом.',
+  'crown.count': 'Из общего хлеба кто-то взял часть. Ключ у {L.gen}: вы сами доверили {L?ему|ей} считать. {L?Он|Она} {L?виноват|виновата} или нет, вы не знаете. Посмотрите на приметы и решите, как спросить.',
+  'crown.strike': 'Вы заставили {L.acc} вернуть деревне хлеб. {L?Его|Её} сторонники считают это несправедливым и пришли договариваться. Если не договоритесь, часть деревни может уйти.',
+  'crown.yards': '{L} не {L?смирился|смирилась} с тем, что главой стали вы, и ходит по домам, где ещё не решили, за кого они. Сейчас власть у вас, но через несколько лет эти голоса будут важны.',
+  'crown.far': 'Прежний вождь {L} {L?увёл|увела} часть людей и {L?основал|основала} свою деревню. Там голод, и они просят о помощи тех, от кого ушли.',
+
   /* the stones: only what the hero has been told by now */
   'stones.first': 'Рядом с деревней есть холм со старыми камнями. {nb} пересчитывал{nb?|а} их, и каждый раз выходило разное число. Можно разобраться, а можно не тратить на это день.',
   'stones.again': '{nb} снова считал{nb?|а} камни на холме, и там опять что-то изменилось. Кто-то или что-то их двигает, и {nb} зовёт вас разобраться.',
@@ -26628,6 +26888,13 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
+// «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
+const CROWN_CAMP = {
+  '=folk': (L, up, me) => me ? [`сторонники ${nameCase(L, 'genitive')} ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
+  '=rest': (L, up, me) => me ? [`остальные ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
+  '=foes': (L, up, me) => me ? [`те, кто не любит ${nameCase(L, 'accusative')}, ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
+  '=thin': (L, up, me) => me ? [`эти дворы станут верить вам ${up ? 'больше' : 'меньше'}`, up ? 'good' : 'bad'] : up ? [`эти дворы станут верить ${nameCase(L, 'dative')} больше`, 'bad'] : null
+};
 const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
@@ -26636,12 +26903,14 @@ function plainEffects(S, sc, eff) {
   for (const e of eff) {
     const k = e[0], A = id(e[1]), B = id(e[2]), num = v => +sceneVal(sc, v) || 0, has = Math.max(0, S._a.get(hero).wealth + grain); // what he has by now: a loan taken a line above pays the vow below
     if (k === 'grain') { const P = S._a.get(A), v = Math.min(e[3] === 'all' ? Infinity : num(e[3]), A === hero ? has : P ? P.wealth : 0); if (A === hero) grain -= v; else if (B === hero) grain += v; }
-    else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); }
+    else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); else if (k === 'store' && A != null && S._a.has(A)) add(`в общий запас +${fmtM(yardNum(Math.min(num(e[2]), Math.max(0, S._a.get(A).wealth))))}`, 'gain'); }
+    else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
+    else if (k === 'hostile' && sc.key === 'crown.far') add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
     else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
-      const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)); if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
+      const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)), camp = CROWN_CAMP[e[1]]; if (sc.key.startsWith('crown.') && camp && w.length) { const t = camp(S._a.get(sc.cast.L), num(e[3]) > 0, B === hero); if (t) add(t[0], t[1]); continue; } if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
     else if (k === 'rep') { if (A === hero) crowd += num(e[2]); }
     else if (k === 'bond') { if (B === hero && A != null && PLAIN_BOND[e[3]]) bonds[A] = e[3]; else if (A === hero && e[3] === 'debt' && B != null && S._a.has(B)) add(`вы будете в долгу у ${nameCase(S._a.get(B), 'genitive')}`, 'word'); }
     else if (k === 'vow') { if (A !== hero) { if (S._a.has(A)) add(`обещание даст ${S._a.get(A).name}`, ''); } else { add('вы дадите обещание', 'word'); const v = num(e[3].v); if (v) add(`обещано ${fmtM(v)}, сейчас у вас ${fmtM(has)}`, v > has ? 'bad' : 'word'); } }
@@ -27002,7 +27271,7 @@ sceneAdd({
 
 /* 2. A whale on the shore: the hero is the first on the beach */
 sceneAdd({
-  key: 'swan.whale', who: 'nb', near: ['nb'], follow: true,
+  key: 'swan.whale', faces: 1, who: 'nb', near: ['nb'], follow: true,
   when(S, a) {
     const w = swanOf(S, 'whale'); if (!swanHere(S, a, w) || !S._a.has(w.nb)) return null;
     const g = S._g.get(a.group), v = w.v;
@@ -28401,7 +28670,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   }
   if (s !== 0 && g.fields.some(f => f.owner === a.id && (g.land === 'private' || f.assart) && !f.pledge && !f.share))
     opts.push(['field', 'Пахать своё поле', 'Половина урожая — ваша, половина — в общий амбар. Зерно будет осенью, после жатвы.']);
-  opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша; сколько будет — как повезёт.${R.chief ? '' : ' Староста ворчит: на общину вы не работали.'}`]);
+  opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша, остальное идёт в общий запас${R.chief && g.treasury < g.members.length * 1.5 ? `: там сейчас ${measN(g.treasury)} на ${g.members.length} ${eatersW(g.members.length)}` : ''}. Сколько будет — как повезёт.${R.chief ? '' : ' Староста ворчит: на общину вы не работали.'}`]);
   const M = teacherFor(S, g, a);
   if (M) { const x = (a.xp && a.xp[M.master]) || 0; opts.push(['learn', `Учиться у ${nameCase(M, 'genitive')}`, `${M.name} — ${TITLE[M.master]}. Рядом с мастером учатся втрое быстрее, чем сами. Ваше умение ${CRAFT_WORD[M.master]}: ${SKILL_WORD(x)}.`]); }
   if (L && L !== a && g.members.length >= 5 && a.age >= 20) {
@@ -28423,7 +28692,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
 function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
-  const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0].replace(/^([^:]{2,30}): /, '$1 — ')}`, ...last.lines.slice(1)] : [];
   if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
   if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy.replace('ваш запас меньше', 'ваш запас опускался ниже')}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   if (why.length > 1 && why[0].includes('брёвен на избу хватает')) why.splice(1, why.length, ...why.slice(1).map(w => w.replace(/: брёвен на избу хватает.*$/, ': леса на избу вы навозили'))); // not the same twice
@@ -29079,7 +29348,7 @@ function spendView(S) {
   if (g && g.home && g.leader !== a.id) {
     const cool = Math.max(0, (H.doleT ?? -1e9) + DOLE_COOL - S.tick), v = Math.min(DOLE_MAX, Math.floor(free), Math.max(1, Math.round(free * DOLE_PART)));
     const n = g.members.length, short = g.treasury < n * 3;
-    if (!cool && v >= 1 && short) out.push({ cmd: 'dole', v, label: `Отдать в общий амбар ${fmtM(v)} из своего запаса`, sub: `в амбаре «${g.name}» ${fmtM(Math.max(0, g.treasury))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}, станет ${fmtM(Math.max(0, g.treasury) + v)}; вождь и соседи это заметят` });
+    if (!cool && v >= 1 && short) out.push({ cmd: 'dole', v, label: `Отдать в общий амбар ${fmtM(v)} из своего запаса`, sub: `в амбаре «${g.name}» ${fmtM(Math.max(0, g.treasury))} на ${n} ${eatersW(n)}, станет ${fmtM(Math.max(0, g.treasury) + v)}; вождь и соседи это заметят` });
   }
   return { free, keep: SPEND_KEEP, wealth: a.wealth, acts: out, why };
 }
@@ -30749,7 +31018,7 @@ taleAdd({
     shore: {
       wait: [1, 3], hot: 1, patience: 6, apart: ['s', 't'],
       scene: {
-        cast: ['s', 't'], near: [], days: 2, at: (S, c) => ({ x: c.bx, y: c.by }),
+        cast: ['s', 't'], faces: 1, near: [], days: 2, at: (S, c) => ({ x: c.bx, y: c.by }),
         title: 'На берегу разбитая лодка, двое и сундук',
         why: (S, c) => ['один человек дышит, другой держит сундук', { kin: '{s} говорит слова, которые вы почти понимаете', chest: 'знак на сундуке сбит камнем, и сбит недавно', bound: 'на запястьях у обоих одинаковые светлые полосы' }[seaV(S, c)], 'вода прибывает. На всё сразу рук не хватит'],
         opts: [
@@ -30953,7 +31222,7 @@ taleAdd({
       wait: [2, 6], hot: 1,
       begin(S, T) { if (!T.c.tried.length) return null; const n = Math.max(2, Math.round(T.c.v * 0.2)); return { do: [['loss', n]], set: { tot: T.c.tot + n, totT: fmtM(T.c.tot + n), totN: fmtN(T.c.tot + n) } }; },
       scene: {
-        cast: ['keeper', 's1', 's2'], who: 'keeper', follow: true, days: 4,
+        cast: ['keeper', 's1', 's2'], faces: 1, who: 'keeper', follow: true, days: 4,
         prep(S, c, sc) { c.clue = thiefClue(S, c, sc, c.how); c.tried = c.tried.concat(c.how); c.notes = c.notes.filter(x => x !== c.clue).concat(c.clue).slice(-3); },
         title: (S, c) => ({ night: 'Ночь у амбара кончилась', talk: 'Два разговора позади', look: 'Амбар осмотрен до последней доски' }[c.how]),
         why: (S, c) => [c.clue, c.tried.length > 1 ? 'недостача за это время выросла: уже {=totN}' : '', c.tried.length < 2 ? 'у вас есть время ещё на одну попытку, потом {keeper} созовёт сход' : 'завтра сход, и {keeper} ждёт имени'],
@@ -30971,7 +31240,7 @@ taleAdd({
     judge: {
       wait: [2, 5], hot: 1,
       scene: {
-        cast: ['keeper', 's1', 's2'], who: 'keeper', follow: true, days: 4,
+        cast: ['keeper', 's1', 's2'], faces: 1, who: 'keeper', follow: true, days: 4,
         title: 'Сход ждёт: вы искали, вам и говорить',
         why: (S, c) => [...c.notes, c.out === 'floor' ? 'пол уже вскрывали: под ним сухо' : c.out ? `{${c.out}} уже ни при чём, это теперь знают все` : 'назовёте не того — виноваты будете оба'],
         opts: [
@@ -32181,7 +32450,7 @@ function willRiseDone(S, a, x, opt, g, ch, said, gone) {
 }
 function willLawDone(S, a, x, opt, g, T, said, gone) {
   if (!g || a.group !== g.id) return gone; const L = S._a.get(g.leader), you = L === a; if (!L) return gone;
-  if (x.sub === 'reform') { if (!you) return gone; if (opt !== 'yes') { g.cool = S.tick + 360; return said('Помощники остались. К вечеру каждый понял ваше слово по-своему'); } const n0 = g.members.length; reformDo(S, g, L); const out = n0 - g.members.length; return said(out ? `Лишние сняты. Вместе с должностью ушли ${out}: из «${g.name}» совсем` : 'Лишние сняты. Никто не ушёл, и ваше слово снова доходит до последнего дома'); }
+  if (x.sub === 'reform') { if (!you) return gone; if (opt !== 'yes') { g.cool = S.tick + 360; return said('Помощники остались. К вечеру каждый понял ваше слово по-своему'); } const old = g.members.slice(); reformDo(S, g, L); const left = old.filter(id => !g.members.includes(id)), big = left.map(id => S._a.get(id) || personOf(S, id)).filter(m => m && !(m.age < 16)).map(m => m.name), out = left.length; return said(out ? `Лишние сняты. Из «${g.name}» совсем ${pl(out, 'ушёл', 'ушли', 'ушли')} ${out}${big.length ? `: ${big.slice(0, 4).join(', ')}${big.length > 4 ? ' и другие' : ''}` : ''}` : 'Лишние сняты. Никто не ушёл, и ваше слово снова доходит до последнего дома'); }
   if (x.sub === 'code') { if (opt === 'no' || g.code) return said('Спорить будут дальше, до ночи'); codeDo(S, g, L, opt === 'rank' ? 'rank' : 'egal', a); return said(opt === 'rank' ? 'Правило записано: доля по заслугам. Кто-то прочёл и молча вышел' : 'Правило записано: всем поровну. Богатые прочли его дважды'); }
   if (x.sub === 'land') { if (opt !== 'yes' || g.land === 'private') return said('Поля остались общими'); landDo(S, g, L, null); return said('Межи забили за один день. За один же день у колодца стало две очереди'); }
   if (x.sub === 'assembly') { if (opt !== 'yes' || g.gov === 'assembly') return said(you ? 'Решать по-прежнему вам' : 'Вы промолчали. Кто-то вздохнул'); assemblyDo(S, g, L, a, null); return said(you ? 'Вече собралось. Первые два часа спорили, кому говорить первым' : `Вы сказали это при всех. ${L.name} ${fem(L, 'кивнул', 'кивнула')}, но не вам`); }
@@ -33391,6 +33660,7 @@ function wnEnd(S, W, o) {
     // lets a fallen chief lead away all who trust him more: the winner's own voters must not leave with the loser
     for (const m of yes) { bump(m, a, 0.3); bump(m, L, -0.3); const d = (m.trust[L.id] || 0) - (m.trust[a.id] || 0); if (d >= 0) bump(m, L, -d - 0.05); }
     coup(S, g, L, a, yes, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на ${W.camp ? 'большом' : 'весеннем'} сходе: за ${fem(a, 'него', 'неё')} ${W.tally.yes} из ${W.tally.yes + W.tally.no}`);
+    if (S.hero.crown && W.camp) { if (W.clue >= 3) S.hero.crown.sin = W.sin; if (W.saved) S.hero.crown.saved = 1; } // what is known of him decides what may be done with him
     after.push(wnT(S, `${L.name} снимает с шеи знак вождя и кладёт на стол. Не вам в руки, а на стол. «Посмотрим, как вы запоёте к осени».`, L));
     const gone = n0 - g.members.length;
     if (L.group !== g.id && gone > 1) after.push(`Наутро ${wnHe(L)} уходит из деревни и уводит тех, кто остался ${fem(L, 'ему', 'ей')} верен. Без них у огня ${pl(gone, 'пустует', 'пустуют', 'пустуют')} ${gone} ${pl(gone, 'место', 'места', 'мест')}.`);
@@ -35640,6 +35910,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   askFall(S, L, g, ch, 'coup', id); // КМ10.5
   for (const o of S.agents) if ((o.mother === L.id || o.father === L.id) && o.age >= 15) { refBond(S, o, ch, id); refLast(S, o, 'feud', id); if (o.feud && o.feud.L === ch.id && !o.feud.ev) o.feud.ev = cite(S, id); }
   for (const m of sup) refBond(S, L, m, id);
+  crownTaken(S, g, L, ch); // «Прежний вождь» (58-scenes-crown): only where the hero himself has taken the place
 }
 
 function grievances(S, g, L, ch, sup, n) {
@@ -36040,7 +36311,7 @@ function restore(str) {
   return S;
 }
 
-return { kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -55936,7 +56207,7 @@ function lifeYou(e, a) {
 function lifeOpts(e, a) {
   const out = [];
   if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 16) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
-  if (e.id < 0 && e.type === 'death' && e.hungry && !a.feedKids && heroKids(a).small.length) out.push([SIM.feedLabel(S, a), 'data-hero-cmd="feed"', false]);
+  if (e.id < 0 && e.type === 'death' && e.hungry && SIM.feedHelps(S, a)) out.push([SIM.feedLabel(S, a), 'data-hero-cmd="feed"', false]);
   if (e.id < 0 && e.type === 'birth' && lifeNames(e).length < 2 && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
   return out.slice(0, 2);
 }

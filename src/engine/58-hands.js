@@ -102,7 +102,7 @@ function askHands(S, a, g, B) {
   ask(S, 'hands', {
     g2: g.id, o: B.o, bk: B.k, site: st.id ?? null, c: st.c ?? null, def: 'a', est: { rb: Math.round(rb * 1000) / 1000, gr: Math.round(gr * 1000) / 1000, gg: Math.round(gg * 1000) / 1000 },
     title: `Сколько рук на ${BUILD_ACC[B.k]}?`,
-    why: [`в деревне ${g.members.length}, в поле сейчас ${pb.ploughmen}`, `в амбаре ${measW(g.treasury)}`, 'что вы скажете, держится до конца стройки, пока вы глава'],
+    why: [`в деревне ${g.members.length}, в поле сейчас ${pb.ploughmen}`, `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)}`, 'что вы скажете, держится до конца стройки, пока вы глава'],
     opts
   });
 }

@@ -109,7 +109,7 @@ function idleWhy(S, g, st) {
   if (!buildAllowed(S, g, st, cs)) return cs === 'frozen' ? ['стоит: в мороз не строят', 'idle-frost'] : ['стоит: все руки в поле', 'idle-field'];
   if (g.fields.length && inHarvest(S.tick) && !urgentBuild(S, g, st)) return ['стоит до конца жатвы', 'idle-harvest'];
   const lean = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
-  if (lean && st.kind !== 'field' && st.kind !== 'clear') return [`стоит: в деревне скудно (в амбаре ${fmtM(g.treasury)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}), все руки на еде`, 'idle-lean'];
+  if (lean && st.kind !== 'field' && st.kind !== 'clear') return [`стоит: в деревне скудно (в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}), все руки на еде`, 'idle-lean'];
   // the builders' turn comes after water, the watch, the herd and the boats: say where the hands are
   const by = {}; for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 14 && HANDS_WORD[m.job]) by[m.job] = (by[m.job] || 0) + 1; }
   const busy = Object.entries(by).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 3).map(([j, k]) => `${HANDS_WORD[j]} ${ordNum(k)}`);

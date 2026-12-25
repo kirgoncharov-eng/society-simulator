@@ -28,6 +28,13 @@ const SCENE_PLAIN = {
   'court.loser': '{loser} считает решение суда несправедливым и ищет, кто скажет это вслух. Поддержите — поссоритесь с {winner.ins}, откажете — обидите {loser.acc}.',
   'tempt.hoard': 'Хозяин этого дома умер, наследников нет, а вы нашли спрятанное зерно. Никто об этом не знает, и решать вам: отдать или оставить себе.',
 
+  /* the one who was chief before you */
+  'crown.what': 'Вы стали главой вместо {L.gen}. {L} по-прежнему живёт в деревне, и часть людей слушает {L?его|её}, а не вас. От вашего ответа зависит, кем {L?он|она} станет: помощником, врагом или соседом.',
+  'crown.count': 'Из общего хлеба кто-то взял часть. Ключ у {L.gen}: вы сами доверили {L?ему|ей} считать. {L?Он|Она} {L?виноват|виновата} или нет, вы не знаете. Посмотрите на приметы и решите, как спросить.',
+  'crown.strike': 'Вы заставили {L.acc} вернуть деревне хлеб. {L?Его|Её} сторонники считают это несправедливым и пришли договариваться. Если не договоритесь, часть деревни может уйти.',
+  'crown.yards': '{L} не {L?смирился|смирилась} с тем, что главой стали вы, и ходит по домам, где ещё не решили, за кого они. Сейчас власть у вас, но через несколько лет эти голоса будут важны.',
+  'crown.far': 'Прежний вождь {L} {L?увёл|увела} часть людей и {L?основал|основала} свою деревню. Там голод, и они просят о помощи тех, от кого ушли.',
+
   /* the stones: only what the hero has been told by now */
   'stones.first': 'Рядом с деревней есть холм со старыми камнями. {nb} пересчитывал{nb?|а} их, и каждый раз выходило разное число. Можно разобраться, а можно не тратить на это день.',
   'stones.again': '{nb} снова считал{nb?|а} камни на холме, и там опять что-то изменилось. Кто-то или что-то их двигает, и {nb} зовёт вас разобраться.',
@@ -168,6 +175,13 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
+// «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
+const CROWN_CAMP = {
+  '=folk': (L, up, me) => me ? [`сторонники ${nameCase(L, 'genitive')} ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
+  '=rest': (L, up, me) => me ? [`остальные ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
+  '=foes': (L, up, me) => me ? [`те, кто не любит ${nameCase(L, 'accusative')}, ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
+  '=thin': (L, up, me) => me ? [`эти дворы станут верить вам ${up ? 'больше' : 'меньше'}`, up ? 'good' : 'bad'] : up ? [`эти дворы станут верить ${nameCase(L, 'dative')} больше`, 'bad'] : null
+};
 const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
@@ -176,12 +190,14 @@ function plainEffects(S, sc, eff) {
   for (const e of eff) {
     const k = e[0], A = id(e[1]), B = id(e[2]), num = v => +sceneVal(sc, v) || 0, has = Math.max(0, S._a.get(hero).wealth + grain); // what he has by now: a loan taken a line above pays the vow below
     if (k === 'grain') { const P = S._a.get(A), v = Math.min(e[3] === 'all' ? Infinity : num(e[3]), A === hero ? has : P ? P.wealth : 0); if (A === hero) grain -= v; else if (B === hero) grain += v; }
-    else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); }
+    else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); else if (k === 'store' && A != null && S._a.has(A)) add(`в общий запас +${fmtM(yardNum(Math.min(num(e[2]), Math.max(0, S._a.get(A).wealth))))}`, 'gain'); }
+    else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
+    else if (k === 'hostile' && sc.key === 'crown.far') add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
     else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
-      const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)); if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
+      const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)), camp = CROWN_CAMP[e[1]]; if (sc.key.startsWith('crown.') && camp && w.length) { const t = camp(S._a.get(sc.cast.L), num(e[3]) > 0, B === hero); if (t) add(t[0], t[1]); continue; } if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
     else if (k === 'rep') { if (A === hero) crowd += num(e[2]); }
     else if (k === 'bond') { if (B === hero && A != null && PLAIN_BOND[e[3]]) bonds[A] = e[3]; else if (A === hero && e[3] === 'debt' && B != null && S._a.has(B)) add(`вы будете в долгу у ${nameCase(S._a.get(B), 'genitive')}`, 'word'); }
     else if (k === 'vow') { if (A !== hero) { if (S._a.has(A)) add(`обещание даст ${S._a.get(A).name}`, ''); } else { add('вы дадите обещание', 'word'); const v = num(e[3].v); if (v) add(`обещано ${fmtM(v)}, сейчас у вас ${fmtM(has)}`, v > has ? 'bad' : 'word'); } }

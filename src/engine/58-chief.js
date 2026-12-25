@@ -19,11 +19,11 @@ const HER_BUILD = new Set(['tower', 'workshop', 'bath', 'fboat']); // «на н�
 const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 function chiefBuildNeed(S, g, k) {
   const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
-  if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : '';
+  if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${eatersW(n)}` : '';
   if (k === 'granary') return !g.granary && n >= 4 ? 'амбара нет, и хлеб портится до весны' : '';
   if (k === 'palisade') return !g.walls && g.houses.length >= 3 && th > 0.2 ? 'деревне грозят, а стен нет' : '';
   if (k === 'tower') return !fortOf(g, 'tower') && th > 0.3 ? 'врасплох застанут: дозорной вышки нет' : '';
-  if (k === 'fboat') { const b = g.fboats || 0; return (g.landing || g.shoreAt) && b < Math.ceil(n / 6) ? `лодок ${b} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : ''; }
+  if (k === 'fboat') { const b = g.fboats || 0; return (g.landing || g.shoreAt) && b < Math.ceil(n / 6) ? `лодок ${b} на ${n} ${eatersW(n)}` : ''; }
   if (k === 'workshop') return !g.workshop && g.stoneCell != null && n >= 5 ? 'мастерской нет: орудия старые' : '';
   if (k === 'bath') return !buildOf(g, 'bath') && n >= 8 ? 'бани нет: хворых больше' : '';
   // разбор 4: under a fanatic faith the priest of the new shrine may take the rule (57-faith priestMonth): it is said
@@ -57,7 +57,11 @@ function chiefSiteSee(S, g, k) {
 // what the village waits for from its chief, the most pressing first: { k, text, act? }
 function chiefNeeds(S, a, g) {
   const out = [], n = g.members.length, H = S.hero, T = H && H.task;
-  if (g.treasury < n * 1.5) out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` });
+  // a low common store is no hunger by itself (it is shared out every month, and people eat at home): said is what it does
+  if (g.treasury < n * 1.5) {
+    const bare = g.members.filter(id => { const m = S._a.get(id); return m && m.id !== a.id && m.wealth < 1; }).length;
+    out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ': пока он так мал, стройки стоят'}` });
+  }
   const F = chiefFade(S, a, g); if (F) out.push({ k: 'fade', text: fadeText(S, g, F) });
   const un = unhappy(S, g);
   if (n >= 4 && un / Math.max(1, n - 1) >= CHIEF_UNREST) out.push({ k: 'unrest', text: `недовольных ${un} из ${n - 1}` });
@@ -150,7 +154,7 @@ function chiefPrice(S, a, g, k) {
     const f = faithOf(S, g.faith);
     if (f && f.zeal === 'zealous' && ((a.piety || 0) < 0.35 || a.faith !== g.faith)) out.push(`вера здесь ревностная, а вы ${a.faith !== g.faith ? 'чужой веры' : 'богов забыли'}: жрец сможет осудить вас перед людьми`);
   }
-  if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем ${g.granary ? 'амбаре' : 'запасе'} останется ${measN(Math.max(0, left))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}${left < n * 1.5 ? ' — это мало' : ''}`); }
+  if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем ${g.granary ? 'амбаре' : 'запасе'} останется ${measN(Math.max(0, left))} на ${n} ${eatersW(n)}${left < n * 1.5 ? ' — это мало' : ''}`); }
   if (k === 'raid') {
     const R = raidTarget(S, g), nb = warband(S, g).length, h = R ? S.hostility[key(g.id, R.id)] || 0 : 0;
     if (R) out.push(`уйдут ${nb} ${pl(nb, 'воин', 'воина', 'воинов')}, кто-то может не вернуться; ${h >= 0.12 ? `вражда с «${R.name}» станет злее` : `«${R.name}» станет врагом надолго`}`);
@@ -204,7 +208,7 @@ function giveCmd(S, o) {
     bump(m, a, hungry ? 0.03 : 0.015); m.res = Math.max(0, m.res - (hungry ? 0.04 : 0.02));
   }
   const ev = log(S, 'aid', `${a.name} ${fem(a, 'отдаёт', 'отдаёт')} в общий амбар «${g.name}» ${fmtM(v)} из своего запаса`, g.home.x, g.home.y, g.hue, {
-    why: sent([`в амбаре было ${measN(g.treasury - v)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}`, hungry ? 'в скудный год щедрость главы помнят долго' : 'щедрость главы деревня видит']), who: [a.id], gs: [g.id] });
+    why: sent([`в амбаре было ${measN(g.treasury - v)} на ${n} ${eatersW(n)}`, hungry ? 'в скудный год щедрость главы помнят долго' : 'щедрость главы деревня видит']), who: [a.id], gs: [g.id] });
   bio(S, a, 'aid', `Отдаёт в общий амбар ${fmtM(v)}`, ev.id);
   return { ok: true, v };
 }
@@ -214,7 +218,7 @@ function chiefAim(S, a, g, out, push) {
   const H = S.hero, T = H.task, n = g.members.length, need = chiefNeeds(S, a, g), R = heroRival(S);
   out.goal = `Вести «${g.name}»: деревня ждёт от вас дела`;
   const ruling = T && T.key === seasonKey(S) && T.k === 'rule';
-  let now = !T || T.key !== seasonKey(S) ? 'дело на сезон ещё не выбрано' : ruling ? `правите, недовольных ${unhappy(S, g)} из ${n - 1}` : roleTail(S, a, g, T) || CHIEF_DOING[T.k] || 'своё дело на сезон';
+  let now = !T || T.key !== seasonKey(S) ? 'дело на сезон ещё не выбрано' : ruling ? `правите, недовольных ${unhappy(S, g)} из ${n - 1}` : roleTail(S, a, g, T).replace(/^([^:]{2,30}): /, '$1 — ') || CHIEF_DOING[T.k] || 'своё дело на сезон';
   // a building he ordered earlier goes on while he does another thing: it is said too
   const B = H.build && H.build.g === g.id && !(T && T.k === 'build' && T.bk === H.build.k) ? H.build : null;
   if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(roleTail(S, a, g, { k: 'build', bk: B.k }).replace(/^[^:]*: /, '')) || 'ждёт'}`;

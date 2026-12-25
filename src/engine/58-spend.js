@@ -46,7 +46,7 @@ function spendView(S) {
   if (g && g.home && g.leader !== a.id) {
     const cool = Math.max(0, (H.doleT ?? -1e9) + DOLE_COOL - S.tick), v = Math.min(DOLE_MAX, Math.floor(free), Math.max(1, Math.round(free * DOLE_PART)));
     const n = g.members.length, short = g.treasury < n * 3;
-    if (!cool && v >= 1 && short) out.push({ cmd: 'dole', v, label: `Отдать в общий амбар ${fmtM(v)} из своего запаса`, sub: `в амбаре «${g.name}» ${fmtM(Math.max(0, g.treasury))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}, станет ${fmtM(Math.max(0, g.treasury) + v)}; вождь и соседи это заметят` });
+    if (!cool && v >= 1 && short) out.push({ cmd: 'dole', v, label: `Отдать в общий амбар ${fmtM(v)} из своего запаса`, sub: `в амбаре «${g.name}» ${fmtM(Math.max(0, g.treasury))} на ${n} ${eatersW(n)}, станет ${fmtM(Math.max(0, g.treasury) + v)}; вождь и соседи это заметят` });
   }
   return { free, keep: SPEND_KEEP, wealth: a.wealth, acts: out, why };
 }

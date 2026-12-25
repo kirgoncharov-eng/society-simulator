@@ -63,6 +63,11 @@ const same = (S, days) => {
   assert.ok(gr.ok, `guardian refused: ${gr.why}`);
   if (gr.agreed) assert.ok(S.rights.some(x => x.what === 'ward' && x.of === par.id && x.who === friend.id && x.end === undefined), 'no ward right in the register');
   assert.ok(result(S, fi).ok && S._a.get(par.id).feedKids, 'feed did not take');
+  { // a father's word feeds them too, while their mother lives (it used to do nothing)
+    const da = S.agents.find(x => x.sex === 'm' && x.group && x.spouse && (S._a.get(x.spouse) || {}).group === x.group && (S.kids || []).some(k => k.fa === x.id && k.mo === x.spouse)); assert.ok(da, 'no father to try');
+    const month = on => { const W = SIM.restore(SIM.serialize(S)), d = W._a.get(da.id), q = W._g.get(da.group); d.wealth = 50; q.treasury = 0; W._a.get(d.spouse).wealth = 20; if (on) d.feedKids = 1; else delete d.feedKids; delete W._a.get(d.spouse).feedKids; let low = 0; for (let i = 0; i < 31; i++) SIM.step(W); low = (W._a.get(da.id) || d).wealth; return low; };
+    const n = S.kids.filter(k => k.fa === da.id && k.mo === da.spouse).length, less = month(false) - month(true); assert.ok(less > 0.3, `the father feeds ${n} and his store is the same (${less.toFixed(2)})`);
+  }
   const other = S.groups.filter(x => x.home && !x.dead && x.id !== par.group).sort((x, y) => y.treasury - x.treasury)[0];
   const mi = order(S, 'move', { by: par.id, to: other.id }); run(S, 2);
   const mr = result(S, mi);

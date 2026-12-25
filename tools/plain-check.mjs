@@ -9,6 +9,7 @@ const num = process.argv.slice(2).filter(x => /^\d+$/.test(x)).map(Number), N = 
 const A = SIM.scenePlainAudit();
 assert.deepEqual(A.missing, [], 'сцены без объяснения'); assert.deepEqual(A.extra, [], 'объяснения без сцены');
 const BAD = /undefined|NaN|null|\[object|\{|\}|\?\||  | ,| \./, seen = {}, grainOf = L => L.map(x => /^([−+])([\d,]+) (?:мер|меры|мера)/.exec(x[0])).filter(Boolean).map(m => (m[1] === '−' ? -1 : 1) * +m[2].replace(',', '.'))[0] || 0;
+const FACES = new Set(['tale.sea.shore', 'tale.thief.clue', 'tale.thief.watch', 'swan.whale']); // the unnamed are there to be seen
 let cards = 0, held = 0, priced = 0;
 for (let i = FROM; i < FROM + N; i++) {
   const S = SIM.newWorld(5000 + i * 77, {}); for (let d = 0; d < 200; d++) SIM.step(S);
@@ -22,6 +23,8 @@ for (let i = FROM; i < FROM + N; i++) {
     if (x.k === 'scene') {
       cards++;
       const sc = SIM.heroScenes(S).open[0], key = sc && sc.key; seen[key] = (seen[key] || 0) + 1;
+      const said = [x.title, x.about, ...x.why, ...x.opts.flatMap(p => [p[1], p[2]])].join(' ');
+      for (const c of sc.cast) assert.ok(FACES.has(key) || c.id === S.hero.id || said.includes(c.name.slice(0, -1)), `${key}: ${c.name} среди участников, а карточка о нём молчит`);
       assert.ok(x.about && x.about.length > 40 && x.about.length < 330, `${key}: объяснение «${x.about}»`);
       const words = [x.about, ...x.opts.flatMap(p => (p[3] ? [...p[3].now, ...p[3].win, ...p[3].lose].map(q => q[0]).concat(p[3].odds) : []))];
       for (const w of words) assert.ok(!BAD.test(w), `${key}: «${w}»`);
