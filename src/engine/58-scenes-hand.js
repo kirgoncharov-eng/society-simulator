@@ -40,7 +40,7 @@ const handDraw = t => (t > 0.3 ? 'верит вам' : t > 0.05 ? 'относи�
 
 /* 1. Under a stronger neighbour's hand */
 sceneAdd({
-  key: 'hand.under', over: true, follow: true, now: true, days: 8, who: 'L',
+  key: 'hand.under', over: 1, follow: true, now: true, days: 8, who: 'L',
   when(S, a) {
     const N = handNow(S, a, 'under'); if (!N) return null; const { g, o, L } = N, foe = handFoe(S, g, o), r1 = 0.012, r2 = 0.016, adv = Math.floor(Math.min(12, o.treasury * 0.15));
     const raid = S.tick - (g.raided || -1e9) < 360 * 3, hungry = g.famY >= Math.floor(S.tick / 360) - 2;
@@ -96,7 +96,7 @@ sceneAdd({
 
 /* 3. Stop paying */
 sceneAdd({
-  key: 'hand.free', over: true, follow: true, days: 10, who: 'L',
+  key: 'hand.free', over: 1, follow: true, days: 10, who: 'L',
   when(S, a) {
     const N = handNow(S, a, 'free'); if (!N) return null; const { g, o, L } = N; if (g.lord !== o.id) { N.H.ask = null; return null; }
     const mine = defence(S, g), theirs = defence(S, o), busy = S.wars.some(w => w.att === o.id || w.def === o.id), r = Math.min(g.tribRate || 0.02, 0.02);
@@ -120,7 +120,7 @@ sceneAdd({
 
 /* 4. A union */
 sceneAdd({
-  key: 'hand.ally', over: true, follow: true, days: 10, who: 'L',
+  key: 'hand.ally', over: 1, follow: true, days: 10, who: 'L',
   when(S, a) {
     const N = handNow(S, a, 'ally'); if (!N) return null; const { g, o } = N; if (allied(S, g.id, o.id)) { N.H.ask = null; return null; }
     const foe = S.groups.filter(x => x !== g && x !== o && x.home && !x.dead && !allied(S, x.id, o.id) && (S.hostility[key(o.id, x.id)] || 0) > 0.35).sort((x, y) => S.hostility[key(o.id, y.id)] - S.hostility[key(o.id, x.id)] || x.id - y.id)[0], v = Math.round(clamp(g.members.length * 0.6, 3, 10));
@@ -141,7 +141,7 @@ sceneAdd({
 
 /* 5. Two villages become one */
 sceneAdd({
-  key: 'hand.join', over: true, follow: true, days: 10, who: 'L',
+  key: 'hand.join', over: 1, follow: true, days: 10, who: 'L',
   when(S, a) {
     const N = handNow(S, a, 'join'); if (!N) return null; const { g, o } = N, up = g.members.length > o.members.length ? 1 : 0;
     const grown = o.members.filter(id => S._a.get(id) && S._a.get(id).age >= 16).length, beds = g.houses.length * 5;
@@ -162,7 +162,7 @@ sceneAdd({
 
 /* 6. A small neighbour asks to come under his hand */
 sceneAdd({
-  key: 'hand.over', over: true, follow: true, days: 10, who: 'L',
+  key: 'hand.over', over: 1, follow: true, days: 10, who: 'L',
   when(S, a) {
     const N = handNow(S, a, 'over'); if (!N) return null; const { g, o } = N; if (o.lord) { N.H.ask = null; return null; }
     const foe = handFoe(S, o, g), raid = S.tick - (o.raided || -1e9) < 360 * 3, hungry = o.treasury < o.members.length * 2, v = Math.round(clamp(Math.min(g.treasury * 0.1, o.members.length * 1.5), 2, 12));
@@ -190,7 +190,7 @@ sceneAdd({
 
 /* 7. The beaten */
 sceneAdd({
-  key: 'hand.yoke', over: true, follow: true, now: true, days: 8, who: 'L',
+  key: 'hand.yoke', over: 1, follow: true, now: true, days: 8, who: 'L',
   when(S, a) {
     const N = handNow(S, a, 'yoke'); if (!N) return null; const { g, o } = N; if (o.lord) { N.H.ask = null; return null; }
     const v = Math.round(clamp(o.treasury * 0.3, 2, 20)), back = Math.round(clamp(g.treasury * 0.15, 2, 12));

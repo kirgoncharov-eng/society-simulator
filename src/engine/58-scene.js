@@ -130,14 +130,15 @@ function scenesDay(S) {
   }
   // eight questions a year are a life; more are a queue. What follows from his own great deed (def.over: the chief he has put
   // down) waits neither for the year nor for a neighbour's quiet request that lies unanswered on the page's list
-  const busy = Z && Z.open.length > 0 || chronOn(S) && taleYear(S) >= CHRON_TOP;
+  // over: 1 (what villages decide between them, 58-scenes-hand) passes a neighbour's request, but not the year's eighth question
+  const full = chronOn(S) && taleYear(S) >= CHRON_TOP, busy = Z && Z.open.length > 0 || full;
   if (busy && Z && Z.open.some(sc => (SCENES[sc.key] || {}).over)) return;
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
   const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
-    if (busy && !def.over) continue;
+    if (busy && !def.over || full && def.over === 1) continue;
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
