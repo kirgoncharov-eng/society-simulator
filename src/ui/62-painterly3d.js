@@ -183,6 +183,7 @@ function initPainterly3D(T) {
         float camDist = isSky > 0.5 ? 9999.0 : length(worldPos - uCamPos);
         // Water has depthWrite=false -> underwater seabed pixels sit below uWaterY, while boats/piers/shores sit above!
         float isWater = (1.0 - isSky) * (1.0 - smoothstep(uWaterY - 0.12, uWaterY + 0.18, worldPos.y));
+        if (isWater > 0.5) camDist *= clamp((uCamPos.y - uWaterY) / max(0.5, uCamPos.y - worldPos.y), 0.0, 1.0); // the mist lies on the water, not on its bed
 
         // 3. Scale-invariant 2nd-order log-depth silhouette ink (0 false lines on smooth hills!)
         float lzL = log(max(1.0, linDepth(texture2D(tDepth, vUv + vec2(-ts.x, 0.0)).r)));
@@ -235,7 +236,7 @@ function initPainterly3D(T) {
           vec3 at = uCamPos + ray * ((uWaterY - uCamPos.y) / min(-0.001, ray.y));
           vec2 r1 = texture2D(tPaper, at.xz * 0.021 + vec2(uTime * 0.006, uTime * 0.004)).rb - 0.5;
           vec2 r2 = texture2D(tPaper, at.zx * 0.0083 - vec2(uTime * 0.003, uTime * 0.005)).gr - 0.5;
-          vec3 wn = normalize(vec3((r1.x * 0.13 + r2.x * 0.10), 1.0, (r1.y * 0.13 + r2.y * 0.10)) * vec3(1.0 - uFrozen, 1.0, 1.0 - uFrozen));
+          vec3 wn = normalize(vec3((r1.x * 0.07 + r2.x * 0.06), 1.0, (r1.y * 0.07 + r2.y * 0.06)) * vec3(1.0 - uFrozen, 1.0, 1.0 - uFrozen));
           vec3 rd = reflect(ray, wn); rd.y = max(0.02, rd.y);
           float t1 = 0.7, stepL = 0.9; vec3 hit = vec3(0.0); float got = 0.0;
           for (int i = 0; i < 16; i++) {

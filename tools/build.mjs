@@ -1,4 +1,4 @@
-// Build: concatenates engine and UI parts into dist/index.html, mirrors CC0 assets to dist/assets/, and writes dist/sim.cjs.
+// Build: concatenates engine and UI parts into dist/index.html, copies pictures to dist/assets/, and writes dist/sim.cjs.
 // Usage: node tools/build.mjs   ->  dist/index.html, dist/assets/, dist/sim.cjs
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
@@ -7,16 +7,14 @@ import { gunzipSync } from 'node:zlib';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const parts = dir => readdirSync(join(root, dir)).filter(f => f.endsWith('.js')).sort().map(f => readFileSync(join(root, dir, f), 'utf8').replace(/\n$/, '')).join('\n');
 const assetTypes = new Map([
-  ['.glb', 'model/gltf-binary'],
   ['.png', 'image/png'],
   ['.jpg', 'image/jpeg'],
   ['.webp', 'image/webp'],
 ]);
 
-// Г2 budget (MacBook Pro M1 Pro / iPad M1): external assets in dist/assets/ up to 40 MB;
-// compact top-level fallback GLBs (<= 5 MB) stay embedded in dist/index.html so file:// and missing dist/assets/ remain playable.
+// Г2 budget (MacBook Pro M1 Pro / iPad M1): dist/assets/ up to 40 MB. The page plays without this folder:
+// everything in the 3D village is drawn by src/ui, there are no model files.
 const MAX_ASSETS_BYTES = 40_000_000;
-const MAX_EMBED_FALLBACK_BYTES = 5_000_000;
 
 function prepareAssets() {
   const registry = readFileSync(join(root, 'THIRD_PARTY.md'), 'utf8');
@@ -24,9 +22,7 @@ function prepareAssets() {
     .map(match => match[1]));
   const directory = join(root, 'src/assets');
   const filesOut = [];
-  const embedded = [];
   let totalBytes = 0;
-  let embeddedBytes = 0;
 
   function readAssets(relative = '') {
     let files;
@@ -49,21 +45,13 @@ function prepareAssets() {
         totalBytes += bytes.length;
         if (totalBytes > MAX_ASSETS_BYTES) throw new Error(`Ассеты занимают больше 40 МБ при добавлении ${path}`);
         filesOut.push([name, bytes]);
-        // Only top-level fallback GLBs stay embedded inside index.html; heavy/HD packs in subdirectories live strictly in dist/assets/.
-        if (extension === '.glb' && !name.includes('/') && embeddedBytes + bytes.length <= MAX_EMBED_FALLBACK_BYTES) {
-          embeddedBytes += bytes.length;
-          embedded.push([name, `data:${type};base64,${bytes.toString('base64')}`]);
-        }
       }
     }
   }
 
   readAssets();
   filesOut.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  embedded.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-  // Even a filename containing a script closing tag must remain JSON text.
-  const embeddedJson = JSON.stringify(Object.fromEntries(embedded)).replaceAll('<', '\\u003c');
-  return { filesOut, embeddedJson, totalBytes, embeddedBytes };
+  return { filesOut, totalBytes };
 }
 
 // one scope for all engine parts: a second top-level function of the same name silently replaces the first
@@ -125,19 +113,7 @@ ${threeLicense} -->
 })();
 </script>`);
 
-const assetReader = `const readEmbeddedAsset = (() => {
-  let assets;
-  return name => {
-    assets ??= JSON.parse(document.getElementById('sim-assets').textContent);
-    if (!Object.hasOwn(assets, name)) return null;
-    const url = assets[name];
-    return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), character => character.charCodeAt(0)).buffer;
-  };
-})();`;
-const simScript = '<script id="sim-source">';
-if (!html.includes(simScript)) throw new Error('engine script missing');
 const assetPack = prepareAssets();
-html = html.replace(simScript, () => `<script type="application/json" id="sim-assets">${assetPack.embeddedJson}</script>\n<script>${assetReader}</script>\n${simScript}`);
 html = html.replace('/*SIM*/', () => engine).replace('/*UI*/', () => ui).replace('/*ATLAS*/[]', () => atlas);
 mkdirSync(join(root, 'dist'), { recursive: true });
 const distAssets = join(root, 'dist/assets');

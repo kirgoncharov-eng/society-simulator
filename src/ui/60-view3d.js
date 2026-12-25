@@ -5,14 +5,13 @@ const V3 = {
   heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0
 };
 async function loadThree3D() {
-  if (window.THREE && window.THREE.OrbitControls && window.THREE.GLTFLoader) return window.THREE;
-  const [T, { OrbitControls }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
+  if (window.THREE && window.THREE.OrbitControls) return window.THREE;
+  const [T, { OrbitControls }, { RoomEnvironment }] = await Promise.all([
     import('three'),
     import('three/addons/controls/OrbitControls.js'),
-    import('three/addons/loaders/GLTFLoader.js'),
     import('three/addons/environments/RoomEnvironment.js')
   ]);
-  window.THREE = Object.assign({ OrbitControls, GLTFLoader, RoomEnvironment }, T);
+  window.THREE = Object.assign({ OrbitControls, RoomEnvironment }, T);
   return window.THREE;
 }
 function set3D(on) {
@@ -28,7 +27,6 @@ function set3D(on) {
   (async () => {
     try {
       await loadThree3D();
-      if (typeof loadEmbeddedModels3D === 'function') V3.glb = await loadEmbeddedModels3D(window.THREE);
       if (V3.wanted) {
         init3D();
         if (S) rebuildStatic(S, performance.now());
@@ -339,232 +337,6 @@ function makeSmokeTex(T) {
   if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
-function buildWaterDepthTex(T) {
-  const res = 256, data = new Uint8Array(res * res * 4);
-  for (let j = 0; j < res; j++) {
-    const wz = (j + 0.5) / res * 1000;
-    for (let i = 0; i < res; i++) {
-      const wx = (i + 0.5) / res * 1000;
-      const h = gh(wx, wz);
-      const depth = Math.max(0, Math.min(1, (WATER_Y - h) / 3.6));
-      const idx = (j * res + i) * 4;
-      data[idx] = Math.round(depth * 255);
-      data[idx + 1] = h > WATER_Y - 0.3 ? 255 : 0;
-      data[idx + 2] = 0;
-      data[idx + 3] = 255;
-    }
-  }
-  const tex = new T.DataTexture(data, res, res, T.RGBAFormat);
-  tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearFilter;
-  tex.wrapS = T.ClampToEdgeWrapping; tex.wrapT = T.ClampToEdgeWrapping;
-  tex.needsUpdate = true;
-  return tex;
-}
-function makeWaterShaderMat(T) {
-  const empty = new T.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1, T.RGBAFormat);
-  empty.needsUpdate = true;
-  return new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uWind: { value: new T.Vector2(0.7, 0.4) },
-      uDrift: { value: new T.Vector2() },
-      uDepth: { value: empty },
-      uDeepCol: { value: new T.Color(0x163d58) },
-      uMidCol: { value: new T.Color(0x286783) },
-      uShallowCol: { value: new T.Color(0x5ea9ad) },
-      uSkyCol: { value: new T.Color(0xb8d4e8) },
-      uSunCol: { value: new T.Color(0xffe4b2) },
-      uSunDir: { value: new T.Vector3(-0.6, 0.42, 0.45).normalize() },
-      uFogCol: { value: new T.Color(0x1e3547) },
-      uFogNear: { value: 1250 },
-      uFogFar: { value: 3400 },
-      uFrozen: { value: 0 },
-      uNight: { value: 0 },
-      uDusk: { value: 0 },
-      uSimple: { value: 0 }
-    },
-    vertexShader: `
-      varying vec3 vWorld;
-      varying float vDist;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        vec4 mv = viewMatrix * wp;
-        vDist = -mv.z;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime, uFogNear, uFogFar, uFrozen, uNight, uDusk, uSimple;
-      uniform vec2 uWind;
-      uniform vec2 uDrift;
-      uniform sampler2D uDepth;
-      uniform vec3 uDeepCol, uMidCol, uShallowCol, uSkyCol, uSunCol, uSunDir, uFogCol;
-      varying vec3 vWorld;
-      varying float vDist;
-      float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0)), f.x), f.y); }
-      void main() {
-        vec2 uv = vWorld.xz / 1000.0;
-        float inMap = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-        float depth = mix(1.0, texture2D(uDepth, clamp(uv, 0.004, 0.996)).r, inMap);
-        if (depth <= 0.002) discard;
-
-        // Mobile fallback: clean lightweight depth-ramp water (30 FPS budget without cutting desktop quality)
-        if (uSimple > 0.5) {
-          vec3 scol = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.32, depth));
-          scol = mix(scol, uDeepCol, smoothstep(0.28, 0.84, depth));
-          float edgeRim = (1.0 - smoothstep(0.0, 0.05, depth)) * inMap * (1.0 - uFrozen * 0.75);
-          scol = mix(scol, vec3(0.78, 0.85, 0.88), edgeRim * 0.52);
-          scol = mix(scol, mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75), uFrozen * 0.86);
-          float sa = clamp(mix(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, 0.98, uFrozen), 0.0, 1.0);
-          scol = mix(scol, uFogCol, smoothstep(uFogNear, uFogFar, vDist));
-          gl_FragColor = vec4(scol, sa);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          return;
-        }
-
-        // Smooth domain-warped organic watercolor wavelets (delicate fine gouache shimmer, zero thick zebra stripes!)
-        float distFade = 1.0 - smoothstep(260.0, 1140.0, vDist);
-        vec2 p = vWorld.xz * 0.082;
-        vec2 wDir = normalize(uWind + vec2(0.001));
-        vec2 wPerp = vec2(-wDir.y, wDir.x);
-        vec2 pFlow = vec2(dot(p, wDir) * 2.1 - uTime * 0.36, dot(p, wPerp) * 5.2);
-        vec2 drift = uDrift;
-        float warp = sin(p.x * 0.53 + p.y * 0.71 + uTime * 0.32) * 1.15 + cos(p.x * 0.69 - p.y * 0.47 - uTime * 0.26) * 0.95;
-        float w1 = sin(p.x * 1.23 + p.y * 0.49 + warp - drift.x * 1.2 + uTime * 0.68);
-        float w2 = cos(p.x * 0.61 - p.y * 1.39 - warp * 0.8 + drift.y * 1.05 + uTime * 0.88);
-        float w3 = sin(p.x * 2.37 - p.y * 1.93 + warp * 0.5 + uTime * 1.25) * 0.45;
-        float w4 = cos(p.x * 3.81 + p.y * 3.13 - uTime * 1.65) * 0.24;
-        float patchMask = smoothstep(0.18, 0.78, sin(p.x * 0.92 - p.y * 1.08 + uTime * 0.16) * 0.55 + cos(p.x * 1.28 + p.y * 0.76 - uTime * 0.13) * 0.45);
-        float stroke2 = sin(pFlow.y * 2.85 - cos(pFlow.x * 2.15 - warp * 0.7) * 1.35 - uTime * 0.98);
-        vec2 wq = vec2(dot(vWorld.xz, wDir), dot(vWorld.xz, wPerp)) + vec2(warp * 0.9, warp * 0.5);
-        float dab1 = wn(wq * vec2(0.46, 0.105) + vec2(-uTime * 0.42, 3.0)), dab2 = wn(wq * vec2(1.25, 0.30) + vec2(-uTime * 0.80, 11.0)), dab3 = wn(wq * vec2(2.7, 0.72) + vec2(-uTime * 1.3, 23.0));
-        float dabs = dab1 * 0.26 + dab2 * 0.42 + dab3 * 0.32;
-        float rippleRibbon = smoothstep(0.55, 0.80, dabs) * (0.45 + 0.55 * patchMask) * (0.10 + 0.90 * distFade);
-        float rippleTrough = smoothstep(0.52, 0.78, 1.0 - dabs) * (0.35 + 0.65 * patchMask) * (0.10 + 0.90 * distFade);
-        float waveH = (w1 + w2 + w3 + w4) * (1.0 - uFrozen);
-        float nAmp = (0.044 * (0.25 + 0.75 * distFade)) * (1.0 - uFrozen * 0.85);
-        vec2 chop = wDir * ((dab2 - 0.5) * 0.16 + (dab3 - 0.5) * 0.14) * (0.25 + 0.75 * distFade) * (1.0 - uFrozen);
-        vec3 N = normalize(vec3(
-          (w1 * 0.6 + w3 * 1.1 - w4 * 0.9) * nAmp + chop.x,
-          1.0,
-          (w2 * 0.6 - w3 * 0.9 + w4 * 1.1) * nAmp + chop.y
-        ));
-
-        vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-        vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(118.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
-
-        // Depth ramp (linear RGB): warm sunlit sandy shoal -> luminous Nordic turquoise shallows -> cerulean-slate deep sea
-        vec3 sandShoal = mix(vec3(0.54, 0.56, 0.47), vec3(0.14, 0.19, 0.24), uNight * 0.78);
-        vec3 col = mix(sandShoal, uShallowCol, smoothstep(0.008, 0.085, depth));
-        col = mix(col, uMidCol, smoothstep(0.06, 0.32, depth));
-        col = mix(col, uDeepCol, smoothstep(0.28, 0.84, depth));
-        // Subtle painterly watercolor wavelet highlights & troughs (serene Nordic water, zero harsh stripes!)
-        col *= 0.97 + waveH * 0.026 * (0.25 + 0.75 * distFade);
-        vec3 crestTint = mix(uSkyCol * 1.06, vec3(0.26, 0.34, 0.44), uNight * 0.75);
-        col = mix(col, crestTint, rippleRibbon * 0.13 * (1.0 - uFrozen * 0.88));
-        col = mix(col, uDeepCol * 0.72, rippleTrough * 0.30 * (1.0 - uFrozen * 0.88));
-        col = mix(col, uSkyCol, fres * mix(0.34, 0.50, uFrozen));
-        // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg & 01-explore-clean.jpg!)
-        float glint = pow(max(dot(N, H), 0.0), mix(78.0, 24.0, uFrozen)) * (1.0 - uNight * 0.85);
-        col += uSunCol * (spec * 0.62 + glint * 0.52 + rippleRibbon * 0.05 * (1.0 - uNight)) * mix(0.42 + 0.58 * distFade, 0.30, uFrozen);
-
-        // Crisp multi-band animated warm paper-cream surf foam + delicate shoreline wash contour (concept-v2)
-        float shoreZone = (1.0 - smoothstep(0.006, 0.26, depth)) * inMap;
-        float edgeRim = smoothstep(0.004, 0.022, depth) * (1.0 - smoothstep(0.022, 0.068, depth)) * inMap;
-        float inkBank = smoothstep(0.014, 0.042, depth) * (1.0 - smoothstep(0.042, 0.098, depth)) * inMap * distFade;
-        float surf1 = sin(depth * 44.0 - uTime * 1.85 + w1 * 1.7 + warp * 0.9);
-        float surf2 = sin(depth * 24.0 - uTime * 1.15 - w2 * 1.4 + warp * 0.6);
-        float surfCrest = (smoothstep(0.32, 0.85, surf1) * 0.56 + smoothstep(0.48, 0.92, surf2) * 0.32) * shoreZone * smoothstep(0.015, 0.055, depth);
-        float foam = clamp((edgeRim * 0.68 + surfCrest) * (1.0 - uFrozen * 0.72), 0.0, 0.86);
-        vec3 foamCol = mix(vec3(0.95, 0.93, 0.87), vec3(0.24, 0.29, 0.38), uNight * 0.75);
-        col = mix(col, col * 0.88, inkBank * 0.22 * (1.0 - uFrozen));
-        col = mix(col, foamCol, foam);
-
-        // Frozen winter sea/river ice blend with soft snowdrifts & crisp pale ice veins
-        float driftMask = smoothstep(-0.25, 0.75, w1 * 0.55 + w2 * 0.45);
-        float iceVein = smoothstep(0.045, 0.0, abs(wn(vWorld.xz * 0.045 + 3.0) - 0.5)) * smoothstep(0.35, 0.6, wn(vWorld.xz * 0.021)) * distFade;
-        vec3 iceBase = mix(vec3(0.56, 0.69, 0.80), vec3(0.76, 0.83, 0.89), driftMask * 0.65);
-        iceBase = mix(iceBase, vec3(0.88, 0.93, 0.97), iceVein * 0.42);
-        vec3 iceCol = mix(iceBase, vec3(0.08, 0.14, 0.22), uNight * 0.75);
-        col = mix(col, iceCol, uFrozen * 0.88);
-
-        col *= mix(vec3(1.0), vec3(0.30, 0.37, 0.56), uDusk); // the lamp of the scene does not reach this card by itself
-        float alpha = mix(max(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, foam * 0.92), 0.98, uFrozen);
-        alpha = clamp(alpha, 0.0, 1.0);
-
-        float fogF = smoothstep(uFogNear, uFogFar, vDist);
-        col = mix(col, uFogCol, fogF);
-        gl_FragColor = vec4(col, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  });
-}
-function makeSkyDome(T) {
-  const mat = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: {
-      uHorizon: { value: new T.Color(0x9ab8cc) },
-      uMidSky: { value: new T.Color(0x5b82a6) },
-      uZenith: { value: new T.Color(0x27476c) },
-      uSunCol: { value: new T.Color(0xffe1a8) },
-      uSunDir: { value: new T.Vector3(-0.6, 0.35, 0.45).normalize() },
-      uSunGlow: { value: 0.45 },
-      uComet: { value: 0.0 },
-      uCometDir: { value: new T.Vector3(0.42, 0.38, -0.82).normalize() }
-    },
-    vertexShader: `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uHorizon, uMidSky, uZenith, uSunCol, uSunDir, uCometDir;
-      uniform float uSunGlow, uComet;
-      varying vec3 vDir;
-      void main() {
-        vec3 d = normalize(vDir);
-        float h = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(uHorizon, uMidSky, smoothstep(0.0, 0.24, h));
-        col = mix(col, uZenith, smoothstep(0.20, 0.78, h));
-        float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
-        col += uSunCol * (pow(sunAmt, 14.0) * 0.38 + pow(sunAmt, 96.0) * 0.55) * uSunGlow;
-        if (uComet > 0.01) {
-          vec3 cDir = normalize(uCometDir);
-          float cCore = pow(max(dot(d, cDir), 0.0), 420.0);
-          float cHalo = pow(max(dot(d, cDir), 0.0), 64.0) * 0.38;
-          vec3 tAxis = normalize(vec3(-0.36, 0.52, -0.77));
-          vec3 rel = d - cDir;
-          float along = dot(rel, tAxis);
-          float perp = length(rel - tAxis * along);
-          float tailMask = smoothstep(0.0, 0.03, along) * (1.0 - smoothstep(0.04, 0.28, along));
-          float tailWidth = mix(0.008, 0.036, clamp(along / 0.26, 0.0, 1.0));
-          float tail = tailMask * exp(-pow(perp / tailWidth, 2.0)) * 0.55;
-          col += vec3(1.0, 0.92, 0.74) * (cCore * 1.4 + cHalo + tail) * uComet;
-        }
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  });
-  const mesh = new T.Mesh(new T.SphereGeometry(3500, 24, 14), mat);
-  mesh.position.set(500, 0, 500);
-  mesh.frustumCulled = false;
-  return { mesh, mat };
-}
 function makeSmokeSystem(T, maxPts = 560) {
   const pos = new Float32Array(maxPts * 3);
   const sizes = new Float32Array(maxPts);
@@ -749,28 +521,6 @@ function makeGardenBedGeo(T) {
   geo.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3));
   return geo;
 }
-function wheatGeo(T) {
-  // Cluster of 4 slender tapered wheat stalks (1 InstancedMesh draw call for all fields!)
-  const tris = [];
-  const addStalk = (ox, oz, r, h, leanX, leanZ) => {
-    const seg = 4;
-    for (let i = 0; i < seg; i++) {
-      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
-      const x0 = ox + Math.cos(a0) * r, z0 = oz + Math.sin(a0) * r;
-      const x1 = ox + Math.cos(a1) * r, z1 = oz + Math.sin(a1) * r;
-      tris.push(x1, 0, z1, x0, 0, z0, ox + leanX, h, oz + leanZ);
-    }
-  };
-  addStalk(-0.9, -0.8, 0.72, 1.0, -0.22, -0.14);
-  addStalk(0.95, -0.7, 0.68, 0.92, 0.2, -0.18);
-  addStalk(-0.7, 0.95, 0.7, 0.96, -0.16, 0.24);
-  addStalk(0.85, 0.85, 0.74, 1.05, 0.22, 0.16);
-  addStalk(0, 0, 0.78, 1.08, 0.05, -0.05);
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(tris), 3));
-  g.computeVertexNormals();
-  return g;
-}
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
@@ -838,7 +588,7 @@ function init3D() {
   V3.scene.add(V3.fillLight);
 
   // Atmospheric gradient sky dome (+1 draw call, melts horizon seamlessly into sea fog)
-  V3.sky = makeSkyDome(T);
+  V3.sky = skyDome3D(T);
   V3.scene.add(V3.sky.mesh);
 
   V3.texCv = document.createElement('canvas'); V3.texCv.width = V3.texCv.height = 2048;
@@ -882,15 +632,23 @@ vec2 gWP = vGndWPos.xz;
 // Trodden snow is grey, not yellow: clay hardly shows through it
 if (uSnowG > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.32, 0.56, 0.12))) * vec3(0.95, 1.00, 1.07), 0.72 * uSnowG);
 float gSlope = 1.0 - clamp(vGndWNorm.y, 0.0, 1.0);
-// Smooth multi-octave northern granite-slate rock on genuinely steep cliff faces (zero zebra banding!)
 float cliffK = smoothstep(0.16, 0.42, gSlope) * smoothstep(-1.5, 4.5, vGndWPos.y);
-if (cliffK > 0.005) {
-  float r1 = gNoise2(gWP * 0.16 + vec2(vGndWPos.y * 0.22, -vGndWPos.y * 0.14));
-  float r2 = gNoise2(gWP * 0.58 + vec2(11.3, vGndWPos.y * 0.48));
-  float r3 = gNoise2(gWP * 1.9 + vec2(4.1, 19.7));
-  float grain = r1 * 0.52 + r2 * 0.32 + r3 * 0.16;
-  vec3 granite = mix(vec3(0.28, 0.27, 0.24), vec3(0.50, 0.47, 0.41), grain);
-  diffuseColor.rgb = mix(diffuseColor.rgb, granite, cliffK * 0.70);
+if (cliffK > 0.14) { // below this the paint of the rock does not show
+  // Painted rock: slabs that lie in bent layers, each with a lit lip and a dark seam, split by cracks from top to bottom
+  float ry = vGndWPos.y, bend = dot(gWP, vec2(0.016, 0.027)) + gNoise2(gWP * 0.028) * 2.6 + gNoise2(gWP * 0.11 + 3.0) * 0.9, lay = ry * 0.27 + bend, id = floor(lay), f = lay - id;
+  float ap = max(fwidth(lay), 0.02), thick = 0.35 + 0.65 * gHash2(vec2(id, 3.0)), wide = gNoise2(gWP * 0.09 + id * 3.7);
+  vec2 w = abs(normalize(vGndWNorm.xz + 1e-4)); float run = mix(gWP.x, gWP.y, step(w.y, w.x + (gNoise2(gWP * 0.31 + 5.0) - 0.5) * 0.7)); // along the face
+  float cr = run * 0.21 + gNoise2(vec2(run * 0.4, ry * 0.5)) * 0.9 + id * 0.37, cf = abs(fract(cr) - 0.5), ac = max(fwidth(cr), 0.02);
+  float tone = gHash2(vec2(id, floor(cr + 0.5))) * 0.55 + gNoise2(gWP * 0.22 + ry * 0.2) * 0.45;
+  vec3 rock = mix(vec3(0.150, 0.142, 0.135), vec3(0.335, 0.295, 0.240), smoothstep(0.15, 0.85, tone));
+  float near = 1.0 - smoothstep(240.0, 1100.0, length(cameraPosition - vGndWPos));
+  rock *= 1.0 - 0.60 * smoothstep(0.10 * thick + ap, 0.0, f) * smoothstep(0.24, 0.42, wide) * (0.4 + 0.6 * near); // the seam
+  rock *= 1.0 + 0.42 * smoothstep(1.0 - 0.22 - ap, 1.0 - 0.08, f) * smoothstep(0.30, 0.55, wide);               // the lip above it
+  rock *= 1.0 - 0.52 * smoothstep(0.045 + ac, 0.0, cf) * step(0.42, gHash2(vec2(floor(cr) + 0.5, id))) * near;       // the cracks
+  float fine = lay * 4.0 + gNoise2(gWP * 0.5 + ry * 0.3) * 1.4, af = max(fwidth(fine), 0.02); // thin strokes seen only close by
+  rock *= 1.0 - 0.30 * smoothstep(0.10 + af, 0.02, abs(fract(fine) - 0.5)) * smoothstep(0.35, 0.6, gNoise2(vec2(run * 0.35, id * 5.0 + ry * 0.4))) * (1.0 - smoothstep(60.0, 260.0, length(cameraPosition - vGndWPos)));
+  rock = mix(rock, vec3(0.20, 0.235, 0.105), smoothstep(0.55, 0.78, gNoise2(gWP * 0.30 + 21.0)) * smoothstep(0.62, 0.95, f) * 0.75 * (1.0 - uSnowG)); // moss on the ledges
+  diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.34, 0.74, cliffK + (gNoise2(gWP * 0.4) - 0.5) * 0.40) * 0.95);
 }
 // Close-up watercolor meadow, dirt-track grit & autumn fallen leaf flecks (eliminates flat plastic ground!)
 float gCamD = length(cameraPosition - vGndWPos);
@@ -967,8 +725,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.scene.add(V3.seabed);
 
   // Custom depth-aware animated water shader (full waves/foam on laptop; clean lightweight depth ramp on mobile)
-  V3.waterMat = makeWaterShaderMat(T);
-  if (isMob3 && V3.waterMat.uniforms?.uSimple) V3.waterMat.uniforms.uSimple.value = 1.0;
+  V3.waterMat = waterMat3D(T);
   V3.water = new T.Mesh(new T.PlaneGeometry(13000, 13000).rotateX(-Math.PI / 2).translate(500, WATER_Y, 500), V3.waterMat);
   V3.scene.add(V3.water);
 
@@ -979,23 +736,17 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   };
 
   // Living forest (Л1 + Г6: multi-tier spruces, slender birches, multi-cluster broadleaves, rowans with autumn berries)
-  const hasGLB = typeof GLB3D !== 'undefined';
+  const painted = (rough = 0.94, more = {}) => lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), ...more }, rough), land = (k, n, cast = true, recv = false, mat = painted()) => mk(landForm3D(T, k), mat, n, cast, recv); // things from 18-land-forms
   const pineGeoG = needleSpruce3D(T);
-  const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
   V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.30 }, 0.91), 3000, true, true);
-  V3.trunks = mk(trunkGeoG, lam(0xffffff, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
-  const bushGeo = typeof makeBroadleafCrownGeo3D === 'function' ? makeBroadleafCrownGeo3D(T) : ((hasGLB && GLB3D.bush?.foliage) || (() => {
-    const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
-    g0.scale(7.8, 7.6, 7.8); return g0;
-  })());
-  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo), ...(typeof makeBroadleafCrownGeo3D === 'function' ? { map: leafSheet3D(T), alphaTest: 0.30 } : {}) }, 0.92), 2800, true, true);
+  V3.trunks = land('spruceTrunk', 3200);
+  V3.bushes = mk(makeBroadleafCrownGeo3D(T), lam(0xffffff, { vertexColors: true, map: leafSheet3D(T), alphaTest: 0.30 }, 0.92), 2800, true, true);
   V3.stumps = mk(cutStump3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T) }, 0.94), 2600, false, true);
   V3.hills = mk(boulders3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), side: T.DoubleSide }, 0.94), 1400, true, true);
-  // Stage C1b: Meadow wildflowers/ferns (flora.glb), riverbank reeds/cattails (reeds.glb) & soaring birds (bird.glb)
-  if (hasGLB && GLB3D.flora?.tuft) V3.flora = mk(makeWildflowerTuftGeo3D(T).scale(1.3, 1.25, 1.3), lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
-  if (hasGLB && GLB3D.reeds?.reeds) V3.reeds = mk(GLB3D.reeds.reeds, lam(0xffffff, { vertexColors: true }, 0.92), 950, false, true);
+  // Meadow flowers; the reeds of the banks stand in 18-nature-g6
+  V3.flora = mk(makeWildflowerTuftGeo3D(T).scale(1.3, 1.25, 1.3), lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
 
-  // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (shared PBR bump materials + snow shader + embedded CC0 GLB pools)
+  // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (painted pools + snow shader)
   V3.kit = createBuildKit3D(T, V3.scene, isMob3);
   V3.g6 = typeof initNatureG6Pools3D === 'function' ? initNatureG6Pools3D(T, V3.scene, V3.kit, isMob3) : null;
   initMeadow3D(T);
@@ -1013,7 +764,6 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   }
   if (V3.kit.applyWindShader) {
     if (V3.flora) V3.kit.applyWindShader(V3.flora.material, 0.16, 0.02, 0.75, 1.25, false);
-    if (V3.reeds) V3.kit.applyWindShader(V3.reeds.material, 0.30, 0.04, 1.4, 1.32, false);
   }
   // Warm reusable village hearth PointLights for cozy dusk/evening glow around hero's yard & village (+0 draw calls!)
   V3.nightLights = [];
@@ -1069,9 +819,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     V3.legs = mk(legGeo, lam(0xffffff, { vertexColors: true }, 0.90), 3200, false, false);
   }
   // Stage C2: Distinct role silhouettes (warrior shield+spear, leader/priest/merchant cloaks, helmets & winter caps)
-  if (hasGLB && GLB3D.props?.warriorGear) V3.wGear = mk(GLB3D.props.warriorGear, lam(0xffffff, { vertexColors: true }, 0.82), 400, true, false);
-  if (hasGLB && GLB3D.props?.roleCloak) V3.cloaks = mk(GLB3D.props.roleCloak, lam(0xffffff, { vertexColors: true }, 0.90), 260, true, false);
-  if (hasGLB && GLB3D.props?.headgear) V3.hats = mk(GLB3D.props.headgear, lam(0xffffff, { vertexColors: true }, 0.84), 900, true, false);
+  V3.wGear = land('gear', 400); V3.cloaks = land('cloak', 260); V3.hats = land('cap', 900);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
     new T.RingGeometry(1.7, 4.0, 48, 8).rotateX(-Math.PI / 2),
@@ -1079,15 +827,13 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   );
   { const q = V3.selRing.geometry.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const d = Math.abs(Math.hypot(q.getX(i), q.getZ(i)) - 2.85) / 1.15; c.push(1, 1, 1 - d * 0.5, Math.max(0, 1 - d) ** 1.5); } V3.selRing.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 4)); }
   V3.selRing.visible = false; V3.scene.add(V3.selRing);
-  // Glowing 3D relationship arcs above the selected villager (teal = kin/friend, crimson = enemy/rival; 0 draw calls when unselected!)
+  // Glowing 3D relationship arcs above the selected villager (gold = spouse, sage = kin/friend, crimson = enemy/rival; 0 draw calls when unselected!)
   V3.bondArcs = new T.Group();
   V3.bondArcs.visible = false;
   V3.bondArcKey = '';
   V3.scene.add(V3.bondArcs);
 
-  const cartG = (hasGLB && GLB3D.cart?.cart) || new T.BoxGeometry(7, 4, 10);
-  V3.cartGLB = !!(hasGLB && GLB3D.cart?.cart);
-  V3.carts = mk(cartG, lam(V3.cartGLB ? 0xffffff : 0x8a5a2b, { vertexColors: hasVC(cartG) }, 0.88), 80, true, false);
+  V3.carts = land('cart', 80);
   // Stage Д1: Segmented double-sided swallowtail war pennant waving in the wind (+0 draw calls, replaces cone)
   const flagMat = lam(0xffffff, { vertexColors: true, side: T.DoubleSide }, 0.82);
   if (V3.kit.applyWindShader) V3.kit.applyWindShader(flagMat, 1.15, 0.0, 11.5, 1.0, true);
@@ -1100,30 +846,20 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.riteRings = mk(new T.RingGeometry(0.89, 1.0, 36).rotateX(-Math.PI / 2), riteRingMat, 16, false, false);
 
   // Sculpted carried loads (tied firewood bundle, burlap grain sack, hewn stone block, wooden pail)
-  const logG = (hasGLB && GLB3D.props?.bundleWood) || (() => { const g0 = new T.CylinderGeometry(1, 1, 8, 6); g0.rotateZ(Math.PI / 2); return g0; })();
-  const stoneG = (hasGLB && GLB3D.props?.stoneBlock) || new T.DodecahedronGeometry(0.92, 0);
-  const sackG = (hasGLB && GLB3D.props?.grainSack) || new T.DodecahedronGeometry(0.95, 1);
-  V3.propsGLB = !!(hasGLB && GLB3D.props?.grainSack);
-  V3.cargoW = mk(logG, lam(V3.propsGLB ? 0xffffff : 0x7c532c, { vertexColors: hasVC(logG) }, 0.90), 600);
-  V3.cargoS = mk(stoneG, lam(V3.propsGLB ? 0xffffff : 0x8d887e, { vertexColors: hasVC(stoneG) }, 0.86), 600);
-  V3.cargoF = mk(sackG, lam(V3.propsGLB ? 0xffffff : 0xc6ae80, { vertexColors: hasVC(sackG) }, 0.92), 600);
-  const bridgeG = (hasGLB && GLB3D.bridge?.bridge) || new T.BoxGeometry(24, 2.2, 11);
-  V3.bridgeGLB = !!(hasGLB && GLB3D.bridge?.bridge);
-  const bridgeMat = lam(V3.bridgeGLB ? 0xffffff : 0x8a653e, V3.bridgeGLB ? { vertexColors: hasVC(bridgeG) } : {}, 0.88);
-  if (V3.kit.applySnowShader) V3.kit.applySnowShader(bridgeMat, 0.78);
-  V3.bridges = mk(bridgeG, bridgeMat, 80, true, true);
-  V3.rails = V3.bridgeGLB ? null : mk(new T.BoxGeometry(24, 2.2, 0.7), lam(0x664628), 160, true, false);
-  const wheatG = (hasGLB && (GLB3D.wheat?.stalks || GLB3D.wheat?.sheaf)) || wheatGeo(T);
-  const wheatMat = lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94);
-  if (V3.kit.applyWindShader) V3.kit.applyWindShader(wheatMat, 0.42, 0.05, 0.95, 1.15, false);
-  if (!isMob3) softPen3D(wheatMat, 0.34);
-  V3.crops = mk(wheatG, wheatMat, 4800, false, true);
+  V3.cargoW = land('bundle', 600, false); V3.cargoS = land('block', 600, false); V3.cargoF = land('sack', 600, false);
+  const bridgeMat = painted(0.9); if (V3.kit.applySnowShader) V3.kit.applySnowShader(bridgeMat, 0.78);
+  V3.bridges = land('bridge', 80, true, true, bridgeMat);
+  const cornMat = lam(0xffffff, { vertexColors: true, map: stalkSheet3D(T), alphaTest: 0.30 }, 0.94);
+  if (V3.kit.applyWindShader) V3.kit.applyWindShader(cornMat, 0.42, 0.05, 0.95, 1.15, false);
+  cornMat.color.setRGB(1.30, 1.24, 1.08); // ripe corn shines in the sun
+  if (!isMob3) softPen3D(cornMat, 0.08);
+  V3.crops = mk(cornClump3D(T), cornMat, 4800, false, true);
   // Soft billboarded chimney, campfire & dark raid smoke wisps (1 draw call, per-particle tint) + additive sparks/flames (1 draw call only when active)
   V3.smokeSys = makeSmokeSystem(T, 720);
   V3.scene.add(V3.smokeSys.pts);
   V3.emberSys = makeEmberSystem(T, 320);
   V3.scene.add(V3.emberSys.pts);
-  V3.bucket = mk(new T.CylinderGeometry(0.72, 0.55, 1.35, 8), lam(0x765638), 200);
+  V3.bucket = land('bucket', 200, false);
   // С1.5-UI: 3D felling axe (wooden haft + steel head merged into 1 draw call) & flying wood chips (+1 draw call only when chopping)
   {
     const mkColBox = (w, h, d, cx, cy, cz, hex) => {
@@ -1177,14 +913,11 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     hoeGeo.setAttribute('color', new T.BufferAttribute(hCol, 3));
     V3.hoe = mk(hoeGeo, lam(0xffffff, { vertexColors: true }, 0.72), 96, true, false);
   }
-  V3.springM = mk(new T.CylinderGeometry(6.5, 6.5, 0.6, 16), lam(0x529dc8), 64, false, true);
-  const hullG = (hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10);
-  const sailG = (hasGLB && GLB3D.boat?.sail) || new T.BoxGeometry(1, 18, 12);
-  V3.hull = mk(hullG, lam(0xffffff, { vertexColors: hasVC(hullG) }, 0.84), 80, true, false);
-  V3.sail = mk(sailG, lam(0xffffff, { vertexColors: hasVC(sailG) }, 0.92), 80, true, false);
+  V3.springM = land('spring', 20, false, true); V3.ripples = land('ripple', 48, false, false, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false }));
+  V3.hull = land('hull', 80); V3.sail = land('sail', 80);
   V3.garden = mk(makeGardenBedGeo(T), lam(0xffffff, { vertexColors: true }, 0.95), 900, false, true);
   if (V3.kit && V3.kit.applySnowShader) V3.kit.applySnowShader(V3.garden.material, 0.88);
-  V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
+  V3.wreckWood = land('wreck', 3, true, true);
 
   // Weather precipitation: crisp slanted rain streaks (LineSegments) + soft winter snowflakes (Points)
   const pCount = 900, pPos = new Float32Array(pCount * 3);
@@ -1226,7 +959,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.scene.add(V3.hoverRing);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.flora, V3.reeds, V3.hull, V3.sail]) {
+  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.flora, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   setupVillageFade3D(T);
@@ -1515,7 +1248,7 @@ function paint3DTexture(W0) {
   const q = res / 1000; t.setTransform(q, 0, 0, q, 0, 0);
   t.lineCap = 'round'; t.lineJoin = 'round';
 
-  drawWater(t, W0);
+  drawWater(t, W0, true);
   // Subtle natural early-medieval dirt/corduroy road width (0.72 instead of oversized 1.25)
   drawNet(t, W0, 0.72);
 
@@ -1819,6 +1552,8 @@ function setupVillageFade3D(T) {
     };
   }
 }
+// where a foot stands: on the ground or on the deck of a bridge
+function footing3D(x, z) { const h = gh(x, z); for (const [cx, cz, half, y] of V3.spans || []) if (Math.abs(z - cz) < 5.2 && Math.abs(x - cx) < half * 1.08) return Math.max(h, y + 0.65 + 2.15 * (1 - ((x - cx) / (half * 1.083)) ** 2)); return h; }
 function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { if (mesh.userData.fade) mesh.userData.fade.setX(i, V3.personFade); const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.set(s, sy || s, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
 function setInst3(mesh, i, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
   if (mesh.userData.fade) mesh.userData.fade.setX(i, V3.personFade);
@@ -1847,7 +1582,7 @@ function rebuildStatic(W0, now) {
     pos.needsUpdate = true; V3.groundGeo.computeVertexNormals();
     if (seedChanged) {
       if (V3.depthTex) V3.depthTex.dispose();
-      V3.depthTex = buildWaterDepthTex(THREE);
+      V3.depthTex = buildWaterMap3D(THREE, W0);
       if (V3.waterMat?.uniforms?.uDepth) V3.waterMat.uniforms.uDepth.value = V3.depthTex;
     }
     V3.texKey = ''; V3.terrBaseKey = ''; V3.treeKey = ''; V3.objKey = '';
@@ -1971,7 +1706,6 @@ function rebuildStatic(W0, now) {
           V3.bushes.setColorAt(bi0++, tc);
         }
       } else {
-        const glbPine = typeof GLB3D !== 'undefined' && !!GLB3D.pine?.foliage;
         const mature = stage >= 5;
         const maxStock = mature ? 60 : 26;
         const maxTrees = mature ? 3 : 2;
@@ -2010,7 +1744,7 @@ function rebuildStatic(W0, now) {
             } else if (isLeaf && bi0 < 2800 && trI < 3200) {
               const s = (mature ? 0.90 : 0.70) + var0 * (mature ? 0.85 : 0.50);
               // Proportional slender trunk under multi-cluster broadleaf crown (zero telephone-pole trunks!)
-              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 2.8 * s), z, s * 0.56, s * 1.32, s * 0.56, (c + i));
+              setInst3(V3.trunks, trI, x, h0, z, s * 0.56, s * 1.32, s * 0.56, (c + i));
               V3.trunks.setColorAt(trI++, barkOak);
               treeSpots.push({ x, z, r: 1.45, isStump: false, cell: c });
               setInst3(V3.bushes, bi0, x, h0 + 5.2 * s, z, s * 1.12, s * 1.18, s * 1.08, (c + i) * 0.9);
@@ -2019,7 +1753,7 @@ function rebuildStatic(W0, now) {
               V3.bushes.setColorAt(bi0++, tc);
             } else if (ti < 3000 && trI < 3200) {
               const s = mature ? (0.92 + var0 * 0.98) : (0.54 + var0 * 0.42);
-              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 1.6 * s), z, s * 0.64, s * 0.92, s * 0.64, (c + i));
+              setInst3(V3.trunks, trI, x, h0, z, s * 0.64, s * 0.92, s * 0.64, (c + i));
               V3.trunks.setColorAt(trI++, barkPine);
               treeSpots.push({ x, z, r: 1.55, isStump: false, cell: c });
               setInst3(V3.trees, ti, x, h0 + 1.5 * s, z, s * 0.98, s * (1.02 + ((c + i) % 3) * 0.10), s * 0.98, (c + i) * 1.3);
@@ -2060,7 +1794,7 @@ function rebuildStatic(W0, now) {
       buildNatureG6Static3D(W0, season, clearGap);
     }
 
-    // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora -> flora.glb, +1 draw call!)
+    // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora, one draw call)
     if (V3.flora) {
       let fi = 0;
       const flCol = new THREE.Color();
@@ -2097,61 +1831,6 @@ function rebuildStatic(W0, now) {
       V3.flora.count = (V3.lod ?? 2) >= 1 ? fi : 0;
       V3.flora.visible = V3.flora.count > 0;
       if (fi > 0) { V3.flora.instanceMatrix.needsUpdate = true; V3.flora.instanceColor.needsUpdate = true; }
-    }
-
-    // 4. Riverbank & cove reeds/cattails (superseded by lush Г6 shoreline+riverbank reeds when V3.g6 is present)
-    if (V3.reeds && V3.g6?.shoreReeds) {
-      V3.reeds.userData.fullCount = 0;
-      V3.reeds.count = 0;
-      V3.reeds.visible = false;
-    } else if (V3.reeds) {
-      let ri0 = 0;
-      const rdCol = new THREE.Color();
-      const rdPal = winter ? [0x8c8a78, 0x7c7a6c] : season === 3 ? [0xb8964c, 0x9c8644] : [0x8cb25c, 0xa2be66, 0x789e4e];
-      // Line both riverbanks smoothly along W0.river!
-      const rv = W0.river;
-      if (rv && rv.length > 1) {
-        for (let k = 0; k < rv.length - 1 && ri0 < 950; k++) {
-          const rx0 = rv[k][0], rx1 = rv[k + 1][0];
-          if (rx0 < -900 || rx1 < -900) continue;
-          for (let sub = 0; sub < 4 && ri0 < 950; sub++) {
-            const tf = (sub + 0.25) / 4;
-            const rz = (k + tf) * 20 - 20;
-            const rx = rx0 + (rx1 - rx0) * tf;
-            for (const side of [-1, 1]) {
-              if (ri0 >= 950) break;
-              const h2 = ((k * 31 + sub * 17 + (side > 0 ? 7 : 13)) * 2654435761) >>> 0;
-              if ((h2 % 4) === 0) continue; // natural gaps
-              const x = rx + side * (11.2 + (h2 % 6) * 0.95), z = rz + (((h2 >>> 8) % 5) - 2) * 1.4;
-              if (x < 8 || x > 992 || z < 8 || z > 992) continue;
-              const h0 = gh(x, z);
-              if (h0 < WATER_Y - 0.55 || h0 > WATER_Y + 3.4 || clearGap(x, z, -0.5) < 0) continue;
-              const s = 0.82 + ((h2 >>> 16) % 5) * 0.14;
-              setInst3(V3.reeds, ri0, x, h0, z, s, s * (0.9 + ((h2 >>> 20) % 3) * 0.15), s, (h2 % 628) / 100);
-              rdCol.setHex(rdPal[h2 % rdPal.length]);
-              V3.reeds.setColorAt(ri0++, rdCol);
-            }
-          }
-        }
-      }
-      // Plus marsh & sheltered cove reed clumps
-      for (let c = 0; c < 2500 && ri0 < 950; c++) {
-        const t0 = W0.ter[c];
-        if (t0 !== 'm' && t0 !== 'b') continue;
-        const hh = (c * 2246822519) >>> 0;
-        if (t0 === 'b' && (hh % 4) !== 0) continue;
-        const ci = c % 50, cj = Math.floor(c / 50);
-        const x = ci * 20 + 3 + (hh % 14), z = cj * 20 + 3 + ((hh >>> 8) % 14), h0 = gh(x, z);
-        if (h0 < WATER_Y - 0.15 || h0 > WATER_Y + 2.1 || clearGap(x, z, 0.5) < 0) continue;
-        const s = 0.85 + ((hh >>> 16) % 5) * 0.14;
-        setInst3(V3.reeds, ri0, x, h0, z, s, s, s, (hh % 628) / 100);
-        rdCol.setHex(rdPal[hh % rdPal.length]);
-        V3.reeds.setColorAt(ri0++, rdCol);
-      }
-      V3.reeds.userData.fullCount = ri0;
-      V3.reeds.count = (V3.lod ?? 2) >= 1 ? ri0 : 0;
-      V3.reeds.visible = V3.reeds.count > 0;
-      if (ri0 > 0) { V3.reeds.instanceMatrix.needsUpdate = true; V3.reeds.instanceColor.needsUpdate = true; }
     }
   }
 
@@ -2317,6 +1996,7 @@ function rebuildStatic(W0, now) {
           const lx = u * (len * 0.78) + jx, lz = v * (wid * 0.72) + jz;
           const fx = f.x + lx * ca - lz * sa, fz = f.y + lx * sa + lz * ca;
           if (pts && typeof pointInPoly2D === 'function' && !pointInPoly2D(fx, fz, pts)) continue;
+          if ((W0.springs || []).some(q => !q.dry && Math.hypot(q.x - fx, q.y - fz) < 9.5)) continue;
           const jitter = 0.86 + (h0 % 5) * 0.085;
           const tScale = Math.min(1.06, Math.max(0.68, wid / 10.5)) * (0.94 + ((h0 >> 5) % 4) * 0.06);
           setInst(V3.crops, cr, fx, gh(fx, fz) - 0.05, fz, tScale, -ang + (h0 % 628) / 100, sh * 4.0 * jitter);
@@ -2374,22 +2054,16 @@ function rebuildStatic(W0, now) {
   V3.forges = forges;
   V3.bonfires = bonfires;
 
-  let bi = 0, ri = 0;
+  let bi = 0; V3.spans = [];
   for (const { a, b: b0 } of bridgeSpans(W0)) {
     if (bi >= 80) break;
     const len = (b0.x - a.x) / 24, x = (a.x + b0.x) / 2, z = a.y;
-    const y = V3.bridgeGLB
-      ? Math.max(gh(a.x, z), gh(b0.x, z), WATER_Y + 0.6)
-      : (Math.max(gh(a.x, z), gh(b0.x, z), 0) + 1.5);
+    const y = Math.max(gh(a.x, z), gh(b0.x, z), WATER_Y + 0.6);
+    V3.spans.push([x, z, len * 12, y]);
     V3.bridges.setMatrixAt(bi++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y, z), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
-    if (V3.rails && ri < 158) for (const dz of [-5, 5]) V3.rails.setMatrixAt(ri++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y + 2.2, z + dz), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
   }
   V3.bridges.count = bi; V3.bridges.visible = bi > 0;
   if (bi > 0) V3.bridges.instanceMatrix.needsUpdate = true;
-  if (V3.rails) {
-    V3.rails.count = ri; V3.rails.visible = ri > 0;
-    if (ri > 0) V3.rails.instanceMatrix.needsUpdate = true;
-  }
   V3.crops.count = cr; V3.crops.visible = cr > 0;
   if (cr > 0) { V3.crops.instanceMatrix.needsUpdate = true; V3.crops.instanceColor.needsUpdate = true; }
 
@@ -2585,7 +2259,8 @@ function updateAtmosphere3D(W0, now) {
     su.uMidSky.value.copy(mid);
     su.uZenith.value.copy(zen);
     su.uSunCol.value.copy(sunCol);
-    su.uSunDir.value.copy(sunDir);
+    su.uSunDir.value.copy(sunDir); su.uDrift.value.set(V3.air.driftX, V3.air.driftZ); su.uNight.value = night; su.uRain.value = rain;
+    su.uClouds.value = Math.min(1, 0.42 + 0.16 * Math.sin(W0.tick * 0.21) + rain * 0.5 - drought * 0.3);
     su.uSunGlow.value = (rain * 0.08 + (1 - rain) * (0.45 + golden * 0.35)) * (1 - night * 0.85);
     if (su.uComet) {
       const comet = (W0.omens || []).find(o => o && o.k === 'comet' && W0.tick >= o.t && W0.tick - o.t <= 40);
@@ -2672,10 +2347,9 @@ function updateAtmosphere3D(W0, now) {
     }
   }
   if (V3.waterMat?.uniforms) {
-    const wu = V3.waterMat.uniforms;
+    const wu = V3.waterMat.uniforms; wu.uSimple.value = V3.sky.mat.uniforms.uSimple.value = V3.isMob || V3.picture === 0 ? 1 : 0; // fewer strokes where the machine is slow
     wu.uTime.value = reduce ? 1.5 : now * 0.001;
-    wu.uWind.value.set(windX, windZ);
-    wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ);
+    wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ); wu.uRain.value = rain;
     wu.uSunDir.value.copy(sunDir);
     wu.uSunCol.value.copy(sunCol);
     wu.uSkyCol.value.copy(hor);
@@ -2685,12 +2359,7 @@ function updateAtmosphere3D(W0, now) {
     wu.uFrozen.value = W0.frozen ? 1.0 : 0.0;
     wu.uNight.value = night;
     wu.uDusk.value = Math.max(night, eveningK * (winter ? 0.55 : 0.22), morningK * (winter ? 0.34 : 0.10));
-    // Northern slate-cerulean watercolor wash matching 00-isleborn-title.jpg & 01-explore-clean.jpg (zero swimming-pool cyan!)
-    if (C.dark) {
-      wu.uDeepCol.value.setHex(0x3a6276); wu.uMidCol.value.setHex(0x558094); wu.uShallowCol.value.setHex(0x84a8b0);
-    } else {
-      wu.uDeepCol.value.setHex(0x356379); wu.uMidCol.value.setHex(0x55879a); wu.uShallowCol.value.setHex(0x8db8b6);
-    }
+    wu.uDeepCol.value.setHex(0x4e6a72); wu.uMidCol.value.setHex(0x6f8b8e); wu.uShallowCol.value.setHex(0xa6bcaa); // northern water: grey-green, not a pool
     if (rain) {
       wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), rain * 0.45);
       wu.uMidCol.value.lerp(new THREE.Color(0x536670), rain * 0.45);
@@ -2700,9 +2369,9 @@ function updateAtmosphere3D(W0, now) {
       wu.uShallowCol.value.lerp(new THREE.Color(0x9ea29e), (1 - rain) * eveningK * 0.35);
     }
     if (night > 0.05) {
-      wu.uDeepCol.value.lerp(new THREE.Color(0x132234), night * 0.75);
-      wu.uMidCol.value.lerp(new THREE.Color(0x1d3448), night * 0.75);
-      wu.uShallowCol.value.lerp(new THREE.Color(0x2c4a5c), night * 0.75);
+      wu.uDeepCol.value.lerp(new THREE.Color(0x152430), night * 0.75);
+      wu.uMidCol.value.lerp(new THREE.Color(0x213640), night * 0.75);
+      wu.uShallowCol.value.lerp(new THREE.Color(0x344c56), night * 0.75);
     }
   }
   if (V3.smokeSys) {
@@ -2769,7 +2438,6 @@ function render3D(now) {
   if (lod !== V3.lod) {
     V3.lod = lod; V3.objKey = '';
     if (V3.flora) { V3.flora.count = lod >= 1 ? (V3.flora.userData.fullCount || 0) : 0; V3.flora.visible = V3.flora.count > 0; }
-    if (V3.reeds) { V3.reeds.count = lod >= 1 ? (V3.reeds.userData.fullCount || 0) : 0; V3.reeds.visible = V3.reeds.count > 0; }
     if (typeof syncNatureG6Lod3D === 'function') syncNatureG6Lod3D(lod);
   }
   const curSeason3D = SIM.seasonOf(W0.tick, W0.climate);
@@ -2836,7 +2504,7 @@ function render3D(now) {
     const war = !!(a.war || life.arm), fight = life.pose === 'fight', cheer = life.pose === 'cheer';
     const hit = !fight ? 0 : reduce ? 0.35 : Math.max(0, Math.sin(now * 0.0056 + a.id * 2.4)) ** 3;
     const px3 = act.x + Math.sin(act.yaw) * hit * 1.5 * s, pz3 = act.z + Math.cos(act.yaw) * hit * 1.5 * s;
-    const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
+    const y = aboard ? WATER_Y + 0.65 : footing3D(px3, pz3);
 
     if (act.hidden) {
       if (a.id === sel) {
@@ -2900,7 +2568,7 @@ function render3D(now) {
           ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, war ? 0.48 : 0.34, war ? 0.38 : 0.46), war ? 0.58 : 0.26)
           : new THREE.Color(woolHex);
     V3.bodies.setColorAt(vi, col);
-    // Warm skin tone (contrasts naturally with baked chestnut hair cap in villager.glb!)
+    // Warm skin tone
     V3.heads.setColorAt(vi, a.war && !life.arm ? new THREE.Color(0xb84638) : new THREE.Color(0xe6b890).lerp(col, 0.04)); // from afar a war band is seen by its red heads; close by they are people
     if (a.id === sel) {
       selFound = true;
@@ -2967,12 +2635,8 @@ function render3D(now) {
       }
     }
     if (a.car && c < 80) {
-      if (V3.cartGLB) {
-        const cx3 = px3 - fx * 4.4, cz3 = pz3 - fz * 4.4;
-        setInst3(V3.carts, c++, cx3, gh(cx3, cz3), cz3, 0.88, 0.88, 0.88, yaw, 0, 0);
-      } else {
-        setInst(V3.carts, c++, px3 + 6, y + 3, pz3, 1, yaw);
-      }
+      const cx3 = px3 - fx * 4.4, cz3 = pz3 - fz * 4.4;
+      setInst3(V3.carts, c++, cx3, footing3D(cx3, cz3), cz3, 0.88, 0.88, 0.88, yaw, 0, 0);
     }
     const carryBucket = lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water');
     if (!neat && carryBucket && bk < 200) {
@@ -2985,14 +2649,12 @@ function render3D(now) {
       cargo = life.load !== undefined ? life.load : delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (neat); // he holds it himself
       else if (cargo === 'wood' && cw < 600) {
-        if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
-        else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
+        setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
       } else if (cargo === 'stone' && cs < 600) {
         setInst3(V3.cargoS, cs++, px3 + fx * 1.25 * s, y + 3.45 * s + bob, pz3 + fz * 1.25 * s, 1.08 * s, 0.86 * s, 0.98 * s, yaw);
       } else if (cargo && cf < 600) {
         // Sculpted tied burlap grain sack carried on the shoulder (like concept-3d-village.jpg!)
-        if (V3.propsGLB) setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.15 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.08 * s, 1.02 * s, yaw, 0.18, 0);
-        else setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
+        setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.15 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.08 * s, 1.02 * s, yaw, 0.18, 0);
       }
     }
     if (neat) {
@@ -3139,11 +2801,11 @@ function render3D(now) {
           if (dd < 3 || dd > 180) return;
           links.push({ id: otherId, x: od.x, z: od.y, dd, colHex, dashed });
         };
-        if (selA.sp) addLink(selA.sp, 0x52e5d2, false);
+        if (selA.sp) addLink(selA.sp, 0xe3b566, false);
         for (const [oidStr, b] of Object.entries(selA.bonds || {})) {
           const bk = Array.isArray(b) ? b[0] : b?.kind;
           const host = bk === 'enemy' || bk === 'rival' || bk === 'feud' || bk === 'blood';
-          addLink(+oidStr, host ? 0xe8644c : 0x4cdcc8, host);
+          addLink(+oidStr, host ? 0xc2553e : 0x8fb8a6, host);
           if (links.length >= 4) break;
         }
         const y0 = gh(selD.x, selD.y) + 3.2;
@@ -3163,7 +2825,7 @@ function render3D(now) {
             line.computeLineDistances();
             V3.bondArcs.add(line);
           } else {
-            const tubeG = new THREE.TubeGeometry(curve, 24, 0.32, 6, false);
+            const tubeG = new THREE.TubeGeometry(curve, 24, 0.20, 6, false);
             const tubeM = new THREE.MeshBasicMaterial({ color: lk.colHex, transparent: true, opacity: 0.62, depthWrite: false });
             V3.bondArcs.add(new THREE.Mesh(tubeG, tubeM));
           }
@@ -3341,7 +3003,8 @@ function render3D(now) {
     }
     beastsEnd3D(['bird']);
   }
-  { V3.springM.material.color.setHex(W0.frozen ? 0xb4c8d4 : 0x529dc8); let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (lod >= 1 && typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
+  { V3.springM.material.color.setHex(W0.frozen ? 0xdce8f0 : 0xffffff); let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) { { const k = sp.big ? 1.12 : 0.92, h = gh(sp.x, sp.y); let y = h; for (let i = 0; i < 6; i++) y = Math.max(y, gh(sp.x + Math.cos(i * 1.047) * 4.6 * k, sp.y + Math.sin(i * 1.047) * 4.6 * k)); setInst(V3.springM, si2++, sp.x, Math.min(y, h + 1.3), sp.y, k); } }
+    V3.springM.count = si2; V3.springM.visible = si2 > 0; V3.springM.instanceMatrix.needsUpdate = true; const n = lod >= 1 ? appendRiverRipples3D(W0, now, 0) : 0; V3.ripples.count = n; V3.ripples.visible = n > 0; V3.ripples.instanceMatrix.needsUpdate = true; }
   let bodyCount = vi; const simple = vi;
   if (effectiveMode !== 'centuries' && typeof appendCastleCorvee3D === 'function') {
     [bodyCount, cs] = appendCastleCorvee3D(W0, now, bodyCount, cs);

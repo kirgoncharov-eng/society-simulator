@@ -230,28 +230,6 @@ function makeRainPuddleGeo3D(T) {
   return b.finish();
 }
 
-// Lush riverbank & shore reed/cattail clump (тростник и рогоз)
-function makeShoreReedGeo3D(T) {
-  const b = makeNatureBatch3D(T);
-  for (let i = 0; i < 13; i++) {
-    const a = (i / 13) * Math.PI * 2 + (i % 3) * 0.21;
-    const rad = 0.26 + (i % 4) * 0.34;
-    const h = 2.65 + (i % 4) * 0.68;
-    const lean = 0.36 + (i % 3) * 0.24;
-    const bx = Math.cos(a) * rad, bz = Math.sin(a) * rad;
-    const tx = bx + Math.cos(a) * lean, tz = bz + Math.sin(a) * lean;
-    const stemCol = i % 3 === 0 ? 0xcad29e : 0xa6ba7e;
-    b.addSegment(bx, -0.45, bz, tx, h, tz, 0.085, 0.032, stemCol, 4);
-    // Dark velvet-brown cattail head (рогоз) on 4 tall stalks
-    if (i === 1 || i === 4 || i === 7 || i === 10) {
-      const cx0 = bx + (tx - bx) * 0.72, cy0 = h * 0.72, cz0 = bz + (tz - bz) * 0.72;
-      const cx1 = bx + (tx - bx) * 0.91, cy1 = h * 0.91, cz1 = bz + (tz - bz) * 0.91;
-      b.addSegment(cx0, cy0, cz0, cx1, cy1, cz1, 0.18, 0.18, 0x462d1c, 5);
-    }
-  }
-  return b.finish();
-}
-
 // Weathered timber wooden fishing jetty / duckboard (мостки у берега, local +Z points into water)
 function makeWoodenJettyGeo3D(T) {
   const b = makeNatureBatch3D(T);
@@ -315,7 +293,7 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
     : new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.18, metalness: 0.14, envMapIntensity: 0.95 });
   puddleMat.transparent = true;
   puddleMat.depthWrite = false;
-  const reedMat = mkMat({}, 0.92);
+  const reedMat = mkMat({ map: stalkSheet3D(T), alphaTest: 0.30 }, 0.92);
   const jettyMat = mkMat({}, 0.89);
 
   if (kit?.applySnowShader) {
@@ -327,7 +305,7 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
   }
   if (kit?.applyWindShader) {
     kit.applyWindShader(flowerMat, 0.18, 0.04, 0.85, 1.35, false);
-    kit.applyWindShader(reedMat, 0.34, 0.08, 2.4, 1.28, false);
+    kit.applyWindShader(reedMat, 0.34, 0.08, 2.4, 1.28, false); if (!isMob) softPen3D(reedMat, 0.14);
     kit.applyWindShader(rowanBerryMat, 0.10, 3.0, 8.5, 0.92, false);
   }
 
@@ -342,7 +320,7 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
     flowers: mkPoolMesh(makeWildflowerTuftGeo3D(T), flowerMat, 3600, false, true, 245, 2),
     stones: mkPoolMesh(makeStoneClusterGeo3D(T), stoneMat, 1600, false, true, 260, 2),
     puddles: mkPoolMesh(makeRainPuddleGeo3D(T), puddleMat, 900, false, true, 240, 2),
-    shoreReeds: mkPoolMesh(makeShoreReedGeo3D(T), reedMat, 2200, false, true, 420, 1),
+    shoreReeds: mkPoolMesh(reedClump3D(T), reedMat, 2200, false, true, 420, 1),
     jetties: mkPoolMesh(makeWoodenJettyGeo3D(T), jettyMat, 64, true, true, 620, 1),
     weatherKey: '',
     shoreKey: '',

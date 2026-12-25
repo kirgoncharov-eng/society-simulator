@@ -1,6 +1,6 @@
 // Г2–Г10 3D benchmark & offline asset check for MacBook Pro M1 Pro and iPad Pro 11.
 // Measures real WebGL FPS (avg/p95 frame ms), draw calls (budget ~300), triangles (ref ~1.5M),
-// Retina DPR buffer size, dist/assets/ loading (budget <= 40 MB) and file:// embedded fallback.
+// Retina DPR buffer size, dist/assets/ size (budget <= 40 MB) and that the page opens from disk without network.
 //
 // Usage:
 //   node tools/bench-3d.mjs [--seed=84190] [--year=80] [--frames=90] [--shots=DIR] [--json=FILE]
@@ -44,7 +44,6 @@ const MIME = {
   '.js': 'text/javascript; charset=utf-8',
   '.cjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.glb': 'model/gltf-binary',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -54,7 +53,7 @@ const MIME = {
 
 function scanDistAssets() {
   const dir = join(root, 'dist/assets');
-  let count = 0, glbCount = 0, bytes = 0;
+  let count = 0, bytes = 0;
   function walk(cur) {
     if (!existsSync(cur)) return;
     for (const ent of readdirSync(cur, { withFileTypes: true })) {
@@ -62,13 +61,12 @@ function scanDistAssets() {
       if (ent.isDirectory()) walk(full);
       else if (ent.isFile()) {
         count++;
-        if (extname(ent.name).toLowerCase() === '.glb') glbCount++;
         bytes += statSync(full).size;
       }
     }
   }
   walk(dir);
-  return { count, glbCount, bytes, mb: +(bytes / 1e6).toFixed(2) };
+  return { count, bytes, mb: +(bytes / 1e6).toFixed(2) };
 }
 
 function startStaticServer(dir) {
@@ -203,10 +201,6 @@ async function measureFrames(page, sampleFrames) {
           bufH: dom.height,
           isMob: !!V3.isMob,
           painterly: !!(V3.painterly && V3.painterlySupported),
-          glbSource: V3.glb?.source || 'unknown',
-          glbExt: V3.glb?.external?.length || 0,
-          glbEmb: V3.glb?.embedded?.length || 0,
-          glbMissing: V3.glb?.missing?.length || 0,
         });
         return;
       }
@@ -225,7 +219,7 @@ async function run() {
 
   console.log(`\n=== ISLEBORN Г2 3D Benchmark (model ${stats.model}, seed ${SEED}, year ${YEAR}) ===`);
   console.log(`World: ${stats.villages} villages, ${stats.totalAdults} adults, ${stats.totalHouses} houses; focus «${stats.focusVillage.name}» (${stats.focusVillage.adults} adults, ${stats.focusVillage.houses} houses)`);
-  console.log(`dist/assets/: ${assets.count} files (${assets.glbCount} GLB), ${assets.mb} MB / ${BUDGET_ASSETS_MB} MB budget`);
+  console.log(`dist/assets/: ${assets.count} files, ${assets.mb} MB / ${BUDGET_ASSETS_MB} MB budget`);
 
   const browser = await launchBrowser(chromium);
   const rows = [];
@@ -298,7 +292,7 @@ async function run() {
           await page.screenshot({ path: join(SHOTS, `${prof.id}-${sc.id}.jpg`), type: 'jpeg', quality: 88 });
         }
         console.log(
-          `${prof.id.padEnd(7)} | ${sc.id.padEnd(14)} | ${String(m.fps).padStart(5)} FPS | avg ${String(m.avgMs).padStart(5)}ms | p95 ${String(m.p95Ms).padStart(5)}ms | calls ${String(m.calls).padStart(3)}/${BUDGET_CALLS} | tris ${String(Math.round(m.tris / 1000)).padStart(4)}k | dpr ${m.dpr} (${m.bufW}×${m.bufH}) | src=${m.glbSource}(${m.glbExt}) | mob=${m.isMob} | err=${scErrs}`
+          `${prof.id.padEnd(7)} | ${sc.id.padEnd(14)} | ${String(m.fps).padStart(5)} FPS | avg ${String(m.avgMs).padStart(5)}ms | p95 ${String(m.p95Ms).padStart(5)}ms | calls ${String(m.calls).padStart(3)}/${BUDGET_CALLS} | tris ${String(Math.round(m.tris / 1000)).padStart(4)}k | dpr ${m.dpr} (${m.bufW}×${m.bufH}) | mob=${m.isMob} | err=${scErrs}`
         );
       }
       await ctx.close();
@@ -319,15 +313,13 @@ async function run() {
         isMob: !!__v3().isMob,
         dpr: __v3().ren?.getPixelRatio?.(),
         painterly: !!(__v3().painterly && __v3().painterlySupported),
-        glbSource: __v3().glb?.source,
-        ext: __v3().glb?.external?.length || 0,
       }));
       portraitCheck.errors = errors.length;
-      console.log(`\niPad Pro 11 portrait (834×1194 @2x): isMob=${portraitCheck.isMob}, dpr=${portraitCheck.dpr}, painterly=${portraitCheck.painterly}, src=${portraitCheck.glbSource}(${portraitCheck.ext}), err=${portraitCheck.errors}`);
+      console.log(`\niPad Pro 11 portrait (834×1194 @2x): isMob=${portraitCheck.isMob}, dpr=${portraitCheck.dpr}, painterly=${portraitCheck.painterly}, err=${portraitCheck.errors}`);
       await ctx.close();
     }
 
-    // Verify fallback when dist/assets/ is unreachable (file:// offline)
+    // The page opens from disk, with no network
     {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, offline: true });
       const errors = [];
@@ -337,12 +329,9 @@ async function run() {
       await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3?.()?.on), { timeout: 30000 });
       fallbackCheck = await page.evaluate(() => ({
         ready: !!__v3().ready,
-        glbSource: __v3().glb?.source,
-        emb: __v3().glb?.embedded?.length || 0,
-        missing: __v3().glb?.missing?.length || 0,
       }));
       fallbackCheck.errors = errors.length;
-      console.log(`Offline file:// fallback: ready=${fallbackCheck.ready}, src=${fallbackCheck.glbSource}(${fallbackCheck.emb}), missing=${fallbackCheck.missing}, err=${fallbackCheck.errors}`);
+      console.log(`Offline file://: ready=${fallbackCheck.ready}, err=${fallbackCheck.errors}`);
       await ctx.close();
     }
   } finally {
@@ -363,18 +352,15 @@ async function run() {
     if (r.externalReqs > 0) failures.push(`${r.device}/${r.scene}: ${r.externalReqs} external network requests`);
     if (r.calls > BUDGET_CALLS) failures.push(`${r.device}/${r.scene}: calls ${r.calls} > ${BUDGET_CALLS}`);
     if (r.isMob) failures.push(`${r.device}/${r.scene}: unexpectedly fell back to mobile mode`);
-    if (assets.glbCount > 0 && (r.glbSource !== 'dist/assets' || r.glbExt !== assets.glbCount)) {
-      failures.push(`${r.device}/${r.scene}: GLB source ${r.glbSource} (${r.glbExt}/${assets.glbCount})`);
-    }
   }
   if (portraitCheck?.isMob || portraitCheck?.errors) failures.push(`iPad portrait check failed: ${JSON.stringify(portraitCheck)}`);
-  if (!fallbackCheck?.ready || fallbackCheck.glbSource !== 'embedded' || fallbackCheck.errors) failures.push(`file:// fallback failed: ${JSON.stringify(fallbackCheck)}`);
+  if (!fallbackCheck?.ready || fallbackCheck.errors) failures.push(`file:// failed: ${JSON.stringify(fallbackCheck)}`);
 
   if (failures.length) {
     console.error('\nFAILURES:\n- ' + failures.join('\n- '));
     process.exit(1);
   }
-  console.log('\nPASS: all Г2 budget, offline dist/assets/, and embedded fallback checks succeeded.');
+  console.log('\nPASS: all Г2 budget, offline and file:// checks succeeded.');
 }
 
 run().catch(err => { console.error(err); process.exit(1); });

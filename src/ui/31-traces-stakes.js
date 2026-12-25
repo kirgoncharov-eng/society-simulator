@@ -181,10 +181,7 @@ function buildTracesAndMonuments3D(kit, W0, season, P, lod, nightGlow, bonfires)
         stoneBox.add(cx + 1.6, cy + 1.55, cz - 1.1, 2.6, 1.25, 2.2, 0.8, rockMid, 0.14, 0.05);
       } else {
         // Dug open: round stone-curbed spring pool (overlapping angled water discs) + lifted boulders resting beside it
-        const wCol = new T.Color(st === 'salt' ? 0x6f8d92 : st === 'bitter' ? 0x6a7c66 : 0x568ea2);
-        stoneCyl.add(cx, cy + 0.34, cz, 7.6, 0.68, 7.6, 0, rockMoss);
-        accentBox.add(cx, cy + 0.68, cz, 4.9, 0.16, 4.9, 0.0, wCol);
-        accentBox.add(cx, cy + 0.68, cz, 4.9, 0.16, 4.9, Math.PI * 0.25, wCol);
+        kit.pools[formPool3D(kit, 'spring ' + st, p => LAND_FORMS.spring(p, st === 'salt' ? 0xa9c2c4 : st === 'bitter' ? 0x93a684 : 0x7fb0b8), 16)].add(cx, cy, cz, 0.72, 0.72, 0.72, 0);
         stoneBox.add(cx + 6.2, gh(cx + 6.2, cz + 2.0) + 0.65, cz + 2.0, 3.2, 1.25, 2.5, 0.5, rockLight, 0.14, -0.12);
         stoneBox.add(cx - 5.8, gh(cx - 5.8, cz - 2.6) + 0.55, cz - 2.6, 2.6, 1.05, 2.1, -0.6, rockMoss, -0.1, 0.15);
       }

@@ -261,7 +261,7 @@ registerBuildingKind('hillfort', {
         if (!ruined) B.put('woodCone', px, bankH + ph * 0.92 + 0.4, pz, 1.35, 0.95, 1.35, postCol, 0, 0, 0, true);
       }
     }
-    // Interior refuge sheds (2 notched-log timber shelters inside the ring on house.glb)
+    // Interior refuge sheds (2 notched-log timber shelters inside the ring)
     if (!ruined) {
       const rCol = worn ? P.rot : P.thatch;
       for (const [sx, sz, rot] of [[-5.5, -5.2, 0.25], [5.2, 5.5, -0.3]]) {
@@ -372,7 +372,7 @@ registerBuildingKind('castle', {
       if (!worn) B.put('woodCone', rx, motteH + 4.2, rz, 1.1, 0.85, 1.1, postCol);
     }
 
-    // 3. Keep / Donjon tower atop the motte (sculpted castle.glb keep + lord's pennant)
+    // 3. Keep / Donjon tower atop the motte (the keep form + lord's pennant)
     const kh = 2.6;
     const rCol = worn ? P.rot : P.tesDark;
     if (!ruined) {
@@ -416,7 +416,7 @@ registerBuildingKind('castle', {
     addBaileyEdge(xR, zT, xR, zB, true);
     addBaileyEdge(xR, zB, xL, zB, false);
 
-    // Timber hall / barracks inside the bailey (notched-log house.glb, 0 new draw calls)
+    // Timber hall / barracks inside the bailey (notched-log house, 0 new draw calls)
     if (!ruined) {
       putLogBuilding3D(B, bx + 0.5, 0, bz, 8.6, 4.3, 6.2, worn ? P.rot : P.longWall, rCol, 'shingle', Math.PI / 2, worn, true, P);
     }
