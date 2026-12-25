@@ -39648,7 +39648,7 @@ function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop =
   let lo = 1e9, hi = -1e9, area = 0; const mid = new T.Vector3();
   for (const l of lobes) { lo = Math.min(lo, l[1] - l[4]); hi = Math.max(hi, l[1] + l[4]); mid.add(new T.Vector3(l[0], l[1], l[2])); area += l[3] * l[4] + l[4] * l[5]; }
   mid.multiplyScalar(1 / lobes.length);
-  for (const [x, y, z, rx, ry, rz, hex] of lobes) m.solid(heart, x, y, z, rx * core, ry * core, rz * core, hex, ny => (card ? 0.34 : 0.50) + 0.12 * ny);
+  for (const [x, y, z, rx, ry, rz, hex] of lobes) m.solid(heart, x, y, z, rx * core, ry * core, rz * core, hex, ny => (card ? 0.52 : 0.50) + 0.14 * ny);
   if (card) m.solidUv(0.25, 0.5);
   heart.dispose();
   const up = new T.Vector3(0, 1, 0);
@@ -39662,7 +39662,7 @@ function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop =
       const nn = d.clone().multiplyScalar(0.8).add(p.clone().sub(mid).normalize().multiplyScalar(0.55)).addScaledVector(up, 0.18).normalize();
       const long = new T.Vector3(r() - 0.5, r() - 0.5 - droop, r() - 0.5).normalize(); long.addScaledVector(d, 0.30 - long.dot(d) * 0.75).normalize();
       const wide = new T.Vector3().crossVectors(d, long).normalize(), len = size * (0.66 + r() * 0.62), w = len * (card ? 0.46 + r() * 0.08 : 0.30 + r() * 0.10), U = card ? [[0.01, 0.01], [0.49, 0.01], [0.49, 0.99], [0.01, 0.99]] : null, uv = i => U ? U[i] : [0.5, 0.5];
-      const tall = (p.y - lo) / Math.max(0.01, hi - lo), k = 0.70 + tall * 0.24 + (r() - 0.5) * 0.26 + Math.max(0, d.y) * 0.08;
+      const tall = (p.y - lo) / Math.max(0.01, hi - lo), k = (0.70 + tall * 0.24 + (r() - 0.5) * 0.26 + Math.max(0, d.y) * 0.08) * (card ? 1.2 : 1);
       col.set(hex); if (r() < 0.3) { col.r = Math.min(1, col.r * 1.07); col.b *= 0.84; }
       const A = m.vert(p.clone().addScaledVector(long, -len * 0.5), nn, col, k * 0.80, ...uv(0)), B = m.vert(p.clone().addScaledVector(wide, w).addScaledVector(d, len * 0.07), nn, col, k, ...uv(1)),
         C2 = m.vert(p.clone().addScaledVector(long, len * 0.55), nn, col, k * 1.12, ...uv(2)), D2 = m.vert(p.clone().addScaledVector(wide, -w).addScaledVector(d, len * 0.07), nn, col, k * 0.96, ...uv(3));
@@ -41849,7 +41849,7 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
 
   const birchBarkTex = makeBirchBarkTex3D(T);
   const birchTrunkMat = mkMat({ map: birchBarkTex }, 0.88);
-  const leafy = { map: leafSheet3D(T), alphaTest: 0.42 }, birchCrownMat = mkMat(leafy, 0.91);
+  const leafy = { map: leafSheet3D(T), alphaTest: 0.30 }, birchCrownMat = mkMat(leafy, 0.91);
   const rowanTrunkMat = mkMat({}, 0.92);
   const rowanCrownMat = mkMat(leafy, 0.91);
   const rowanBerryMat = mkMat({}, 0.72);
@@ -61350,13 +61350,13 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const hasGLB = typeof GLB3D !== 'undefined';
   const pineGeoG = needleSpruce3D(T);
   const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
-  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.42 }, 0.91), 3000, true, true);
+  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.30 }, 0.91), 3000, true, true);
   V3.trunks = mk(trunkGeoG, lam(0xffffff, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
   const bushGeo = typeof makeBroadleafCrownGeo3D === 'function' ? makeBroadleafCrownGeo3D(T) : ((hasGLB && GLB3D.bush?.foliage) || (() => {
     const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
     g0.scale(7.8, 7.6, 7.8); return g0;
   })());
-  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo), ...(typeof makeBroadleafCrownGeo3D === 'function' ? { map: leafSheet3D(T), alphaTest: 0.42 } : {}) }, 0.92), 2800, true, true);
+  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo), ...(typeof makeBroadleafCrownGeo3D === 'function' ? { map: leafSheet3D(T), alphaTest: 0.30 } : {}) }, 0.92), 2800, true, true);
   V3.stumps = mk(cutStump3D(T), lam(0xffffff, {vertexColors:true}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
   V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 1400, true, true);
@@ -63174,7 +63174,7 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  peopleBegin3D(); const sewn = !!PEOPLE3.data && lod >= 2; let rough = 0; // near: people of 61-people3d; from afar the old simple figures
+  peopleBegin3D(); const sewn = !!PEOPLE3.data && lod >= 2 && camDist < (V3.sewnOn ? 250 : 235); V3.sewnOn = sewn; let rough = 0; // near: people of 61-people3d; from afar the old simple figures
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
   // At an entrance a standing adult fits under the lintel. Keep the larger

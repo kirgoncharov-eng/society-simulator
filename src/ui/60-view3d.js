@@ -1043,13 +1043,13 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const hasGLB = typeof GLB3D !== 'undefined';
   const pineGeoG = needleSpruce3D(T);
   const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
-  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.42 }, 0.91), 3000, true, true);
+  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.30 }, 0.91), 3000, true, true);
   V3.trunks = mk(trunkGeoG, lam(0xffffff, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
   const bushGeo = typeof makeBroadleafCrownGeo3D === 'function' ? makeBroadleafCrownGeo3D(T) : ((hasGLB && GLB3D.bush?.foliage) || (() => {
     const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
     g0.scale(7.8, 7.6, 7.8); return g0;
   })());
-  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo), ...(typeof makeBroadleafCrownGeo3D === 'function' ? { map: leafSheet3D(T), alphaTest: 0.42 } : {}) }, 0.92), 2800, true, true);
+  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo), ...(typeof makeBroadleafCrownGeo3D === 'function' ? { map: leafSheet3D(T), alphaTest: 0.30 } : {}) }, 0.92), 2800, true, true);
   V3.stumps = mk(cutStump3D(T), lam(0xffffff, {vertexColors:true}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
   V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 1400, true, true);
@@ -2867,7 +2867,7 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  peopleBegin3D(); const sewn = !!PEOPLE3.data && lod >= 2; let rough = 0; // near: people of 61-people3d; from afar the old simple figures
+  peopleBegin3D(); const sewn = !!PEOPLE3.data && lod >= 2 && camDist < (V3.sewnOn ? 250 : 235); V3.sewnOn = sewn; let rough = 0; // near: people of 61-people3d; from afar the old simple figures
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
   // At an entrance a standing adult fits under the lintel. Keep the larger

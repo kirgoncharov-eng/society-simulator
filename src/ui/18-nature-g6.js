@@ -303,7 +303,7 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
 
   const birchBarkTex = makeBirchBarkTex3D(T);
   const birchTrunkMat = mkMat({ map: birchBarkTex }, 0.88);
-  const leafy = { map: leafSheet3D(T), alphaTest: 0.42 }, birchCrownMat = mkMat(leafy, 0.91);
+  const leafy = { map: leafSheet3D(T), alphaTest: 0.30 }, birchCrownMat = mkMat(leafy, 0.91);
   const rowanTrunkMat = mkMat({}, 0.92);
   const rowanCrownMat = mkMat(leafy, 0.91);
   const rowanBerryMat = mkMat({}, 0.72);
