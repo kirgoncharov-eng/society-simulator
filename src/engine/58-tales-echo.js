@@ -64,7 +64,7 @@ function markEffect(S, sc, e, P) {
     const B = S._a.get(sceneVal(sc, e[2])); if (B && B !== A) { bump(A, B, 0.35); bump(B, A, 0.45); }
   } else if (k === 'settle') { // ['settle', A, B]: two who hid marry, or part, if one of them is not free
     const B = P(e[2]); if (!B) return;
-    if (!A.spouse && !B.spouse && A.sex !== B.sex && !kin(A, B)) { const f = A.sex === 'f' ? A : B; taleAside(S, `settle:${A.id}`, () => marry(S, f, f === A ? B : A)); return; }
+    if (grownPair(A, B) && !A.spouse && !B.spouse && A.sex !== B.sex && !kin(A, B)) { const f = A.sex === 'f' ? A : B; taleAside(S, `settle:${A.id}`, () => marry(S, f, f === A ? B : A)); return; }
     bump(A, B, -0.3); bump(B, A, -0.3);
     const M = S.tales.marks.find(m => m.from === sc.c.mark && m.k === 'lovers'), ev = M && M.aff && S.evArch && S.evArch[M.aff]; if (ev) ev.closed = true;
   }

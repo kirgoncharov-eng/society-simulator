@@ -13,7 +13,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
 const DEV = {
   mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 0, id: 55, war: 'home' }, // they come to his houses
-  ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 40, war: 'away' }, // he goes himself
+  ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 46, war: 'away' }, // he goes himself
   chief: { opt: { viewport: { width: 1280, height: 800 } }, place: 1, id: 49, war: 'ask' }, // he is the chief and is asked
   phone: { opt: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, place: 0, id: 55, war: 'home', flat: true }
 };

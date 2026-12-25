@@ -98,7 +98,7 @@ function caravans(S, traders) {
       const pyNow = Math.sqrt(valueOf(A, c.y) * valueOf(B, c.y));
       let qy = Math.min(c.qx * c.px / pyNow, Math.max(0, stockOf(B, c.y) - needOf(B, c.y) * 0.8));
       if (qy < 0.2) { c.phase = 'back'; c.y = c.x; c.qy = c.qx * 0.7; c.failed = true; continue; }
-      addStock(B, c.x, c.qx); addStock(B, c.y, -qy);
+      addStock(B, c.x, c.qx); addStock(B, c.y, -qy); if (S.hero) chiefSold(S, A, B, c, qy);
       c.qy = qy; c.py = pyNow; c.phase = 'back';
       const V = c.qx * c.px;
       a.wealth += V * (A.coin ? 0.1 : 0.08); a.status += V * 0.03; a.trades = (a.trades || 0) + 1;

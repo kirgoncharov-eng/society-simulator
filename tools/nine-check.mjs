@@ -10,6 +10,7 @@ const fail = s => { const k = String(s).slice(0, 170); errs[k] = (errs[k] || 0) 
 const add = (o, k, w) => { const x = o[k] || (o[k] = [0, 0]); x[0]++; x[1] += w; }, pc = q => q[1] / q[0], broken = /undefined|NaN|\[object|[{\[<][^{}\[\]<>«»"]*\||\|[^{}\[\]<>"]*[}\]>]/, TW = ['plain', 'plant', 'shield', 'friend', 'tried'];
 const start = (str, id, o) => { const S = SIM.restore(str); SIM.setHero(S, id); S.hero.decide = 1; return [S, SIM.nineBegin(S, o || {})]; };
 let games = 0, sample = null;
+const hopes = [0, 0];
 for (const seed of [6, 27, 555, 4999, 12910].slice(0, NS)) {
   const W0 = SIM.newWorld(seed, {});
   for (const at of [800, 2000]) {
@@ -22,8 +23,10 @@ for (const seed of [6, 27, 555, 4999, 12910].slice(0, NS)) {
         const [S, q] = start(str, a.id, { kind, twist }); if (!q.ok) { fail(q.why); continue; } const W = S.hero.nine, rng = S.rng, w0 = W0._a.get(a.id).wealth; if (rng !== C.rng) fail('начало сдвинуло кости мира');
         if (W.kind === 'barn' && !(S._a.get(a.id).wealth < w0 * 0.6)) fail('амбар сгорел, а зерно на месте');
         // the page knows only what the hero has found out
-        const look = o => { const s = JSON.stringify(o), m = s && s.match(broken); if (m) fail(`строка: ${s.slice(Math.max(0, m.index - 60), m.index + 60)}`); if (o && o.people && !o.end) { if ('twist' in o || 'c' in o || 'fake' in o) fail('страница знает лишнее'); if (o.plan && ['sack', 'hush', 'rumor'].includes(o.plan.k) && o.plan.who) fail('замысел назвал виновного'); if (o.judge && o.judge.opts.length < 2) fail('на суде нечего выбирать'); if (o.ph === 'day' && !o.home.length) fail('нечего делать'); } };
+        let hope = null; const look = o => { if (o && o.ph === 'name') hope = { bel: o.bel, p: new Map(o.people.map(q => [q.id, q.hope])) }; const s = JSON.stringify(o), m = s && s.match(broken); if (m) fail(`строка: ${s.slice(Math.max(0, m.index - 60), m.index + 60)}`); if (o && o.people && !o.end) { if ('twist' in o || 'c' in o || 'fake' in o) fail('страница знает лишнее'); if (o.plan && ['sack', 'hush', 'rumor'].includes(o.plan.k) && o.plan.who) fail('замысел назвал виновного'); if (o.judge && o.judge.opts.length < 2) fail('на суде нечего выбирать'); if (o.ph === 'day' && !o.home.length) fail('нечего делать'); } };
         const v = ninePlay(SIM, S, name, die(seed * 7 + a.id * 13 + at), look, fail); if (!v) continue; const e = v.end; add(rate, name, e.ok); if (name === 'careful') add(truth, W.twist, e.ok); add(ends, e.key, 1); kinds[W.kind] = (kinds[W.kind] || 0) + 1;
+        // «с такими ответами поверят до N»: never fewer than the answers then really win, and sometimes exactly so
+        if (hope && W.named && W.said) { const won = Math.min(8, W.said.filter(q => q[0] !== 'hit').reduce((n, q) => n + q[2], hope.bel)), top = hope.p.get(W.named); hopes[0]++; if (won > top) fail(`обещали до ${top}, а поверили ${won}`); if (won === top) hopes[1]++; }
         if (!e.name || !e.line || !e.after.length || !e.hid.length) fail(`конец без слов: ${e.key}`); if (S.hero.nines.at(-1).how !== e.how) fail('поиск не записан в жизни героя');
         const c = S._a.get(W.named), g = S._g.get(W.g); if (['exile', 'fled'].includes(e.how) && c && c.group === W.g && g.leader !== c.id) fail(`${e.how}: остался в деревне`); if (['blood', 'kill'].includes(e.how) && c) fail(`${e.how}: жив`); if (e.how === 'vira' && !(c.wealth >= 0)) fail('вира увела в минус');
         for (const m of S.agents) if (!(m.wealth >= (m.id === a.id || m.id === W.named ? -1e-6 : -0.5))) fail('зерно испорчено'); // others: the world itself lets a hungry one go a third of a measure below zero for (let i = 0; i < 40; i++) SIM.step(S);
@@ -43,6 +46,7 @@ let lives = 0, came = 0; { // it comes by itself, not in the first year, and sto
   if (!came) fail('за шесть лет беда не пришла ни к кому');
 }
 for (const k of TW) if (truth[k] && truth[k][0] > 3 && !truth[k][1]) fail(`правду «${k}» не узнать`);
-const say = o => Object.entries(o).map(([k, q]) => `${k} ${Math.round(100 * pc(q))}%/${q[0]}`).join(' · '); console.log(`поисков ${games} (${JSON.stringify(kinds)}); ${say(rate)}\nвнимательный: ${say(truth)}\nразных концов ${Object.keys(ends).length}; сама беда пришла к ${came} из ${lives}`);
+const say = o => Object.entries(o).map(([k, q]) => `${k} ${Math.round(100 * pc(q))}%/${q[0]}`).join(' · '); if (!hopes[1]) fail('обещанное число ни разу не сбылось'); console.log(`обещанное число поверивших сбылось ${hopes[1]} из ${hopes[0]}`);
+console.log(`поисков ${games} (${JSON.stringify(kinds)}); ${say(rate)}\nвнимательный: ${say(truth)}\nразных концов ${Object.keys(ends).length}; сама беда пришла к ${came} из ${lives}`);
 const C = pc(rate.careful); if (C < 0.55 || C > 0.92) fail(`внимательный доказывает в ${Math.round(C * 100)}% (нужно 55–92)`); for (const [k, top] of [['marks', 0.75], ['hasty', 0.45], ['trusting', 0.55], ['rough', 0.15], ['random', 0.15]]) if (pc(rate[k]) > top || pc(rate[k]) > C - 0.1) fail(`${k}: слишком часто удаётся, ${Math.round(100 * pc(rate[k]))}%`); if (Object.keys(ends).length < 12) fail('концов слишком мало');
 const E = Object.entries(errs); if (E.length) { for (const [k, n] of E.slice(0, 25)) console.log(`  ✗ ${k} ×${n}`); console.log('nine-check: FAIL'); process.exit(1); } console.log(`nine-check: ok (${Math.round((Date.now() - T0) / 1000)} с)`);

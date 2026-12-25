@@ -37,7 +37,7 @@ function willLeave(S, g, L, m) {
   const sp = willSpouseHere(S, m), fr = friendVillage(S, m), to = fr && willTakes(S, m, fr.g) ? fr : null, p = willHears(L, m);
   const opts = [['talk', `Пойти к ${nameCase(L, 'dative')} и сказать всё в глаза`, `Услышит — станет легче обоим. Рассердится — будете в ссоре. Такой разговор выходит ${willTimes(p)}.`]];
   if (to) opts.push(['go', `Перебраться в «${to.g.name}», к ${nameCase(to.m, 'dative')}`, `Вас примут${sp ? ' всей семьёй' : ''}. Всё, что вы начали здесь, останется здесь.`]);
-  opts.push(['walk', 'Уйти и жить самим по себе', `Ни общего амбара, ни соседей, ни вождя.${sp ? ((sp.trust[m.id] || 0) > 0 ? ` ${sp.name} пойдёт с вами.` : ` ${sp.name} с вами не пойдёт: ${fem(sp, 'он', 'она')} вам не верит.`) : ''}`]);
+  opts.push(['walk', 'Уйти и жить самим по себе', `Ни общего амбара, ни соседей, ни вождя. Можно собрать таких же и поставить свою деревню или проситься к чужим.${sp ? ((sp.trust[m.id] || 0) > 0 ? ` ${sp.name} пойдёт с вами.` : ` ${sp.name} с вами не пойдёт: ${fem(sp, 'он', 'она')} вам не верит.`) : ''}`]);
   opts.push(['keep', 'Стерпеть и остаться', `Ничего не изменится, кроме вас: к плохому тоже привыкают.`]);
   willAsk(S, 'leave', { who: L.id, g1: g.id, g2: to ? to.g.id : undefined, p, def: 'keep', title: `Вам тесно под рукой ${nameCase(L, 'genitive')}`,
     why: ['вы давно недовольны порядками', `${nameCase(L, 'dative')} вы не верите`, g.take > 0.18 ? `${fem(L, 'он', 'она')} забирает себе ${P0(g.take)} общего урожая` : ''].filter(Boolean), opts });
@@ -60,7 +60,7 @@ function willExit(S, g, m, L) {
   const ev = note(S, 'quit', `${m.name} уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id] }).id;
   bio(S, m, 'quit', `Уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, ev); (m.quit = m.quit || {})[g.id] = S.tick;
   if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, ev, 'quit');
-  leave(S, m, 'move');
+  leave(S, m, 'move'); if (S.hero) aloneDay(S);
 }
 
 /* --- there is nothing to burn, the family is going to where the forest is (57-woodland) --- */
@@ -76,10 +76,11 @@ function willWood(S, g, dest, ms, H) {
 function willCall(S, a, g, m, how) {
   if (!willHero(S, a)) return false;
   const og = a.group && S._g.get(a.group); if (og && og.leader === a.id) return true;
+  if (!og && S.hero.alone && S.hero.alone.from === g.id && how !== 'hire') return true; // home is asked for by its own scenes: «вас не пустят» yesterday is no invitation today
   if (askOpen(S, 'will', x => x.what === 'call') || (how === 'pay' && !willTakes(S, a, g))) return true;
   const per = x => Math.max(0, Math.round(x.treasury / Math.max(1, x.members.length))), sp = willSpouseHere(S, a), him = nameCase(m, 'genitive');
-  const T = { pay: `${m.name} зовёт вас в «${g.name}»: там сытнее`, lone: `${m.name} зовёт вас жить в «${g.name}»`, kin: `Родня зовёт вас в «${g.name}»`, hire: `В «${g.name}» дают работу за еду`, split: `${m.name} уводит людей и зовёт вас с собой` };
-  const why = how === 'split' ? [og ? `в «${og.name}» раскол` : '', `за ${fem(m, 'ним', 'ней')} уходят в «${g.name}»`, (a.trust[m.id] || 0) > 0.15 ? `вы верите ${nameCase(m, 'dative')}` : ''] : [og && per(og) >= per(g) ? 'там каждому достаётся больше, чем у вас' : `в амбаре «${g.name}» ${per(g)} ${pl(per(g), 'мера', 'меры', 'мер')} на человека${og ? `, у вас ${per(og)}` : ''}`, og ? '' : 'сейчас вы живёте без деревни', how === 'hire' ? 'у вас самих есть нечего' : ''];
+  const T = { pay: `${m.name} зовёт вас в «${g.name}»: там сытнее`, lone: `${m.name} зовёт вас жить в «${g.name}»`, kin: `Родня зовёт вас в «${g.name}»`, hire: `В «${g.name}» дают работу за еду`, split: `${m.name} уводит людей и зовёт вас с собой`, guide: `${m.name} берётся отвести вас в «${g.name}»`, mate: `${m.name} ${fem(m, 'нашёл', 'нашла')} хлеб в «${g.name}» и зовёт вас` };
+  const why = how === 'guide' ? [`${fem(m, 'он', 'она')} водит путников к деревням и берёт за дорогу долю зерна`, `в амбаре «${g.name}» ${per(g)} ${pl(per(g), 'мера', 'меры', 'мер')} на человека`] : how === 'mate' ? [`${m.name} — ${homeWord(a, m) || fem(m, 'ваш', 'ваша')}, и дома было нечего есть`, `в «${g.name}» дают работу за еду`] : how === 'split' ? [og ? `в «${og.name}» раскол` : '', `за ${fem(m, 'ним', 'ней')} уходят в «${g.name}»`, (a.trust[m.id] || 0) > 0.15 ? `вы верите ${nameCase(m, 'dative')}` : ''] : [og && per(og) >= per(g) ? 'там каждому достаётся больше, чем у вас' : `в амбаре «${g.name}» ${per(g)} ${pl(per(g), 'мера', 'меры', 'мер')} на человека${og ? `, у вас ${per(og)}` : ''}`, og ? '' : 'сейчас вы живёте без деревни', how === 'hire' ? 'у вас самих есть нечего' : ''];
   willAsk(S, 'call', { who: m.id, g1: og ? og.id : undefined, g2: g.id, how, def: how === 'hire' ? 'go' : 'keep', title: T[how], why: why.filter(Boolean),
     opts: [['go', how === 'split' ? `Уйти с ${fem(m, 'ним', 'ней')}` : `Перебраться в «${g.name}»`, og ? `${sp ? `${sp.name} пойдёт с вами. ` : ''}Дом и начатые дела останутся здесь.` : 'Соседи, общий амбар и чужой вождь.'],
       ['keep', og ? 'Остаться' : 'Жить одному, как жили'.replace('одному', fem(a, 'одному', 'одной')), how === 'split' ? `Вы останетесь, а ${m.name} запомнит, что вы не пошли.` : og ? `${him ? `Скажете ${nameCase(m, 'dative')} «спасибо, нет».` : ''}` : 'Ни амбара, ни вождя.']] }, how === 'split' ? `split${g.id}` : '');
@@ -244,6 +245,7 @@ function willMarch(S, w, A, B, LA) {
 /* --- they will not be given to each other: two villages at odds (52-people, elope) --- */
 function willElope(S, f, m) {
   const a = willHero(S, f) ? f : willHero(S, m) ? m : null; if (!a) return false;
+  if (!grownPair(f, m)) return true; // nobody runs away: too young
   const o = a === f ? m : f, ga = S._g.get(a.group), go = S._g.get(o.group);
   willAsk(S, 'elope', { who: o.id, f: f.id, m: m.id, def: 'keep', title: `${o.name} шепчет: «Уйдём вдвоём»`,
     why: [`${ga ? `«${ga.name}»` : 'ваши'} и ${go ? `«${go.name}»` : 'чужие'} враждуют, свадьбы вам не дадут`, `${o.name} верит вам больше, чем своим`],
@@ -305,7 +307,8 @@ function willResolve(S, a, x, opt, late, said) {
   }
   if (x.what === 'call') {
     if (opt !== 'go') { if (x.how === 'split' && o) bump(o, a, -0.2); return said(x.how === 'split' && o ? `${o.name} ${fem(o, 'ушёл', 'ушла')} без вас` : 'Вы остались там, где были'); }
-    if (!T) return gone; if (!a.group) { join(S, a, T, o && o.group === T.id ? o.id : T.leader); bio(S, a, 'move', `Приходит жить в «${T.name}»`); return said(`Теперь вы живёте в «${T.name}»`); }
+    if (!T) return gone; if (x.how === 'guide' && o && o.guide) { const fee = Math.min(Math.max(0, a.wealth) * 0.3, 2); a.wealth -= fee; o.wealth += fee; o.guide.fees += fee; o.guide.led++; a.led = o.id; }
+    if (!a.group) { join(S, a, T, o && o.group === T.id ? o.id : T.leader); bio(S, a, 'move', `Приходит жить в «${T.name}»`); return said(`Теперь вы живёте в «${T.name}»`); }
     const sp = willSpouseHere(S, a), hard = x.how === 'split' || x.how === 'hire', r = hard ? { moved: true } : moveCmd(S, { by: a.id, to: T.id }); if (!r.moved) return said(`Не вышло: ${r.why || 'вас не приняли'}`, false);
     if (hard) { if (!g || g.leader === a.id) return gone; (a.quit = a.quit || {})[g.id] = S.tick; join(S, a, T, o && o.group === T.id ? o.id : T.leader); if (sp && sp.role !== 'leader') join(S, sp, T, a.id); if (o) bump(o, a, 0.2); }
     return said(`Теперь вы живёте в «${T.name}»${sp && sp.group === T.id ? `, и ${sp.name} с вами` : ''}`);

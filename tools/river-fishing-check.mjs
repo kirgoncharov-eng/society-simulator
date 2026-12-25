@@ -90,9 +90,10 @@ for (const relation of ['parent', 'grandparent']) {
 }
 // Л7а: an explicit order replaces part of the hero's working day without changing the autonomous rules.
 {
-  const w = SIM.newWorld(5000);
-  while (w.tick < 220) SIM.step(w);
-  const id = 59, spotId = 873, minute = 9 * 60;
+  // a woodcutter without a rod who may leave the wood for the river that morning and would have felled something:
+  // island, day, who, spot (when the model moves, RIVER="seed,day,who,spot" tries others)
+  const [seed, day, id, spotId] = (process.env.RIVER || '404,216,51,1272').split(',').map(Number), minute = 9 * 60, w = SIM.newWorld(seed);
+  while (w.tick < day) SIM.step(w);
   SIM.setHero(w, id);
   w.hero.decide = true;
   const a = w._a.get(id), g = w._g.get(a.group);
@@ -131,7 +132,7 @@ for (const relation of ['parent', 'grandparent']) {
   assert.ok(Math.abs(totalFish(unaltered) - totalFish(end) -
     (end.stats.riverCatch - unaltered.stats.riverCatch)) < 1e-9);
   assert.ok(end.riverFish.find(p => p.id === spotId).stock < unaltered.riverFish.find(p => p.id === spotId).stock);
-  assert.deepEqual(end.hero.fishWork, { day: 220, spot: spotId, minutes: preview.minutes, catch: preview.catch });
+  assert.deepEqual(end.hero.fishWork, { day: order.day, spot: spotId, minutes: preview.minutes, catch: preview.catch });
   SIM.advanceMinutes(saved, SIM.DAY_MINUTES - saved.minute);
   assert.equal(SIM.serialize(saved), SIM.serialize(end));
   assert.ok(SIM.commitPreparedDay(w, end));

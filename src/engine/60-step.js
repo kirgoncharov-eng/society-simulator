@@ -57,6 +57,7 @@ function step(S, plans) {
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
   if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (S.hero) aloneDay(S); // 58-alone: a life without a village
   if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
   if (S.hero) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
@@ -182,6 +183,8 @@ function move(S, plans, light, season, traders, directedFisher) {
     } else if (a.guide) {
       // КМ3: a guide keeps to his stan by the spring or the ford
       tx = a.guide.x + Math.cos(tick / 37 + a.id) * 16; ty = a.guide.y + Math.sin(tick / 41 + a.id) * 16;
+    } else if (S.hero && S.hero.alone && aloneSpot(S, a)) {
+      const q = aloneSpot(S, a); tx = q.x; ty = q.y; // 58-alone: round his fire
     } else {
       let n = nodeOf(S, a.tnode);
       if (!n || n.amt < 4 || (tick + a.id) % 90 === 0) {
@@ -279,7 +282,7 @@ function interact(S, a, b) {
     }
   } else if (!ga && !gb) {
     const d = 0.08 * (a.coop + b.coop) / 2 - 0.012; bump(a, b, d); bump(b, a, d);
-    if (!a.guide && !b.guide && (a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05) {
+    if (!a.guide && !b.guide && (a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05 && !(S.hero && aloneHeld(S, a, b))) {
       const sc = m => m.ambition * 0.7 + m.skill * 0.3 + m.status * 0.05;
       const L = sc(a) >= sc(b) ? a : b, o = L === a ? b : a;
       const g = createGroup(S, L, [o]);
@@ -290,7 +293,7 @@ function interact(S, a, b) {
     const s = ga ? b : a, m = ga ? a : b, g = S._groupsById[m.group], L = S._agentsById[g.leader];
     bump(s, m, 0.035 * s.coop + 0.008); bump(m, s, 0.02 * m.coop);
     const open = 0.18 + 0.5 * L.coop - 0.004 * g.members.length;
-    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && (byeAway(S, s, g) || willCall(S, s, g, m, 'lone')))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
+    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && (byeAway(S, s, g) || S.hero.id !== s.id && aloneHeld(S, s) || willCall(S, s, g, m, 'lone')))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
   } else {
     const h = S.hostility[key(ga, gb)] || 0, al = allied(S, ga, gb);
     const d = al ? 0.02 : h > 0.4 ? -0.03 * h : 0.012 * (a.coop + b.coop) / 2 - 0.004;

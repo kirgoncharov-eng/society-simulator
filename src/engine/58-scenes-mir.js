@@ -185,13 +185,14 @@ sceneAdd({
   key: 'ryad.wronged', ambient: true, who: 'victim', near: ['victim', 'breaker'],
   when(S, a) {
     for (const d of S.deals || []) {
-      const B = d.breach; if (!B || S.tick - B.t > 20 || d.g !== a.group || echoMem(S, `wronged:${d.id}`)) continue;
+      const B = d.breach; if (!B || S.tick - B.t > 60 || d.g !== a.group || echoMem(S, `wronged:${d.id}`)) continue;
       if (B.suit === 'restore' || B.by === a.id || B.victim === a.id) continue;
       const v = S._a.get(B.victim), by = S._a.get(B.by);
       if (!v || !by || v.group !== a.group || by.group !== a.group || mirBusy(S, v.id)) continue;
       const wit = (d.mir || []).includes(a.id);
-      if (!wit && !kin(v, a) && trustOf(S, v, a) < 0.3) continue;
-      return { deal: d.id, victim: v.id, breaker: by.id, what: ryadWhat(S, d), wit: wit ? 1 : 0, kinV: kin(v, a) ? 1 : 0, kinB: kin(by, a) ? 1 : 0, suit: B.suit === 'strong' ? 1 : 0, ev: B.suitEv || B.respEv || B.ev };
+      const head = (S._g.get(a.group) || {}).leader === v.id ? 1 : 0; // the head is wronged most often, and in his own cause he is no judge: any voice from the side will do
+      if (!wit && !kin(v, a) && trustOf(S, v, a) < (head ? 0 : 0.3)) continue;
+      return { deal: d.id, victim: v.id, breaker: by.id, what: ryadWhat(S, d), wit: wit ? 1 : 0, head, kinV: kin(v, a) ? 1 : 0, kinB: kin(by, a) ? 1 : 0, suit: B.suit === 'strong' ? 1 : 0, ev: B.suitEv || B.respEv || B.ev };
     }
     return null;
   },
@@ -202,7 +203,7 @@ sceneAdd({
     c.help = clamp(Math.round(a.wealth * 0.1), 1, 4); c.helpT = fmtM(c.help);
   },
   title: '{victim} просит вас заступиться: {breaker} нарушил{breaker?|а} ряд',
-  why: (S, c) => [`ряд: ${c.what}`, c.suit ? 'суд оставил правду за {breaker.ins}' : 'до суда дело не дошло', c.wit ? 'вы были свидетелем, когда рядились' : c.kinV ? 'вы родня {victim.dat}' : '{victim} вам верит',
+  why: (S, c) => [`ряд: ${c.what}`, c.suit ? 'суд оставил правду за {breaker.ins}' : 'до суда дело не дошло', c.wit ? 'вы были свидетелем, когда рядились' : c.kinV ? 'вы родня {victim.dat}' : c.head ? '{victim} здесь глава, а в своём деле глава не судья: нужен голос со стороны' : '{victim} вам верит',
     c.kinB ? 'но и {breaker} — ваша родня' : ''],
   opts: [
     { id: 'a', label: 'Сказать при всех, как было', then: (S, c) => c.kinB ? 'Встанете против своей родни. Зато правду скажете.' : '{breaker} станет вам врагом. Но слово свидетеля весит.',
@@ -210,7 +211,7 @@ sceneAdd({
       roll: { p: (S, c) => (c.wit ? 0.6 : 0.3) + (c.fine >= 0.5 ? 0 : -1),
         win: [['grain', 'breaker', 'victim', '=fine'], ['rep', 'hero', 0.03]], winSay: '{hero} {you?говорит|говорите} при всех, как рядились, и {breaker} под взглядами соседей отдаёт {victim.dat} {=fineT}',
         lose: [['rep', 'hero', 0.01]], loseSay: '{hero} {you?говорит|говорите} при всех, как было. {breaker} отмахивается, но деревня слышала, кто прав' } },
-    { id: 'b', label: 'Помочь {victim.dat} зерном: {=helpT}', then: 'Ни с кем не ссоритесь. {victim} не забудет.', need: (S, c, sc, a) => a.wealth >= c.help + 1,
+    { id: 'b', label: 'Помочь {victim.dat} зерном: {=helpT}', then: 'Ни с кем не ссоритесь. {victim} не забудет.', need: (S, c, sc, a) => a.wealth >= c.help + 1 && !(c.head && S._a.get(c.victim).wealth > a.wealth),
       do: [['grain', 'hero', 'victim', '=help'], ['trust', 'victim', 'hero', 0.08]], say: '{hero} {you?помогает|помогаете} {victim.dat} зерном: {=helpT}' },
     { id: 'c', label: 'Не встревать', then: (S, c) => c.wit ? 'Свидетель, который молчит, — тоже ответ. {victim} это запомнит.' : '{victim} уйдёт без заступника.',
       do: (S, c) => [['trust', 'victim', 'hero', c.wit ? -0.08 : -0.03]], say: '{hero} не {you?встревает|встреваете} в дело {victim.gen} и {breaker.gen}' }

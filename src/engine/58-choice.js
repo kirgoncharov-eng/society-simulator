@@ -19,13 +19,19 @@ const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.
 function askOpen(S, k, pred) { for (const x of (S.hero && S.hero.asks) || []) if (x.k === k && (!pred || pred(x))) return x; return null; }
 function askRefused(S, k, who) { const t = S.hero && S.hero.no && S.hero.no[k + ':' + (who || 0)]; return t !== undefined && S.tick - t < ASK_COOL; }
 function askNo(S, k, who) { (S.hero.no || (S.hero.no = {}))[k + ':' + (who || 0)] = S.tick; }
+// how many times within a year the clock has stopped for him: a question, a birth, a death (not the season's council)
+function heroHalt(S) { const H = S.hero; H.halts = (H.halts || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick); }
+const heroHalts = S => (S.hero.halts || []).filter(t => S.tick - t < 360).length;
 // a question to the hero: why it comes (a chronicle line if there is one), the options and what the rule would do
 function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
   askSide(S, x);
-  if (!x.side) { H.stopT = S.tick; if (x.k !== 'season') H.stopW = S.tick; } // stopW: without the season's council, which comes in its own time
+  if (!x.side) {
+    H.stopT = S.tick;
+    if (x.k !== 'season') { H.stopW = S.tick; heroHalt(S); } // without the season's council, which comes in its own time
+  }
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -81,6 +87,7 @@ function askWed(S, f, m) {
   const a = deciding(S, f) ? f : deciding(S, m) ? m : null;
   if (!a) return false;
   const o = a === f ? m : f;
+  if (!grownPair(f, m)) return true; // not asked and not wed: one of the two is not grown yet
   if (askRefused(S, 'wed', o.id) || askOpen(S, 'wed')) return true;
   const og = o.group && S._g.get(o.group), mover = wedMover(S, f, m);
   const why = [
@@ -201,13 +208,15 @@ function answerCmd(S, o) {
   return r;
 }
 function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
+// a question that has lost its sense is taken away, and the count of questions knows it: none is lost in silence
+function askMoot(S, x) { const St = S.stats.asks || (S.stats.asks = {}), k = x.k + '_moot'; St[k] = (St[k] || 0) + 1; }
 function askDay(S) {
   const H = S.hero, a = H && S._a.get(H.id);
   if (!a) return;
   if (H.decide && a.feud && !a.feud.done && !a.feud.asked && S.tick - a.feud.t < 30) askFeud(S, a);
   if (!H.asks || !H.asks.length) return;
   // ИВ0: a request for a roof loses its sense once the family has one (its own house was raised, kin took it in)
-  for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) H.asks.splice(H.asks.indexOf(x), 1);
+  for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) { H.asks.splice(H.asks.indexOf(x), 1); askMoot(S, x); }
 }
 // the days of a question ran out: the rule's own answer — only after the player's orders of the day are heard (59-day-intents).
 // Review 8: it ran first, so an answer given on the last day was lost and the blizzard always ended in «бросить всё»
@@ -217,6 +226,11 @@ function askExpire(S) {
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
+  const was = x.k === 'season' ? null : goalCount(S, a), r = askAnswer(S, a, x, opt, late), H = S.hero; // the season's own work counts itself
+  const step = was && H && !H.dead && S._a.has(a.id) && goalStep(was, goalCount(S, a)); if (step && H.last1) H.last1.goal = step;
+  return r;
+}
+function askAnswer(S, a, x, opt, late) {
   const H = S.hero, o = x.who != null ? S._a.get(x.who) : null, St = S.stats.asks || (S.stats.asks = {});
   St[x.k + '_' + opt + (late ? '_late' : '')] = (St[x.k + '_' + opt + (late ? '_late' : '')] || 0) + 1;
   H.last1 = { k: x.k, opt, t: S.tick, title: x.title, label: (x.opts.find(p => p[0] === opt) || [])[1] || '', late: late ? 1 : 0 };
@@ -239,7 +253,7 @@ function askResolve(S, a, x, opt, late) {
     const f = S._a.get(x.f), m = S._a.get(x.m);
     if (opt === 'look') { const q = wooBegin(S, x.who, 1); if (!q.ok) { x.until = Math.max(x.until, S.tick + ASK_DAYS.wed); H.asks.push(x); } return said(q.ok ? `Пять вечеров: ${o ? o.name : ''}` : `Присмотреться не выйдет: ${q.why}`, q.ok); }
     if (opt === 'yes') {
-      if (!f || !m || f.spouse || m.spouse || kin(f, m)) return said('Поздно: свадьбе не бывать', false);
+      if (!f || !m || f.spouse || m.spouse || kin(f, m) || !grownPair(f, m)) return said('Поздно: свадьбе не бывать', false);
       marry(S, f, m);
       const mate = f === a ? m : m === a ? f : null; return said(mate ? `Вы сыграли свадьбу. ${mate.name} теперь ${fem(mate, 'ваш муж', 'ваша жена')}` : `Свадьба: ${f.name} и ${m.name}`);
     }

@@ -27,7 +27,7 @@ function warTarget(S, a) {
 function warCalc(S, A, B, LA, h, d, av) {
   const fighters = warband(S, A);
   let pa = 0; for (const m of fighters) pa += fightPow(m, A);
-  const pdR = defence(S, B, A.home), pd = pdR * Math.exp(gauss(S) * 0.35) * (1 - 0.25 * LA.ambition) * (1 + 0.2 * ((S._a.get(B.leader) || {}).rep || 0)), odds = pa * pa / (pa * pa + pd * pd + 1e-6), oddsR = pa * pa / (pa * pa + pdR * pdR + 1e-6);
+  const pdR = defence(S, B, A.home) + (S.hero ? handGuard(S, B) : 0), pd = pdR * Math.exp(gauss(S) * 0.35) * (1 - 0.25 * LA.ambition) * (1 + 0.2 * ((S._a.get(B.leader) || {}).rep || 0)), odds = pa * pa / (pa * pa + pd * pd + 1e-6), oddsR = pa * pa / (pa * pa + pdR * pdR + 1e-6);
   const prize = B.treasury + (B.tools || 0) * 4 + (A.lord === B.id ? 40 : 0);
   const hw = holyWar(S, A, B); // В3: a hostile faith finds war on unbelievers worth more, an open one less
   const v = hw.k * (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
@@ -133,7 +133,7 @@ function wars(S) {
 }
 function battle(S, w, A, B, band) {
   let pa = 0; for (const m of band) pa += fightPow(m, A);
-  let pd = defence(S, B, A.home);
+  let pd = defence(S, B, A.home) + (S.hero ? handGuard(S, B) : 0);
   const st = B.state && (S.states || []).find(x => x.id === B.state);
   if (st && st.type === 'Конфедерация') for (const id of st.members) { const o = S._g.get(id); if (o && o !== B && o !== A && o.home && Math.hypot(o.home.x - B.home.x, o.home.y - B.home.y) < 420) pd += defence(S, o) * 0.35; }
   const win = rnd(S) < pa * pa / (pa * pa + pd * pd + 1e-6);
@@ -174,7 +174,7 @@ function battle(S, w, A, B, band) {
     for (const m of B.members.map(id => S._a.get(id))) if (m && m.id !== B.leader) { m.res = clamp(m.res + 0.12, 0, 1); if (LB) bump(m, LB, -0.1); }
     // Carneiro 1970: where the beaten have nowhere to go, defeat means submission rather than flight
     const room = B.room === undefined ? 1 : B.room;
-    conquer = !B.lord && B.members.length < A.members.length && ratio > 1.2 && LA && rnd(S) < (0.25 + 0.6 * (1 - room)) * (0.6 + 0.6 * LA.ambition);
+    conquer = !B.lord && B.members.length < A.members.length && ratio > 1.2 && LA && !handAsk(S, 'yoke', A, B) && rnd(S) < (0.25 + 0.6 * (1 - room)) * (0.6 + 0.6 * LA.ambition);
     B.lostT = S.tick;
     text = `Битва у «${B.name}»: войско «${A.name}» ${rout ? 'наголову разбивает защитников' : 'берёт верх'}, уносит ${qty(food, 'food')}${tools >= 1 ? ` и ${qty(tools, 'tools')}` : ''}${burnt ? ', один дом сожжён' : ''}${annexed ? `, отрезает ${annexed} ${pl(annexed, 'клетку', 'клетки', 'клеток')} земли` : ''}`;
     why = sent([`силы ${pa.toFixed(1)} против ${pd.toFixed(1)}`, wallCover(B, A.home) ? 'частокол прикрывал этот подход' : '', toolCov(A) > toolCov(B) + 0.3 ? 'у нападавших больше орудий' : '', `погибли: у нападавших ${deadA.length}, у защитников ${deadB.length}${hurt.length ? `, ранены ${hurt.length}` : ''}`, rout ? 'перевес был таким, что защитники побежали' : 'дрались недолго: одна сторона дрогнула, и всё кончилось', w.why ? `повод: ${w.why.toLowerCase().replace(/\.$/, '')}` : '']);
@@ -231,6 +231,7 @@ function tribute(S, g) {
   // to throw it off (Gavrilets, Anderson & Turchin 2010: polities fall apart at succession)
   const weak = S.tick - (lord.since || 0) < 360 * 2 ? 'new' : S.tick - (lord.lostT || -1e9) < 360 * 2 ? 'lost' : lord.legit < 0.35 ? 'legit' : null;
   if ((mine > theirs * 1.1 && rnd(S) < 0.1) || (weak && rnd(S) < 0.02) || (busy && rnd(S) < 0.06) || (LG && LG.ambition > 0.7 && rnd(S) < 0.004)) {
+    if (handAsk(S, 'free', g, lord)) return; // the hero is the chief: it is his to say (58-scenes-hand)
     g.lord = null; S.stats.revolts++;
     S.hostility[key(g.id, lord.id)] = 1.2;
     const wc = weak === 'new' && lord.powerEv && eventById(S, lord.powerEv) ? lord.powerEv : weak === 'lost' && lord.lostEv && eventById(S, lord.lostEv) ? lord.lostEv : null;

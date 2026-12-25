@@ -98,13 +98,15 @@ function nowSit(el, n) {
     const aim = $('campAim'), ab = aim && aim.getClientRects().length ? aim.getBoundingClientRect().bottom : $('campTop').getBoundingClientRect().bottom, m = `${Math.round(ab) + 8}px`;
     if (st.getPropertyValue('--aim-b') !== m) st.setProperty('--aim-b', m);
   }
+  // the village's name and the line of a finished deed stand in the middle, as wide as the clock on the right lets them
+  if (innerWidth > 900 && $('campTopRight') && $('campTopRight').offsetWidth) { const c = `${$('campTopRight').offsetWidth + 26}px`; if (st.getPropertyValue('--clock-w') !== c) st.setProperty('--clock-w', c); }
   const l = `${Math.round(Math.max(r ? r.right : 0, 396)) + 12}px`;
   if (st.getPropertyValue('--now-l') !== l) st.setProperty('--now-l', l);
   // the card grows and shrinks with the hero's day, the clock's buttons and «Моё дело» change their words: whoever stands
   // above or below them moves in the same frame, not at the next look a quarter of a second later
   if (typeof ResizeObserver === 'undefined') return;
   NOW.sizes ??= new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }); NOW.sized ??= new WeakSet();
-  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campAim')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
+  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
 }
 // a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
 setInterval(() => {

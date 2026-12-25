@@ -1538,7 +1538,7 @@ const DAY_SCENE = (() => {
           .replace(/^Ходите по дворам.*/i, 'Собирает своих');
       }
     }
-    return g && g.home ? '' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без общины';
+    return g && g.home ? '' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без деревни';
   }
 
   // СХ.4: gather up to 3 notable neighbors around the hero with what they do, KМ10 favor needs, and gathering stance

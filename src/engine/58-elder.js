@@ -340,6 +340,10 @@ function elderAim(S, a, g, out, push) {
   out.block += ` Если собрать вождей, спорить с вами, скорее всего, будет ${S._a.get(c.R.leader).name} из «${c.R.name}».`; out.who.push(c.R.leader);
   if (c.ok) push({ k: 'cmd', cmd: 'elder', label: `Позвать вождей выбирать старшего: сход через ${elderDays(ELDER_DAYS)}`, tip: `Приедут из ${c.n + 1} ${pl(c.n + 1, 'деревни', 'деревень', 'деревень')}. До схода нужно обойти их и договориться` });
   else out.note = ucFirst(c.why) + '.';
+  if (g.members.length < CALL_N) { // what is missing is said in numbers, and where people come from
+    const k = callCan(S, a, g); out.note = `Вождя маленькой деревни не слушают: нужно ${CALL_N} взрослых, у вас ${g.members.length}. ${k && k.ok ? 'Хлеба у вас хватит и на новых людей.' : k ? ucFirst(k.why) + '.' : 'Дети вырастут, а когда амбар будет полон, можно позвать людей со стороны.'}`;
+    if (k && k.ok) push({ k: 'cmd', cmd: 'call', label: callLabel(g), tip: CALL_TIP });
+  }
   // how each of them would begin: it tells whether to call now or to make friends first
   if (c.ok) { const rg = c.R, R = S._a.get(rg.leader); out.rows = elderFirst(S, c.near.filter(q => q !== rg).slice(0, ELDER_MAX).map(q => ({ g: q.id, id: q.leader })), g, a, rg, R).map(v => { const q = S._g.get(v.g); return { id: v.id, name: S._a.get(v.id).name, place: q.name, word: v.lvl > 0 ? 'скорее за вас' : v.lvl < 0 ? `скорее за ${nameCase(R, 'accusative')}` : 'пока ни за кого', tone: v.lvl > 0 ? 'good' : v.lvl < 0 ? 'bad' : '', hint: '', act: null, no: '' }; }); }
   return out;

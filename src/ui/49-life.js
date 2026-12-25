@@ -89,7 +89,7 @@ function lifeYou(e, a) {
 // the answers the engine has for this moment: [label, data attribute, keep the clock stopped]
 function lifeOpts(e, a) {
   const out = [];
-  if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 16) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
+  if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 18) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
   if (e.id < 0 && e.type === 'death' && e.hungry && SIM.feedHelps(S, a)) out.push([SIM.feedLabel(S, a), 'data-hero-cmd="feed"', false]);
   if (e.id < 0 && e.type === 'birth' && lifeNames(e).length < 2 && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
   return out.slice(0, 2);

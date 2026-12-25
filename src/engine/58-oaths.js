@@ -121,6 +121,8 @@ function oathEnd(S, o, st, why) {
     if (b) bump(b, a, 0.15);
     for (const w of W) bump(w, a, 0.05);
     a.oathsKept = (a.oathsKept || 0) + 1;
+    // a word kept before people is talked of as much as one broken; between two it is known to few, a silence kept to nobody
+    if (o.k !== 'silence') a.rep = clamp((a.rep || 0) + (W.length || o.k === 'vow' ? 0.06 : 0.02), -1, 1);
     bio(S, a, 'promise', `Держит слово: ${what}`, o.endEv);
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,

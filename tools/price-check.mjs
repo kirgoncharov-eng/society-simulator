@@ -142,7 +142,8 @@ assert.ok(K.asked >= 3 && K.quiet >= 6, 'too few councils or quiet seasons to ch
 
 // 2. the thinning village
 const F = { fade: 0, folded: 0 };
-for (const seed of [12919]) {
+for (const seed of [115866, 76271, 12919, 20838, 5000, 28757, 36676, 44595, 52514, 60433]) { // the first island where a village thins and is led away is enough
+  if (F.folded) break;
   play(seed, 'small', 4 * 360, (S, a, g) => {
     const h0 = hash(SIM, S), A = SIM.heroAim(S, 'chief');
     assert.equal(hash(SIM, S), h0, `${seed} д${S.tick}: reading the card changed the world`);

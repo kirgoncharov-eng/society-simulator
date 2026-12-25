@@ -4,7 +4,7 @@
 // came of it. The rules and every word are the engine's (58-winter): the page shows winterView and sends winterAct.
 // In the campaign the same table opens for the hero's own winter against his chief (58-winter-camp): WIN.camp.
 // While the table is open the world under it stands (90-main frame); a week passes between two rounds.
-const WINTER_PLACES = [{ seed: 6, g: 50, x: 858, y: 560, name: 'Круг Венлиту', hard: 'для начала' }, { seed: 27, g: 69, x: 335, y: 527, name: 'Дело Лазор', hard: 'обычная' }, { seed: 12910, g: 56, x: 408, y: 396, name: 'Орден Элсавел', hard: 'труднее' }, { seed: 4999, g: 60, x: 330, y: 768, name: 'Удел Тула', hard: 'трудная' }];
+const WINTER_PLACES = [{ seed: 6, g: 50, x: 858, y: 563, name: 'Круг Венлиту', hard: 'для начала' }, { seed: 27, g: 57, x: 757, y: 543, name: 'Орден Тумирта', hard: 'обычная' }, { seed: 12910, g: 56, x: 412, y: 393, name: 'Орден Элсавел', hard: 'труднее' }, { seed: 4999, g: 60, x: 332, y: 778, name: 'Удел Тула', hard: 'трудная' }];
 const WINTER_DAY0 = 1110, WINTER_KEY = 'sto-zim.winter';
 const WIN = { camp: false, can: null, called: new Set(), look: '', on: false, stage: '', sel: 0, res: null, run: 0, place: 0, where: null, vote: 0, timer: 0, busy: false, help: false, flat: false, view: null, at: new Map() };
 const winIco = (d, w = 18) => `<svg class="wn-ico" width="${w}" height="${w}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

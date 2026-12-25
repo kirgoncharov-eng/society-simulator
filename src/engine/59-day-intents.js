@@ -70,6 +70,8 @@ const HERO_CMD = {
   // КМ3: one's own trade — leave the community, keep a guide's stan, dig the sealed spring, take to the road, ask shelter, confess
   leave: { args: { by: 'id' }, run: (S, o) => leaveCmd(S, o) },
   guide: { args: { by: 'id' }, run: (S, o) => guideCmd(S, o) },
+  seek: { args: { by: 'id' }, run: (S, o) => seekCmd(S, o) }, // 58-alone: without a village — to look for people, to raise one of his own
+  settle: { args: { by: 'id' }, run: (S, o) => settleCmd(S, o) },
   dig: { args: { by: 'id', stop: 'bool' }, run: (S, o) => digCmd(S, o) },
   rob: { args: { by: 'id', stop: 'bool' }, run: (S, o) => robCmd(S, o) },
   asylum: { args: { by: 'id', to: 'id' }, run: (S, o) => asylumCmd(S, o) },
@@ -94,7 +96,7 @@ const HERO_CMD = {
   challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
-  favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  favor: { args: { by: 'id', to: 'id', need: 'text' }, run: (S, o) => favorCmd(S, o) },
   look: { args: { by: 'id', x: 'num', y: 'num' }, run: (S, o) => lookCmd(S, o) }, // КМ11.3: go and see a spot
   // КМ12.1: a treaty with allies — make it or ask one more in (join), send one out or take your village out (leave)
   pact: { args: { by: 'id', op: ['join', 'leave'], g: 'id', share: ['low', 'high'] }, run: (S, o) => pactCmd(S, o) },
@@ -127,6 +129,7 @@ const HERO_CMD = {
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
+  call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
   word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
 };

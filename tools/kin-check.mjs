@@ -38,7 +38,7 @@ const same = (S, days) => {
 // 2. the hero courts, names a guardian, feeds the children, moves the family
 {
   const S = SIM.newWorld(28757, {}); run(S, 360 * 20);
-  const single = S.agents.find(a => !a.spouse && S.tick - (a.widowT || -1e9) >= 360 && a.age >= 17 && a.age < 45 && SIM.courtChoices(S, a.id, 3).length);
+  const single = S.agents.find(a => !a.spouse && S.tick - (a.widowT || -1e9) >= 360 && a.age >= 18 && a.age < 45 && SIM.courtChoices(S, a.id, 3).length);
   assert.ok(single, 'no single man to play');
   SIM.setHero(S, single.id);
   const ch = SIM.courtChoices(S, single.id, 3);
@@ -50,6 +50,19 @@ const same = (S, days) => {
   else assert.ok(r.why, 'a refusal without a reason');
   console.log(`kin: hero ${single.name} courts ${ch[0].name} (${ch[0].v.toFixed(2)}): ${r.wed ? 'wed' : 'refused, ' + r.why}`);
   { const bad = order(S, 'court', { by: single.id, to: single.id }); run(S, 2); assert.equal(result(S, bad).ok, false, 'courting oneself passed'); }
+
+  // the hero's weddings are between grown people: whoever is not eighteen yet neither courts nor is courted, and the
+  // matchmakers of the world bring no such question
+  {
+    const W = SIM.newWorld(28757, {}); run(W, 360 * 20);
+    const h = W.agents.find(a => !a.spouse && a.group && W.tick - (a.widowT || -1e9) >= 360 && a.age >= 18 && a.age < 25 && SIM.courtChoices(W, a.id, 9).length); assert.ok(h, 'nobody to try');
+    SIM.setHero(W, h.id); assert.ok(W.hero); SIM.queueDayIntent(W, { id: 'kd', day: W.tick, revision: 1, kind: 'decide', args: { on: true } }); run(W, 1);
+    const y = W._a.get(SIM.courtChoices(W, h.id, 9)[0].id), was = y.age; y.age = 17.5;
+    assert.ok(!SIM.courtChoices(W, h.id, 99).some(c => c.id === y.id), 'one of seventeen among those to court');
+    const n = (W.hero.asks || []).length; assert.equal(SIM.askWed(W, h.sex === 'f' ? h : y, h.sex === 'f' ? y : h), true); assert.equal((W.hero.asks || []).length, n, 'a wedding with one of seventeen is asked about');
+    const o = order(W, 'court', { by: h.id, to: y.id }); run(W, 1); assert.equal(result(W, o).ok, false, 'courting one of seventeen passed'); assert.ok(!h.spouse && !y.spouse);
+    y.age = was < 18 ? 18.5 : was; assert.ok(SIM.courtChoices(W, h.id, 99).some(c => c.id === y.id), 'a grown one is not among those to court');
+  }
 
   // a parent with children: guardian, feeding, moving
   const par = S.agents.find(a => a.group && a.age < 45 && (S.kids || []).some(k => k.mo === a.id || k.fa === a.id) && S.groups.filter(g => g.home && !g.dead && g.id !== a.group).length);

@@ -14,7 +14,7 @@ const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now(
 // a village that has lived three winters, a hero, and his neighbours' quarrel two or three days on (place and hero are those of scene.mjs)
 const DEV = {
   mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 0, id: 55, stage: true },
-  ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 40, stage: true },
+  ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 46, stage: true },
   phone: { opt: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, place: 0, id: 55, stage: false },
 };
 // somebody of the village proposes to the hero, both free: the question and the day

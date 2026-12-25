@@ -12,7 +12,7 @@ import { courtingPlayers, die } from './courting-players.mjs';
 import { boardClean } from './winter-board.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now(), { choose } = courtingPlayers(null);
-const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, play: 'spy', place: 0, a: 104, b: 100 }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, play: 'kind', place: 1, a: 90, b: 85, fork: 0 } };
+const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, play: 'spy', place: 1, a: 48, b: 66 }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, play: 'kind', place: 1, a: 64, b: 60, fork: 0 } };
 async function run(name, { opt, play, place, a, b, fork }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = [], R = die(11 + a); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000);
   await page.addInitScript(f => { window.__winterFast = f; }, shots ? 'full' : 'rough'); // without pictures the field is drawn small: a check looks at the page

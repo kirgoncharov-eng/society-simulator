@@ -223,7 +223,7 @@ function taleEffect(S, sc, e, P) {
   else if (k === 'exile') { const L = g && S._a.get(g.leader); if (A && L && L !== A && A.group === g.id) taleAside(S, `exile:${A.id}`, () => exileBad(S, g, L, A, sceneText(S, sc, e[2]))); } // ['exile', A, why]
   else if (k === 'movein') { const o = S._g.get(sceneVal(sc, e[2])); if (A && o && !o.dead && A.group !== o.id && !(g && g.leader === A.id)) taleAside(S, `move:${A.id}`, () => join(S, A, o, o.leader)); } // ['movein', A, '=village']
   else if (k === 'wed' || k === 'elope') {                                                                                                        // ['wed', A, B]: a real wedding · ['elope', A, B]: they run
-    const B = P(e[2]); if (!A || !B || A.spouse || B.spouse || A.sex === B.sex || kin(A, B)) return;
+    const B = P(e[2]); if (!grownPair(A, B) || A.spouse || B.spouse || A.sex === B.sex || kin(A, B)) return;
     const f = A.sex === 'f' ? A : B, m = f === A ? B : A;
     taleAside(S, `wed:${f.id}:${m.id}`, () => (k === 'wed' ? marry(S, f, m) : elope(S, f, m)));
   } else if (k === 'rest') { if (A) A.energy = clamp(A.energy + e[2], 0.06, 1); }                                                                 // ['rest', A, d]

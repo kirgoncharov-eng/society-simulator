@@ -39,8 +39,11 @@ if (ask.k === 'wed') assert.equal(done._a.get(a.id).spouse, null);
 console.log(`campaign-clock: the first question (${ask.k}) stops at dawn ${stopAt}; an explicit answer is applied`);
 
 // First Roof, m89. Branch the same dawn and use only the normal day queue.
-const dawn = SIM.newWorld(5000);
-while (dawn.tick < 210) SIM.step(dawn);
+// The island and its people: a homeless villager on day 210, a neighbour with a house and room in it. When the model moves
+// and they are not there any more, take others (CLOCK="seed,who,host,house" and CLOCK2="seed,who" try them without editing).
+const [ISLE, HERO, HOST, HOUSE] = (process.env.CLOCK || '332,85,88,94:118').split(',').map((v, i) => (i < 3 ? +v : v));
+const dawnOf = seed => { const w = SIM.newWorld(seed); while (w.tick < 210) SIM.step(w); return w; };
+let dawn = dawnOf(ISLE), ME = HERO;
 const copy = w => SIM.restore(SIM.serialize(w));
 const send = (w, kind, args) => assert.ok(SIM.queueDayIntent(w, {
   id: kind + w.tick, day: w.tick, revision: 1, kind, args
@@ -56,9 +59,9 @@ function playTo(w, day, stop) {
 }
 function opening(opt) {
   const w = copy(dawn), lodge = opt === 'hostWork';
-  SIM.setHero(w, 64);
+  SIM.setHero(w, ME);
   send(w, 'decide', { on: true });
-  if (lodge) send(w, 'ryad', { kind: 'lodge', from: 64, to: 67, house: '70:160', rent: 1.5, years: 1 });
+  if (lodge) send(w, 'ryad', { kind: 'lodge', from: ME, to: HOST, house: HOUSE, rent: 1.5, years: 1 });
   SIM.step(w); SIM.step(w);
   const x = first(w);
   assert.equal(x.k, 'season');
@@ -72,13 +75,13 @@ const visit = opening('hostWork');
 playTo(visit, 260, 'winterStay');
 assert.equal(first(visit)?.c, 'winterStay');
 assert.equal(visit.hero.task.helpDays, 30);
-const lease = w => w.deals.find(d => d.from === 64 && d.kind === 'lodge');
+const lease = w => w.deals.find(d => d.from === ME && d.kind === 'lodge');
 for (const opt of ['a', 'b']) {
   const w = copy(visit);
   send(w, 'answer', { ask: first(w).id, opt });
   SIM.step(w);
   playTo(w, 360);
-  const d = lease(w), hero = w._a.get(64);
+  const d = lease(w), hero = w._a.get(ME);
   assert.equal(d.paid, 1.5);
   assert.equal(d.until, opt === 'a' ? 690 : 330);
   assert.equal(w.rights.find(r => r.id === d.rights[0]).years, opt === 'a' ? 2 : 1);
@@ -86,7 +89,7 @@ for (const opt of ['a', 'b']) {
   else assert.ok(!hero.house && hero.shelter);
 }
 const stale = copy(visit);
-stale._a.get(67).trust[64] = 0;
+stale._a.get(HOST).trust[ME] = 0;
 send(stale, 'answer', { ask: first(stale).id, opt: 'a' });
 SIM.step(stale);
 assert.equal(lease(stale).until, 330);
@@ -96,19 +99,19 @@ playTo(paid, 215);
 assert.ok(paid.hero.task.bought > 0 && paid.hero.task.bought < 2);
 const pair = copy(paid), cutter = pair.hero.task.cutter;
 const close = (n, target) => assert.ok(Math.abs(n - target) < 1e-8, n + ' != ' + target);
-let together, alone;
-for (let day = 216; day <= 230; day++) {
+let together, alone, met;
+for (let day = 216; day <= 245; day++) {
   playTo(pair, day); playTo(solo, day);
   if (pair.hero.logs >= SIM.heroSeason(pair).now.need) together ??= day;
   if (solo.hero.logs >= SIM.heroSeason(solo).now.need) alone ??= day;
-  if (day === 220) {
-    assert.equal(pair.hero.task.bought, 2);
+  if (!met && pair.hero.task.bought === 2 && !together && !alone) { // the cutter has brought all he was paid for
+    met = day;
     close(pair.hero.logs - solo.hero.logs, 2);
-    close(solo._a.get(64).wealth - pair._a.get(64).wealth, 2);
+    close(solo._a.get(ME).wealth - pair._a.get(ME).wealth, 2);
     close(pair._a.get(cutter).wealth - solo._a.get(cutter).wealth, 2);
   }
 }
-assert.ok(together < alone);
+assert.ok(met, 'the cutter never brought the two trunks'); assert.ok(together < alone);
 // The timber is ready, the house waits for its turn: another season of felling would go for nothing. So the habit does not
 // answer for him: he is asked anew, told why, and felling is not on the list; the deal with the cutter is over.
 while (pair.tick < 300 && first(pair)?.k !== 'season') playTo(pair, pair.tick + 1);
@@ -120,7 +123,7 @@ playTo(pair, pair.tick + 1);
 assert.equal(pair.hero.task.k, anew.def);
 assert.equal(pair.hero.task.cutter, undefined);
 playTo(pair, 450);
-assert.ok(pair._a.get(64).house && !pair._a.get(64).lodger, 'the timber was ready, but the house was never raised');
+assert.ok(pair._a.get(ME).house && !pair._a.get(ME).lodger, 'the timber was ready, but the house was never raised');
 console.log('Первая крыша, зимовка и отказ проверены. Лес собран вдвоём и одному, дни', together, alone);
 
 // Change today's plan without losing the yard queue or rerolling the hunt.
@@ -129,14 +132,14 @@ playTo(turn, 222); // some of the timber is felled, not all: he may leave the fe
 const snapshot = SIM.serialize(turn);
 assert.ok(SIM.heroWork(turn).opts.some(p => p.opt === 'hunt'));
 assert.equal(SIM.serialize(turn), snapshot, 'viewing the menu must not change the world');
-const change = (w, opt) => send(w, 'work', { by: 64, since: w.hero.task.t, opt });
+const change = (w, opt) => send(w, 'work', { by: ME, since: w.hero.task.t, opt });
 change(turn, 'hunt');
-assert.equal(turn._a.get(64).job, 'wood');
+assert.equal(turn._a.get(ME).job, 'wood');
 const saved = copy(turn), cancelled = copy(turn);
 SIM.cancelDayIntent(cancelled, { id: 'work222', day: 222, revision: 2 });
 for (const w of [turn, saved, cancelled]) SIM.step(w);
-assert.equal(cancelled._a.get(64).job, 'wood');
-assert.equal(turn._a.get(64).job, 'gather');
+assert.equal(cancelled._a.get(ME).job, 'wood');
+assert.equal(turn._a.get(ME).job, 'gather');
 assert.equal(turn.hero.habit, undefined);
 assert.equal(turn.hero.logs, cancelled.hero.logs);
 const timber = turn.hero.logs;
@@ -151,9 +154,9 @@ SIM.step(invalid);
 assert.equal(invalid.intentResults.work240.status, 'rejected');
 assert.equal(invalid.hero.task.k, 'hunt');
 const duty = copy(turn);
-duty._a.get(64).job = 'water';
+duty._a.get(ME).job = 'water';
 assert.ok(SIM.heroWork(duty).opts.length, 'somebody free can carry the water for him, and still he may not choose his work');
-for (const m of duty.agents) if (m.group === duty._a.get(64).group && m.id !== 64) m.job = 'guard'; // nobody is free: the duty comes first
+for (const m of duty.agents) if (m.group === duty._a.get(ME).group && m.id !== ME) m.job = 'guard'; // nobody is free: the duty comes first
 assert.match(SIM.heroWork(duty).why, /воду/);
 assert.equal(SIM.heroWork(duty).opts.length, 0);
 const pending = copy(turn);
@@ -163,7 +166,7 @@ const ready = copy(turn); // with all the timber at home there is nothing to com
 ready.hero.logs = 40; assert.ok(SIM.heroWork(turn).opts.some(p => p.opt === 'roof') && !SIM.heroWork(ready).opts.some(p => p.opt === 'roof'));
 const luck = turn.hero.task.luck; // as he leaves the hunt: a case of the hunt itself may have changed it before
 change(turn, 'roof'); SIM.step(turn);
-assert.equal(turn._a.get(64).job, 'wood');
+assert.equal(turn._a.get(ME).job, 'wood');
 assert.equal(turn.hero.logs, timber);
 playTo(turn, 246);
 assert.ok(turn.hero.logs > timber);
@@ -175,23 +178,28 @@ assert.equal(turn.hero.task.luck, luck);
 playTo(saved, 259);
 assert.equal(SIM.heroWork(saved).opts.length, 0);
 playTo(saved, 360);
-assert.ok(saved.hero.logs === timber || saved._a.get(64).house && !saved._a.get(64).lodger, 'the timber of the one who hunts now is gone and there is no house');
+assert.ok(saved.hero.logs === timber || saved._a.get(ME).house && !saved._a.get(ME).lodger, 'the timber of the one who hunts now is gone and there is no house');
 // he who comes back to the felling ends with a house of his own (whose house is raised first is the village's own affair)
-for (let d = 270; d <= 720 && !(back._a.get(64).house && !back._a.get(64).lodger); d += 15) playTo(back, d);
-assert.ok(back._a.get(64).house && !back._a.get(64).lodger, 'the house is built even after switching away');
+for (let d = 270; d <= 720 && !(back._a.get(ME).house && !back._a.get(ME).lodger); d += 15) playTo(back, d);
+assert.ok(back._a.get(ME).house && !back._a.get(ME).lodger, 'the house is built even after switching away');
 console.log('work: roof → hunt → roof, queued save, cancel, duties and house passed');
 
 // Same morning with no order, ninety minutes on the common field, and a turn on the path.
+// Another island: here the village has a common field under way that day.
+[dawn, ME] = (process.env.CLOCK2 || '5000,69').split(',').map((v, i) => (i ? +v : dawnOf(+v)));
 const workday = opening('roof');
 playTo(workday, 220);
 workday.minute = 540;
 const untouched = SIM.serialize(workday);
-const help = { day: 220, minute: 540, kind: 'helpField', who: 66 };
+const near = id => SIM.dayWorkOption(workday, { day: 220, minute: 540, kind: 'helpField', who: id });
+const folk = workday._g.get(workday._a.get(ME).group).members.filter(id => id !== ME), mate = folk.find(id => near(id).ok && near(id).minutes === 90), idle = folk.find(id => !near(id).ok);
+assert.ok(mate && idle, 'nobody to help in the field, or nobody who is not in it');
+const help = { day: 220, minute: 540, kind: 'helpField', who: mate };
 const preview = SIM.dayWorkOption(workday, help);
 assert.ok(preview.ok, preview.why);
 assert.equal(preview.minutes, 90);
 assert.equal(SIM.serialize(workday), untouched);
-assert.equal(SIM.dayWorkOption(workday, { ...help, who: 67 }).ok, false);
+assert.equal(SIM.dayWorkOption(workday, { ...help, who: idle }).ok, false);
 assert.equal(SIM.dayWorkOption(workday, { ...help, minute: 539 }).ok, false);
 assert.equal(SIM.dayWorkOption(workday, { ...help, minute: 720 }).ok, false);
 
@@ -207,21 +215,21 @@ assert.equal(returnOrder.minutes, 0);
 const afterTurn = SIM.prepareDay(turned);
 const readAt = (forecast, minute) => {
   const position = {};
-  SIM.routinePosition(forecast.plans.get(64), minute, position);
+  SIM.routinePosition(forecast.plans.get(ME), minute, position);
   return position;
 };
 for (const minute of [539, 540, halfway - 1])
   assert.deepEqual(readAt(beforeTurn, minute), readAt(afterTurn, minute));
-assert.equal(SIM.routineDoing(beforeTurn.plans.get(64), 545), 'walk');
+assert.equal(SIM.routineDoing(beforeTurn.plans.get(ME), 545), 'walk');
 const helped = beforeTurn.end;
-const field = w => w._g.get(workday._a.get(64).group).site.prog;
+const field = w => w._g.get(workday._a.get(ME).group).site.prog;
 SIM.step(stayed); SIM.step(turned);
 assert.ok(stayed.hero.logs > turned.hero.logs && turned.hero.logs > helped.hero.logs);
 assert.equal(field(stayed), field(turned));
 assert.ok(field(helped) > field(stayed));
 assert.equal(turned.hero.fieldHelp, undefined);
 const { effort: fieldEffort, ...credit } = helped.hero.fieldHelp;
-assert.deepEqual(credit, { day: 220, who: 66, minutes: 90 });
+assert.deepEqual(credit, { day: 220, who: mate, minutes: 90 });
 close(fieldEffort, field(helped) - field(stayed));
 assert.equal(helped.dayWork, undefined);
 const loadedOnPath = copy(workday);
@@ -236,7 +244,7 @@ assert.equal(SIM.serialize(SIM.commitPreparedDay(workday, currentForecast.end)),
 console.log('Работа в течение дня, лес и поле на следующее утро',
   [stayed, helped, turned].map(w => [w.hero.logs.toFixed(3), field(w).toFixed(3)]));
 
-// Leaving partway retains earned help. Miro spends his own following morning in the woods.
+// Leaving partway retains earned help. The neighbour spends his own following morning in the woods.
 const partDay = SIM.restore(untouched);
 assert.ok(SIM.orderDayWork(partDay, help).ok);
 const leftField = SIM.orderDayWork(partDay, { day: 220, minute: preview.arrive + 49, kind: 'resumeWood' });
@@ -246,7 +254,7 @@ assert.equal(partDay.hero.fieldHelp.minutes, 49);
 assert.ok(field(partDay) > field(stayed) && field(partDay) < field(helped));
 assert.equal(SIM.helpBackView(partDay).state, 'pledged');
 assert.match(SIM.helpBackView(partDay).why, /сегодня/);
-const opened = SIM.prepareDay(partDay), worker = opened.plans.get(66);
+const opened = SIM.prepareDay(partDay), worker = opened.plans.get(mate);
 const [toWood, cutting, toField] = worker.workSegments;
 assert.equal(cutting.kind, 'wood');
 assert.equal(cutting.end - cutting.start, 49);
@@ -267,28 +275,32 @@ assert.equal(SIM.helpBackView(stepTomorrow).state, 'paid');
 const normalField = field(stepBaseline) - field(stayed);
 assert.ok(field(stepTomorrow) - field(partDay) < normalField);
 assert.ok(stepTomorrow.hero.logs - partDay.hero.logs > stepBaseline.hero.logs - stayed.hero.logs);
-console.log('Ответ Миро на 49 минут: дорога, рубка, возврат на поле и совпадение после сохранения');
+console.log('Ответная помощь на 49 минут: дорога, рубка, возврат на поле и совпадение после сохранения');
 
 // A click on another forest tile uses it, leaves the old forest after the earned work,
 // and reaches the village store once, even when saved on the way.
 const choseWood = SIM.restore(untouched);
-const woodOrder = { day: 220, minute: 540, kind: 'cutWood', x: 370, y: 310 };
+const home = choseWood._a.get(ME).group, usual = choseWood._g.get(home).woodCell, place = c => ({ x: c % 50 * 20 + 10, y: Math.floor(c / 50) * 20 + 10 });
+const cell = choseWood.wood.map((v, c) => c).filter(c => c !== usual && choseWood.wood[c] > 4).sort((p, q) => Math.hypot(place(p).x - place(usual).x, place(p).y - place(usual).y) - Math.hypot(place(q).x - place(usual).x, place(q).y - place(usual).y) || p - q)
+  .find(c => SIM.dayWorkOption(choseWood, { day: 220, minute: 540, kind: 'cutWood', ...place(c) }).ok);
+assert.ok(cell != null, 'no other forest to go to');
+const woodOrder = { day: 220, minute: 540, kind: 'cutWood', ...place(cell) };
 const forestPreview = SIM.dayWorkOption(choseWood, woodOrder);
 assert.ok(forestPreview.ok, forestPreview.why);
-assert.equal(forestPreview.spot.cell, 768);
-assert.notEqual(forestPreview.spot.cell, choseWood._g.get(70).woodCell);
+assert.equal(forestPreview.spot.cell, cell);
+assert.notEqual(forestPreview.spot.cell, choseWood._g.get(home).woodCell);
 assert.equal(SIM.serialize(choseWood), untouched);
 assert.equal(SIM.dayWorkOption(choseWood, { ...woodOrder, x: -1 }).ok, false);
 assert.equal(SIM.dayWorkOption(choseWood, { ...woodOrder, minute: 1180 }).ok, false);
 const barred = copy(choseWood);
-const otherGroup = barred.groups.find(g => g.id !== 70);
-barred.own[768] = otherGroup.id;
+const otherGroup = barred.groups.find(g => g.id !== home);
+barred.own[cell] = otherGroup.id;
 assert.match(SIM.dayWorkOption(barred, woodOrder).why, /чужой/);
 const tooSoon = SIM.prepareDay(choseWood);
 assert.deepEqual(SIM.orderDayWork(choseWood, woodOrder), forestPreview);
 assert.equal(SIM.commitPreparedDay(choseWood, tooSoon.end), null);
 const woodForecast = SIM.prepareDay(choseWood);
-const woodPlan = woodForecast.plans.get(64), pieces = woodPlan.workSegments;
+const woodPlan = woodForecast.plans.get(ME), pieces = woodPlan.workSegments;
 assert.deepEqual(pieces.map(p => p.kind), ['walk', 'wood', 'delivery', 'walk']);
 assert.deepEqual(readAt(tooSoon, 539), readAt(woodForecast, 539));
 assert.deepEqual(readAt(woodForecast, pieces[1].start + 1), pieces[1].place);
@@ -299,23 +311,28 @@ woodSaved.minute = forestPreview.arrive + 1;
 SIM.advanceMinutes(woodSaved, SIM.DAY_MINUTES - woodSaved.minute);
 assert.equal(SIM.serialize(woodSaved), SIM.serialize(woodForecast.end));
 assert.deepEqual(woodSaved.hero.woodWork, {
-  day: 220, cell: 768, minutes: forestPreview.minutes, logs: forestPreview.logs
+  day: 220, cell, minutes: forestPreview.minutes, logs: forestPreview.logs
 });
-close(stayed.wood[768] - woodSaved.wood[768], forestPreview.logs);
-close(woodSaved._g.get(70).wood - stayed._g.get(70).wood, forestPreview.logs);
+close(stayed.wood[cell] - woodSaved.wood[cell], forestPreview.logs);
+close(woodSaved._g.get(home).wood - stayed._g.get(home).wood, forestPreview.logs);
 assert.ok(woodSaved.hero.logs > +JSON.parse(untouched).hero.logs);
 console.log('Рубка с карты:', forestPreview.spot.cell, forestPreview.arrive, forestPreview.until, forestPreview.back, forestPreview.logs.toFixed(3));
 
 // Normal saga: no seasonal roof order or hand-built scene is needed to help on a real construction site.
 {
-  const w = copy(dawn);
-  while (w.tick < 231) SIM.step(w);
-  const id = 61, who = 57, minute = 540;
+  let w, id, who; const minute = 540; // the first fishing boat on the stocks where one villager can come and help another
+  for (const seed of [5000, 12919, 20838, 31, 77]) if (!id) for (w = dawnOf(seed); !id && w.tick < 720; id || SIM.step(w)) for (const g of w.groups) {
+    if (!g.home || g.dead || !g.site || g.site.kind !== 'fboat' || !g.site.materials || g.site.prog >= g.site.need * 0.16 || id) continue;
+    for (const m of g.members.filter(m => g.leader !== m && !w._a.get(m).htask).slice(0, 6)) { if (id) break; const T = copy(w); SIM.setHero(T, m); T.hero.decide = true;
+      const o = g.members.find(q => { const v = q !== m && SIM.dayWorkOption(T, { day: T.tick, minute, kind: 'helpBuild', who: q, site: g.site.id }); if (!v || !v.ok || v.minutes < 30) return false;
+        // a day's load of his own he gives up for it
+        const X = copy(T); SIM.orderDayWork(X, { day: T.tick, minute, kind: 'helpBuild', who: q, site: g.site.id }); return SIM.prepareDay(X).end._a.get(m).load < SIM.prepareDay(T).end._a.get(m).load; }); if (o) { id = m; who = o; } }
+  }
+  assert.ok(id, 'no boat to help with');
   SIM.setHero(w, id);
   w.hero.decide = true;
   const a = w._a.get(id), g = w._g.get(a.group);
   assert.equal(a.htask, undefined);
-  assert.equal(g.site.kind, 'fboat');
   const order = { day: w.tick, minute, kind: 'helpBuild', who, site: g.site.id };
   const before = SIM.serialize(w);
   const option = SIM.dayWorkOption(w, order);

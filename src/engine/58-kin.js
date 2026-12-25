@@ -115,7 +115,7 @@ function courtCmd(S, o) {
   if (!a || !b || a === b) return { ok: false, why: 'нет такого человека' };
   if (a.spouse) return { ok: false, why: 'он уже в браке' };
   if (a.sex === b.sex) return { ok: false, why: 'сватаются к мужчине или к женщине другого пола' };
-  if (a.age < 16 || b.age < 16) return { ok: false, why: 'рано ещё' };
+  if (!grownPair(a, b)) return { ok: false, why: 'рано ещё: сватаются с восемнадцати' };
   if (S.tick - (a.widowT || -1e9) < 360) return { ok: false, why: 'год траура ещё не прошёл' };
   const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a;
   if (m.spouse || f.spouse) return { ok: false, why: `${b.name} уже в браке` };
@@ -191,7 +191,7 @@ function courtChoices(S, id, n = 5) {
   const a = S._a.get(id); if (!a || a.spouse) return [];
   const out = [];
   for (const b of S.agents) {
-    if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
+    if (b.sex === a.sex || b.spouse || !grownPair(a, b) || b.age >= 52 || b.vow || b.captive || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
     const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.group !== b.group && d > 320) continue;
     const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
     const v = matchScore(S, f, m, d, gm, gf);

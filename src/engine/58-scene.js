@@ -17,6 +17,7 @@
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
+const SCENE_FULL = 4;               // so many times has the clock stopped for him within a year: the rest waits aside
 const SCENE_WAIT = 30;              // days a scene that can wait stays aside (sceneNow)
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
@@ -110,7 +111,7 @@ function sceneCheck(S, sc) {
     if (!p) { const d = personOf(S, sc.cast[role]); return `${d ? d.name : 'человека'} уже нет`; }
     if ((def.near || []).includes(role) && p.group !== sc.g) return `${p.name} уже не в той деревне`;
   }
-  if (sc.g != null) { const g = S._g.get(sc.g); if (!g || g.dead) return 'деревни больше нет'; }
+  if (sc.g != null) { const g = S._g.get(sc.g); if (!g || g.dead) return 'деревни больше нет'; if (sc.home && a.group !== sc.g) return 'вы больше не живёте в этой деревне'; }
   return def.need ? def.need(S, sc.c, sc, a) || '' : '';
 }
 
@@ -129,14 +130,15 @@ function scenesDay(S) {
   }
   // eight questions a year are a life; more are a queue. What follows from his own great deed (def.over: the chief he has put
   // down) waits neither for the year nor for a neighbour's quiet request that lies unanswered on the page's list
-  const busy = Z && Z.open.length > 0 || chronOn(S) && taleYear(S) >= CHRON_TOP;
+  // over: 1 (what villages decide between them, 58-scenes-hand) passes a neighbour's request, but not the year's eighth question
+  const full = chronOn(S) && taleYear(S) >= CHRON_TOP, busy = Z && Z.open.length > 0 || full;
   if (busy && Z && Z.open.some(sc => (SCENES[sc.key] || {}).over)) return;
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
   const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
-    if (busy && !def.over) continue;
+    if (busy && !def.over || full && def.over === 1) continue;
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
@@ -158,6 +160,8 @@ function scenesDay(S) {
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
 function sceneNow(S, def, c) {
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
+  if ((def.days || ASK_DAYS.scene) > 8) return false; // what can wait for more than a week waits aside, whatever came the day before
+  if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside
   const p = def.follow && S.scenes && S.scenes.done[0];
   if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
@@ -175,6 +179,7 @@ function sceneOpen(S, def, c, a) {
     sc.cast[role] = id;
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
+  if (sc.g != null && sc.g === a.group && (def.near || []).length) sc.home = 1; // what neighbours ask of a neighbour is over when he has left them (58-alone)
   if (sceneCheck(S, sc)) return null;
   sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
@@ -314,12 +319,16 @@ function sceneDo(S, sc, eff) {
     else if (k === 'tale') taleDoor(S, sc, e[1], e[2]); // ['tale', to, set]: the tale goes on from here (Ш8, 58-tale)
     else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
     else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
+    else if (k === 'hand') handDo(S, sc, e[1], e[2]); // ['hand', mode, x?]: what a village decides about another village (58-scenes-hand)
+    else if (k === 'call') callDo(S, sc, e[1], e[2]); // ['call', mode, x?]: those who were called to the full barn (58-scenes-call)
+    else if (k === 'secret') secretDo(S, sc, e[1]); // ['secret', mode]: what was found out in winter (58-scenes-secret)
     else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
+    else if (k === 'alone') aloneDo(S, sc, e[1], e[2]); // ['alone', mode, x]: a life without a village (58-alone)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }

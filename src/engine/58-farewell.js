@@ -36,7 +36,8 @@ function byeShelter(S, a, m) { const f = friendVillage(S, a), ok = q => willTake
 const byeOdds = (S, a, m, base) => clamp(base + 0.5 * (m.trust[a.id] || 0) + (kin(a, m) ? 0.12 : 0) + Math.max(0, bondW(m, a)) * 0.2 - (byeK(S)[m.id] ? 0.3 : 0), 0.08, 0.85);
 // the question; true: he does not go today (he waits for the answer, or for the evening when it can be asked)
 function byeAsk(S, g, L, m, how, x = {}) {
-  const a = byeMe(S, g); if (!a) return false; const H = S.hero, tie = byeTie(S, a, m); if (!tie) return false;
+  const a = byeMe(S, g); if (!a) return false; const H = S.hero; if (H.byeK && H.byeK[m.id] > S.tick && how !== 'cast' && how !== 'sea') return true; // stopped on the road in the night (58-scenes-secret), dear to the hero or not
+  const tie = byeTie(S, a, m); if (!tie) return false;
   if (byeK(S)[m.id] > S.tick) return true; // he has stayed for the hero's sake: he keeps to it for the better part of a year
   if (askOpen(S, 'will', q => q.what === 'bye' && q.who === m.id)) return true; if (tableOn(S)) return how !== 'cast';
   if (S.tick - (H.byeT ?? -1e9) < BYE_GAP || askOpen(S, 'will', q => q.what === 'bye')) { byeNote(S, a, g, m, how, L); return false; }
@@ -77,7 +78,10 @@ function byeKeep(S, a, g, m, how, L, fed) { const l = S.hero.bye || (S.hero.bye 
 /* --- the world's hooks --- */
 const byeQuit = (S, g, L, m) => byeAsk(S, g, L, m, 'quit');
 const byeCast = (S, g, L, m, creed) => byeAsk(S, g, L, m, 'cast', { creed });
-function byeWood(S, g, dest, ms, H) { const a = byeMe(S, g), m = a && !ms.includes(a) && ms.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'wood', { to: dest, fam: ms.map(q => q.id).concat(H.id) }) : false; }
+function byeWood(S, g, dest, ms, H) {
+  const a = byeMe(S, g), K = S.hero.byeK; if (a && K && !ms.includes(a) && ms.some(q => K[q.id] > S.tick)) return true; // one of them has given his word to stay: the cold does not take the family away either
+  const m = a && !ms.includes(a) && ms.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'wood', { to: dest, fam: ms.map(q => q.id).concat(H.id) }) : false;
+}
 function byeSea(S, g, fam, why, sail) { const a = byeMe(S, g), m = a && fam.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'sea', { why, sail, fam: fam.map(q => q.id) }) : false; }
 
 /* --- the answer --- */

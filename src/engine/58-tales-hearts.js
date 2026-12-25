@@ -5,7 +5,7 @@
 // plays with the other to shame the enemy's house (spite); the other father has known for long and is silent (father).
 const feudBond = (p, q) => { const b = bondOf(p, q); return b && BOND_W[b[0]] < 0 ? b : null; };
 function feudPair(S, g, a, far) {
-  const out = [], free = m => m && m.group && m.age >= 16 && m.age < 31 && !m.spouse && !unfree(m) && !m.vow && m.role !== 'leader' && m.id !== S.hero.id && !taleBusy(S, m.id) && !awayOf(S, m) && !mirBusy(S, m.id);
+  const out = [], free = m => m && m.group && m.age >= WED_AGE && m.age < 31 && !m.spouse && !unfree(m) && !m.vow && m.role !== 'leader' && m.id !== S.hero.id && !taleBusy(S, m.id) && !awayOf(S, m) && !mirBusy(S, m.id);
   const parents = m => [m.father, m.mother].map(i => S._a.get(i)).filter(p => p && p.group === m.group && !unfree(p) && !taleBusy(S, p.id));
   const A = g.members.map(id => S._a.get(id)).filter(free), B = S.agents.filter(m => free(m) && S._g.get(m.group).home && !S._g.get(m.group).dead);
   for (const x of A) for (const y of B) {

@@ -35,10 +35,11 @@ function cameMoves(was, now) {
   return out.sort((a, b) => (b.turn ? 1 : 0) - (a.turn ? 1 : 0));
 }
 // the card of the outcome: on the stage and off it the same
-function cameHtml(label, text, was, now, moves) {
+function cameHtml(label, text, was, now, moves, goal) {
   const grain = now && was ? now.wealth - was.wealth : 0, rep = now && was ? now.rep - was.rep : 0;
   const who = m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}${m.turn ? ' turn' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`;
-  const chips = [...moves.filter(m => m.turn).map(who),
+  // first of all: is he closer to what he is after (goalStep, 58-season-own)
+  const chips = [goal ? `<li class="${goal.up ? 'yes' : 'no'} goal"><span><b>${goal.up ? 'Ближе к цели' : 'Дальше от цели'}:</b> ${esc(goal.txt)}</span></li>` : '', ...moves.filter(m => m.turn).map(who),
     Math.abs(grain) >= 0.8 ? `<li class="${grain > 0 ? 'yes' : 'no'}"><span>${grain > 0 ? 'Прибыло' : 'Ушло'}: <b>${esc(measW(Math.abs(grain)))} зерна</b></span></li>` : '',
     now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '',
     Math.abs(rep) >= 0.025 ? `<li class="${rep > 0 ? 'yes' : 'no'}"><span>${rep > 0 ? 'В деревне вас <b>хвалят</b>' : 'В деревне вас <b>осуждают</b>'}</span></li>` : '',
@@ -67,7 +68,7 @@ function cameTick() {
   if (w.k === 'wed') { const e = SIM.eventById(S, S._a.get(S.hero.id).marryEv); if (e && S.tick - e.t < 3) STG.wed = `${S.seed}:${e.id}`; } // this card has told him of his wedding: no second one (49-life)
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const now = cameLook(w.ids), moves = cameMoves(w.was, now), box = $('focus');
-  box.style.setProperty('--c', C.slate); box.classList.remove('dock-side'); box.classList.add('cm-wide'); box.innerHTML = cameHtml(w.label, choiceSaid(last), w.was, now, moves); box.hidden = false; box.scrollTop = 0;
+  box.style.setProperty('--c', C.slate); box.classList.remove('dock-side'); box.classList.add('cm-wide'); box.innerHTML = cameHtml(w.label, choiceSaid(last), w.was, now, moves, last.goal); box.hidden = false; box.scrollTop = 0;
   winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes');
   box.querySelector('.sg-next').addEventListener('animationend', cameDone, { once: true });
   return true;
@@ -75,7 +76,7 @@ function cameTick() {
 // the same in a line, for an answer given aside or on a pause
 function cameLine(last) {
   const w = CAME.wait; if (!w || last.title !== w.title) return '';
-  CAME.wait = null; const m = cameMoves(w.was, cameLook(w.ids))[0]; return m ? ` ${m.name} ${m.text}.` : '';
+  CAME.wait = null; if (last.goal) return ` ${last.goal.txt[0].toUpperCase()}${last.goal.txt.slice(1)}.`; const m = cameMoves(w.was, cameLook(w.ids))[0]; return m ? ` ${m.name} ${m.text}.` : '';
 }
 function cameDone() {
   if (!CAME.open) return; CAME.open = false; const box = $('focus'); if (box.querySelector('[data-came-next]')) { box.hidden = true; box.classList.remove('cm-wide'); }

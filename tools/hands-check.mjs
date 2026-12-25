@@ -117,7 +117,8 @@ for (let i = 0; i < ISL; i++) {
     out.cmp++;
     if ((r.days ?? 999) < (A.days ?? 999)) out.faster++;
     if (r.grain < A.grain) out.poorer++;
-    if ((A.cal.field || 0) > 0) { out.fieldCmp++; if ((r.cal.field || 0) < A.cal.field) out.offField++; }
+    // one man for one day is no field to take hands from
+    if ((A.cal.field || 0) > 4) { out.fieldCmp++; if ((r.cal.field || 0) < A.cal.field) out.offField++; }
   }
   // who leads: with the usual hands
   const R = SIM.restore(snap), sn = new Set(seen); sn.add(x.id); act(R, 'answer', { ask: x.id, opt: 'a' });

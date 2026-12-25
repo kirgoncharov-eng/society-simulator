@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm97', date: '2026-12-18', note: 'Пристройка и клеть во дворе получают брёвна: деревня больше не стоит годами на одной стройке' };
+const MODEL = { v: 'm98', date: '2026-12-25', note: 'Женятся и растят детей только взрослые: с восемнадцати, а в деревне обычно с девятнадцати' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

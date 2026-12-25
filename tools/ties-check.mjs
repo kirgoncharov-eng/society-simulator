@@ -93,6 +93,9 @@ function live(seed, policy) {
 
 const runs = [];
 for (const policy of Object.keys(POLICY)) for (let i = 0; i < WORLDS; i++) runs.push(live(7000 + i * 1237, policy));
+// a vow at the gathering comes about once in twelve years: the honest live on more worlds until there are four to judge by
+const vows = () => runs.reduce((n, r) => n + (r.policy === 'honest' ? r.gather[0] + r.gather[1] : 0), 0);
+for (let i = 0; i < 24 && vows() < 4; i++) runs.push(live(7000 + (WORLDS + i) * 1237, 'honest'));
 const fired = {}, byPolicy = {};
 for (const r of runs) {
   for (const e of r.log) fired[e.key] = (fired[e.key] || 0) + 1;
@@ -189,6 +192,7 @@ for (const k of TIES) assert.ok(fired[k] > 0 || staged[k.slice(5)], `the scene $
 const all = Object.values(byPolicy).reduce((s, B) => [s[0] + B.back[0], s[1] + B.back[1], s[2] + B.back[2]], [0, 0, 0]);
 assert.ok(all[0] > 0, `a villager pays back the hero's loan from his store: ${all}`);
 assert.ok(byPolicy.generous.back[2] > 0, 'the generous forgive debts');
+assert.ok(vows() >= 4, `too few vows at the gathering to judge by: ${vows()}`);
 assert.ok(byPolicy.honest.gather[0] > byPolicy.honest.gather[1], `the honest keep their vows at the gathering: ${byPolicy.honest.gather}`);
 assert.ok(byPolicy.generous.ties[0] > byPolicy.strict.ties[0], `more owe the generous than the strict: ${byPolicy.generous.ties} / ${byPolicy.strict.ties}`);
 // 4: few scenes

@@ -52,7 +52,7 @@ function heroChances(S) {
     if (!n || n.busy || daylifeBusy(S, id) || !meetOf(S, a, S._a.get(id)).ok) continue;
     if (n.give === 'grain' && a.wealth < n.cost || n.give === 'logs' && !(H.logs >= 3)) continue;
     if (n.give === 'work' && H.task?.favor) continue;
-    add('favor', n.k + ':' + id, n.k === 'bread' ? 5 : 3, 'favor', { to: id }, {
+    add('favor', n.k + ':' + id, n.k === 'bread' ? 5 : 3, 'favor', { to: id, need: n.k }, {
       who: id, source: 'Соседи', title: n.act, why: n.text,
       risk: n.give === 'work' ? 'До конца сезона своё дело придётся отложить.' : 'Помощь не обязывает голосовать за вас.' });
   }

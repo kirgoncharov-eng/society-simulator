@@ -130,7 +130,7 @@ const sv = { n: 0, wed: 0 };
 for (const seed of [52514, 84190]) {
   const S = SIM.newWorld(seed, {});
   for (let d = 0; d < 30; d++) SIM.step(S);
-  const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id && !a.spouse && a.age >= 16).sort((x, y) => x.id - y.id)[0];
+  const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id && !a.spouse && a.age >= 18).sort((x, y) => x.id - y.id)[0];
   SIM.setHero(S, L.id); SIM.queueDayIntent(S, { id: 'sv0', day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
   for (let t = 0; t < 360 * 3 && !L.spouse; t++) {
     if (S.tick % 30 === 10) {

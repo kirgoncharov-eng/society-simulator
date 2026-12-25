@@ -42,7 +42,7 @@ for (const seed of SEEDS) {
       if (e.how === 'dead' || e.how === 'gone') continue;
       if (win) {
         wins++; if (!G || G.leader !== a.id) fail(`${at}: победил, а вождь другой`);
-        const w = spring(T, 'open'); words += w.length; if (w.length !== e.promised.length) fail(`${at}: обещано ${e.promised.length}, а слов ${w.length}`);
+        const w = spring(T, 'open'); words += w.length; const lent = (T.oaths || []).filter(o => o.k === 'grain' && o.t === T.tick && o.by === a.id).length; if (w.length + lent !== e.promised.length || lent !== (e.loans || []).length) fail(`${at}: обещано ${e.promised.length}, а слов ${w.length} и займов ${lent}`);
         for (const o of w) { if (broken(SIM.heroOaths(T).given ? JSON.stringify(SIM.heroOaths(T)) : '')) fail(`${at}: сломанное слово`); if (!['seat', 'land'].includes(o.what.w)) continue; SIM.queueDayIntent(T, { id: `k${o.id}`, day: T.tick, revision: 1, kind: 'oathkeep', args: { by: a.id, to: o.to, id: o.id } }); SIM.step(T); if (o.st === 'kept') kept++; else if (!/занято/.test(JSON.stringify(T.intentResults[`k${o.id}`]))) fail(`${at}: обещание ${o.what.w} не исполняется: ${JSON.stringify(T.intentResults[`k${o.id}`])}`); }
         // what is not kept by the term is broken, and peace is kept by itself
         if (w.length) { run(T, 95); for (const o of w) if (o.st === 'open') fail(`${at}: срок обещания прошёл, а оно висит`); }
@@ -74,6 +74,19 @@ for (const seed of SEEDS) {
   const p = SIM.winterView(T).people.find(x => x.acts.some(q => q.op === 'lend')); if (!p) continue; const r = SIM.winterAct(T, { op: 'lend', to: p.id }); if (!r.ok) { fail(`заём: ${r.why}`); continue; }
   SIM.winterQuit(T); const o = (T.oaths || []).filter(q => q.k === 'grain' && q.by === id && q.to === p.id && q.st === 'open'); if (o.length !== 1 || !(o[0].due > T.tick)) fail(`${seed}: занятое зимой зерно забыто`); if (!SIM.winterView(T).end.promised.some(t => t.startsWith(p.name))) fail(`${seed}: о долге не сказано в конце зимы`); owed++; } }
   if (!owed) fail('заём не проверен'); }
+// people are what they are: the temper shown at one table is the same at the next, though others sit there; who says he has
+// no bread till spring has none, or hides it; the rich, the debtor and the wronged ask for their own; the chief offers
+// what the quarrel was about
+{ const C = { men: 0, again: 0, bread: 0, full: 0, liar: 0, just: 0, foe: 0, offer: 0 };
+  for (const seed of [6, 27, 555, 77, 900]) { const S = SIM.newWorld(seed, {}); run(S, 1111); for (const g of S.groups) { const id = g.home && !g.dead && g.members.find(i => i !== g.leader && S._a.get(i).age > 20); if (!id) continue;
+    const T = SIM.restore(SIM.serialize(S)); SIM.setHero(T, id); T.hero.decide = true; const at = `${seed}/${g.id}`; const nine = SIM.nineBegin(T, {}).ok ? Object.fromEntries(SIM.nineView(T).people.map(p => [p.id, p.temper])) : {}; if (T.hero.nine) SIM.nineQuit(T);
+    const c = SIM.winterCan(T); if (!c || !c.ok) continue; SIM.winterBegin(T); const W = T.hero.winter, V = SIM.winterView(T);
+    for (const p of V.people) { C.men++; if (nine[p.id]) { C.again++; if (nine[p.id] !== p.temper) fail(`${at}: ${p.name} был «${nine[p.id]}», стал «${p.temper}»`); } }
+    for (const i in W.P) { const p = W.P[i], m = T._a.get(+i), hid = p.sec && p.sec.k === 'hoard'; if (p.lock) continue; if (hid && m.wealth < 8) fail(`${at}: ${m.name} прячет шесть мешков, а зерна ${m.wealth.toFixed(1)}`);
+      if (p.w === 'bread') { C.bread++; if (p.full) C.full++; else if (hid) C.liar++; else if (m.wealth >= 8) fail(`${at}: ${m.name} жалуется на голод, а зерна ${m.wealth.toFixed(1)}`); if (Object.values(W.P).some(q => !q.lock && q.w !== 'bread' && q !== p && T._a.get(+Object.keys(W.P).find(k => W.P[k] === q)).wealth < m.wealth - 0.01 && !(T._a.get(+Object.keys(W.P).find(k => W.P[k] === q)).debt > 0))) fail(`${at}: хлеба просит не самый бедный: ${m.name}`); }
+      if (p.w === 'just') { C.just++; const e = (m.bonds || {})[p.wx]; if (e && ['enemy', 'rival'].includes(e[0])) C.foe++; if (p.wx === +i || !p.wx) fail(`${at}: обидчик не назван`); } }
+    W.ev = { k: 'offer', who: 0 }; W.ph = 'event'; const t = SIM.winterView(T).event.text, want = { land: 'Полоса', foe: 'Полоса', friend: 'Полоса', shame: 'Место у огня', owe: 'Место у огня', debt: 'Место у огня', river: 'Место у огня', blood: 'В набег', gone: 'кто ушёл' }[W.why]; C.offer++; if (!t.includes(want)) fail(`${at}: повод «${W.why}», а вождь предлагает: ${t}`); } }
+  console.log(`люди: ${JSON.stringify(C)}`); if (C.again < 6 || !C.full || !C.bread) fail('нрав и желания не проверены'); }
 const show = m => Object.entries(m).map(([k, [n, w]]) => `${k} ${Math.round(100 * w / n)}% (${n})`).join(', '), N = Object.values(rate).reduce((s, x) => s + x[0], 0), W = Object.values(rate).reduce((s, x) => s + x[1], 0);
 console.log(`зим ${N}, побед ${Math.round(100 * W / N)}%: ${show(rate)}`); console.log(`по видам: ${show(kinds)}`);
 console.log(`концы: ${Object.entries(end).map(([k, n]) => `${k} ${n}`).join(', ')}; обещаний у ${wins} победителей ${words}, исполнено ${kept}; увели своих ${splits}, осели ${homes}; просьб дождались конца зимы ${held}`);

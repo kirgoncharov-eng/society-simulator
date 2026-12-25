@@ -237,6 +237,7 @@ function guideMonth(S) {
         if (v > bv) { bv = v; best = g; }
       }
       if (!best || best.treasury < (best.members.length + 1) * 2) continue;
+      if (S.hero && (S.hero.id !== m.id && aloneHeld(S, m) || willCall(S, m, best, a, 'guide'))) continue; // 58-will: the hero is asked; those who are with him stay with him
       const fee = Math.min(Math.max(0, m.wealth) * 0.3, 2);
       m.wealth -= fee; a.wealth += fee; G.fees += fee; G.led++; St.led++; St.fees += fee; m.led = a.id;
       join(S, m, best, best.leader); bump(m, a, 0.3);
@@ -282,13 +283,13 @@ function asylumJudge(S, a, g, you) {
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
   // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
   const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
-  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${you ? 'вы ' : ''}${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : you ? 'эта деревня вас уже прогнала' : 'эта деревня его уже прогнала');
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${you ? 'вы сами ушли от них' : `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}`}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : you ? 'эта деревня вас уже прогнала' : 'эта деревня его уже прогнала');
   if (robbed.includes(g.id)) why.push(you ? 'вы грабили её же людей' : 'он грабил её же людей');
   if ((a.rep || 0) < -0.5 && !kinThere) why.push(you ? 'о вас дурная слава' : 'о нём дурная слава');
   // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
   if (!a.robber && !robbed.length) {
-    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${you ? 'вас' : fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
-    if (a.wealth >= ASYLUM_BRING) plus.push(`${you ? 'приходите' : 'приходит'} со своим зерном: ${fmtM(a.wealth)}`);
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(you ? 'там вас помнят: вы ушли сами, вас не гнали' : `там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`${you ? 'приходите' : 'приходит'} со своим зерном (${fmtM(a.wealth)})`);
   }
   if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
@@ -301,6 +302,7 @@ function askAsylum(S, a, g, causes) {
     const ev = log(S, 'exile', `«${g.name}» принимает ${a.robber ? 'разбойника ' : ''}${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
     bio(S, a, 'returned', `Находит приют в «${g.name}»`, ev.id);
     if (a.robber) a.rep = (a.rep || 0) - 0.2; delete a.robber; join(S, a, g, J.L.id);
+    if (S.hero && S.hero.id === a.id) for (const m of aloneBand(S)) { join(S, m, g, J.L.id); bio(S, m, 'returned', `Приходит жить в «${g.name}» вместе с ${nameCase(a, 'instrumental')}`); } // 58-alone: nobody is left by the fire
     return { ok: true, ev };
   }
   St.turned++;
@@ -347,7 +349,7 @@ function leaveCmd(S, o) {
   if (g.leader === a.id) return { ok: false, why: 'глава не уходит от своих' };
   (a.quit = a.quit || {})[g.id] = S.tick;
   const ev = note(S, 'quit', `${a.name} уходит из «${g.name}»: ${fem(a, 'решил', 'решила')} жить своим умом`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id] });
-  bio(S, a, 'quit', `Уходит из «${g.name}»`, ev.id); leave(S, a, 'move');
+  bio(S, a, 'quit', `Уходит из «${g.name}»`, ev.id); leave(S, a, 'move'); if (S.hero) aloneDay(S);
   return { ok: true };
 }
 function guideCmd(S, o) {

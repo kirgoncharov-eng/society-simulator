@@ -43,6 +43,23 @@ function wncOwn(S, a, L) {
   if ([mine, his].some(b => b === 'enemy' || b === 'rival')) return 'foe';
   return mine === 'debt' ? 'owe' : his === 'debt' ? 'debt' : [mine, his].some(b => b === 'friend' || b === 'sworn') ? 'friend' : '';
 }
+// In his own village the wants are dealt by what the people are, not by lot: the hungry asks for bread, the one who owes
+// the chief wants to be quit of him, the wronged wants justice against the very one he quarrels with. So the player who
+// knows his neighbours guesses right before he asks. How many of each there are stays as dealt, and so does the balance.
+const WNC_FULL = 8, wncFull = m => m.wealth >= WNC_FULL;
+function wncWants(S, W, free) {
+  const P = W.P, had = free.map(m => P[m.id].w), left = free.slice(), owes = m => m.debt > 0 && m.cred === W.L ? 1 : 0, has = (m, ...k) => q => q !== m && !kin(q, m) && k.includes(((m.bonds || {})[q.id] || [])[0]);
+  const kids = m => (S.kids || []).some(c => c.mo === m.id || c.fa === m.id) ? 1 : 0, foe = m => free.find(has(m, 'enemy')) || free.find(has(m, 'rival')), justX = P[(free.find(m => P[m.id].w === 'just') || {}).id]?.wx;
+  const score = { debt: m => owes(m) * 100 - m.wealth, bread: m => -m.wealth - owes(m) * 50, just: m => (foe(m) ? 1 : 0), raid: m => m.ambition - m.coop, peace: m => kids(m) - m.ambition, seat: m => m.status + m.ambition, land: () => 0 };
+  for (const m of free) delete P[m.id].wx;
+  const order = free.some(owes) ? ['debt', 'bread', 'just', 'raid', 'peace', 'seat', 'land'] : ['bread', 'debt', 'just', 'raid', 'peace', 'seat', 'land'];
+  for (const w of order) for (let n = had.filter(x => x === w).length; n > 0 && left.length; n--) {
+    left.sort((p, q) => score[w](q) - score[w](p) || p.id - q.id); const m = left.shift(), p = P[m.id]; p.w = w;
+    if (w === 'just') { const x = foe(m) || free.find(q => q.id === justX && q !== m) || free.find(q => q !== m && !kin(q, m)) || free.find(q => q !== m); if (x) p.wx = x.id; else p.w = 'bread'; }
+  }
+  // who complains of hunger over six hidden sacks goes on complaining: that is his secret
+  for (const m of free) if (wncFull(m) && !(P[m.id].sec && P[m.id].sec.k === 'hoard')) P[m.id].full = 1;
+}
 // may the hero begin the winter against the chief? null: it is not his matter at all
 function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
@@ -124,6 +141,7 @@ function wncEnd(S, W, how, yes, after, ev) {
   if (!a || !g) return x;
   // what was borrowed in the hungry weeks is a word like any other, whoever is the chief in spring
   x.loans = []; for (const id of wnVoters(S, W)) if (W.P[id].lent === 1) { W.P[id].lent = 2; if (oathGive(S, { k: 'grain', by: a.id, to: id, what: { v: WN_LEND }, due: S.tick + WNC_LENT })) x.loans.push(`${wnA(S, id).name}: вернуть ${fmtM(WN_LEND)} зерна до урожая`); }
+  secretKeep(S, W, a); // «Тайны зимы»: what he has found out comes back in the year after (58-scenes-secret)
   if (a.patron === W.L) a.patron = null; // nobody stays in the retinue of the one he stood against
   if (how === 'win') {
     for (const p of W.prom) if (!p.out && !p.kept && wnA(S, p.id)) { p.kept = 1; oathGive(S, { k: 'spring', by: a.id, to: p.id, what: { w: p.w, g: g.id }, due: S.tick + WNC_DUE }); }

@@ -1,8 +1,9 @@
 // КМ10.5 «После потери власти»: свергнутого героя спрашивают, что дальше; карточка показывает, что стало с его делами.
 // Сначала npm run build. Запуск: node tools/fall-check.mjs [--old=путь/к/старому/sim.cjs]
-// Герой — глава самой большой деревни на сиде SEED (по умолчанию 305973: там мир сам свергает героя-главу на 1255-й
-// день, жрец; герой выходит спорить и проигрывает, и есть все четыре ответа). Любая правка вопросов меняет жизнь героя, и сид, бывает, надо
-// искать заново: на прежнем 305925 переворот ушёл на 8039-й день, а новый глава уже доверял герою на 1,0 — теплеть некуда. Проверяем:
+// Герой — глава самой большой деревни. Деревня им недовольна (это поставлено проверкой: каждый месяц все, кроме пятерых
+// верных, верят не ему, а самому честолюбивому), а переворот поднимает сам мир по своему правилу; герой выходит спорить и
+// проигрывает. Раньше ждали переворота на одном мире, и сид приходилось искать заново после каждой правки вопросов.
+// Проверка сама перебирает миры, пока не найдёт такой, где у свергнутого есть все четыре ответа. Проверяем:
 // — после переворота мир не бросает кости за героя (не уводит верных сам), а спрашивает «что дальше»; вопрос
 //   останавливает время;
 // — каждый ответ делает то, что обещает: остаться — герой в своей деревне, новый глава к нему теплеет; уйти к другу —
@@ -25,19 +26,26 @@ let qn = 0;
 const q = (S, kind, a) => assert.ok(M.queueDayIntent(S, { id: 'f' + ++qn, day: S.tick, revision: 1, kind, args: a }));
 const answerAll = (S, seen, skip) => { for (const x of M.heroAsks(S).asks) if (!seen.has(x.id) && !(skip && skip(x))) { seen.add(x.id); q(S, 'answer', x.k === 'season' ? { ask: x.id, opt: x.def, keep: true } : { ask: x.id, opt: x.def }); } };
 
-let S = M.newWorld(SEED, {});
-const g0 = S.groups.filter(g => g.members.length >= 8).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0];
-S.noTales = true; // the coup of this seed is the world's own: a tale (Ш8) would turn it another way
-const hid = g0.leader; M.setHero(S, hid); q(S, 'decide', { on: true });
-const seen = new Set();
-// a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 4th year (with the chronicler, Ш6)
-let fall = null;
 // Герою дают выстоять («Без вас — не вы», 58-will): он выходит говорить, и жребий бывает разный. Берём тот, при котором его не послушали.
-const lost = x => { const snap = M.serialize(S); for (let n = 0; n < 80; n++) { const W = M.restore(snap); W.hero.chN = n; q(W, 'answer', { ask: x.id, opt: 'stand' }); M.step(W); const f = M.heroAsks(W).asks.find(y => y.k === 'fall'); if (f) return [W, f]; } return null; };
-while (S.tick < 30 * 360 && !fall && S._a.has(hid)) {
-  const x = M.heroAsks(S).asks.find(y => y.k === 'will' && ['rise', 'priest'].includes(y.what) && !seen.has(y.id)), r = x && lost(x); if (r) { seen.add(x.id); [S, fall] = r; break; }
-  answerAll(S, seen, x => x.k === 'fall'); M.step(S); fall = M.heroAsks(S).asks.find(x => x.k === 'fall');
+const lost = (S, x) => { const snap = M.serialize(S); for (let n = 0; n < 80; n++) { const W = M.restore(snap); W.hero.chN = n; q(W, 'answer', { ask: x.id, opt: 'stand' }); M.step(W); const f = M.heroAsks(W).asks.find(y => y.k === 'fall'); if (f) return [W, f]; } return null; };
+let S, seen, hid, fall = null, worlds = 0, falls = 0;
+for (let i = 0; i < 70 && !fall; i++) {
+  S = M.newWorld(SEED + i * 7, {}); seen = new Set();
+  for (let d = 0; d < 60; d++) M.step(S);
+  const g0 = S.groups.filter(g => g.home && !g.dead && g.members.length >= 10 && S._a.get(g.leader)).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0]; if (!g0) continue;
+  worlds++; S.noTales = true; // the coup is the world's own: a tale (Ш8) would turn it another way
+  hid = g0.leader; M.setHero(S, hid); q(S, 'decide', { on: true }); M.step(S);
+  const cur = g0.members.map(id => S._a.get(id)).filter(m => m && m.id !== hid && m.id !== S._a.get(hid).spouse && m.age >= 18), ch = cur.slice().sort((a, b) => b.ambition - a.ambition || a.id - b.id)[0];
+  const loyal = new Set(cur.filter(m => m !== ch).sort((a, b) => (b.trust[hid] || 0) - (a.trust[hid] || 0) || a.id - b.id).slice(0, 5));
+  for (const end = S.tick + 3 * 360; S.tick < end && !fall && S._a.has(hid) && !S.hero.dead && g0.leader === hid && S._a.has(ch.id) && ch.group === g0.id;) {
+    if (S.tick % 30 === 0) for (const m of cur) if (S._a.has(m.id)) { const mine = loyal.has(m); m.trust[hid] = mine ? 0.7 : -0.5; if (m !== ch) m.trust[ch.id] = mine ? -0.2 : 0.7; }
+    const x = M.heroAsks(S).asks.find(y => y.k === 'will' && ['rise', 'priest'].includes(y.what) && !seen.has(y.id)), r = x && lost(S, x); if (r) { seen.add(x.id); [S, fall] = r; break; }
+    answerAll(S, seen, y => y.k === 'fall'); M.step(S); fall = M.heroAsks(S).asks.find(y => y.k === 'fall') || null;
+  }
+  if (fall) falls++;
+  if (fall && fall.opts.length < 4) fall = null; // all four answers are wanted
 }
+console.log(`fall: миров ${worlds}, переворотов ${falls}`);
 assert.ok(fall, 'переворот случился и герой спрошен');
 const a0 = S._a.get(hid), g = S._g.get(fall.g2);
 assert.equal(a0.group, g.id, 'мир не увёл героя сам');
@@ -46,7 +54,7 @@ assert.ok(!fall.side, 'вопрос после падения останавли
 const opts = fall.opts.map(o => o[0]);
 console.log(`fall: переворот на ${fall.t}-й день: ${fall.title} — ${fall.why.join('; ')}`);
 console.log(`fall: ответы: ${fall.opts.map(o => `${o[0]} «${o[1]}»`).join(', ')}`);
-assert.ok(opts.includes('stay') && opts.includes('back'), 'есть «остаться» и «готовить возвращение»');
+assert.deepEqual([...opts].sort(), ['back', 'friend', 'lead', 'stay'], 'есть все четыре ответа');
 const snap = M.serialize(S);
 // restore in the middle of the question gives the same world
 { const A = M.restore(snap), B = M.restore(snap); for (let d = 0; d < 60; d++) { M.step(A); M.step(B); } assert.equal(md5(M.serialize(A)), md5(M.serialize(B)), 'restore посреди вопроса'); }

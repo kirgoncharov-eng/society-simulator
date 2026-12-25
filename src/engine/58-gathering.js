@@ -8,7 +8,8 @@
 // firmly stands with him and has weight to vouch for him before the gathering. Then the waverers who trust that one, or
 // are his kin, stand with the hero too. The voucher pays for it: the chief cools to him.
 // Only the hero's challenge counts the followers; the world's coups keep their rule. The world without the hero is unchanged.
-const GATH_WAVER = 0.35, VOUCH_FIRM = 0.15, VOUCH_WEIGHT = 0.3, VOUCH_DAYS = 180, VOUCH_MAX = 2;
+// VOUCH_HELD: the card is read today and the order is heard tomorrow; who cooled a little overnight still keeps his word
+const GATH_WAVER = 0.35, VOUCH_FIRM = 0.15, VOUCH_HELD = 0.05, VOUCH_WEIGHT = 0.3, VOUCH_DAYS = 180, VOUCH_MAX = 2;
 
 // the terms of leanOf, named; their sum is leanOf (tools/gathering-check.mjs checks it)
 function leanParts(S, L, ch, m) {
@@ -100,7 +101,7 @@ function vouchCmd(S, o) {
   if (vs.length >= VOUCH_MAX) return { ok: false, why: 'за вас уже ручаются двое: больше не нужно' };
   if (v.patron === L.id) return { ok: false, why: `${v.name} — в дружине ${nameCase(L, 'genitive')}` };
   const lean = leanOf(S, L, a, v);
-  if (lean <= VOUCH_FIRM) return { ok: false, why: `${v.name} не так твёрдо за вас, чтобы ручаться: ${lean > 0 ? 'пойдёт со всеми, но слова не скажет' : 'сам ещё не решил'}` };
+  if (lean <= VOUCH_HELD) return { ok: false, why: `${v.name} не так твёрдо за вас, чтобы ручаться: ${lean > 0 ? 'пойдёт со всеми, но слова не скажет' : 'сам ещё не решил'}` };
   if (!vouchWeight(v, weightBar(S, g, 1))) return { ok: false, why: `за ${nameCase(v, 'instrumental')} не пойдут: у ${fem(v, 'него', 'неё')} нет веса в деревне` };
   const H = S.hero;
   H.vouch = (H.vouch || []).filter(x => S.tick - x.t < VOUCH_DAYS && x.id !== v.id); H.vouch.push({ id: v.id, t: S.tick });

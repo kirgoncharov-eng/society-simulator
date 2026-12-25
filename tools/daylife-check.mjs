@@ -104,7 +104,7 @@ function request(s, c, fields = {}) {
   for (const who of [33, 34]) request(s, 'hungry', { who });
   const control = copy(s);
   delete control.hero.daylife;
-  for (const [i, x] of control.hero.asks.entries()) queue(control, 'reply' + i, 'answer', { ask: x.id, opt: i ? 'b' : 'a' });
+  for (const [i, x] of control.hero.asks.filter(x => x.c === 'hungry').entries()) queue(control, 'reply' + i, 'answer', { ask: x.id, opt: i ? 'b' : 'a' });
   next(control); next(s);
   for (const id of [by, 33, 34]) {
     const m = s._a.get(id), n = control._a.get(id);

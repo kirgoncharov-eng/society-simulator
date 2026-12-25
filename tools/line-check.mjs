@@ -120,10 +120,11 @@ const chk = {
 };
 
 const tot = { ended: 0, deaths: 0, ahead: 0, raise: 0, how: {}, cards: 0, lines: 0, two: 0, kinds: {}, forecast: 0, forecastOk: 0, forecastMiss: [], aheadLines: [], lines2: [] };
-for (let i = 0; i < ISL; i++) {
+// (every hero of the first islands may live to the last day: then the next islands are played, until a death is seen)
+for (let i = 0; i < ISL || (i < ISL + 6 && tot.deaths < Math.ceil(ISL / 2)); i++) {
   const seed = 5000 + 7919 * i;
   play(SIM, seed, YEARS, true, chk, tot, i % 2 === 1);
-  if (OLD) for (const hero of [false, true]) {
+  if (OLD && i < ISL) for (const hero of [false, true]) {
     const a = play(SIM, seed, Math.min(YEARS, 14), hero), b = play(OLD, seed, Math.min(YEARS, 14), hero);
     assert.equal(worldHash(SIM, a.S), worldHash(OLD, b.S), `${seed}: the world ${hero ? 'with' : 'without'} a hero differs from the old build`);
   }

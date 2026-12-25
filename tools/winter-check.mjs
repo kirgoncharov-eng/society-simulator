@@ -4,13 +4,21 @@
 // Usage: node tools/winter-check.mjs [deals per village and player] [--verbose]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { winterPlayers, die, PLAYERS } from './winter-players.mjs';
 const SIM = createRequire(import.meta.url)(fileURLToPath(new URL('../dist/sim.cjs', import.meta.url)));
-const N = +(process.argv[2] || 40), VERB = process.argv.includes('--verbose'), WORLDS = [[6, 50], [27, 69], [4999, 60], [12910, 56]], DAY0 = 1110;
+const N = +(process.argv[2] || 40), VERB = process.argv.includes('--verbose'), DAY0 = 1110;
+// the four villages of the title's «Одна зима» are taken from the page itself: when the model moves and one of them is gone, the player would press on nothing
+const PLACES = [...readFileSync(new URL('../src/ui/49-winter.js', import.meta.url), 'utf8').match(/const WINTER_PLACES = \[(.*?)\];/)[1].matchAll(/seed: (\d+), g: (\d+), x: (\d+), y: (\d+), name: '([^']+)', hard: '([^']+)'/g)].map(m => ({ seed: +m[1], g: +m[2], x: +m[3], y: +m[4], name: m[5], hard: m[6] })), WORLDS = PLACES.map(p => [p.seed, p.g]);
 let bad = 0; const fail = s => { if (bad++ < 12) console.log('  ОШИБКА', s); };
 const { play, rival } = winterPlayers(SIM, fail);
 const worlds = WORLDS.map(([seed, g]) => { const S = SIM.newWorld(seed, {}); while (S.tick < DAY0) SIM.step(S); return { seed, g, str: SIM.serialize(S), where: SIM.winterWhere(S).find(x => x.g === g) }; });
-for (const w of worlds) if (!w.where) fail(`в мире ${w.seed} нет деревни ${w.g} для игры`);
+for (const [i, w] of worlds.entries()) {
+  const P = PLACES[i], g = SIM.restore(w.str)._g.get(w.g);
+  if (!w.where) { console.log(`  ОШИБКА в мире ${w.seed} нет деревни ${w.g} «${P.name}» для игры`); process.exit(1); }
+  if (g.name !== P.name || Math.hypot(g.home.x - P.x, g.home.y - P.y) > 12) fail(`«${P.name}» на титуле — в мире это «${g.name}», ${Math.round(g.home.x)}:${Math.round(g.home.y)}`);
+}
+if (PLACES.length < 4) fail('деревень на титуле меньше четырёх');
 const KINDS = [0, 1, 2, 3, 4, 5].map(i => SIM.winterKind(i).key), kinds = {};
 const rate = {}, names = {}, off = { early: 0, n: 0 }, gap = {};
 for (const w of worlds) for (const name of Object.keys(PLAYERS)) for (let d = 0; d < N; d++) {

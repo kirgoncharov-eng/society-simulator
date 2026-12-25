@@ -68,7 +68,7 @@ function heroDay(S) {
 const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь', frost: 'мороз: не вышел из метели' };
 function heroLife(S, type, text, o) {
   const H = S.hero; if (!H || H.dead) return;
-  const id = H.lifeId = (H.lifeId || 0) - 1;
+  const id = H.lifeId = (H.lifeId || 0) - 1; heroHalt(S);
   H.ev[id] = [S.tick, 'self'];
   const m = (H.mem || (H.mem = {}))[id] = Object.assign({ t: S.tick, type, text, why: '' }, o);
   for (const k in m) if (m[k] === undefined) delete m[k]; // a save keeps the same page
