@@ -219,6 +219,12 @@ function petrovichApplyMod(name, mod) {
   return name;
 }
 
+// the by-name of a person in a case: «Младшего, Младшему…», «Тихая — Тихой, Тихую»
+function byNameCase(w, sex, i) {
+  const stem = w.slice(0, -2), soft = /[шщжч]$/.test(stem) || /(ний|няя)$/.test(w), k = /[гкх]$/.test(stem);
+  if (sex === 'f') return stem + (soft ? ['ей', 'ей', /няя$/.test(w) ? 'юю' : 'ую', 'ей', 'ей'] : ['ой', 'ой', 'ую', 'ой', 'ой'])[i];
+  return stem + (soft ? ['его', 'ему', 'его', 'им', 'ем'] : ['ого', 'ому', 'ого', k ? 'им' : 'ым', 'ом'])[i];
+}
 function nameCase(a, padezh) {
   const name = a.name;
   const index = NAME_CASES.indexOf(padezh);
@@ -228,6 +234,8 @@ function nameCase(a, padezh) {
   const cached = nameForms.get(cacheKey);
   if (cached !== undefined) return cached;
 
+  const by = name.indexOf(' '); // «Таар Младший»: the by-name is an adjective (58-nick)
+  if (by > 0) { const form = `${nameCase({ name: name.slice(0, by), sex: a.sex }, padezh)} ${byNameCase(name.slice(by + 1), a.sex, index)}`; nameForms.set(cacheKey, form); return form; }
   const gender = a.sex === 'm' ? 'male' : 'female';
   const { exceptions, suffixes } = PETROVICH_FIRST_NAME;
   const form = name.split('-').map(part => {
@@ -18967,6 +18975,44 @@ function nearStage(S, k, x = {}) {
   else if (k === 'loss') nearLoss(S, S.hero, a, { name: 'Мирра', sex: 'f' }, 'ваша мать');
   return { w: m.id, v: o.id, id: N.n };
 }
+/* ---------- nicknames: no two of one name at the hero's well ----------
+   A story is told by names. In a world of short names a quarter of the villages had two living Таарs, and the card «Таар
+   говорит за всех» could not be read. People have always solved it with a by-name, and so does the village of the hero:
+   the one who came later is «Таар Пришлый», the younger one «Таар Младший», after that it goes by temper.
+   Whom it concerns: the hero's own village, the chiefs of the island, the hero's family, friends and foes elsewhere.
+   The hero is never renamed; the one who already has a by-name keeps it for life, as people do. A world nobody plays stays
+   byte for byte as it was. The declension of a by-name is in 02-petrovich (nameCase). */
+const NICK_NEW = 720; // one who has come from another village in the last two years is «Пришлый»
+const nickBase = a => a.name.split(' ')[0];
+const NICK_WAYS = [
+  ['Тихий', 'Тихая', m => 0.3 - m.ambition], ['Гордый', 'Гордая', m => m.ambition - 0.7], ['Упрямый', 'Упрямая', m => 0.3 - m.coop], ['Добрый', 'Добрая', m => m.coop - 0.7],
+  ['Умелый', 'Умелая', m => m.skill - 0.7], ['Богатый', 'Богатая', m => (m.wealth - 60) / 100], ['Дальний', 'Дальняя', () => -1], ['Другой', 'Другая', () => -2]
+];
+// the people the hero hears of by name
+function nickFolk(S, a) {
+  const g = a.group && S._g.get(a.group), ids = new Set([a.id, ...(g ? g.members : []), ...Object.keys(a.bonds || {}).map(Number), a.spouse, a.father, a.mother]);
+  for (const q of S.groups) if (!q.dead && q.home && q.leader) ids.add(q.leader);
+  for (const m of S.agents) if (m.father === a.id || m.mother === a.id) ids.add(m.id);
+  return [...ids].map(id => S._a.get(id)).filter(Boolean);
+}
+function nickDay(S) {
+  const H = S.hero, a = H && H.decide && !H.dead && S._a.get(H.id); if (!a || S.tick % 3 && H.nick) return; H.nick = 1;
+  const by = new Map(); for (const m of nickFolk(S, a)) { const b = m.name; by.has(b) ? by.get(b).push(m) : by.set(b, [m]); }
+  for (const ms of by.values()) if (ms.length > 1) {
+    // who keeps the plain name: the hero, his family, whoever has a by-name already (it is his), a chief, the one who has been here longer
+    const own = m => (m.id === a.id ? 9 : a.spouse === m.id ? 6 : m.father === a.id || m.mother === a.id || a.father === m.id || a.mother === m.id ? 5 : 0) + (m.group === a.group ? 1 : 0) + ((S._g.get(m.group) || {}).leader === m.id ? 2 : 0);
+    ms.sort((p, q) => own(q) - own(p) || q.age - p.age || p.id - q.id); for (const m of ms.slice(1)) nickGive(S, a, ms[0], m);
+  }
+}
+function nickGive(S, a, one, m) {
+  const base = nickBase(m), f = m.sex === 'f' ? 1 : 0, taken = new Set(S.agents.map(q => q.name)), g = S._g.get(m.group);
+  const came = m.group === a.group && S.tick - (m.joined || 0) < NICK_NEW && (m.bio || []).some(b => b[1] === 'move' && S.tick - b[0] < NICK_NEW);
+  const L = [came && ['Пришлый', 'Пришлая'], one.age - m.age >= 1 && ['Младший', 'Младшая'], m.age - one.age >= 1 && ['Старший', 'Старшая'],
+    ...NICK_WAYS.map(w => [w, w[2](m)]).sort((p, q) => q[1] - p[1]).map(w => w[0])].filter(Boolean);
+  const w = L.find(x => !taken.has(`${base} ${x[f]}`)); if (!w) return;
+  const was = m.name; m.name = `${base} ${w[f]}`;
+  bio(S, m, 'named', `${g ? `В «${g.name}»` : 'Люди'} ${g ? 'его зовут'.replace('его', f ? 'её' : 'его') : `зовут ${f ? 'её' : 'его'}`} ${m.name}, чтобы не путать: есть ещё ${was === one.name ? one.name : base}`);
+}
 /* ---------- «Девять дней»: every word of the search (docs/NINE_DAYS.md); the rules are in 58-nine.js ---------- */
 // The endings: [сам|сама] — the hero, <он|она> — the one who was hurt, {пришёл|пришла} — the person the line is about.
 // x holds the people: a hero, v the hurt one, w witness, q the one spoken of, c the one who can vouch, lost the grain.
@@ -22811,7 +22857,7 @@ function sceneOpen(S, def, c, a) {
 // A face on the card is a person the card speaks of. One it never names (the one who took the grain and is not suspected
 // yet, two hunters where «кроме вас, здесь никого») puzzles the player or gives the secret away: he is not shown until he
 // is named. def.faces — the unnamed are there to be seen (strangers in the surf)
-const sceneNames = (S, id, text) => { const p = personOf(S, id); return !!p && text.includes(p.name.slice(0, -1)); };
+const sceneNames = (S, id, text) => { const p = personOf(S, id); return !!p && text.includes(p.name.split(' ')[0].slice(0, -1)); };
 function sceneHide(S, sc, def, x) {
   if (def.faces) return;
   const text = [x.title, x.about, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])].join(' '), hid = Object.keys(sc.cast).filter(r => !sceneNames(S, sc.cast[r], text));
@@ -35180,6 +35226,7 @@ function step(S, plans) {
   if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
   if (S.hero) aloneDay(S); // 58-alone: a life without a village
   if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
+  if (S.hero) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
   if (S.hero) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
