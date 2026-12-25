@@ -102,8 +102,7 @@ registerBuildingKind('shrine', {
       putForm3D(B, 'temple', p => VILLAGE_FORMS.temple(p), { s: 1.0, sy: 1.08 * hs, worn });
       B.put('accentCone', 0, 20.9 * hs, 0, 4.1, 5.4 * hs, 4.1, worn ? P.rot : fCol, Math.PI / 4);
       if (!worn) {
-        B.put('accentBox', 0, 24.6 * hs, 0, 0.34, 2.8, 0.34, P.gold);
-        B.put('accentBox', 0, 25.1 * hs, 0, 1.7, 0.34, 0.34, P.gold);
+        putForm3D(B, 'cross', p => VILLAGE_FORMS.cross(p), { y: 23.4 * hs });
       }
       return;
     }
@@ -113,10 +112,9 @@ registerBuildingKind('shrine', {
     const hs = worn ? 0.86 : 1;
     const wCol = worn ? P.rot : P.hallWall;
     const rCol = worn ? P.rot : P.tesRoof;
-    putLogBuilding3D(B, 0, 0, 0, 11.2, 6.8, 9.0, wCol, rCol, 'shingle', Math.PI / 2, worn, false, P);
+    const { top } = putLogBuilding3D(B, 0, 0, 0, 11.2, 6.8, 9.0, wCol, rCol, 'shingle', Math.PI / 2, worn, false, P);
     if (!worn) {
-      B.put('accentCone', 0, 14.0 * hs, -5.6, 1.5, 2.5, 1.5, fCol);
-      B.put('accentCone', 0, 14.0 * hs, 5.6, 1.5, 2.5, 1.5, fCol);
+      for (const s of [-1, 1]) B.put('accentCone', 0, top + 1.0, s * 4.6, 1.5, 2.5, 1.5, fCol);
     }
   },
   draw2D(c, bd, state, { g, W0, px, zoom }) {
@@ -200,10 +198,10 @@ registerBuildingKind('priesthouse', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
-    putLogBuilding3D(B, 0, 0, 0, w, 5.0, d, worn ? P.rot : P.midWall, worn ? P.rot : P.tesRoof, 'shingle', 0, worn, false, P);
+    const { top } = putLogBuilding3D(B, 0, 0, 0, w, 5.0, d, worn ? P.rot : P.midWall, worn ? P.rot : P.tesRoof, 'shingle', 0, worn, false, P);
     if (!worn) {
-      B.put('accentBox', 0, 9.8 * hs, 0, w * 0.82, 0.52, 0.52, P.gold);
-      B.put('stoneBox', w * 0.25, 8.2 * hs, -d * 0.2, 1.3, 3.0, 1.3, P.chimney);
+      B.put('woodBox', 0, top + 0.1, 0, w * 0.82, 0.42, 0.42, P.gold);
+      B.put('stoneBox', w * 0.25, top - 0.6, -d * 0.2, 1.2, 2.8, 1.2, P.chimney);
     }
   },
   draw2D(c, bd, state, { g, W0, px }) {
@@ -223,11 +221,10 @@ registerBuildingKind('chapel', {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 5, 6, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
     B.put('stoneBox', 0, 0.45, 0, 5.6, 0.9, 6.4, P.stone);
-    putLogBuilding3D(B, 0, 0.85, 0, 5.6, 4.2, 4.8, worn ? P.rot : P.logWall, worn ? P.rot : P.tesRoof, 'shingle', Math.PI / 2, worn, false, P);
+    const { top } = putLogBuilding3D(B, 0, 0.85, 0, 5.6, 4.2, 4.8, worn ? P.rot : P.logWall, worn ? P.rot : P.tesRoof, 'shingle', Math.PI / 2, worn, false, P);
     if (!worn) {
       // Small standing cross atop the chapel gable
-      B.put('accentBox', 0, 9.6 * hs, 0, 0.55, 2.8, 0.55, P.gold);
-      B.put('accentBox', 0, 10.1 * hs, 0, 1.9, 0.5, 0.5, P.gold);
+      putForm3D(B, 'cross', p => VILLAGE_FORMS.cross(p), { y: 0.85 + top, s: 0.72, yaw: Math.PI / 2 });
     }
   },
   draw2D(c, bd, state, { g, W0, px }) {
@@ -252,7 +249,7 @@ registerBuildingKind('hostel', {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
     putForm3D(B, 'roofed hostel', p => VILLAGE_FORMS.gallery(p, 11, 5, 'shingle', 'hostel'), { sx: w / 12, sz: d / 8, sy: hs, worn });
-    if (!worn) B.put('accentBox', 0, 8.0 * hs, -0.9 * d / 8, 0.34, 1.5, 0.34, P.gold);
+    if (!worn) putForm3D(B, 'cross', p => VILLAGE_FORMS.cross(p), { y: 6.75 * hs, z: -0.9 * d / 8, s: 0.5 });
   },
   draw2D(c, bd, state, { g, W0, px }) {
     const { width: w, depth: d } = buildFootprint(bd);
@@ -309,8 +306,7 @@ registerBuildingKind('cloister', {
     putForm3D(B, 'temple', p => VILLAGE_FORMS.temple(p), { z: -4.2, s: 0.88, sy: hs, sz: 1.0, worn });
     B.put('accentCone', 0, 19.6 * hs, -4.2, 3.7, 5.0 * hs, 3.7, worn ? P.rot : fCol, Math.PI / 4);
     if (!worn) {
-      B.put('accentBox', 0, 23.0 * hs, -4.2, 0.32, 2.6, 0.32, P.gold);
-      B.put('accentBox', 0, 23.5 * hs, -4.2, 1.6, 0.32, 0.32, P.gold);
+      putForm3D(B, 'cross', p => VILLAGE_FORMS.cross(p), { y: 21.9 * hs, z: -4.2, s: 0.92 });
       putForm3D(B, 'menhir1', p => VILLAGE_FORMS.menhir(p, 1), { z: 6.5, s: 0.8 });
     }
   },

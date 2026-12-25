@@ -26,16 +26,57 @@ const FORM_AGE = { thatch: [[1.04, 1.0, 0.92], [0.66, 0.62, 0.62]], turf: [[0.95
 function formAge3D(T, kind, years, life, roll) { const [a, b] = FORM_AGE[kind], t = Math.min(1, Math.max(0, years / life + (roll - 0.5) * 0.24)), k = 0.95 + ((roll * 7.3) % 1) * 0.11; return new T.Color(...a.map((v, i) => (v + (b[i] - v) * t) * k)); }
 
 // The common parts of fences, bridges, palisades and frames: a beam, a pole with its rings, a sharpened end, a boulder, a shingled roof
+// A person seen from a hill: a tunic, two legs, two arms, a head with hair. Close by they are drawn in 18-people-forms;
+// this one also stands unseen under each of them, for the pointer.
+function farVillager3D(T) {
+  const b = yardPaint3D(T, formRoll3D('far villager')), h = yardPaint3D(T, formRoll3D('far head'));
+  b.loft([[1.45, 1.22, 0.92], [2.85, 0.92, 0.70], [4.35, 1.16, 0.80], [5.0, 0.72, 0.58], [5.25, 0.30, 0.30]].map(([y, r, q]) => [[0, y, 0], r, q]), 'cloth', 0xffffff, { seg: 7 }); b.box(0, 2.85, 0, 1.9, 0.22, 1.5, 'plain', 0x8a7560);
+  for (const s of [-1, 1]) { b.loft([[[s * 0.46, -0.05, 0.12], 0.36, 0.46], [[s * 0.44, 1.8, 0], 0.42, 0.42]], 'plain', 0x86776a, { seg: 5 }); b.loft([[[s * 1.42, 2.55, 0.30], 0.24], [[s * 1.02, 4.75, 0], 0.36]], 'cloth', 0xe6ded2, { seg: 5 }); }
+  h.ball(0, 0.05, 0.10, 0.80, 0.90, 0.80, 'plain', 0xffffff, { seg: 7, ring: 5 }); h.ball(0, 0.34, -0.14, 0.94, 0.88, 0.88, 'plain', 0x9a7a62, { seg: 7, ring: 4 });
+  return { body: b.finish(), head: h.finish() };
+}
+
+// boulders the ice left behind: one big, two at its side, sunk in the turf, with moss on their shoulders
+function boulders3D(T) {
+  const p = yardPaint3D(T, formRoll3D('boulders')), lump = (x, z, a, h, b, turn, c) => p.at(x, 0, z, turn, () => {
+    p.loft([[-0.35, 0.92, 0.95], [0.10, 1.0, 1.0], [0.48, 0.90, 0.92], [0.78, 0.62, 0.66], [0.95, 0.30, 0.34], [1.0, 0.02, 0.02]].map(([t, q, r], i) => [[(i % 2 ? 0.05 : -0.04) * a, t * h, (i % 3 - 1) * 0.05 * b], q * a, r * b]), 'rock', p.vary(c, 0.05), { seg: 9, turn: 0.4, around: true, round: true });
+    p.loft([[0.72, 0.70, 0.74], [0.90, 0.46, 0.50], [1.04, 0.12, 0.14], [1.05, 0.01, 0.01]].map(([t, q, r]) => [[-0.10 * a, t * h, -0.06 * b], q * a * 0.92, r * b * 0.92]), 'turf', 0xb6bd86, { seg: 8, turn: 0.2, around: true, round: true });
+  });
+  lump(-0.6, -0.2, 3.0, 3.3, 2.5, 0.2, 0xffffff); lump(2.6, 0.9, 1.6, 1.7, 1.5, 0.9, 0xeae4da); lump(1.5, -1.7, 1.15, 1.0, 1.05, 2.0, 0xf2eee6);
+  for (let i = 0; i < 12; i++) { const a = i * 0.55; p.leaf([Math.cos(a) * 3.5 - 0.2, -0.1, Math.sin(a) * 2.7], a, 0.9 + (i % 3) * 0.35, 0.13, 1.25, 0.5, 'blade', p.vary(0x8f9a5a, 0.18)); }
+  return p.finish();
+}
+
+// One stone stays one stone. A long or tall wall is laid of many, course by course; a wide plinth is a ring of them round a slab.
+function laidStone3D(pool) {
+  const add = pool.add;
+  pool.add = (x, y, z, sx, sy, sz, ry = 0, col, rx = 0, rz = 0) => {
+    const c = Math.cos(ry), s = Math.sin(ry), at = (u, h, v, w, t, d, i) => add(x + u * c + v * s, y + h, z - u * s + v * c, w * (0.94 + (i * 7 % 5) * 0.05), t * (0.94 + (i * 5 % 4) * 0.05), d * (0.94 + (i * 3 % 5) * 0.04), ry + (i % 3 - 1) * 0.09, col, rx, rz);
+    const wall = (u, v, l, d, along) => { const big = (V3.lod ?? 2) < 2 ? 1.8 : 1, rows = Math.max(1, Math.round(sy / 1.35 / big)), n = Math.max(1, Math.round(l / Math.max(1.3, Math.min(2.2, d * 1.4)) / big)); for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const t = (i + 0.5 + (j % 2 ? 0.25 : -0.25) * (n > 1)) / n * l - l / 2, h = ((j + 0.5) / rows - 0.5) * sy; if (along) at(u + t, h, v, l / n * 0.98, sy / rows * 1.06, d, i + j * 3); else at(u, h, v + t, d, sy / rows * 1.06, l / n * 0.98, i + j * 3); } };
+    const long = Math.max(sx, sz), thin = Math.min(sx, sz);
+    if (rx || rz || long < 3 || (long < thin * 2.2 && thin < 4.5)) return add(x, y, z, sx, sy, sz, ry, col, rx, rz);
+    if (thin < 4.5) return wall(0, 0, long, thin, sx > sz);
+    add(x, y, z, sx * 0.86, sy * 0.96, sz * 0.86, ry, col); for (const k of [-1, 1]) { wall(0, k * (sz / 2 - 0.6), sx, 1.3, true); wall(k * (sx / 2 - 0.6), 0, sz - 2, 1.3, false); }
+  };
+  return pool;
+}
+
 function paintBricks3D(T) {
   const one = build => { const p = yardPaint3D(T, formRoll3D('brick')); build(p); return p.finish(); }, w = 0xffffff;
   return {
     box: one(p => p.box(0, 0, 0, 1, 1, 1, 'plank1', w)),
+    charBox: one(p => p.box(0, 0, 0, 1, 1, 1, 'plank1', 0xd6cac2)),
+    charPole: one(p => p.loft([[[0, -0.5, 0], 0.52], [[0, 0.42, 0], 0.5], [[0.08, 0.5, 0.05], 0.2]], 'log3', 0xd6cac2, { seg: 7, long: 1 })),
     pole: one(p => p.loft([[[0, -0.5, 0], 0.52], [[0, 0.5, 0], 0.5]], 'log1', w, { seg: 8, long: 1, ends: 'end0', endColor: 0xffe6c4 })),
     point: one(p => p.loft([[[0, -0.5, 0], 0.5], [[0, 0.5, 0], 0.04]], 'log1', 0xffecd0, { seg: 7, long: 1 })),
     stone: one(p => p.loft([[-0.5, 0.56, 0.55], [-0.30, 0.62, 0.60], [0.12, 0.57, 0.56], [0.36, 0.47, 0.49], [0.48, 0.30, 0.33], [0.5, 0.01, 0.01]].map(([y, a, b], i) => [[(i % 2) * 0.02, y, 0], a, b]), 'rock', w, { seg: 8, turn: 0.42, around: true, round: true })),
     mound: one(p => p.loft([[-0.5, 0.60], [-0.42, 0.56], [-0.05, 0.47], [0.30, 0.395], [0.44, 0.355], [0.5, 0.30], [0.5, 0.01]].map(([y, r]) => [[0, y, 0], r]), 'turf', w, { seg: 18, around: true, round: true })),
     bed: one(p => { const A = 0.5, B = 0.42, side = p.vary(0xd8ccbe, 0); p.quad([-B, 0.5, B], [B, 0.5, B], [B, 0.5, -B], [-B, 0.5, -B], 'earth', w); for (const s of [-1, 1]) { p.quad([-A * s, -0.5, A * s], [A * s, -0.5, A * s], [B * s, 0.5, B * s], [-B * s, 0.5, B * s], 'earth', side, { n: [0, 0.5, s] }); p.quad([A * s, -0.5, A * s], [A * s, -0.5, -A * s], [B * s, 0.5, -B * s], [B * s, 0.5, B * s], 'earth', side, { n: [s, 0.5, 0] }); } }),
     rock: one(p => p.loft([[-0.5, 0.52, 0.50], [-0.2, 0.54, 0.51], [0.22, 0.48, 0.50], [0.40, 0.38, 0.41], [0.5, 0.20, 0.24], [0.5, 0.01, 0.01]].map(([y, a, b]) => [[0, y, 0], a, b]), 'rock', w, { seg: 11, around: true, round: true })),
+    // dyed cloth, a dyed cord and a spire of dyed shingles: all three take the colour of a faith or a banner
+    cloth: one(p => { for (const s of [-1, 1]) p.quad([-0.5 * s, -0.5, s * 0.5], [0.5 * s, -0.5, s * 0.5], [0.5 * s, 0.5, s * 0.5], [-0.5 * s, 0.5, s * 0.5], 'cloth', w); p.box(0, 0, 0, 0.98, 0.98, 0.96, 'plain', 0xe0dcd4); }),
+    cord: one(p => p.loft([[[0, -0.5, 0], 0.50], [[0, 0.0, 0], 0.53], [[0, 0.5, 0], 0.50]], 'cloth', w, { seg: 12 })),
+    spire: one(p => { for (let s = 0; s < 4; s++) p.at(0, 0, 0, Math.PI / 4 + s * Math.PI / 2, () => { for (let r = 0; r < 5; r++) { const a = r / 5, b = (r + 1) / 5 + 0.02, E = t => 0.37 * Math.max(0, 1 - t); p.quad([-E(a), a - 0.5, E(a) + 0.02], [E(a), a - 0.5, E(a) + 0.02], [E(b), b - 0.5, E(b)], [-E(b), b - 0.5, E(b)], 'shingle', p.vary(w, 0.07), { both: true }); } }); }),
     roof: one(p => { for (const s of [-1, 1]) { for (let r = 0; r < 3; r++) { const a = r / 3, b = (r + 1) / 3 + 0.02, Z = t => s * 0.62 * (1 - t); p.quad([-0.58, a + 0.06, Z(a)], [0.58, a + 0.06, Z(a)], [0.58, b, Z(b)], [-0.58, b, Z(b)], 'shingle', p.vary(w, 0.05), { uv: [[0, 1], [1, 1], [1, 0], [0, 0]], both: true }); } p.quad([s * 0.5, 0, 0.55], [s * 0.5, 0, -0.55], [s * 0.5, 0.92, -0.01], [s * 0.5, 0.92, 0.01], 'plank0', w, { n: [s, 0, 0] }); } })
   };
 }
@@ -177,6 +218,8 @@ const VILLAGE_FORMS = {
   fruit(p) { p.ball(0, 0, 0, 0.5, 0.48, 0.5, 'plain', 0xffffff, { seg: 7, ring: 5 }); },
   // the god of the grove, cut from one trunk
   idol(p) { const W = 0x9a7d58; p.loft([[[0, -0.2, 0], 0.72], [[0, 0.4, 0], 0.60], [[0, 2.2, 0], 0.55], [[0, 2.45, 0], 0.42], [[0, 2.7, 0], 0.55], [[0, 3.6, 0], 0.58], [[0, 3.75, 0], 0.70], [[0, 3.95, 0], 0.60], [[0, 4.5, 0], 0.18]], 'log1', W, { seg: 12, ends: 'end0' }); p.board([-0.38, 3.32, 0.52], [0.38, 3.32, 0.52], [0, 1, 0], 0.13, 0.22, 0x7a6044); p.board([0, 3.3, 0.60], [0, 2.95, 0.62], [1, 0, 0], 0.15, 0.2, 0x8a6e4c); for (const s of [-1, 1]) { p.box(s * 0.2, 3.16, 0.56, 0.15, 0.09, 0.06, 'dark', 0xffffff); p.rod([s * 0.52, 2.0, 0.1], [s * 0.12, 1.35, 0.56], 0.10, 'log0', 0x8a6e4c, { seg: 6 }); } for (let i = 0; i < 5; i++) p.rod([-0.24 + i * 0.12, 2.86, 0.55], [-0.12 + i * 0.06, 2.12, 0.62], 0.06, 'withe', 0x8a6e4c, { seg: 5 }); for (const y of [0.8, 1.1]) p.loft([[[0, y, 0], 0.62], [[0, y + 0.1, 0], 0.62]], 'dark', 0xc8b49a, { seg: 12 }); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; p.ball(Math.cos(a) * 1.35, 0.02, Math.sin(a) * 1.35, 0.36, 0.22, 0.32, 'stone', p.vary(0x9d968a, 0.14), { seg: 6, ring: 4 }); } },
+  // a cross of two hewn beams, gilded
+  cross(p) { const G = 0xe2b450; p.board([0, -0.3, 0], [0, 3.0, 0], [1, 0, 0], 0.34, 0.24, G); p.board([-0.9, 2.05, 0.03], [0.9, 2.05, 0.03], [0, 1, 0], 0.32, 0.26, G); },
   // a tall stone set on end long ago
   menhir(p, i) { const h = 4.2 + i * 0.7, r = 0.72 + i * 0.1; p.loft([[[0, -0.6, 0], r * 1.05, r * 0.78], [[0.05, h * 0.3, 0], r, r * 0.72], [[0.16 * i, h * 0.7, 0.05], r * 0.82, r * 0.6], [[0.10, h * 0.93, 0], r * 0.55, r * 0.42], [[0.05, h, 0], r * 0.12, r * 0.10]], 'rock', 0xb0aaa0, { seg: 9, around: true, round: true }); for (let j = 0; j < 7; j++) p.leaf([Math.cos(j) * r, -0.02, Math.sin(j) * r * 0.8], j * 0.9, 0.7, 0.09, 1.3, 0.5, 'blade', p.vary(0x8f9a5a, 0.15)); }
 };

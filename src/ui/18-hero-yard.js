@@ -39,57 +39,6 @@ function heroYardKey3D(world, season, lod) {
   return key;
 }
 
-// Bake the small parts once into a single indexed, vertex-coloured draw.
-function yardBatch3D(T, segments = 9) {
-  const pos = [], norm = [], rgb = [], uv = [], indices = [];
-  const cube = new T.BoxGeometry(), pole = new T.CylinderGeometry(1, 1, 1, segments);
-  const twig = new T.CylinderGeometry(1, 1, 1, 5);
-  const pebble = new T.IcosahedronGeometry(1), ring = new T.TorusGeometry(1, 0.12, 5, 12);
-  const v = new T.Vector3(), up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), c = new T.Color();
-  function add(geo, x,y,z, w,h,d, color, rot) {
-    const start = pos.length / 3, p = geo.attributes.position, n = geo.attributes.normal;
-    c.set(color);
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).set(v.x*w, v.y*h, v.z*d);
-      if (rot) v.applyQuaternion(rot);
-      pos.push(x + v.x, y + v.y, z + v.z);
-      // Run the dry brush along each beam, using a different row of the Г3 tile per log.
-      if (geo === pole && h > 1.3) {
-        uv.push(p.getY(i)*h*0.11 + x*0.2 + z*0.18, (start%5 + 0.51 + (rot ? v.y*1.27 : p.getX(i)*0.36))*0.2);
-      } else if (geo === cube && h > 1.2) {
-        uv.push(p.getY(i)*h*0.18, 0.11 + 0.14*p.getX(i));
-      } else uv.push(0.31,0.092);
-      v.fromBufferAttribute(n, i).set(v.x/w, v.y/h, v.z/d).normalize();
-      if (rot) v.applyQuaternion(rot);
-      norm.push(v.x,v.y,v.z);
-      rgb.push(c.r,c.g,c.b);
-    }
-    if (geo.index) for (const i of geo.index.array) indices.push(start + i);
-    else for (let i = 0; i < p.count; i++) indices.push(start + i);
-  }
-  function beam(x,y,z, X,Y,Z, width,color, depth) {
-    const len = v.set(X-x,Y-y,Z-z).length();
-    if (len < 0.001) return;
-    q.setFromUnitVectors(up, v.normalize());
-    add(depth ? cube : width<0.12 ? twig : pole, (x+X)/2,(y+Y)/2,(z+Z)/2, width,len,depth || width,color,q);
-  }
-  function finish() {
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute('normal', new T.Float32BufferAttribute(norm,3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
-    geo.setAttribute('color', new T.Float32BufferAttribute(rgb,3));
-    geo.setIndex(indices);
-    return geo;
-  }
-  return {
-    scaleShell(k) { for (let i=0; i<pos.length; i++) pos[i]*=k; },
-    box: (...args) => add(cube, ...args), stone: (...args) => add(pebble, ...args),
-    hoop: (x,y,z,r,col) => add(ring,x,y,z,r,r,r,col),
-    cyl: (x,y,z,r,h,col) => add(pole,x,y,z,r,h,r,col), beam, finish
-  };
-}
-
 function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night, scale=1, roofCol=null, tick=0) {
   const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
   const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);

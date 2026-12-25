@@ -35,34 +35,6 @@ function gouacheTile3D(T, seed, base, paint, height = 256) {
   return map;
 }
 
-function makeTimber3D(T, plank) {
-  return gouacheTile3D(T, plank ? 2017 : 4219, '#f7f3ec', (g, r, brush, w, h) => {
-    const rows = plank ? 10 : 5, pitch = h / rows;
-    for (let i = 0; i < rows; i++) {
-      const y = i * pitch;
-      const wash = g.createLinearGradient(0, y, 0, y + pitch);
-      wash.addColorStop(0, plank ? '#997b63' : '#725442');
-      wash.addColorStop(0.12, '#e2d7c8');
-      wash.addColorStop(0.32, '#fffef7');
-      wash.addColorStop(0.7, r() < 0.45 ? '#e3d4bf' : '#f6f1e9');
-      wash.addColorStop(1, plank ? '#c3ae99' : '#9e8878');
-      g.fillStyle = wash; g.fillRect(0, y, w, pitch + 0.5);
-      for (let j = 0; j < 64; j++) {
-        brush(r()*w, y + pitch * r(), 15 + r()*154, r()*4 - 2, 1 + r()*4,
-          r() < 0.58 ? '#62452f' : '#ffffff', 0.06 + r()*0.24);
-      }
-      const cx = 38 + r()*(w-76), cy = y + pitch*(0.38+r()*0.28);
-      for (let k = 3; k > 0; k--) {
-        g.beginPath(); g.ellipse(cx, cy, k*8, k*1.6, -0.06, 0, Math.PI*2);
-        g.strokeStyle = '#66473380'; g.lineWidth = 1.5; g.stroke();
-        if (k === 1) { g.fillStyle = '#664733ad'; g.fill(); }
-      }
-      brush(cx-5, cy, -30-r()*55, 2, 2, '#523a2f', 0.65);
-      g.fillStyle = '#583e32'; g.fillRect(0, y, w, plank ? 2 : 3);
-    }
-  });
-}
-
 function makeWattle3D(T) {
   return gouacheTile3D(T, 415, '#584134', (g, r, brush, w, h) => {
     const pitch = h/8;

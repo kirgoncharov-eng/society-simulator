@@ -2,134 +2,53 @@
 // Only the hero's close-up uses the individual cabin mesh from Г4.
 // A single batch per detail, shared by the whole island.
 function cutStump3D(T) {
-  const b = yardBatch3D(T, 7);
-  b.cyl(0,-0.32,0,0.91,1.63,0x684327);
-  b.cyl(0,0.5,0,0.81,0.06,0xe3b074);
-  b.cyl(0,0.54,0,0.55,0.035,0xc7884f);
-  for (let i=0; i<5; i++) {
-    const x=Math.sin(i*1.256), z=Math.cos(i*1.256);
-    b.beam(x*0.7,0.38-i*0.11,z*0.7,x*1.3,-1.02,z*1.3,0.23,i%2?0x553723:0x79512f);
-  }
-  b.beam(0.33,0.4,0.42,0.42,0.84,0.48,0.09,0xdeaa6c);
-  return b.finish();
+  const p = yardPaint3D(T, formRoll3D('stump'));
+  p.loft([[[0, -1.0, 0], 1.25], [[0, -0.25, 0], 0.98, 1.02], [[0, 0.52, 0], 0.80, 0.84]], 'log2', 0x8a6848, { seg: 9, ends: 'end1', endColor: 0xe6c491 });
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4, x = Math.sin(a), z = Math.cos(a); p.rod([x * 0.6, 0.02 - i * 0.05, z * 0.6], [x * 1.45, -0.9, z * 1.45], 0.24, 'log1', p.vary(0x7a5a3e), { seg: 5, r2: 0.10 }); }
+  p.board([0.42, 0.40, 0.48], [0.48, 0.90, 0.52], [1, 0, 0], 0.16, 0.08, 0xe0b67c);
+  return p.finish();
 }
 
 function villageProps3D(T, mkPool, mats, wind) {
-  const pools = {};
-  const oak = 0x976039, pale = 0xeab570, dark = 0x54331f, iron = 0x423b32;
+  const pools = {}, W = YARD_WOOD;
   function model(name, paint, cap = 900) {
-    const batch = yardBatch3D(T, 6);
-    paint(batch);
-    pools[name] = mkPool(batch.finish(), mats.plankVC, cap, true, true, true);
+    const p = yardPaint3D(T, formRoll3D('yard ' + name)); paint(p);
+    pools[name] = mkPool(p.finish(), mats.paint, cap, true, true, true);
   }
-  model('shed', ({box,beam}) => {
-    for (const x of [-1.75,1.75]) {
-      box(x,1.46,0.72,0.19,3.36,0.2,dark);
-      box(x,1.63,-0.73,0.19,3.88,0.2,dark);
-      beam(x,1.81,0.74,x,3.4,-0.69,0.095,oak);
-    }
-    for (const z of [-0.6,0.6]) box(0,0.13,z,3.74,0.26,0.23,dark);
-    box(0,2.87,0.8,4.1,0.23,0.22,dark);
-    for (let i=-4;i<=4;i++) {
-      beam(i*0.46,3.94,-0.98,i*0.46,2.96,1.08+0.04*(i%3),0.44,i%2 ? 0xb87e4d : oak,0.16);
-    }
+  // the lean-to over the firewood: four posts and a roof of split boards
+  model('shed', p => {
+    for (const x of [-1.75, 1.75]) { p.log([x, -0.3, 0.72], [x, 3.0, 0.74], 0.12, W.dark, { seg: 7 }); p.log([x, -0.3, -0.73], [x, 3.62, -0.74], 0.12, W.dark, { seg: 7 }); p.log([x, 3.72, -1.0], [x, 2.92, 1.05], 0.09, W.dark, { seg: 6 }); p.rod([x, 1.9, 0.72], [x * 0.62, 2.88, 0.74], 0.06, 'log1', W.dark, { seg: 5 }); }
+    for (const z of [-0.6, 0.6]) p.log([-1.9, 0.10, z], [1.9, 0.10, z], 0.13, W.dark, { seg: 6 });
+    p.log([-2.05, 2.92, 0.80], [2.05, 2.92, 0.80], 0.11, W.dark, { seg: 6 });
+    for (let i = -4; i <= 4; i++) p.board([i * 0.46, 3.96, -1.06], [i * 0.46, 2.94 - (i % 3) * 0.02, 1.16 + 0.05 * (i % 3)], [1, 0, 0], 0.45, 0.10, p.vary(i % 3 ? W.grey : W.board, 0.13));
   });
-  model('billets', ({beam}) => {
-    for (let j=0;j<2;j++) for (let i=0;i<6-j;i++) {
-      const x=(i-2.5+j*0.5)*0.52, y=j*0.45+0.27, z=0.78+(i%3)*0.07;
-      beam(x,y,-0.69,x,y,z,0.26,i%2 ? oak : dark);
-      beam(x,y,z,x,y,z+0.035,0.22,i%2 ? pale : 0xd29652);
-    }
-  },1800);
-  model('block', ({cyl,beam,stone}) => {
-    cyl(0,0.5,0,0.73,1.22,0x71452a);
-    cyl(0,1.13,0,0.67,0.08,pale);
-    beam(0,1.46,0,1.1,2.16,0,0.09,oak);
-    beam(-0.12,1.15,0,0.14,1.64,0,0.2,iron,0.53);
-    for(let i=0;i<7;i++) stone(Math.sin(i*2.6)*1.07,0.06,Math.cos(i*2.6)*1.01,0.18,0.09,0.1,pale);
+  model('billets', p => { for (let j = 0; j < 2; j++) for (let i = 0; i < 6 - j; i++) { const x = (i - 2.5 + j * 0.5) * 0.52, z = 0.78 + (i % 3) * 0.07; p.log([x, j * 0.45 + 0.27, -0.69], [x, j * 0.45 + 0.27, z], 0.245, i % 3 ? W.log : W.dark, { seg: 7, cut: 0xe8c894, bend: 0 }); } }, 1800);
+  model('block', p => YARD_THINGS.block(p, true));
+  model('tubs', p => { p.at(-0.66, 0, 0, 0, () => YARD_THINGS.tub(p, 0.60, true)); p.at(0.62, 0, 0.04, 0.4, () => { YARD_THINGS.tub(p, 0.50, false); p.board([-0.5, 1.20, 0], [0.5, 1.20, 0.05], [0, 0, 1], 0.5, 0.09, W.board); }); });
+  model('bench', p => { YARD_THINGS.bench(p, 2.8); [[-0.86, 0.36, 0xc87a4e], [-0.02, 0.28, 0xdca468], [0.80, 0.38, 0xa86244]].forEach(([x, r, c]) => p.at(x, 1.10, 0, x, () => YARD_THINGS.pot(p, r, c))); });
+  // nets drying on a frame, with floats above and stone weights below
+  model('nets', p => {
+    for (const x of [-2, 2]) { p.log([x, -0.24, 0], [x, 3.56, 0], 0.11, W.dark, { seg: 6 }); p.rod([x, -0.12, 0.72], [x, 2.1, 0.02], 0.07, 'log1', W.dark, { seg: 5 }); }
+    p.log([-2.3, 3.22, 0], [2.3, 3.22, 0], 0.09, W.dark, { seg: 6 });
+    for (let i = 0; i <= 10; i++) { const x = (i - 5) * 0.38; for (const s of [-1, 1]) { const n = Math.min(5, s > 0 ? 10 - i : i); if (n) p.rod([x, 3.12, 0.02], [x + s * n * 0.38, 3.12 - n * 0.45, 0.06 + (i % 3) * 0.03], 0.026, 'withe', 0xa89468, { seg: 3 }); }
+      if (i % 2) { p.ball(x, 0.82, 0.06, 0.10, 0.13, 0.09, 'stone', p.vary(0x8e877c), { seg: 5, ring: 3 }); p.rod([x, 0.92, 0.06], [x, 1.22, 0.05], 0.02, 'withe', 0xa89468, { seg: 3 }); } else p.rod([x - 0.10, 3.14, 0.05], [x + 0.10, 3.14, 0.05], 0.09, 'birch', 0xf2ead8, { seg: 6 }); }
   });
-  model('tubs', ({cyl,box}) => {
-    for (const s of [-1,1]) {
-      const x=s*0.63, r=s<0?0.61:0.5;
-      cyl(x,r,0,r,2.22*r,0xc38846);
-      for(const y of [0.36,1.82]) cyl(x,y*r,0,r*1.07,0.14,iron);
-      cyl(x,2.12*r,0,0.86*r,0.07,dark);
-      if (s<0) cyl(x,2.19*r,0,r*0.72,0.05,0x73a6aa);
-      else box(x,2.21*r,0,1.05,0.13,0.6,oak);
-    }
-  });
-  model('bench', ({box,stone,cyl}) => {
-    for (const x of [-1,1]) box(x,0.45,0,0.24,1.05,0.69,dark);
-    box(0,1,0,2.83,0.23,0.91,0xc28a54);
-    for (let i=-1;i<=1;i++) {
-      const r=i===0?0.29:0.39, clay=[0xba4a27,0xeb9e42,0x994226][i+1];
-      stone(i*0.82,1.13+r,0,r,r*1.1,r,clay);
-      cyl(i*0.82,1.1+2*r,0,r*0.66,0.21,clay);
-      cyl(i*0.82,1.22+2*r,0,r*0.47,0.04,dark);
-    }
-  });
-  model('nets', ({beam,cyl,stone}) => {
-    for (const x of [-2,2]) {
-      beam(x,-0.24,0,x,3.56,0,0.112,dark);
-      beam(x,-0.12,0.69,x,2.1,0,0.073,oak);
-    }
-    beam(-2.26,3.19,0,2.26,3.19,0,0.106,oak);
-    for(let i=0;i<=10;i++) {
-      const x=(i-5)*0.38;
-      for(const s of [-1,1]) {
-        const n=Math.min(5,s>0?10-i:i);
-        if(n) beam(x,3.08,0,x+s*n*0.38,3.08-n*0.45,0,0.036,0x513b26);
-      }
-      cyl(x,3.15,0,0.116,0.28,pale);
-      if (i%2) stone(x,0.8,0,0.12,0.18,0.1,iron);
-    }
-  });
-  model('hives', ({box,cyl}) => {
-    for(const x of [-0.74,0.74]) {
-      box(x,0.23,0,1.42,0.6,1.23,dark);
-      cyl(x,1.28,0,0.6,1.65,oak);
-      for (const y of [0.73,1.75]) cyl(x,y,0,0.64,0.12,pale);
-      box(x,1,0.54,0.38,0.21,0.11,dark);
-      box(x,2.17,0,1.34,0.21,1.38,0xd09d60);
-    }
-  });
-  model('bed', ({box,stone}) => {
-    box(0,0.005,0,1.29,0.25,3.22,0x714829);
-    for(let i=-2;i<=2;i++) stone(0,0.12,i*0.76,0.8,0.26,0.71,0x99633b);
-  },3600);
-  model('greens', ({stone}) => {
-    for(let i=-1;i<=1;i++) {
-      stone(0,0.46,i*1.04,0.46,0.52,0.47,0xb4c957);
-      for (const s of [-1,1]) stone(s*0.31,0.42,i*1.04+s*0.16,0.32,0.39,0.33,s<0?0x51712e:0x74912f);
-    }
-  },3600);
-  // A sagging line with linen, woad and madder. Only the free hems
-  // move. UV.x remains available to the standard material for shading.
-  const line = yardBatch3D(T, 6);
-  for (const side of [-1,1]) {
-    line.cyl(side*2.45,1.61,0,0.093,3.82,dark);
-    line.beam(side*2.45,3.34,0,0,3.04,0,0.045,oak);
+  // hives cut from hollow logs, each under a board with a stone on it
+  model('hives', p => { for (const x of [-0.74, 0.74]) { p.board([x - 0.7, 0.36, 0], [x + 0.7, 0.36, 0], [0, 0, 1], 1.1, 0.14, W.board); for (const z of [-0.4, 0.4]) p.log([x, -0.2, z], [x, 0.32, z], 0.12, W.dark, { seg: 6 }); p.loft([[[x, 0.42, 0], 0.55], [[x, 1.3, 0], 0.60], [[x, 2.1, 0], 0.54]], 'log' + (x > 0 ? 1 : 2), p.vary(W.log), { seg: 11 }); for (const y of [0.72, 1.74]) p.loft([[[x, y, 0], 0.62], [[x, y + 0.10, 0], 0.62]], 'withe', 0xcbb084, { seg: 11 }); p.quad([x - 0.16, 0.95, 0.605], [x + 0.16, 0.95, 0.605], [x + 0.16, 1.10, 0.61], [x - 0.16, 1.10, 0.61], 'dark', 0xffffff); p.board([x - 0.72, 2.16, 0], [x + 0.72, 2.24, 0], [0, 0, 1], 1.36, 0.12, p.vary(W.grey)); p.ball(x + 0.1, 2.36, 0.1, 0.24, 0.16, 0.20, 'stone', 0xa8a094, { seg: 7, ring: 4 }); } });
+  model('bed', p => { for (let i = -2; i <= 2; i++) p.ball(0, 0.02, i * 0.74, 0.80, 0.27, 0.46, 'earth', p.vary(0x7e5a3e, 0.08), { seg: 8, ring: 4, lump: 0.10 }); }, 3600);
+  model('greens', p => { for (let i = -1; i <= 1; i++) { const z = i * 1.04, j = i % 2 ? 0.10 : -0.10; p.ball(j, 0.52, z, 0.34, 0.33, 0.34, 'leaf', p.vary(0xc2d68e, 0.06), { seg: 7, ring: 4, lump: 0.08 }); for (let a = 0; a < 7; a++) p.leaf([j, 0.26, z], a * 0.9 + i, 0.62, 0.30, 0.9, 0.55, 'leaf', p.vary(a % 2 ? 0x8fae5a : 0xa6c070, 0.08)); } }, 3600);
+  // A sagging line with linen, woad and madder. Only the free hems move.
+  const line = yardPaint3D(T, formRoll3D('yard linen')), top = x => 3.04 + Math.abs(x) * 0.30 / 2.45, hems = [];
+  for (const side of [-1, 1]) { line.log([side * 2.45, -0.3, 0], [side * 2.42, 3.52, 0], 0.095, W.dark, { seg: 6 }); line.rod([side * 2.45, 3.34, 0], [0, 3.04, 0], 0.03, 'withe', 0xcbb084, { seg: 4 }); }
+  for (const [x, w, h, colour, band] of [[-1.49, 1.32, 1.55, 0xfff2dc, 0xc86a4c], [0, 1.27, 1.98, 0x7fa0b4, 0xf0dcb0], [1.46, 1.14, 1.35, 0xc97a58, 0xf0dcb0]]) {
+    const n = 5, m = 4, at = (i, j) => { const u = x + (i / n - 0.5) * w; return [u, top(u) - h * j / m, 0.10 * Math.cos(i * 2.2 + x) * (0.3 + j / m)]; }, a0 = line.verts();
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) line.quad(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j), 'cloth', j === m - 1 ? band : colour, { n: [i % 2 ? 0.35 : -0.35, 0.1, 1], uv: [[i / n, (j + 1) / m], [(i + 1) / n, (j + 1) / m], [(i + 1) / n, j / m], [i / n, j / m]] });
+    hems.push([a0, line.verts()]); for (const edge of [-1, 1]) { const u = x + edge * w * 0.38; line.board([u, top(u) - 0.10, 0], [u, top(u) + 0.20, 0], [1, 0, 0], 0.08, 0.10, 0xe8c894); }
   }
-  const top = x => 3.04 + Math.abs(x)*0.30/2.45;
-  for (const [x,w,h,colour] of [[-1.49,1.32,1.55,0xffeed0],[0,1.27,1.98,0x558096],[1.46,1.14,1.35,0xc15c3b]]) {
-    for (const edge of [-1,1]) {
-      const u=x+edge*w*0.38;
-      line.cyl(u,top(u)+0.08,0,0.055,0.3,pale);
-    }
-    for (let i=0; i<5; i++) {
-      const u=x+(i-2)*w/5, y=top(u), z=0.07*Math.cos(i*2.2);
-      line.box(u,y-h/2,z,w*0.211,h,0.088,colour);
-      line.box(u,y-h+0.17,z,w*0.211,0.095,0.114,x<0?0xb83d29:0xffd591);
-    }
-  }
-  const textile = line.finish(), edge = [];
-  const p = textile.attributes.position;
-  for (let i=0;i<p.count;i++) {
-    const x=p.getX(i), y=p.getY(i);
-    edge.push(Math.abs(x)<2.27 && y<top(x)-0.2 ? 1 : 0);
-  }
-  textile.setAttribute('hem',new T.Float32BufferAttribute(edge,1));
-  const cotton = new T.MeshLambertMaterial({vertexColors:true});
+  const textile = line.finish(), pos = textile.attributes.position, hem = new Float32Array(pos.count);
+  for (const [a, b] of hems) for (let i = a; i < b; i++) hem[i] = pos.getY(i) < top(pos.getX(i)) - 0.2 ? 1 : 0;
+  textile.setAttribute('hem', new T.Float32BufferAttribute(hem, 1));
+  const cotton = new T.MeshLambertMaterial({ vertexColors: true, map: yardSheet3D(T), side: T.DoubleSide });
   cotton.onBeforeCompile = shader => {
     shader.uniforms.uWind = wind;
     shader.vertexShader = 'attribute float hem; uniform vec4 uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
@@ -141,32 +60,13 @@ function villageProps3D(T, mkPool, mats, wind) {
       transformed.y += hem * min(1.2, uWind.w) * billow * billow * 0.42;
     `);
   };
-  pools.linen=mkPool(textile,cotton,540,false,true);
-  model('border', ({beam,cyl}) => {
-    for(let i=0;i<13;i++) {
-      const x=(i-6)*0.168,z=Math.cos(i*2.8)*0.31,y=0.55+0.18*(i%5);
-      beam(x,-0.14,z,x+z*0.6,y,z,0.088,i%2?0x59762d:0x89923d);
-      beam(x,0.11,z,x-z*0.56,y*0.67,z+0.16,0.13,0x74883c);
-      if(i%3!==1) cyl(x+z*0.6,y,z,0.176,0.24,[0xffe6bc,0xda5139,0xffb41a][i%3 || (i%2)]);
-    }
-  });
-  model('gate', ({box,beam}) => {
-    for(let i=0;i<6;i++) box(i*0.32,0.94,0,0.29,1.72-0.09*(i%3),0.17,i%2?oak:0xb27c48);
-    for(const y of [0.4,1.42]) box(0.8,y,0.13,1.9,0.14,0.13,dark);
-    beam(0,0.42,0.1,1.59,1.41,0.1,0.08,dark);
-  },1800);
-  model('verge', ({beam,stone}) => {
-    for (let i=0;i<9;i++) {
-      const x=Math.sin(5*i)*0.76, z=Math.cos(4*i)*0.38;
-      beam(x,-0.14,z,x*1.35,0.44+0.18*(i%3),z*1.47,0.072,i%3===0?0xb8a946:0x78873a);
-      if (i%4===0) stone(x*1.35,0.45+0.18*(i%3),z*1.47,0.16,0.12,0.16,0xffca43);
-    }
-  },7200);
-  model('puddle', ({stone}) => {
-    stone(0,0.066,0,1.32,0.085,0.81,0x779697);
-    stone(-0.15,0.15,0,0.62,0.023,0.121,0xd2e1d3);
-    stone(0.89,0.055,0.4,0.75,0.078,0.47,0x7e9897);
-  });
+  pools.linen = mkPool(textile, cotton, 540, false, true);
+  // flowers by the wall: stalks with leaves, heads of petals round a yellow middle
+  const bloom = (p, x, y, z, r, c) => { for (let a = 0; a < 5; a++) p.leaf([x, y, z], a * 1.257, r, r * 0.42, 0.35, 0.4, 'plain', p.vary(c, 0.06)); p.ball(x, y + r * 0.12, z, r * 0.26, r * 0.18, r * 0.26, 'plain', 0xe8b040, { seg: 5, ring: 3, lump: 0 }); };
+  model('border', p => { for (let i = 0; i < 13; i++) { const x = (i - 6) * 0.168, z = Math.cos(i * 2.8) * 0.31, y = 0.55 + 0.18 * (i % 5); p.leaf([x, -0.1, z], i * 2.4, y * 0.9, 0.10, 1.1, 0.4, 'blade', p.vary(i % 2 ? 0x86a24f : 0x9aac58, 0.1)); p.leaf([x, 0.0, z], i * 2.4 + 2.2, y * 0.8, 0.13, 0.9, 0.6, 'leaf', p.vary(0x8fa858, 0.1)); if (i % 3 !== 1) { p.rod([x, -0.1, z], [x + z * 0.3, y, z], 0.02, 'blade', 0x7e9650, { seg: 3 }); bloom(p, x + z * 0.3, y, z, 0.20, [0xfff2dc, 0xd86a50, 0xf0b84a][i % 3 || (i % 2)]); } } });
+  model('gate', p => YARD_THINGS.gateLeaf(p, 1.75, 1.75), 1800);
+  model('verge', p => { for (let i = 0; i < 9; i++) { const x = Math.sin(5 * i) * 0.76, z = Math.cos(4 * i) * 0.38; for (const t of [0, 2.3]) p.leaf([x, -0.12, z], i * 2.4 + t, 0.55 + 0.16 * (i % 3), 0.07, 1.2, 0.5, 'blade', p.vary(i % 3 ? 0x8ca055 : 0xb8ae62, 0.1)); if (i % 4 === 0) { p.rod([x, -0.1, z], [x * 1.1, 0.42, z], 0.018, 'blade', 0x7e9650, { seg: 3 }); bloom(p, x * 1.1, 0.42, z, 0.14, 0xf4cc60); } } }, 7200);
+  model('puddle', p => { p.ball(0, 0.0, 0, 1.45, 0.075, 0.92, 'earth', 0x8a6c50, { seg: 12, ring: 4, lump: 0.10 }); p.ball(0, 0.03, 0, 1.28, 0.075, 0.76, 'water', 0x9fb8bc, { seg: 12, ring: 4, lump: 0.10 }); p.ball(0.95, 0.0, 0.42, 0.70, 0.07, 0.44, 'water', 0x9fb8bc, { seg: 9, ring: 4, lump: 0.12 }); });
   return pools;
 }
 

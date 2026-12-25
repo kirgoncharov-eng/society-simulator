@@ -553,14 +553,13 @@ function appendCastleCorvee3D(W0, now, startBodyIdx, startCargoIdx) {
       const wx = st.x + lx * ca - lz * sa, wz = st.y + lx * sa + lz * ca;
       const wy = gh(wx, wz) + climb * mh * 0.85;
       const col = vg ? hsl3(vg.hue, 0) : new THREE.Color(0x9a8870);
-      const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
       const sc = 0.64;
       if (PEOPLE3.data && (V3.lod ?? 2) >= 2 && PEOPLE3.n < PEOPLE3.rows) {
         const who = { id: 9001 + i * 7 + st.corvee[i % st.corvee.length] * 13, age: 24 + i * 3 % 20, sex: 'm', job: 'build' };
         drawVillager3D(who, vg, { yaw: -ang + (p < 0.5 ? -Math.PI / 2 : Math.PI / 2), phase: t * 40 + i }, { x: wx, y: wy, z: wz, s: sc * 0.8, cargo: p < 0.5 ? 'stone' : null, walk: 0.8, season: SIM.seasonOf(W0.tick, W0.climate), now: performance.now() }, 1); continue;
       }
-      setInst3(V3.bodies, bi, wx, wy + (glbVil ? 0 : 2.7 * sc), wz, sc, sc, sc, -ang);
-      setInst3(V3.heads, bi, wx, wy + (glbVil ? 6.15 : 6.4) * sc, wz, sc, sc, sc, -ang);
+      setInst3(V3.bodies, bi, wx, wy, wz, sc, sc, sc, -ang);
+      setInst3(V3.heads, bi, wx, wy + 6.15 * sc, wz, sc, sc, sc, -ang);
       V3.bodies.setColorAt(bi, col);
       V3.heads.setColorAt(bi, new THREE.Color(0xe6b890));
       bi++;

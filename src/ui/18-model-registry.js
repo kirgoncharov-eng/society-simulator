@@ -103,53 +103,6 @@ function publicBuildsOf(g) {
 }
 
 /* ---------- Procedural early-medieval textures for shared materials ---------- */
-function makeCharredTex(T) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#3a322e'; g.fillRect(0, 0, 128, 128);
-  let seed = 5507;
-  const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 110; i++) {
-    const v = 22 + Math.floor(r() * 46);
-    g.fillStyle = `rgb(${v},${Math.max(16, v - 4)},${Math.max(14, v - 6)})`;
-    g.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 2 + Math.floor(r() * 10), 2 + Math.floor(r() * 6));
-  }
-  g.strokeStyle = 'rgba(12,10,10,0.65)'; g.lineWidth = 1.4;
-  for (let i = 0; i < 18; i++) {
-    const x = r() * 128, y = r() * 128;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 26, y + (r() - 0.5) * 26); g.stroke();
-  }
-  const tex = new T.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
-  return tex;
-}
-
-function makeWornTex(T) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ccc2b0'; g.fillRect(0, 0, 128, 128);
-  let seed = 8849;
-  const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 90; i++) {
-    const v = 148 + Math.floor(r() * 58);
-    g.fillStyle = `rgb(${v},${v - 5},${v - 11})`;
-    g.fillRect(0, Math.floor(r() * 128), 128, 1 + Math.floor(r() * 4));
-  }
-  // Weather cracks and moss patches
-  g.fillStyle = 'rgba(72,88,62,0.22)';
-  for (let i = 0; i < 24; i++) {
-    g.beginPath(); g.arc(r() * 128, r() * 128, 4 + r() * 9, 0, 7); g.fill();
-  }
-  g.strokeStyle = 'rgba(34,26,18,0.45)'; g.lineWidth = 1.4;
-  for (let i = 0; i < 14; i++) {
-    const x = r() * 128, y = r() * 128;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 34, y + (r() - 0.5) * 20); g.stroke();
-  }
-  const tex = new T.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
-  return tex;
-}
-
 function makeLeafClusterGeo(T) {
   // 3 overlapping low-poly leafy lobes merged into 1 BufferGeometry (0 extra draw calls)
   const parts = [
@@ -173,18 +126,10 @@ function makeLeafClusterGeo(T) {
 }
 
 /* ---------- Shared 3D Material Kit & Instanced Geometry Pools ---------- */
-function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, isMob = false) {
+function createBuildKit3D(T, scene, isMob = false) {
   const srgb = tex => { if (tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; return tex; };
-  const mkBump = tex => {
-    const bt = new T.CanvasTexture(tex.image);
-    bt.wrapS = bt.wrapT = T.RepeatWrapping; bt.anisotropy = 4;
-    return bt;
-  };
-  const logTex = srgb(makeTimber3D(T, false)), logBump = mkBump(logTex);
   const earthTex = srgb(makeEarthBrush3D(T, false));
   const wattleTex = srgb(makeWattle3D(T));
-  const charredTex = srgb(makeCharredTex(T));
-  const wornTex = srgb(makeWornTex(T));
 
   const snowUniform = { value: 0 };
   const wetUniform = { value: 0 };
@@ -289,9 +234,6 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   const mats = {
     wattle: applySnowShader(matFn({ map: wattleTex, vertexColors: true }), 0.55),
     earth: matFn({ map: earthTex }, 0.95),
-    charred: matFn({ map: charredTex }, 0.96),
-    worn: matFn({ map: wornTex, bumpMap: logBump, bumpScale: 0.24 }, 0.94),
-    accent: matFn({}, 0.90),
     glow: new T.MeshBasicMaterial({ color: 0xffc65a, toneMapped: false, fog: false }),
     // Vertex-colored variants (multiplies glTF COLOR_0 baked AO & accents with instanceColor & bumpMap!)
     leaf: matFn({ color: new T.Color(1.42, 1.42, 1.30), map: leafSheet3D(T), alphaTest: 0.30, vertexColors: true }, 0.92),
@@ -340,9 +282,6 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   };
 
   const boxG = new T.BoxGeometry(1, 1, 1);
-  const cyl8G = new T.CylinderGeometry(0.5, 0.52, 1, 8);
-  const cyl12G = new T.CylinderGeometry(0.5, 0.52, 1, 12);
-  const cone4G = new T.ConeGeometry(0.5, 1, 4);
   const foliageG = leafyBush3D(T), brick = paintBricks3D(T); // beams, poles, stones and boards from the painted sheet
 
   const pools = {
@@ -351,17 +290,17 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
     shingleX: mkPool(brick.roof, mats.paint, 200, true, true, true),
     woodCyl: mkPool(brick.pole, mats.paint, 9600, true, true, true),
     woodCone: mkPool(brick.point, mats.paint, 3200, true, false, true),
-    stoneBox: mkPool(brick.stone, mats.paint, 1200, true, true, true),
+    stoneBox: laidStone3D(mkPool(brick.stone, mats.paint, 3000, true, true, true)),
     stoneCyl: mkPool(brick.rock, mats.paint, 480, true, true, true),
     earthCone: mkPool(brick.mound, mats.paint, 480, true, true, true),
     earthBox: mkPool(brick.bed, mats.paint, 1600, true, true, true),
-    wornBox: mkPool(boxG, mats.worn, 1000, true, true, true),
-    wornRoof: mkPool(roofXGeo, mats.worn, 800, true, true, true),
-    charBox: mkPool(boxG, mats.charred, 600, true, true, true),
-    charCyl: mkPool(cyl8G, mats.charred, 600, true, false, true),
-    accentBox: mkPool(boxG, mats.accent, 600, true, false, true),
-    accentCyl: mkPool(cyl12G, mats.accent, 240, true, true, true),
-    accentCone: mkPool(cone4G, mats.accent, 240, true, true, true),
+    wornBox: mkPool(brick.box, mats.paint, 1000, true, true, true),
+    wornRoof: mkPool(brick.roof, mats.paint, 800, true, true, true),
+    charBox: mkPool(brick.charBox, mats.paint, 600, true, true, true),
+    charCyl: mkPool(brick.charPole, mats.paint, 600, true, false, true),
+    accentBox: mkPool(brick.cloth, mats.paint, 600, true, false, true),
+    accentCyl: mkPool(brick.cord, mats.paint, 240, true, true, true),
+    accentCone: mkPool(brick.spire, mats.paint, 240, true, true, true),
     foliage: mkPool(foliageG, mats.leaf, 8000, true, true, true),
     glowBox: mkPool(boxG, mats.glow, 960, false, false, false)
   };
