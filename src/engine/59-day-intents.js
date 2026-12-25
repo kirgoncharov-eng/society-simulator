@@ -128,6 +128,7 @@ const HERO_CMD = {
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
+  call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
   word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
 };

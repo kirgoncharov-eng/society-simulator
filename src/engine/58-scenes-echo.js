@@ -170,8 +170,8 @@ sceneAdd({
     for (const o of boasterVows(S, a)) {
       const B = S._a.get(o.by), left = o.due - S.tick;
       if (o.st !== 'open' || !B || B.group !== a.group || left < 2 || left > 25 || echoMem(S, `bshort:${o.id}`)) continue;
-      const need = Math.ceil((o.what.v + 2 - B.wealth) * 10) / 10; // from his real store, debts too
-      if (need > 0) return { vow: o.id, vowText: oathText(S, o), needN: need, need: fmtM(need), bId: B.id, hostId: o.to, left: `${left} ${pl(left, 'день', 'дня', 'дней')}`, ev: o.ev };
+      const need = Math.ceil((o.what.v + 2 - B.wealth) * 10) / 10; // from his real store, debts too; two measures are his own bread: short by less, he has enough for the word
+      if (need >= 2) return { vow: o.id, vowText: oathText(S, o), needN: need, need: fmtM(need), bId: B.id, hostId: o.to, left: `${left} ${pl(left, 'день', 'дня', 'дней')}`, ev: o.ev };
     }
     return null;
   },

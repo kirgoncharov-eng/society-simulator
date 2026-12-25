@@ -319,6 +319,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
     else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
     else if (k === 'hand') handDo(S, sc, e[1], e[2]); // ['hand', mode, x?]: what a village decides about another village (58-scenes-hand)
+    else if (k === 'call') callDo(S, sc, e[1], e[2]); // ['call', mode, x?]: those who were called to the full barn (58-scenes-call)
     else if (k === 'secret') secretDo(S, sc, e[1]); // ['secret', mode]: what was found out in winter (58-scenes-secret)
     else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);

@@ -16,7 +16,7 @@ function elderBase(S, a, N) {
     heard: v.by.slice(-2).map(b => elderHeard(S, C, v, b)), land: lw ? nameCase(S._a.get(lw.id), 'dative') : '', seat2: s2 ? nameCase(S._a.get(s2.id), 'dative') : '', mine: mine ? nameCase(S._a.get(mine.id), 'dative') : '', t: L.trust[a.id] || 0 };
 }
 const elderNeed = (S, c) => { const C = elderOf(S), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); return !C || C.st === 'end' ? 'круга уже не будет' : !g || g.leader !== a.id ? 'вы больше не глава' : ''; };
-const elderWhy = list => list.concat([(S, c) => (c.heard[0] || ''), (S, c) => (c.heard[1] || ''), 'до схода {=left}']);
+const elderWhy = list => list.concat([(S, c) => (c.heard[0] || ''), (S, c) => (c.heard[1] || ''), (S, c) => callTook(S, c.q), 'до схода {=left}']);
 // what the hero has learned about the rival can be told in any house (a promise of another's meadow, of one seat to two)
 const ELDER_TELL = [
   { id: 'j', label: 'Рассказать, что {R} уже обещал{R?|а} {=land} их луг', then: 'Это правда, и проверить её легко. После такого {R.acc} здесь слушать перестанут.', need: (S, c) => !!c.land, do: [['lean', 'L', 2, 'land'], ['trust', 'L', 'R', -0.4]],
@@ -177,7 +177,7 @@ elderTalk('drink', {
 
 // hands are short: here time is the price
 elderTalk('roof', {
-  ctx(S, a, N, c) { const F = N.g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.sex === 'm' && m.age >= 16 && m.age < 55).sort((x, y) => (y.energy || 0) - (x.energy || 0) || x.id - y.id).slice(0, 2); c.men = F.map(m => m.id); c.mn = F.map(m => m.name).join(' и '); c.p = clamp(0.3 + 0.3 * c.t + 0.2 * (N.L.coop || 0), 0.15, 0.7); return c; },
+  ctx(S, a, N, c) { const F = N.g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.sex === 'm' && m.age >= 16 && m.age < 55 && m.name !== S._a.get(c.R).name && m.name !== N.L.name).sort((x, y) => (y.energy || 0) - (x.energy || 0) || x.id - y.id).slice(0, 2); c.men = F.map(m => m.id); c.mn = F.map(m => m.name).join(' и '); c.p = clamp(0.3 + 0.3 * c.t + 0.2 * (N.L.coop || 0), 0.15, 0.7); return c; },
   title: '{L} кричит вам с недостроенной крыши: «Слезу к темноте. Или лезьте сюда!»',
   why: ['в «{=where}» {=qn} взрослых, и рук не хватает', S => seasonOf(S.tick, S.climate) === 0 ? 'метели ждут со дня на день' : 'дождя ждут со дня на день'],
   opts: [

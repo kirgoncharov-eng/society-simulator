@@ -302,7 +302,7 @@ function heroAim(S, pick) {
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (dry && !wayOut) open.push('water');
   if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
-  if (g.leader === a.id && !elderOn(S) && ((elderCan(S) || {}).ok || H.head && !H.head.end)) open.push('elder'); // shown when there is something to do about it or something to know
+  if (g.leader === a.id && !elderOn(S) && (elderCan(S) || H.head && !H.head.end)) open.push('elder'); // the great aim of a chief is seen from the first day, with what is still missing
   if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
   let key = pick && open.includes(pick) ? pick : open[0];
   let out = aimOf(S, key, a, g);

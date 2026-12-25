@@ -202,6 +202,19 @@ function chiefCmd(S, o) {
   return { ok: true };
 }
 // give grain from one's own store to the common granary
+// cheap grain is bought by the neighbours (41-trade): two hundred measures could leave the barn in a day, and the chief
+// was never told where they went. S.hero.sold = { g, t, v, to: [villages], got: { good: how much } }
+const SOLD_DAYS = 10, SOLD_TELL = 40;
+function chiefSold(S, A, B, c, qy) {
+  const H = S.hero, a = !H.dead && H.decide && S._a.get(H.id); if (!a || a.group !== B.id || B.leader !== a.id || c.y !== 'food') return;
+  const L = H.sold && H.sold.g === B.id && S.tick - H.sold.t <= SOLD_DAYS ? H.sold : (H.sold = { g: B.id, v: 0, to: [], got: {} });
+  L.t = S.tick; L.v = Math.round((L.v + qy) * 10) / 10; if (!L.to.includes(A.id)) L.to.push(A.id); L.got[c.x] = (L.got[c.x] || 0) + c.qx;
+}
+function chiefSoldText(S, g) {
+  const L = S.hero.sold; if (!L || L.g !== g.id || S.tick - L.t > SOLD_TELL || L.v < 25 || L.v < 0.2 * (g.treasury + L.v)) return '';
+  const to = L.to.map(id => S._g.get(id)).filter(Boolean).slice(0, 2).map(q => `«${q.name}»`).join(' и '), got = Object.entries(L.got).filter(x => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([k, q]) => qty(q, k)).join(' и ');
+  return got ? ` Соседи${to ? ` из ${to}` : ''} на днях выменяли у вас ${measN(Math.round(L.v))} зерна, взамен привезли: ${got}.` : '';
+}
 function giveCmd(S, o) {
   const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
   if (!a || !deciding(S, a)) return { ok: false, why: 'раздаёт сам герой' };
@@ -249,6 +262,7 @@ function chiefAim(S, a, g, out, push) {
   out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : barnRich(g) ? ` Деревня сыта: в ${g.granary ? 'амбаре' : 'запасе'} ${measN(Math.round(g.treasury))} на ${n} ${eatersW(n)}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
+  const sold = chiefSoldText(S, g); if (sold) out.block += sold;
   // whose hand the village is under, and who is under his (58-scenes-hand)
   const lord = g.lord && S._g.get(g.lord), mine = S.groups.filter(x => x.lord === g.id && x.home && !x.dead);
   if (lord) out.block += ` Дань «${lord.name}»: ${handPart(Math.min(g.tribRate || 0.02, 0.02))} часть запаса в год.`.replace('ую часть', 'ая часть');
@@ -280,6 +294,8 @@ function chiefAim(S, a, g, out, push) {
   const fold = need.some(x => x.k === 'fade') ? chiefFold(S, a, g) : null;
   if (fold && out.acts.length < 2) push({ k: 'cmd', cmd: 'fold', arg: fold.o.id, label: foldLabel(fold) });
   const home = chiefHome(S, a, g); if (home) push({ k: 'cmd', cmd: 'home', label: chiefHomeLabel(home) });
+  const call = callCan(S, a, g); if (call && call.ok) push({ k: 'cmd', cmd: 'call', label: callLabel(g), tip: CALL_TIP }); // the full barn turned into people
+  else if (call && call.on) out.block += ` ${ucFirst(call.why)}.`;
   const haul = chiefHaul(S, a, g); if (haul) push({ k: 'cmd', cmd: 'haul', label: haulLabel(haul) });
   if (top && top.k === 'unrest' && T && T.k !== 'rule') { const r = can.find(x => x.k === 'rule'); if (r) push({ k: 'cmd', cmd: 'chief', arg: 'rule', label: r.label }); }
   // what else he could set going now, and the grain he has
