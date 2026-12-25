@@ -97,6 +97,12 @@ const SCENE_PLAIN = {
   'ties.borrow': (S, c) => c.fed ? 'У {borrower.gen} дома почти пусто, и семья ест из общего {=barnG}. {borrower} хочет завести свой запас: просит в долг и обещает вернуть после урожая. Залога нет, только слово.' : 'У {borrower.gen} кончается еда. {borrower} просит в долг и обещает вернуть после урожая. Залога нет, только слово.',
 
   /* the yard */
+  'hand.under': 'Вы вождь маленькой деревни. Сильный сосед предлагает защиту, но не даром: каждый год ему нужно отдавать часть общего запаса. Соглашаться или нет — решать вам.',
+  'hand.more': 'Ваша деревня платит дань «{=on}». Теперь там хотят ещё, сверх уговора. Можно отдать, можно поспорить, а можно совсем перестать платить.',
+  'hand.free': 'Ваша деревня платит дань «{=on}». Сейчас удобное время перестать. Но {L} может прийти за своим с войском.',
+  'hand.ally': 'Соседняя деревня хочет дружить с вашей. Союзники не нападают друг на друга. Но враги союзника станут коситься и на вас.',
+  'hand.join': (S, c) => (c.up ? 'Соседняя деревня слишком мала, чтобы жить самой по себе, и хочет переехать к вам целиком.' : 'Ваша деревня маленькая, и сосед предлагает всем переехать к нему. Согласитесь — вашей деревни больше не будет.'),
+  'hand.yoke': 'Ваши воины победили. Теперь вы решаете судьбу побеждённой деревни: брать с неё дань, забрать ещё зерна, помириться или просто уйти.',
   'yard.kinword': (S, c) => (c.poor ? '{kin} живёт в другой деревне, и там плохой год. Прямо о помощи не просит, но намекает. Помочь или нет — решать вам.' : '{kin} живёт в другой деревне. С голоду там не умирают, но зерна у вас гораздо больше, и {kin} намекает, что родня могла бы и поделиться. Делиться или нет — решать вам.'),
   'yard.mischief': 'Ваш ребёнок нашкодил у соседей, и {nb} хочет, чтобы вы с этим разобрались. От ответа зависит и мир с соседями, и то, чему научится ребёнок.',
   'yard.threshold': 'Вы построили свой дом: больше не нужно жить в шалаше или у чужих. Сегодня вся деревня увидит, кого вы первым позовёте в гости, — по этому и поймут, с кем вы.',
@@ -237,7 +243,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair']);
+const PLAIN_READ = new Set(['elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -262,7 +268,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'woods') woodsGives(S, sc, e, add);
     else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
-    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
+    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale|alone\.cow)/.test(sc.key)) food = 'мяса'; } }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
@@ -282,6 +288,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'mend') add('ссора закончится', 'good');
     else if (k === 'tire') { if (A === hero) tire += e[2]; }
     else if (k === 'movein') { if (A != null && S._a.has(A)) S._a.get(A).group === S._a.get(hero).group ? add(`${S._a.get(A).name} уйдёт из деревни`, 'pay') : add(`${S._a.get(A).name} будет жить в деревне`, ''); }
+    else if (k === 'hand') handGives(S, sc, e, add);
     else if (k === 'secret') { if (e[1] === 'again') add(`из общего запаса −${sc.c.vt}`, 'pay'); else if (e[1] === 'go') add(`${sc.c.two} ${sc.c.will} из деревни`, 'pay'); }
   }
   if (Math.abs(grain) >= 0.05) out.unshift([`${grain < 0 ? '−' : '+'}${fmtM(Math.round(Math.abs(grain) * 10) / 10)} ${food}`, grain < 0 ? 'pay' : 'gain']);

@@ -20,8 +20,9 @@ const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'wo
 // the barn is far from its bottom: such a village waits for no more fields or boats, and grain given to it is of no use
 const BARN_RICH = 0.6;
 const barnRich = g => g.treasury > g.members.length * 5 && g.treasury > BARN_RICH * storeCap(g);
-function chiefBuildNeed(S, g, k) {
-  const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
+function chiefBuildNeed(S, g, k, slack = 0) {
+  if (k !== 'field' && g.site && (g.site.build || g.site.kind) === k) return ''; // it is being built already
+  const n = g.members.length + slack, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
   if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${eatersW(n)}` : '';
   if (k === 'granary') return !g.granary && n >= 4 ? 'амбара нет, и хлеб портится до весны' : '';
   if (k === 'palisade') return !g.walls && g.houses.length >= 3 && th > 0.2 ? 'деревне грозят, а стен нет' : '';
@@ -181,7 +182,8 @@ function chiefGive(S, a, g) {
 function chiefCmd(S, o) {
   const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
   const no = chiefWhyNot(S, a, g, true); if (no) return { ok: false, why: no };
-  const c = chiefCan(S, a, g, true).find(x => x.k === o.k); if (!c) return { ok: false, why: 'это сейчас не затеять' };
+  // somebody may leave or die in the night after the button was pressed: a village of eight does not lose its bath for that
+  const c = chiefCan(S, a, g, true).find(x => x.k === o.k) || (BUILD_NOM[o.k] && chiefBuildNeed(S, g, o.k, 2)); if (!c) return { ok: false, why: 'это сейчас не затеять' };
   H.asks = (H.asks || []).filter(x => !(x.k === 'case' && x.t >= S.tick)); // the turn of the work he leaves goes with it
   const old = H.task, build = !!BUILD_NOM[o.k];
   const x = { s: old.s };
@@ -247,6 +249,10 @@ function chiefAim(S, a, g, out, push) {
   out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : barnRich(g) ? ` Деревня сыта: в ${g.granary ? 'амбаре' : 'запасе'} ${measN(Math.round(g.treasury))} на ${n} ${eatersW(n)}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
+  // whose hand the village is under, and who is under his (58-scenes-hand)
+  const lord = g.lord && S._g.get(g.lord), mine = S.groups.filter(x => x.lord === g.id && x.home && !x.dead);
+  if (lord) out.block += ` Дань «${lord.name}»: ${handPart(Math.min(g.tribRate || 0.02, 0.02))} часть запаса в год.`.replace('ую часть', 'ая часть');
+  if (mine.length) out.block += ` Вам платят дань: ${mine.slice(0, 3).map(x => `«${x.name}»`).join(', ')}.`;
   // who is against him (разбор 3): the avenger first, and whether he would take blood money
   const F = chiefFoes(S, a, g), F0 = F[0], vira = F0 && F0.kind === 'blood' ? chiefVira(S, a, F0.o) : null;
   // разбор 4: a priest strong enough deposes the chief (57-faith priestMonth) — pass 11 lost the rule so, with nothing on
@@ -549,8 +555,8 @@ function priestCmd(S, o, kind) {
   const P = c.P, f = c.f, hue = f.hue, at = [g.home.x, g.home.y];
   if (kind === 'gift') {
     if (c.quiet) return { ok: false, why: `жрец и так молчит ещё ${c.quiet} ${pl(c.quiet, 'день', 'дня', 'дней')}` };
-    if (c.poor) return { ok: false, why: `на дар нужно ${fmtM(c.price)}, у вас ${fmtM(Math.max(0, a.wealth))}` };
-    a.wealth -= c.price; P.wealth += c.price; g.priestCool = S.tick + PRIEST_YEAR; P.trust[a.id] = clamp((P.trust[a.id] || 0) + 0.15, -1, 1);
+    if (c.poor && a.wealth < c.price - 0.3) return { ok: false, why: `на дар нужно ${fmtM(c.price)}, у вас ${fmtM(Math.max(0, a.wealth))}` };
+    { const v = Math.min(c.price, a.wealth); a.wealth -= v; P.wealth += v; } g.priestCool = S.tick + PRIEST_YEAR; P.trust[a.id] = clamp((P.trust[a.id] || 0) + 0.15, -1, 1);
     const ev = log(S, 'faith', `Вождь ${a.name} приносит святилищу «${g.name}» ${fmtM(c.price)}: жрец ${P.name} год не скажет против ${fem(a, 'него', 'неё')} слова`, ...at, hue,
       { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}: ${f.zeal === 'fanatic' ? 'жрец мог низложить вождя' : 'жрец мог осудить вождя перед людьми'}`, 'дар кормит жреца, а не деревню']), who: [a.id, P.id], gs: [g.id] });
     bio(S, a, 'faith', `Приносит дар святилищу, чтобы жрец ${P.name} молчал`, ev.id);

@@ -37,7 +37,8 @@ try {
   // a question answered in the village shows its outcome there (49-stage) with the panels away: «Дальше», as the player does
   const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); return !window.__labStage().on && !window.__labCame.open(); })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
   // the dock is redrawn with the next refresh: on a slow page the button may come a few frames later
-  const dockBtn = label => p.waitForFunction(l => { const b = [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)); if (b) b.click(); return !!b; }, label, { timeout: 15000 });
+  // and the page of the winter against the chief, which comes by itself once in a life and hides the dock, is answered «Ещё не время»
+  const dockBtn = label => p.waitForFunction(l => { if (document.body.classList.contains('winter-on')) { document.querySelector('[data-wn=later]')?.click(); return false; } const b = [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)); if (b) b.click(); return !!b; }, label, { timeout: 15000 });
   const st = () => p.evaluate(() => window.__labTempo.state());
   const held = [];
   // 1. a pause by the player's hand holds through the answer to a question
@@ -96,12 +97,12 @@ try {
         letters: window.__labNow().letters
       };
     });
+    for (const n of v.letters) notes.add(n); // one that waits its turn behind another has come too; and the last look counts
     if (v.tick >= end) break;
     // the page of the winter against the chief comes by itself once in a life: «Ещё не время»
     if (await p.evaluate(() => { const b = document.body.classList.contains('winter-on') && document.querySelector('[data-wn=later]'); if (b) { b.click(); window.__labTempo.play(); } return !!b; })) { stops.push(['вопрос', v.tick, 'зима против вождя']); idle = 0; continue; }
     assert.ok(Date.now() - t0 < 8 * 60000 * years, `год не прошёл за ${8 * years} минут (день ${v.tick})`);
     if (!v.ff) modes.set(v.mode, (modes.get(v.mode) || 0) + 1);
-    for (const n of v.letters) notes.add(n); // one that waits its turn behind another has come too
     if (v.note && !notes.has(v.note)) { notes.add(v.note); if (shot && /позади/i.test(v.note)) await p.screenshot({ path: shot }); }
     if (!v.playing) {
       if (v.ask) {
@@ -136,8 +137,11 @@ try {
   let day = null;
   for (let k = 0; k < 40; k++) { await p.waitForTimeout(250); day = await p.evaluate(() => ({ mode: window.__labTempo.state().mode, bar: !document.getElementById('daySceneBar').hidden })); if (day.bar) break; }
   assert.deepEqual(day, { mode: 'scene', bar: true }, '«Прожить день» открывает живой день с полоской дня');
-  assert.ok(await p.evaluate(() => window.__labTempo.forest()), 'щелчок по лесу принят');
-  await p.getByText('Рубить здесь').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+  for (let k = 0; k < 2; k++) {
+    if (await p.evaluate(() => { const b = document.body.classList.contains('winter-on') && document.querySelector('[data-wn=later]'); if (b) b.click(); return !!b; })) await p.waitForTimeout(500);
+    assert.ok(await p.evaluate(() => window.__labTempo.forest()), 'щелчок по лесу принят');
+    if (await p.getByText('Рубить здесь').first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false)) break;
+  }
   assert.ok(await p.getByText('Рубить здесь').first().isVisible(), 'лесосека с карты: есть «Рубить здесь»');
   await p.evaluate(() => document.querySelector('[data-ds-exit-day]').click());
   await p.waitForTimeout(1500);

@@ -41,7 +41,7 @@ function relations(S) {
     } else if (h > 1 && rnd(S) < 0.12) { conflict(S, A, B); h = 0.3; }
     if (A.dead || B.dead) continue;
     if (h < 0.01) delete S.hostility[k]; else S.hostility[k] = h;
-    if (!al && mutual + 0.3 * (MT.thanks[k] || 0) + (A.people && A.people === B.people ? 0.1 : 0) > 0.2 && h < 0.3 && d < 450 && rnd(S) < 0.12 && allyAssent(S, A, B)) { // КМ9.4: each veche says its word
+    if (!al && mutual + 0.3 * (MT.thanks[k] || 0) + (A.people && A.people === B.people ? 0.1 : 0) > 0.2 && h < 0.3 && d < 450 && rnd(S) < 0.12 && allyAssent(S, A, B) && !handAsk(S, 'ally', A, B) && !handAsk(S, 'ally', B, A)) { // КМ9.4: each veche says its word
       S.alliances.push({ a: A.id, b: B.id, since: S.tick });
       const alev = log(S, 'alliance', `«${A.name}» и «${B.name}» заключают союз`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: `Вожди ${LA.name} и ${LB.name} ${trustWord(mutual)}, а вражды между деревнями почти нет. Союзники не воюют и помогают друг другу в стычках.`, who: [LA.id, LB.id], gs: [A.id, B.id] });
       { const [weak, strong] = A.members.length < B.members.length ? [A, B] : [B, A]; convertForAlliance(S, weak, strong, alev.id); } // В3
@@ -55,7 +55,7 @@ function relations(S) {
       // a village that split off does not go back within ten years
       const nS = sm.members.length, reason = nS < 12 || (sm.threat || 0) > 0.5 || sm.treasury < nS * 1.5 || ((S.kinTies || {})[key(big.id, sm.id)] || 0) >= 3;
       const fresh = sm.motherG === big.id && S.tick - sm.founded < 360 * 10;
-      if (reason && !fresh && !sm.monastery && !big.monastery && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
+      if (reason && !fresh && !sm.monastery && !big.monastery && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004 && !handAsk(S, 'join', sm, big) && !handAsk(S, 'join', big, sm)) merge(S, big, sm);
     }
   }
   for (const g of G) { g.rivals = {}; g.press = 0; }
@@ -128,6 +128,7 @@ function protection(S) {
       if (tr > 0.15 && v > bv) { bv = v; best = o; }
     }
     if (!best || rnd(S) > 0.35) continue;
+    if (handAsk(S, 'under', g, best)) continue; // the hero is the chief: it is his to say (58-scenes-hand)
     g.lord = best.id; g.tribRate = 0.012; convertForAlliance(S, g, best); // В3
     const LO = S._a.get(best.leader);
     const pe = log(S, 'state', `«${g.name}» просит покровительства «${best.name}» и становится её вассалом`, g.home.x, g.home.y, best.hue, { why: sent([`маленькой деревне (${g.members.length} чел.) ${(g.threat || 0) > 0.6 ? 'всерьёз угрожают' : 'угрожают'} соседи`, `«${best.name}» сильнее вдвое и ей доверяют${S.routes[key(g.id, best.id)] ? ': они давно торгуют' : ''}${best.faith && best.faith === g.faith ? ', и вера у них одна' : ''}`, 'за защиту вассал платит половину обычной дани', LO ? `покровитель — ${LO.name}` : '']), gs: [g.id, best.id] });
@@ -176,7 +177,7 @@ function states(S) {
       S.firstState = true; S.stats.states = (S.stats.states || 0) + 1;
     } else {
       const added = mem.filter(g => !prev.members.includes(g.id));
-      if (added.length) log(S, 'state', `«${name}» прирастает: ${added.map(g => `«${g.name}»`).join(', ')}`, added[0].home.x, added[0].home.y, cap.hue, { why: added.some(g => g.lord) ? 'Новые земли добыты войной и обложены данью.' : 'Новые члены вступили в союз после долгой дружбы.', gs: [cap.id, ...added.map(g => g.id)] });
+      if (added.length) log(S, 'state', `«${name}» прирастает: ${added.map(g => `«${g.name}»`).join(', ')}`, added[0].home.x, added[0].home.y, cap.hue, { why: plainW(S) && added.some(g => g.lord && (g.tribRate || 0.02) < 0.02) ? 'Деревня сама пошла под руку сильного соседа и платит дань.' : added.some(g => g.lord) ? 'Новые земли добыты войной и обложены данью.' : 'Новые члены вступили в союз после долгой дружбы.', gs: [cap.id, ...added.map(g => g.id)] });
       if (prev.type !== type) log(S, 'state', `«${prev.name}» становится «${name}»`, cap.home.x, cap.home.y, cap.hue, { why: type === 'Королевство' ? 'Правящий род столицы ввёл наследование: держава превращается в королевство.' : type === 'Конфедерация' ? 'Данники вырвались на свободу, но союз остался.' : 'Устройство государства изменилось.', gs: [cap.id] });
     }
     S.sarch[st.id] = { name: st.name, type, founded: st.founded, end: null, peak: Math.max(pop, (S.sarch[st.id] || {}).peak || 0) };

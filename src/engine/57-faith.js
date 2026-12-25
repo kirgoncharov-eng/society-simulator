@@ -240,7 +240,7 @@ function faithMoves(S) {
 }
 // a leader of little devotion takes the faith of a strong neighbour for an alliance or protection
 function convertForAlliance(S, g, ally, ev) {
-  const L = S._a.get(g.leader); if (!L || !ally.faith || ally.faith === L.faith || (L.piety || 0) > 0.5 || ally.members.length < g.members.length || hash01(L.id * 3 + S.tick) > 0.4) return;
+  const L = S._a.get(g.leader); if (!L || deciding(S, L) || !ally.faith || ally.faith === L.faith || (L.piety || 0) > 0.5 || ally.members.length < g.members.length || hash01(L.id * 3 + S.tick) > 0.4) return;
   const f = faithOf(S, ally.faith);
   joinFaith(S, L, ally.faith, 'alliance', ev);
   S.stats.rulerConverts = (S.stats.rulerConverts || 0) + 1;
