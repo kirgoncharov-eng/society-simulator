@@ -35,7 +35,7 @@ function chiefBuildNeed(S, g, k) {
 }
 const CHIEF_DOING = { hunt: 'вы на промысле', field: 'вы в поле', learn: 'вы учитесь', help: 'вы помогаете двору', roof: 'рубите лес на избу', court: 'ходите на посиделки', canvass: 'ходите по дворам' };
 // how the timber stands for a building, in words: «брёвен хватает» / «брёвен 3 из 8»
-function chiefWood(g, k) { const need = buildNeed(g, k); return !need ? '' : g.wood >= need ? 'брёвен хватает' : `брёвен ${Math.floor(g.wood)} из ${need}`; }
+function chiefWood(g, k) { const need = buildNeed(g, k), st = stoneShort(g, k); return !need ? '' : (g.wood >= need ? 'брёвен хватает' : `брёвен ${Math.floor(g.wood)} из ${need}`) + (st ? `, камня ${st}: сначала наносят` : ''); }
 
 // is there a place for it — as chiefSite, but only a look, which must leave the world as it was. Placing a building is
 // not a pure question: the town counts each placing (stats.town), a field or a clearing claims its cell the moment it is
@@ -137,8 +137,8 @@ function chiefPrice(S, a, g, k) {
     const need = buildNeed(g, k), wood = Math.floor(g.wood || 0);
     if (need && wood >= need) {
       // it goes first only if it can be begun now: in a thaw, not in the sowing or the harvest, with the days its kind needs
-      // before the harvest (beginSite); otherwise the family's house may well be raised before it
-      const K = BUILD_KINDS[k], now = constructionSeason(S, g) === 'open' && !g.site && !(K && K.window && buildWindow(S, g) < K.window);
+      // before the harvest, and with its stone in store (beginSite); otherwise the family's house may well be raised before it
+      const K = BUILD_KINDS[k], now = constructionSeason(S, g) === 'open' && !g.site && !stoneShort(g, k) && !(K && K.window && buildWindow(S, g) < K.window);
       const left = wood - need, fam = heroFamily(S, g, a)[0], nx = g.yardNext && g.yardNext.head !== fam ? S._a.get(g.yardNext.head) : null;
       if (nx && nx.group === g.id) {
         const hw = yardNextWood(g);

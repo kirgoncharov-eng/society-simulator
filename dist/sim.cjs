@@ -5089,7 +5089,7 @@ function jobs(S, g, chooseSite = true) {
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
   const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < Math.max(20, g.wallWood || 0)) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6) || !!(g.millDeal && g.wood < BUILD_KINDS.mill.wood + 2) || (!!S.hero && !!S.hero.build && heroBuildWood(S, g));
-  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6) || !!(g.millDeal && (g.stone || 0) < BUILD_KINDS.mill.stone));
+  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6) || !!(g.millDeal && (g.stone || 0) < BUILD_KINDS.mill.stone) || (!!S.hero && !!S.hero.build && heroBuildStone(S, g)));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
   g.craftOrders = craftOrders(S, g, industry, lean);
   const craftFuel = (g.craftOrders.boilSalt ? 3 : 0) + (g.craftOrders.firePots ? 2 : 0);
@@ -13537,7 +13537,7 @@ function chiefBuildNeed(S, g, k) {
 }
 const CHIEF_DOING = { hunt: 'вы на промысле', field: 'вы в поле', learn: 'вы учитесь', help: 'вы помогаете двору', roof: 'рубите лес на избу', court: 'ходите на посиделки', canvass: 'ходите по дворам' };
 // how the timber stands for a building, in words: «брёвен хватает» / «брёвен 3 из 8»
-function chiefWood(g, k) { const need = buildNeed(g, k); return !need ? '' : g.wood >= need ? 'брёвен хватает' : `брёвен ${Math.floor(g.wood)} из ${need}`; }
+function chiefWood(g, k) { const need = buildNeed(g, k), st = stoneShort(g, k); return !need ? '' : (g.wood >= need ? 'брёвен хватает' : `брёвен ${Math.floor(g.wood)} из ${need}`) + (st ? `, камня ${st}: сначала наносят` : ''); }
 
 // is there a place for it — as chiefSite, but only a look, which must leave the world as it was. Placing a building is
 // not a pure question: the town counts each placing (stats.town), a field or a clearing claims its cell the moment it is
@@ -13639,8 +13639,8 @@ function chiefPrice(S, a, g, k) {
     const need = buildNeed(g, k), wood = Math.floor(g.wood || 0);
     if (need && wood >= need) {
       // it goes first only if it can be begun now: in a thaw, not in the sowing or the harvest, with the days its kind needs
-      // before the harvest (beginSite); otherwise the family's house may well be raised before it
-      const K = BUILD_KINDS[k], now = constructionSeason(S, g) === 'open' && !g.site && !(K && K.window && buildWindow(S, g) < K.window);
+      // before the harvest, and with its stone in store (beginSite); otherwise the family's house may well be raised before it
+      const K = BUILD_KINDS[k], now = constructionSeason(S, g) === 'open' && !g.site && !stoneShort(g, k) && !(K && K.window && buildWindow(S, g) < K.window);
       const left = wood - need, fam = heroFamily(S, g, a)[0], nx = g.yardNext && g.yardNext.head !== fam ? S._a.get(g.yardNext.head) : null;
       if (nx && nx.group === g.id) {
         const hw = yardNextWood(g);
@@ -20583,6 +20583,9 @@ function heroBuildSite(S, g) {
   B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
   return true;
 }
+// a workshop is of stone too: what is short is said on the card, and it is carried in for the ordered one as the timber is
+const stoneShort = (g, k) => { const K = BUILD_KINDS[k], need = K && k !== 'field' ? K.stone || 0 : 0; return (g.stone || 0) < need ? `${Math.floor(g.stone || 0)} из ${need}` : ''; };
+function heroBuildStone(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && !!stoneShort(g, B.k); }
 function heroBuildWood(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && g.wood < buildNeed(g, B.k) + 1; }
 
 /* --- whom a chief could raid, or make peace with --- */
@@ -20638,7 +20641,7 @@ function roleOptions(S, a, g) {
     bs.forEach((k, i) => {
       const need = buildNeed(g, k);
       if (pend && pend.bk !== k) priced.push('b:' + k); // the word he gave before is dropped: that is a price too
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
+      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${stoneShort(g, k) ? ` Камня ${stoneShort(g, k)}: сначала наносят.` : ''}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
     });
     const B = raidTarget(S, g);
     if (B && n >= 5) {
