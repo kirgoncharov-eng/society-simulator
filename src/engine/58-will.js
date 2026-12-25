@@ -326,8 +326,8 @@ function willResolve(S, a, x, opt, late, said) {
   if (x.what === 'affair') {
     if (!o) return gone; const sp = a.spouse && S._a.get(a.spouse), cool = f => { for (const [p, q] of [[a, o], [o, a]]) { const b = p.bonds && p.bonds[q.id]; if (b && (b[0] === 'love' || b[0] === 'friend')) { b[2] *= f; if (b[2] < 0.25) delete p.bonds[q.id]; } } };
     if (opt === 'go') { const gg = S._g.get(a.group); if (!gg || o.group !== gg.id) return gone; affairStart(S, gg, a, o, (x.betrayed || []).filter(id => S._a.has(id))); return said(`У реки было тихо. Теперь у вас двоих есть тайна`); }
-    if (opt === 'tell' && sp) { cool(0.2); bump(sp, a, 0.3); bump(o, a, -0.35); return said(`${sp.name} долго ${fem(sp, 'молчал', 'молчала')}, потом ${fem(sp, 'взял', 'взяла')} вас за руку. ${o.name} больше с вами не здоровается`); }
-    cool(0.5); bump(o, a, -0.1); return said(`Вы не пришли. Утром ${o.name} ${fem(o, 'прошёл', 'прошла')} мимо и ${fem(o, 'кивнул', 'кивнула')}, как чужому`.replace('чужому', fem(a, 'чужому', 'чужой')));
+    if (opt === 'tell' && sp) { cool(0.2); bump(sp, a, 0.3); bump(o, a, -0.35); S.hero.river = { by: a.id, id: o.id, t: S.tick }; return said(`${sp.name} долго ${fem(sp, 'молчал', 'молчала')}, потом ${fem(sp, 'взял', 'взяла')} вас за руку. ${o.name} больше с вами не здоровается`); }
+    cool(0.5); bump(o, a, -0.1); S.hero.river = { by: a.id, id: o.id, t: S.tick }; return said(`Вы не пришли. Утром ${o.name} ${fem(o, 'прошёл', 'прошла')} мимо и ${fem(o, 'кивнул', 'кивнула')}, как чужому`.replace('чужому', fem(a, 'чужому', 'чужой')));
   }
   if (x.what === 'faith') {
     if (!g || g.faith !== x.fid) return gone; if (opt === 'go') { joinFaith(S, a, x.fid, 'village', x.ev && eventById(S, x.ev) ? x.ev : undefined); return said('Вы стояли со всеми и повторяли новые слова. К третьему разу запомнили'); }

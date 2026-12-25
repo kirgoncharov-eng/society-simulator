@@ -24,6 +24,9 @@ try {
   await title(); assert.ok(await page.locator('#tsContinueSub').innerText() === l[0].title, 'на титуле не последняя жизнь'); await page.click('#tsMore'); await page.waitForSelector('[data-ts-load="slot-hand"]'); assert.match(await page.locator('#tsSlotsList').innerText(), /сохранилось само/);
   await page.click('#tsContinue'); await page.waitForFunction(() => !document.body.classList.contains('title-screen')); const now = await page.evaluate(() => { const S = window.__lab(); return [S.seed, S.hero && S.hero.id, S.tick]; });
   assert.deepEqual(now.slice(0, 2), was.slice(0, 2), 'продолжилась другая жизнь'); assert.ok(now[2] >= was[2] && now[2] < was[2] + 5, `продолжили со дня ${now[2]}, а было ${was[2]}`);
+  // a save opened from the menu shows the hero's yard, as «Продолжить» does, and not the shore the camera last stood over
+  const eye = await page.evaluate(async () => { const st = window.__labStore(), r = st.restoreRecord(await st.loadSlot('slot-hand')), c = window.__labCam(); return [r.ok, c.follow, Math.hypot(c.view.x - c.yard.x, c.view.y - c.yard.y)]; });
+  assert.ok(eye[0] && eye[1] && eye[2] < 1, `после загрузки из меню камера в ${Math.round(eye[2])} шагах от двора героя`);
   // many worlds: the three latest lives stay, the manual save is not touched
   await page.evaluate(async () => { const st = window.__labStore(); for (const n of [1, 2, 3, 4]) await st.saveSlot(`auto-${n}`, { auto: 1 }); }); await days(95); await page.evaluate(() => { document.querySelector('[data-wn=later]')?.click(); }); await saved();
   l = await slots(); assert.equal(l.filter(s => s.auto).length, 3, `своих записей ${l.filter(s => s.auto).length}`); assert.ok(l.some(s => s.id === 'slot-hand'), 'ручное сохранение пропало'); assert.deepEqual(errs, []);

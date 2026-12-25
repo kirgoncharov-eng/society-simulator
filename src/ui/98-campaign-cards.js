@@ -254,7 +254,7 @@ const CAMP_CARDS = (() => {
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
     if (rival && !rival.quiet && !noRival) {
       if (rival.ch === a.id) {
-        const stTxt = rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
+        const stTxt = rival.cool ? `но ещё ${rival.wait} деревня никого не выберет` : rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
         facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
       } else if (rival.you) {
         const ry = (rival.yards || []).find(y => y.id === a.id);

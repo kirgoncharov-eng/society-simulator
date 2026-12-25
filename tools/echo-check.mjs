@@ -122,7 +122,7 @@ if (repArg) writeFileSync(repArg.slice(9), lines.join('\n') + '\n' + stories.joi
 for (const k of ECHO.concat('feast.boast')) assert.ok(fired[k] > 0, `the scene ${k} came on some world`); // oath.short: scene-check
 // grain taken or lent to keep a vow is paid in at once
 for (const r of runs) for (const e of r.log) if ((e.key === 'echo.lender' && e.opt === 'a') || (e.key === 'echo.boaster.short' && e.opt === 'a'))
-  assert.match(e.said || '', /вносит обещанное/, `${r.seed}: ${e.key}: the borrowed grain goes into the store: ${e.said}`);
+  assert.match(e.said || '', e.key === 'echo.lender' ? /вы берёте .* и вносите обещанное/i : /вносит обещанное/, `${r.seed}: ${e.key}: the borrowed grain goes into the store: ${e.said}`);
 // 2: the ends differ by the player
 assert.ok(byPolicy.honest.kept > byPolicy.braggart.kept, 'the honest keep more vows');
 assert.ok(byPolicy.honest.rep > byPolicy.braggart.rep, 'the honest have the better name');

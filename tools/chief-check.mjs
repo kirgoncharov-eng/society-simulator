@@ -63,7 +63,7 @@ for (let i = 0; i < ISL; i++) {
       assert.ok(A.acts.length <= 3 && (A.acts.length || A.note), `${at}: ${A.acts.length} deeds, note «${A.note}»`);
       const un = A.block.match(/правите, недовольных (\d+) из (\d+)/);
       if (un) assert.deepEqual([+un[1], +un[2]], [unhappy(S, g), g.members.length - 1], `${at}: «${un[0]}»`);
-      const gr = A.block.match(/в общем амбаре ([\d,]+) мер/);
+      const gr = A.block.match(/в общем (?:амбаре|запасе) ([\d,]+) мер/);
       if (gr) assert.equal(gr[1], fmt(g.treasury), `${at}: «${gr[0]}» vs ${g.treasury}`);
       for (const x of A.acts) { const w = x.label.match(/брёвен (\d+) из (\d+)/); if (w) assert.equal(+w[1], Math.floor(g.wood), `${at}: «${x.label}» vs wood ${g.wood}`); }
       tot.cards++; if (!A.acts.length) tot.none++;
@@ -249,7 +249,7 @@ assert.ok(hl.n === 1, 'no island gave a chief\'s order to try the timber on');
   const g = S._g.get(L.group), P = g.members.map(id => S._a.get(id)).find(m => m && m.id !== L.id && m.age >= 20);
   P.job = 'pray'; P.status = L.status; L.piety = 0.2; L.faith = g.faith; S.faiths[g.faith].zeal = 'fanatic';
   const h0 = hash(SIM, S), A = SIM.heroAim(S, 'chief');
-  assert.ok(new RegExp(`Жрец ${P.name}: .*фанатичная.*низложить вас, и тем скорее, что вы, по .* слову, забыли богов`).test(A.block), `the fanatic priest is not on the card: «${A.block}»`);
+  assert.ok(new RegExp(`Жрец ${P.name}: .*фанатичная.*низложить вас, и тем скорее, что, по .* слову, вы забыли богов`).test(A.block), `the fanatic priest is not on the card: «${A.block}»`);
   assert.ok(A.who.includes(P.id), 'the priest is not among the people of the card');
   assert.equal(hash(SIM, S), h0, 'reading the card about the priest changed the world');
   S.faiths[g.faith].zeal = 'warm'; assert.ok(!/Жрец/.test(SIM.heroAim(S, 'chief').block), 'a warm faith\'s priest is named as a threat');

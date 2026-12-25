@@ -191,6 +191,7 @@ const WORLD_STORE = (() => {
     if (typeof V3 !== 'undefined' && V3.ready && typeof rebuildStatic === 'function') {
       rebuildStatic(S, performance.now());
     }
+    if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, now: true }); // a loaded life opens at the hero's yard, not over a strange shore
     return { ok: true, seed: S.seed, tick: S.tick, minute: S.minute || 0 };
   }
 

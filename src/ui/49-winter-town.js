@@ -250,7 +250,8 @@ const winStageKey = v => v && (['gather', 'vote', 'end'].includes(v.ph) || (WIN.
 /* --- portraits over the heads, and the lines between people --- */
 function winTownHtml(v, hits) {
   const said = WIN.stage === 'vote' ? new Map(v.votes.slice(0, WIN.vote).map(x => [x.id, x.yes ? 1 : -1])) : null, now = said && v.votes[WIN.vote - 1];
-  const chief = `<div class="wn-tok wn-boss" data-tok="${v.L}"><span class="wn-por">${winPort(v.L, 'f')}</span><strong>${esc(v.Lname)}</strong><small>вождь</small></div>`, me = `<div class="wn-tok wn-me" data-tok="${v.me}"><span class="wn-por">${winPort(v.me, 'f')}</span><strong>Вы</strong></div>`;
+  const live = !said && !WIN.res && (v.ph === 'day' || v.ph === 'night'), tag = live ? 'button' : 'div';
+  const chief = `<${tag}${live ? ` type="button" data-wn="pick:${v.L}"` : ''} class="wn-tok wn-boss${live && WIN.sel === v.L ? ' on' : ''}" data-tok="${v.L}"><span class="wn-por">${winPort(v.L, 'f')}</span><strong>${esc(v.Lname)}</strong><small>вождь</small></${tag}>`, me = `<div class="wn-tok wn-me" data-tok="${v.me}"><span class="wn-por">${winPort(v.me, 'f')}</span><strong>Вы</strong></div>`;
   return `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${v.people.map(p => said ? `<div class="wn-tok wn-face ${WIN_SIDE(said.get(p.id) || 0)}${now && now.id === p.id ? ' on' : ''}" data-tok="${p.id}"><span class="wn-por">${winPort(p.id, 'f')}</span><strong>${esc(p.name)}</strong></div>` : winFace(v, p, { hits, tok: 1 })).join('')}${chief}${me}</div>`;
 }
 // how the village leans, in one line: a mark for every voter, and how many are needed

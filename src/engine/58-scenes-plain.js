@@ -167,7 +167,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
 const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
-const PLAIN_BOND = { friend: ['{} станет другом', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
+const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
@@ -201,7 +201,10 @@ function plainEffects(S, sc, eff) {
   for (const i of Object.keys({ ...folk, ...bonds }).map(Number)) {
     const p = S._a.get(i); if (!p) continue;
     const b = bonds[i] && PLAIN_BOND[bonds[i]], d = folk[i] || 0;
-    if (b) add(b[0].replace('{ins}', nameCase(p, 'instrumental')).replace('{}', p.name), b[1]);
+    // what is already so is not promised again: a friend may only become a closer one
+    const now = b && ((p.bonds && p.bonds[hero]) || [])[0], ins = nameCase(p, 'instrumental');
+    if (b && (now === bonds[i] || (bonds[i] === 'friend' && now === 'sworn'))) { if (bonds[i] === 'friend' || bonds[i] === 'sworn') add(`дружба с ${ins} станет крепче`, 'good'); else if (bonds[i] === 'debt') add(`${p.name} будет должен вам ещё больше`.replace('должен', fem(p, 'должен', 'должна')), 'good'); else add(`ссора с ${ins} станет злее`, 'bad'); }
+    else if (b) add(b[0].replace('{друг}', fem(p, 'другом', 'подругой')).replace('{ins}', nameCase(p, 'instrumental')).replace('{}', p.name), b[1]);
     else if (d >= 0.03) add(`${p.name} станет доверять вам больше`, 'good');
     else if (d <= -0.03) add(`${p.name} станет доверять вам меньше`, 'bad');
   }

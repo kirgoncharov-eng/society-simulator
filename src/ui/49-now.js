@@ -112,4 +112,4 @@ document.addEventListener('click', ev => {
   if (!document.body.classList.contains('drawer-closed')) { document.body.classList.add('drawer-closed'); if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true); nowPick(t.dataset.now); return; }
   nowPick(t.dataset.nowFold !== undefined || NOW.open === t.dataset.now ? '-' : t.dataset.now);
 });
-window.__labNow = () => ({ open: NOW.open, pick: NOW.pick, notes: NOTES.length });
+window.__labNow = () => ({ open: NOW.open, pick: NOW.pick, notes: NOTES.length, letters: NOTES.map(n => n.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) });
