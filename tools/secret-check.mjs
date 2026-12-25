@@ -18,15 +18,17 @@ const say = (S, q, opt) => { const id = send(S, q, opt); SIM.step(S); const r = 
 const live = (S, days, stop) => { for (let d = 0; d < days; d++) { const q = stop && stop(S); if (q) return q; for (const x of SIM.heroAsks(S).asks) send(S, x, x.def); SIM.step(S); if (S.hero.dead) return null; } return null; };
 const grain = S => S.agents.reduce((s, a) => s + a.wealth, 0) + S.groups.reduce((s, g) => s + (g.dead ? 0 : g.treasury), 0);
 const texts = q => [q.title, q.about, ...q.why, ...q.opts.flatMap(o => [o[1], o[2], ...(o[3] ? [...o[3].now, ...o[3].win, ...o[3].lose].map(x => x[0]) : [])])];
+// the hero himself: «Лейол», but not «Лейол Младший», who is another man (58-nick), and not «Лейола»
+const named = (S, t) => new RegExp(`(^|[^А-ЯЁа-яё])${me(S).name}(?![а-яё]| (Пришл|Младш|Старш|Тих|Горд|Упрям|Добр|Умел|Богат|Дальн|Друг)[а-я])`).test(t);
 function look(S, q, at) {
   const w = SIM.serialize(S); SIM.heroAsks(S); SIM.heroScenes(S); assert.equal(SIM.serialize(S), w, `${at}: чтение вопроса изменило мир`);
   for (const t of texts(q)) assert.ok(t && !BAD.test(t), `${at}: «${t}»`);
-  assert.ok(q.about && q.why.length >= 2 && q.opts.length >= 3, `${at}: мало сказано`); assert.ok(!q.why.some(t => t.includes(me(S).name)), `${at}: о герое по имени`);
+  assert.ok(q.about && q.why.length >= 2 && q.opts.length >= 3, `${at}: мало сказано`); assert.ok(!q.why.some(t => named(S, t)), `${at}: о герое по имени`);
 }
 function answer(S0, q, opt, at) {
   const S = copy(S0), sc = SIM.heroScenes(S).open.find(s => s.id === q.scene), k = sc.key, o = q.opts.find(x => x[0] === opt), id = r => (sc.cast.find(c => c.role === r) || {}).id, g0 = vil(S).id, at2 = `${at} ${k}:${opt}`, m0 = S._a.get(id('m')), was = m0 && { w: m0.wealth };
   const before = copy(S0); SIM.step(before); const drift = grain(before) - grain(S0), said = say(S, q, opt), m = S._a.get(id('m')), done = SIM.heroScenes(S).done.find(x => x.id === sc.id);
-  assert.ok(said && !BAD.test(said) && !new RegExp(`(^|[^а-яё])${me(S).name}([^а-яё]|$)`).test(said), `${at2}: «${said}»`);
+  assert.ok(said && !BAD.test(said) && !named(S, said), `${at2}: «${said}»`);
   const roll = done.roll, all = [...(o[3] ? o[3].now : []), ...(roll ? o[3][roll.win ? 'win' : 'lose'] : [])].map(x => x[0]), tag = opt + (roll ? (roll.win ? '+' : '-') : ''); (seen[k] || (seen[k] = {}))[tag] = ((seen[k] || {})[tag] || 0) + 1; (voices[k] || (voices[k] = new Set())).add(said);
   const wed = k === 'secret.affair' && (opt === 'e' || opt === 'f'); assert.ok(wed ? grain(S) - grain(S0) - drift < 1 && grain(S) - grain(S0) - drift > -14 : Math.abs(grain(S) - grain(S0) - drift) < 3.5, /* a wedding is eaten and drunk */ `${at2}: зерно появилось или пропало: ${(grain(S) - grain(S0) - drift).toFixed(1)}`);
   const gone = m && m.group !== g0; if (all.some(t => /уйд(ёт|ут) из деревни/.test(t))) assert.ok(gone && S._g.get(m.group), `${at2}: обещано «уйдёт», а живёт здесь`); else if (k !== 'secret.affair') assert.ok(!gone, `${at2}: ушёл, а на кнопке об этом ни слова`);
