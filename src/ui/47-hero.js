@@ -94,6 +94,7 @@ function heroEmberFilter(list) {
 /* ----- orders: through the queue at the day boundary ----- */
 async function heroOrder(kind, payload, label) {
   if (!heroOn()) return;
+  if (kind === 'favor' && !payload.need) { const f = ((SIM.heroFavors(S) || {}).list || []).find(x => x.id === payload.to); if (f && f.need) payload = { ...payload, need: f.need.k }; } // the very help he was shown: overnight another trouble may come to that house
   const id = `h${S.tick}-${++HERO_UI.cmd}-${(S.evId || 0) % 997}`;
   const cmd = kind === 'mill' ? { id, day: S.tick, revision: 1, kind, offer: payload } : { id, day: S.tick, revision: 1, kind, args: payload };
   const view = await mainRunner.queueIntent(cmd);

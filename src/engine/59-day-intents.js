@@ -94,7 +94,7 @@ const HERO_CMD = {
   challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
-  favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  favor: { args: { by: 'id', to: 'id', need: 'text' }, run: (S, o) => favorCmd(S, o) },
   look: { args: { by: 'id', x: 'num', y: 'num' }, run: (S, o) => lookCmd(S, o) }, // КМ11.3: go and see a spot
   // КМ12.1: a treaty with allies — make it or ask one more in (join), send one out or take your village out (leave)
   pact: { args: { by: 'id', op: ['join', 'leave'], g: 'id', share: ['low', 'high'] }, run: (S, o) => pactCmd(S, o) },

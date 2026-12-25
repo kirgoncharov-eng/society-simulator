@@ -12778,7 +12778,7 @@ function aimOf(S, key, a, g) {
     const best = Pr && Pr.list.length < Pr.max ? Pr.can.filter(x => x.n > 0).sort((p, q) => q.n - p.n)[0] : null;
     const can = x => x.need && !x.need.busy && (x.need.give === 'work' || (x.need.give === 'logs' ? F.logs >= 3 : a.wealth >= x.need.cost));
     const f = F && !F.wait && (wf && can(wf) ? wf : F.list.find(can));
-    if (f) push({ k: 'cmd', cmd: 'favor', arg: f.id, label: `${f.name}: ${aimFavor(f).charAt(0).toLowerCase()}${aimFavor(f).slice(1)}` });
+    if (f) push({ k: 'cmd', cmd: 'favor', arg: f.id, need: f.need.k, label: `${f.name}: ${aimFavor(f).charAt(0).toLowerCase()}${aimFavor(f).slice(1)}` });
     if (best) push({ k: 'cmd', cmd: 'promise', arg: best.k, label: `Обещать ${best.word} — этого ждут ${best.n}` });
     push(aimWork(S, a, 'canvass', 'Ходить по дворам, собирать своих'));
     if (!P.feastWait && a.wealth >= P.feast) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(P.feast)})` });
@@ -13444,7 +13444,7 @@ function heroChances(S) {
     if (!n || n.busy || daylifeBusy(S, id) || !meetOf(S, a, S._a.get(id)).ok) continue;
     if (n.give === 'grain' && a.wealth < n.cost || n.give === 'logs' && !(H.logs >= 3)) continue;
     if (n.give === 'work' && H.task?.favor) continue;
-    add('favor', n.k + ':' + id, n.k === 'bread' ? 5 : 3, 'favor', { to: id }, {
+    add('favor', n.k + ':' + id, n.k === 'bread' ? 5 : 3, 'favor', { to: id, need: n.k }, {
       who: id, source: 'Соседи', title: n.act, why: n.text,
       risk: n.give === 'work' ? 'До конца сезона своё дело придётся отложить.' : 'Помощь не обязывает голосовать за вас.' });
   }
@@ -16742,39 +16742,39 @@ function favorWait(S) { const t = S.hero && S.hero.favorT; return t == null ? 0 
 function famOf(fam, m) { for (const [k, ms] of fam) if (ms.includes(m)) return [k, ms]; return [m.id, [m]]; }
 
 // what m needs now, read from the world; null when he needs nothing the hero can give
-function favorNeed(S, g, a, L, m, fam) {
+function* favorNeeds(S, g, a, L, m, fam) {
   const H = S.hero, [k, ms] = famOf(fam, m), head = S._a.get(k) || m;
   const grudge = bondOf(m, a);
   if (grudge && BOND_W[grudge[0]] < 0 && grudge[2] > 0.2) {
     const cost = grudge[0] === 'enemy' ? 4 : 2.5;
-    return { k: 'grudge', text: `${m.name} помнит обиду на вас: ${grudge[3] || 'старая ссора'}`, act: `Прийти с дарами и помириться (${fmtM(cost)} зерна)`, cost, give: 'grain' };
+    yield { k: 'grudge', text: `${m.name} помнит обиду на вас: ${grudge[3] || 'старая ссора'}`, act: `Прийти с дарами и помириться (${fmtM(cost)} зерна)`, cost, give: 'grain' };
   }
   if ((m.debt || 0) >= 1 && m.cred !== a.id) {
     const cr = S._a.get(m.cred), pay = favR(Math.min(m.debt, 8));
-    if (cr) return { k: 'debt', text: `${m.name} ${fem(m, 'должен', 'должна')} ${fmtM(m.debt)} ${nameCase(cr, 'dative')}${m.bond ? ' и уже в кабале' : ''}`, act: `Заплатить за ${fem(m, 'него', 'неё')} ${fmtM(pay)}${pay < m.debt - 0.4 ? ' — часть долга' : ''}`, cost: pay, give: 'grain' };
+    if (cr) yield { k: 'debt', text: `${m.name} ${fem(m, 'должен', 'должна')} ${fmtM(m.debt)} ${nameCase(cr, 'dative')}${m.bond ? ' и уже в кабале' : ''}`, act: `Заплатить за ${fem(m, 'него', 'неё')} ${fmtM(pay)}${pay < m.debt - 0.4 ? ' — часть долга' : ''}`, cost: pay, give: 'grain' };
   }
   const ids = new Set(ms.map(x => x.id)), kids = (S.kids || []).filter(c => ids.has(c.mo) || ids.has(c.fa)).length; // the little ones are not members
   const mouths = ms.length + kids, stock = ms.reduce((s, x) => s + Math.max(0, x.wealth), 0);
   if (stock / mouths < 1.2 && mouths >= 2) {
     const cost = favR(Math.min(6, 1 + 0.6 * mouths));
-    return { k: 'bread', text: `${head === m ? `Семье ${nameCase(m, 'genitive')}` : `Семье ${nameCase(head, 'genitive')}, где живёт ${m.name},`} не хватит хлеба до жатвы: ${mouths} ${pl(mouths, 'рот', 'рта', 'ртов')}, запас ${fmtM(stock)}`, act: `Отдать им ${fmtM(cost)} зерна`, cost, give: 'grain' };
+    yield { k: 'bread', text: `${head === m ? `Семье ${nameCase(m, 'genitive')}` : `Семье ${nameCase(head, 'genitive')}, где живёт ${m.name},`} не хватит хлеба до жатвы: ${mouths} ${pl(mouths, 'рот', 'рта', 'ртов')}, запас ${fmtM(stock)}`, act: `Отдать им ${fmtM(cost)} зерна`, cost, give: 'grain' };
   }
   if (m.job === 'fish' && (g.landing || g.shoreAt) && (g.fboats || 0) < Math.ceil(g.members.length / 8) && (g.wood || 0) < BUILD_KINDS.fboat.wood) {
     const logs = Math.min(3, Math.floor(H.logs || 0)), cost = logs >= 3 ? 3 : 4;
-    return { k: 'boat', text: `${m.name} нужен лес на лодку: у деревни ${g.fboats || 0} ${pl(g.fboats || 0, 'лодка', 'лодки', 'лодок')}, леса на новую нет (${Math.floor(g.wood || 0)} из ${BUILD_KINDS.fboat.wood})`,
+    yield { k: 'boat', text: `${m.name} нужен лес на лодку: у деревни ${g.fboats || 0} ${pl(g.fboats || 0, 'лодка', 'лодки', 'лодок')}, леса на новую нет (${Math.floor(g.wood || 0)} из ${BUILD_KINDS.fboat.wood})`,
       act: logs >= 3 ? 'Отдать на лодку 3 воза своих брёвен' : `Купить лес на лодку (${fmtM(cost)} зерна)`, cost, give: logs >= 3 ? 'logs' : 'grain' };
   }
   // a fresh loss: a husband, a wife or a child buried this year — the one who comes to help is remembered
   const lostKid = (m.bio || []).find(b => b[1] === 'childDied' && S.tick - b[0] < 240);
   if ((m.widowT != null && S.tick - m.widowT < 240 && !m.spouse) || lostKid) {
     const cost = 2.5;
-    return { k: 'grief', text: lostKid ? `${m.name} недавно ${fem(m, 'похоронил', 'похоронила')} ребёнка` : `${m.name} недавно ${fem(m, 'овдовел', 'овдовела')}: в доме горе`, act: `Прийти с помощью: поминки и хлеб в дом (${fmtM(cost)} зерна)`, cost, give: 'grain' };
+    yield { k: 'grief', text: lostKid ? `${m.name} недавно ${fem(m, 'похоронил', 'похоронила')} ребёнка` : `${m.name} недавно ${fem(m, 'овдовел', 'овдовела')}: в доме горе`, act: `Прийти с помощью: поминки и хлеб в дом (${fmtM(cost)} зерна)`, cost, give: 'grain' };
   }
   if (head === m || m.age >= 20) {
     const queued = g.queueFirst != null && g.queueFirst !== k && S.tick - (g.queueT || 0) < 720; // the village raises one house first, not two
     if (!queued && !hasOwnRoof(S, g, ms) && !ms.includes(a) && !(g.site && g.site.kind === 'house' && g.site.forH === k)) {
       const cost = 3;
-      return { k: 'roof', text: `${head === m ? `Семья ${nameCase(m, 'genitive')}` : `Семья ${nameCase(head, 'genitive')}`} живёт без своей избы`, act: `Помочь им с избой: накормить строителей (${fmtM(cost)} зерна) — их дом поставят первым`, cost, give: 'grain', head: k };
+      yield { k: 'roof', text: `${head === m ? `Семья ${nameCase(m, 'genitive')}` : `Семья ${nameCase(head, 'genitive')}`} живёт без своей избы`, act: `Помочь им с избой: накормить строителей (${fmtM(cost)} зерна) — их дом поставят первым`, cost, give: 'grain', head: k };
     }
   }
   // a feud inside the village: the one who makes peace between two men is owed by both (the peacemaker: Boehm 1987)
@@ -16782,16 +16782,21 @@ function favorNeed(S, g, a, L, m, fam) {
     const x = m.bonds[id], o = S._a.get(+id);
     if (!o || o === a || o === L || o.group !== g.id || BOND_W[x[0]] >= 0 || x[2] < 0.3) continue;
     const cost = 3;
-    return { k: 'feud', text: `${m.name} ${fem(m, 'враждует', 'враждует')} с ${nameCase(o, 'instrumental')}: ${x[3] || 'старая ссора'}`, act: `Помирить их: угощение обоим (${fmtM(cost)} зерна)`, cost, give: 'grain', o: o.id };
+    yield { k: 'feud', text: `${m.name} ${fem(m, 'враждует', 'враждует')} с ${nameCase(o, 'instrumental')}: ${x[3] || 'старая ссора'}`, act: `Помирить их: угощение обоим (${fmtM(cost)} зерна)`, cost, give: 'grain', o: o.id };
   }
   const hands = ms.filter(x => x.age >= 16 && x.age < 56).length;
   // the hard years of a family's cycle: many mouths on few hands (Chayanov 1925)
   if ((kids && hands >= 1 && mouths / hands >= 2.5 && m.age >= 16) || (m.age >= 58 && hands === 0)) {
     const busy = H.task && H.task.k === 'help' && H.task.who === k;
-    return { k: 'hands', text: m.age >= 58 ? `${m.name} ${fem(m, 'стар', 'стара')}, а рук в семье нет: некому пахать` : !m.spouse ? `${m.name} ${fem(m, 'один', 'одна')} с детьми: некому пахать` : `В семье ${nameCase(S._a.get(k) || m, 'genitive')} ${hands === 1 ? 'один работник' : `${hands} ${pl(hands, 'работник', 'работника', 'работников')}`} на ${mouths} ${pl(mouths, 'рот', 'рта', 'ртов')}: ${seasonOf(S.tick, S.climate) === 0 ? 'к пахоте рук не хватит' : 'в поле не хватает рук'}`,
+    yield { k: 'hands', text: m.age >= 58 ? `${m.name} ${fem(m, 'стар', 'стара')}, а рук в семье нет: некому пахать` : !m.spouse ? `${m.name} ${fem(m, 'один', 'одна')} с детьми: некому пахать` : `В семье ${nameCase(S._a.get(k) || m, 'genitive')} ${hands === 1 ? 'один работник' : `${hands} ${pl(hands, 'работник', 'работника', 'работников')}`} на ${mouths} ${pl(mouths, 'рот', 'рта', 'ртов')}: ${seasonOf(S.tick, S.climate) === 0 ? 'к пахоте рук не хватит' : 'в поле не хватает рук'}`,
       act: busy ? 'Вы уже работаете на них' : 'Работать на них полтора месяца, а там и до конца сезона', give: 'work', head: k, busy };
   }
-  return null;
+}
+// the first of them; or the very one the hero was shown: the night between his word and the deed may bring the man another
+// trouble, and he must not be charged for bread when he came to work
+function favorNeed(S, g, a, L, m, fam, shown) {
+  let first = null; for (const n of favorNeeds(S, g, a, L, m, fam)) { if (!shown || n.k === shown) return n; first = first || n; }
+  return shown ? null : first;
 }
 // why someone close to the hero still does not stand with him, when nothing he needs can be given
 function favorWhyNot(S, a, L, m) {
@@ -16832,8 +16837,8 @@ function favorCmd(S, o) {
   if (!m || m.group !== g.id || m === a || m === L) return { ok: false, why: 'этого человека нет в вашей деревне' };
   const wait = favorWait(S); if (wait) return { ok: false, why: `за один раз помогают одному: следующая помощь через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` };
   if (favorDone(S, m)) return { ok: false, why: `${m.name} вам уже ${fem(m, 'обязан', 'обязана')}` };
-  const H = S.hero, n = favorNeed(S, g, a, L, m, familiesOf(S, g));
-  if (!n) return { ok: false, why: `${m.name} сейчас ни в чём не ${fem(m, 'нуждается', 'нуждается')}` };
+  const H = S.hero, n = favorNeed(S, g, a, L, m, familiesOf(S, g), o.need);
+  if (!n) return { ok: false, why: o.need ? `пока вы собирались, помощь ${nameCase(m, 'dative')} стала не нужна` : `${m.name} сейчас ни в чём не ${fem(m, 'нуждается', 'нуждается')}` };
   if (n.give === 'grain' && a.wealth < n.cost) return { ok: false, why: `нужно ${fmtM(n.cost)} зерна, у вас ${fmtM(a.wealth)}` };
   if (n.give === 'logs' && (H.logs || 0) < 3) return { ok: false, why: 'своих брёвен не хватает' };
   if (n.give === 'work') {
@@ -32884,7 +32889,7 @@ const HERO_CMD = {
   challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
-  favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  favor: { args: { by: 'id', to: 'id', need: 'text' }, run: (S, o) => favorCmd(S, o) },
   look: { args: { by: 'id', x: 'num', y: 'num' }, run: (S, o) => lookCmd(S, o) }, // КМ11.3: go and see a spot
   // КМ12.1: a treaty with allies — make it or ask one more in (join), send one out or take your village out (leave)
   pact: { args: { by: 'id', op: ['join', 'leave'], g: 'id', share: ['low', 'high'] }, run: (S, o) => pactCmd(S, o) },

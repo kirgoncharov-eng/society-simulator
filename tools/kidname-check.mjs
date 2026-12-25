@@ -7,10 +7,13 @@
 // 3. The illness, the page of the hero's memory and the grown man are called by that name; at fifteen he is told of once.
 import assert from 'node:assert/strict'; import { createRequire } from 'node:module';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
-const NW = +(process.argv[2] || 4), NY = +(process.argv[3] || 17), SEEDS = [5000, 9001, 12919, 20838, 28757, 3141, 4242, 8888].slice(0, NW);
+const NW = +(process.argv[2] || 4), NY = +(process.argv[3] || 17), SEEDS = [5000, 9001, 12919, 20838, 28757, 3141, 4242, 8888];
 const C = { births: 0, friend: 0, dead: 0, own: 0, grown: 0, ill: 0 };
+// NW islands at least, and one more each time there was too little to judge by (a life may bring few children)
+const enough = () => C.births >= 5 && C.friend >= 2 && C.own >= 1 && C.grown >= 2 && C.ill >= 3;
 const mine = (S, id) => S.kids.filter(k => k.mo === id || k.fa === id);
-for (const seed of SEEDS) {
+for (const [n0, seed] of SEEDS.entries()) {
+  if (n0 >= NW && enough()) break;
   const S = SIM.newWorld(seed, {}); for (let d = 0; d < 400; d++) SIM.step(S);
   assert.ok(S.kids.every(k => !k.name), `${seed}: без героя у детей мира нет имён`);
   const n = new Map(); for (const k of S.kids) for (const p of [k.mo, k.fa]) if (p) n.set(p, (n.get(p) || 0) + 1);
@@ -52,5 +55,5 @@ for (const seed of SEEDS) {
   }
 }
 console.log(`kidname: рождений ${C.births} (имя дал друг ${C.friend}, в честь умершего ${C.dead}, сами ${C.own}), болезней ${C.ill}, выросли ${C.grown}`);
-assert.ok(C.births >= 5 && C.friend >= 2 && C.own >= 1 && C.grown >= 2 && C.ill >= 3, 'мало случаев, чтобы проверить');
+assert.ok(enough(), 'мало случаев, чтобы проверить');
 console.log('kidname-check ok');

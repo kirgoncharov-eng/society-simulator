@@ -34,7 +34,7 @@ function pickHero(S, kind) {
 // a deed as the page sends it: the same kind and arguments as heroOrder
 function orderOf(S, x, a) {
   if (x.k === 'work') { const W = SIM.heroWork(S), p = W.opts.find(o => o.opt === x.opt); return p && { kind: 'work', args: { by: a.id, since: W.since, opt: p.opt, who: p.who } }; }
-  if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
+  if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; if (x.need) args.need = x.need; return { kind: x.cmd, args }; }
   if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };
   if (x.k === 'sure') return { kind: x.cmd, args: { by: a.id } };
   if (x.k === 'oath') return { kind: 'oathkeep', args: { by: a.id, id: x.id, to: (S.oaths || []).find(o => o.id === x.id).to } }; // a promise of the winter

@@ -173,7 +173,7 @@ function aimOf(S, key, a, g) {
     const best = Pr && Pr.list.length < Pr.max ? Pr.can.filter(x => x.n > 0).sort((p, q) => q.n - p.n)[0] : null;
     const can = x => x.need && !x.need.busy && (x.need.give === 'work' || (x.need.give === 'logs' ? F.logs >= 3 : a.wealth >= x.need.cost));
     const f = F && !F.wait && (wf && can(wf) ? wf : F.list.find(can));
-    if (f) push({ k: 'cmd', cmd: 'favor', arg: f.id, label: `${f.name}: ${aimFavor(f).charAt(0).toLowerCase()}${aimFavor(f).slice(1)}` });
+    if (f) push({ k: 'cmd', cmd: 'favor', arg: f.id, need: f.need.k, label: `${f.name}: ${aimFavor(f).charAt(0).toLowerCase()}${aimFavor(f).slice(1)}` });
     if (best) push({ k: 'cmd', cmd: 'promise', arg: best.k, label: `Обещать ${best.word} — этого ждут ${best.n}` });
     push(aimWork(S, a, 'canvass', 'Ходить по дворам, собирать своих'));
     if (!P.feastWait && a.wealth >= P.feast) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(P.feast)})` });
