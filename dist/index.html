@@ -2522,11 +2522,11 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .vm-box{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:19}
 .vm-box[hidden],.vm-tag[hidden]{display:none}
 .vm-tag{
-  position:absolute;left:0;top:0;pointer-events:auto;display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 9px;border-radius:8px;
+  position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 9px;border-radius:8px;
   background:linear-gradient(180deg,#fdf6e3,#efdfb8);border:1.5px solid #8b6424;color:#2a1d0e;box-shadow:0 5px 16px rgba(28,18,6,.36),inset 0 1px 0 rgba(255,253,246,.9);
   font:600 13px/1.2 "Source Serif 4",Georgia,serif;white-space:nowrap;animation:vm-in .45s ease-out both;transition:opacity .45s ease;
 }
-button.vm-tag{cursor:pointer}
+button.vm-tag{cursor:pointer;pointer-events:auto}
 .vm-tag svg{width:16px;height:16px;flex-shrink:0;stroke:#8b5d19;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .vm-tag.is-death{background:linear-gradient(180deg,#efece4,#d9d3c4);border-color:#5f5a50}
 .vm-tag.is-death svg{stroke:#4c473e}
@@ -51082,6 +51082,8 @@ const VM_HOUSE = { hut: 'Новая землянка', house: 'Новая изб
 const VM_BUILD = { granary: 'Готов амбар', well: 'Готов колодец', workshop: 'Готова мастерская', smithy: 'Готова кузня', shrine: 'Готово святилище', bridge: 'Готов мост',
   palisade: 'Готов частокол', pier: 'Готова пристань', kiln: 'Готова гончарная печь', saltern: 'Готова солеварня', bloomery: 'Готов горн', haybarn: 'Готов сенник', mill: 'Готова мельница', bath: 'Готова баня' };
 
+// he, she: what the village says of those who did not die at home
+const VM_LOST = { emigr: ['уплыл за море', 'уплыла за море'], lostAtSea: ['не вернулся с моря', 'не вернулась с моря'], drown: ['утонул', 'утонула'], war: ['погиб в бою', 'погибла в бою'], killed: ['убит', 'убита'] };
 const vmCase = (p, padezh) => SIM.nameCase({ name: p.name, sex: p.sex }, padezh);
 const vmYears = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'года' : 'лет'}`;
 // yesterday's village: who lived in it, where, what stood
@@ -51115,8 +51117,8 @@ function vmChanges(W0, was, now, me) {
       const g = a.group && W0._g.get(a.group);
       if (!wed.has(id)) add('leave', `${p.name} ${p.sex === 'f' ? 'ушла' : 'ушёл'}${g && g.home ? ` в «${g.name}»` : ' из деревни'}`, p, id);
     } else {
-      const s = W0.shades && W0.shades[id], far = s && /emigr|move/.test(s.why || '');
-      add(far ? 'leave' : 'death', far ? `${p.name} ${p.sex === 'f' ? 'уплыла' : 'уплыл'} за море` : `${p.sex === 'f' ? 'Умерла' : 'Умер'} ${p.name}, ${vmYears(Math.floor(p.age))}`, p, null);
+      const why = W0.shades && W0.shades[id] && W0.shades[id].why, how = VM_LOST[why], f = p.sex === 'f' ? 1 : 0;
+      add(why === 'emigr' ? 'leave' : 'death', how ? `${p.name} ${how[f]}` : `${f ? 'Умерла' : 'Умер'} ${p.name}, ${vmYears(Math.floor(p.age))}`, p, null);
     }
   }
   for (const [key, k] of was.kids) { // a child that is gone and has not grown up; the hero's own has a scene of its own

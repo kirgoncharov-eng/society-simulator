@@ -31,7 +31,7 @@ for (let i = 0; i < ISL; i++) {
         told++; all++; kinds[m.k] = (kinds[m.k] || 0) + 1; if (PRINT) console.log(at, m.k, m.text);
         if (/undefined|NaN|null|\[object|[a-z]/i.test(m.text) || m.text.length > 60 || (/\d/.test(m.text) && m.k !== 'death' && !/^Пришли переселенцы/.test(m.text))) bad.push(`${at}: «${m.text}»`);
         if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) bad.push(`${at}: «${m.text}» нигде`);
-        if (m.k === 'death' && !m.kid && !/(\d+ (год|года|лет))$/.test(m.text)) bad.push(`${at}: возраст «${m.text}»`);
+        if (m.k === 'death' && !m.kid && !/(\d+ (год|года|лет)|моря|утонула?|в бою|убита?)$/.test(m.text)) bad.push(`${at}: возраст «${m.text}»`);
         if (m.k === 'wedding' && !S._a.get(m.id)?.spouse) bad.push(`${at}: свадьба без брака «${m.text}»`);
         if (m.id && !S._a.has(m.id)) bad.push(`${at}: «${m.text}» открывает карточку того, кого нет`);
       }

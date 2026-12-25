@@ -19,6 +19,8 @@ const VM_HOUSE = { hut: 'Новая землянка', house: 'Новая изб
 const VM_BUILD = { granary: 'Готов амбар', well: 'Готов колодец', workshop: 'Готова мастерская', smithy: 'Готова кузня', shrine: 'Готово святилище', bridge: 'Готов мост',
   palisade: 'Готов частокол', pier: 'Готова пристань', kiln: 'Готова гончарная печь', saltern: 'Готова солеварня', bloomery: 'Готов горн', haybarn: 'Готов сенник', mill: 'Готова мельница', bath: 'Готова баня' };
 
+// he, she: what the village says of those who did not die at home
+const VM_LOST = { emigr: ['уплыл за море', 'уплыла за море'], lostAtSea: ['не вернулся с моря', 'не вернулась с моря'], drown: ['утонул', 'утонула'], war: ['погиб в бою', 'погибла в бою'], killed: ['убит', 'убита'] };
 const vmCase = (p, padezh) => SIM.nameCase({ name: p.name, sex: p.sex }, padezh);
 const vmYears = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'года' : 'лет'}`;
 // yesterday's village: who lived in it, where, what stood
@@ -52,8 +54,8 @@ function vmChanges(W0, was, now, me) {
       const g = a.group && W0._g.get(a.group);
       if (!wed.has(id)) add('leave', `${p.name} ${p.sex === 'f' ? 'ушла' : 'ушёл'}${g && g.home ? ` в «${g.name}»` : ' из деревни'}`, p, id);
     } else {
-      const s = W0.shades && W0.shades[id], far = s && /emigr|move/.test(s.why || '');
-      add(far ? 'leave' : 'death', far ? `${p.name} ${p.sex === 'f' ? 'уплыла' : 'уплыл'} за море` : `${p.sex === 'f' ? 'Умерла' : 'Умер'} ${p.name}, ${vmYears(Math.floor(p.age))}`, p, null);
+      const why = W0.shades && W0.shades[id] && W0.shades[id].why, how = VM_LOST[why], f = p.sex === 'f' ? 1 : 0;
+      add(why === 'emigr' ? 'leave' : 'death', how ? `${p.name} ${how[f]}` : `${f ? 'Умерла' : 'Умер'} ${p.name}, ${vmYears(Math.floor(p.age))}`, p, null);
     }
   }
   for (const [key, k] of was.kids) { // a child that is gone and has not grown up; the hero's own has a scene of its own
