@@ -40,7 +40,7 @@ function wooSides(S, a, b, k, asked) {
 // may he go courting to this one? null: it cannot be at all
 function wooCan(S, id) {
   const a = heroDeciding(S), b = S._a.get(id), g = a && a.group && S._g.get(a.group);
-  if (!a || !b || !g || a.spouse || a.age < 17 || tableOn(S)) return null;
+  if (!a || !b || !g || a.spouse || a.age < 17 || tableOn(S) || elderOn(S)) return null; // one big thing at a time
   const x = { ok: false, id, name: b.name, sex: b.sex, age: Math.floor(b.age), why: '' }, C = b.group && courtChoices(S, a.id, 99).find(c => c.id === id);
   if (!C) return null;
   const T = wooCast(S, a, b), gb = S._g.get(b.group), hh = gb && gb !== g ? S.hostility[key(gb.id, g.id)] || 0 : 0; if (!T || !T.f) return null;

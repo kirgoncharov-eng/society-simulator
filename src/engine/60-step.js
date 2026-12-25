@@ -105,6 +105,7 @@ function move(S, plans, light, season, traders, directedFisher) {
     else if (a.dig && seasonOf(tick, S.climate) !== 3) { tx = a.dig.x + ((a.id * 7) % 9 - 4); ty = a.dig.y + ((a.id * 11) % 9 - 4); } // КМ3: the hero at the Former's stones
     else if (a.relocation && gH?.home) { tx = gH.home.x; ty = gH.home.y; }
     else if (escape) { tx = escape.x; ty = escape.y; }
+    else if (a.visit && gH?.home) { tx = a.visit.back ? gH.home.x : a.visit.x; ty = a.visit.back ? gH.home.y : a.visit.y; } // «Старший на острове» (58-elder): to another chief and back
     else if (a.pilgrim && gH?.home) { tx = a.pilgrim.back ? gH.home.x : a.pilgrim.x; ty = a.pilgrim.back ? gH.home.y : a.pilgrim.y; } // В2: the walk to a holy place and back
     else if (gH && gH.home) {
       const g = gH, j = ((a.id * 37) % 13) - 6, j2 = ((a.id * 53) % 11) - 5;
@@ -192,7 +193,7 @@ function move(S, plans, light, season, traders, directedFisher) {
     tx = clamp(tx, 6, 994);
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
-    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
+    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : (a.pilgrim || a.visit) && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || (assignedHouse === undefined ? houseOf(gH, a.house) : assignedHouse) : null;
     const shelter = !trip && gH?.home && roofOf(gH, a, home);
     // Seasonal pauses apply to travel as well as work at the destination.

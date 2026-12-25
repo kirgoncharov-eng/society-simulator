@@ -578,6 +578,7 @@ const CAMP_MODALS = (() => {
         box.hidden = true;
         box.classList.remove('cm-wide');
         CHOICE.open = null;
+        if (typeof sideAsksRender === 'function') sideAsksRender(); // what was left for later stands aside at once
         resumeTime();
         if (typeof heroGuideRender === 'function') heroGuideRender(true);
       };
@@ -585,6 +586,7 @@ const CAMP_MODALS = (() => {
         box.hidden = true;
         box.classList.remove('cm-wide');
         CHOICE.open = null;
+        if (typeof sideAsksRender === 'function') sideAsksRender();
         if (typeof heroGuideRender === 'function') heroGuideRender(true);
       };
       $('go').onclick = x ? closePause : closeResume;

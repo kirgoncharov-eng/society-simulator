@@ -29,7 +29,8 @@ const PRESS = q => { const b = document.querySelector(q); if (!b) return `нет
 async function run(name, opts, pick) {
   const ctx = await browser.newContext({ ...opts, offline: true }), p = await ctx.newPage(), errors = [], seen = new Map();
   p.setDefaultTimeout(60000); p.on('pageerror', e => errors.push(String(e)));
-  const press = async q => { assert.equal(await p.evaluate(PRESS, q), '', name); await p.waitForTimeout(350); };
+  // a button may be covered for the one frame in which the screen is being laid out again; what is still covered in two seconds is covered
+  const press = async q => { let why = await p.evaluate(PRESS, q); for (let i = 0; i < 10 && why; i++) { await p.waitForTimeout(200); why = await p.evaluate(PRESS, q); } assert.equal(why, '', `${name}: ${why}`); await p.waitForTimeout(350); };
   const look = () => p.evaluate(LOOK), shot = n => shots ? p.screenshot({ path: `${shots}/${name}-${n}.png` }) : null;
   await p.goto('file://' + (process.env.PAGE || fileURLToPath(new URL('../dist/index.html', import.meta.url))) + '?playtest=1');
   await p.getByText('Новая сага', { exact: true }).click({ timeout: 90000 }); await p.waitForTimeout(800);
@@ -39,9 +40,21 @@ async function run(name, opts, pick) {
   const check = async (v, where) => { if (v.focus) return; for (let i = 0; i < 3 && (v.wins.length > 1 || clash(v).length); i++) { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))); v = await look(); if (v.focus) return; }
     assert.ok(v.wins.length <= 1, `${name}, ${where}: открыто сразу ${v.wins.join(', ')}`); const c = v.pop ? [] : clash(v); assert.deepEqual(c, [], `${name}, ${where}: ${c.join('; ')}`); };
   const since = () => Math.round((Date.now() - T0) / 1000), ready = since();
+  // what waits for the player's word is on the screen once the council is closed: its hidden page used to keep it out of
+  // sight till its days ran out. The pace is even for that moment: a letter may stand for a second
+  let councils = 0;
+  const councilKeeps = async () => {
+    const waits = await p.evaluate(() => { const f = document.getElementById('focus'), n = f.querySelector('.cm-council .cm-pet-card') ? window.__labNow().waits.length : 0; if (!n) return 0; window.__labTempo.dayMs(4000); f.querySelector('.cm-council-go').click(); return n; });
+    if (!waits) return false;
+    await p.waitForTimeout(700);
+    const lost = await p.evaluate(() => { const box = document.getElementById('campAsks'), has = (box && !box.hidden && box.dataset.ids || '').split(','); return document.getElementById('focus').hidden ? window.__labNow().waits.filter(x => !has.includes(`${x.id}`)).map(x => x.title) : []; });
+    assert.deepEqual(lost, [], `${name}: совет закрыт, а этого не видно: ${lost.join('; ')}`);
+    councils++; await p.evaluate(ms => window.__labTempo.dayMs(ms), DAYS > 300 ? 20 : 70); return true;
+  };
   let v, n = 0; const t0 = Date.now(), d0 = (await look()).tick;
   while (Date.now() - t0 < (DAYS > 300 ? 100000 : 40000)) {
     v = await look();
+    if (v.focus && councils < 3 && await councilKeeps()) continue;
     if (v.focus) { await p.evaluate(() => { const f = document.getElementById('focus'), later = window.__later = !window.__later; const b = (later && f.querySelector('.cm-council-go, #go')) || f.querySelector('[data-ask-opt]:not(:disabled), #go, .cm-council-go'); if (b) b.click(); else f.hidden = true; }); await p.waitForTimeout(120); continue; }
     n++; await check(v, `день ${v.tick}`);
     const k = v.wins[0] || '—'; if (!seen.has(k)) { seen.set(k, 0); await shot(k === '—' ? 'none' : k); } seen.set(k, seen.get(k) + 1);
@@ -51,11 +64,12 @@ async function run(name, opts, pick) {
     if (v.tick - d0 > DAYS && seen.size > 4) break;
     await p.waitForTimeout(150);
   }
-  console.log(`  ${name} (игра открылась за ${ready} с): ${v.tick - d0} дней, взглядов ${n}, ${[...seen].map(([k, c]) => `${k} ${c}`).join(', ')}`);
+  console.log(`  ${name} (игра открылась за ${ready} с): ${v.tick - d0} дней, взглядов ${n}, советов с просьбами ${councils}, ${[...seen].map(([k, c]) => `${k} ${c}`).join(', ')}`);
   // crowded on purpose: three letters at once, with whatever else is waiting
   // (time stands first: a card that opened with the last day is answered too, and no new day brings another)
   await p.evaluate(() => { window.__labTempo.dayMs(1e7); window.__labPause(); }); await p.waitForTimeout(600);
-  for (let i = 0; i < 40; i++) { v = await look(); if (!v.focus) break; await p.evaluate(() => { const f = document.getElementById('focus'); (f.querySelector('[data-ask-opt]:not(:disabled), #go') || f).click(); window.__labPause(); }); await p.waitForTimeout(250); }
+  // on a slow machine the last day may still be counted, and its card opens a second later: six quiet looks in a row, the same day
+  for (let i = 0, calm = 0, day = -1; i < 80 && calm < 6; i++) { v = await look(); if (!v.focus) { calm = v.tick === day ? calm + 1 : 0; day = v.tick; await p.waitForTimeout(250); continue; } calm = 0; await p.evaluate(() => { const f = document.getElementById('focus'); (f.querySelector('[data-ask-opt]:not(:disabled), #go') || f).click(); window.__labPause(); }); await p.waitForTimeout(250); }
   await p.evaluate(() => { while (window.__labNow().notes) document.querySelector('#campNote .cn-x').click(); for (const k of ['первое', 'второе', 'третье']) campNote(`<em>Весть</em><p>Письмо ${k}</p>`); });
   await p.waitForTimeout(700); v = await look(); await check(v, 'три письма'); assert.equal(v.now.notes, 3, 'письмо стёрло другое, не прочитанное');
   console.log(`  ${name}: письма, ${since()} с`); await shot('crowd');
@@ -70,11 +84,15 @@ async function run(name, opts, pick) {
   await press('#campNow [data-now="news"]'); assert.match(await txt(), /второе/);
   await p.evaluate(() => { while (window.__labNow().notes) document.querySelector('#campNote .cn-x').click(); });
   if (await p.locator('#campNow [data-now="mind"]').count()) {
-    await p.waitForTimeout(500); // the window opens by itself once the letters are gone: a press in that moment would fold it
+    // the window opens by itself once the letters are gone: a press in that moment would fold it. On a slow machine half a second is not enough
+    for (let i = 0; i < 12 && (await look()).wins[0] !== 'mind'; i++) await p.waitForTimeout(250);
     if ((await look()).wins[0] !== 'mind') await press('#campNow [data-now="mind"]');
     await p.waitForTimeout(400); v = await look(); await check(v, '«На уме»'); assert.deepEqual(v.wins, ['mind']); seen.set('mind', 1); await shot('mind-open');
     await press('#campChances [data-now-fold]'); assert.deepEqual((await look()).wins, []);
   }
+  // the deed itself is seen without scrolling the card, however long its words are
+  const sunk = await p.evaluate(() => { const c = document.querySelector('#campAim:not(.is-min)'), b = c && c.querySelector('.aim-acts .ca-opt'); if (!b || !b.getClientRects().length) return ''; const r = b.getBoundingClientRect(), k = c.getBoundingClientRect(); return r.bottom > k.bottom + 1 ? `${b.innerText}: ${Math.round(r.top)}–${Math.round(r.bottom)}, карточка до ${Math.round(k.bottom)}` : ''; });
+  assert.equal(sunk, '', `${name}: кнопка дела ушла под край карточки: ${sunk}`);
   if (await p.locator('#campAim [data-aim-more]').count()) {
     const acts = () => p.locator('#campAim .aim-acts .ca-opt').count(), a = await acts();
     await press('#campAim [data-aim-more]'); assert.ok(await acts() > a, 'другие шаги не раскрылись'); await check(await look(), 'все шаги дела'); await shot('aim-more');

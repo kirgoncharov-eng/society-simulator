@@ -35,6 +35,29 @@ const SCENE_PLAIN = {
   'crown.yards': '{L} не {L?смирился|смирилась} с тем, что главой стали вы, и ходит по домам, где ещё не решили, за кого они. Сейчас власть у вас, но через несколько лет эти голоса будут важны.',
   'crown.far': 'Прежний вождь {L} {L?увёл|увела} часть людей и {L?основал|основала} свою деревню. Там голод, и они просят о помощи тех, от кого ушли.',
 
+  /* the elder of the island */
+  'elder.call': 'Старший вождь — главный над всеми деревнями острова: он судит их споры и берёт с каждой долю. {R} хочет стать старшим. Если промолчать, осенью за долей придут и к вам. Можно побороться за это место.',
+  'elder.go': (S, c) => !c.first ? 'Кого вы пропустите, с тем поговорит {R}. Дорога и разговор займут дня три, потом около недели вы нужны дома.' : 'Старшего выбирают вожди, и каждого нужно убедить лично. Дорога туда и обратно занимает дня три, потом около недели вы нужны дома, поэтому обойти всех по многу раз не получится. Кого вы пропустите, с тем поговорит {R}.',
+  'elder.both': 'Вы пришли просить голос, а соперник уже здесь. {L} послушает обоих. {R} хочет того же, чего и вы: чтобы за {R?него|неё} проголосовали на сходе вождей.',
+  'elder.bread': '{L} голосует за всю свою деревню, а деревня живёт впроголодь. {L?Ему|Ей} сейчас важнее еда, чем то, кто будет старшим. Поможете хлебом — получите голос, но хлеб придётся взять у своих.',
+  'elder.feud': '{L} и {M} давно в ссоре. {L} отдаст голос тому, кто встанет на {L?его|её} сторону. Но {M} об этом узнает. Помирить их труднее, зато выгоднее.',
+  'elder.fear': '{L} боится {R.gen}: та деревня сильнее. Пока {L?он|она} боится, голос достанется не вам. Защита снимет страх, но обещать её нужно всерьёз.',
+  'elder.pride': '{L} считает, что старшим должны звать {L?его|её}, а не вас. Голос можно получить уважением, местом рядом с собой или смелым ответом. У каждого способа своя цена.',
+  'elder.doubt': '{L} не против вас. {L?Он|Она} не понимает, зачем острову один главный, и боится, что придётся платить. Нужен ответ, которому {L?он|она} поверит.',
+  'elder.drink': '{L} сначала хочет понять, что вы за человек, и только потом говорить о голосе. Можно подружиться за вечер, а можно сболтнуть лишнее или узнать чужие секреты.',
+  'elder.roof': 'У {L.gen} сейчас одна забота: накрыть дом до непогоды, а рук не хватает. Поможете сами — получите твёрдый голос, но потеряете дни, за которые можно было обойти других вождей.',
+  'elder.again': (S, c) => c.lvl === 2 ? '{L} уже за вас, и уговаривать больше не нужно. Зато здесь можно узнать, что обещал{R?|а} {R}: такие вещи пригодятся на сходе.' : c.lvl < 0 ? 'Вы уже были у {L.gen}, но сейчас {L?он|она} не за вас. За один приход такое меняется редко: понадобится что-то весомее слов.' : 'Вы уже были у {L.gen}. {L?Он|Она} ещё может передумать в любую сторону, поэтому приход полезен. И здесь можно узнать, что обещал{R?|а} {R}: такие вещи пригодятся на сходе.',
+  'elder.meet': 'Сегодня вожди выбирают старшего. У каждой деревни один голос, ваш и {R.gen} уже посчитаны. Можно сразу голосовать, а можно сначала сказать при всех то, что вы узнали в дороге.',
+  'elder.turn': '{R} видит, что проигрывает, и пробует переломить дело при всех. Сразу после вашего ответа вожди проголосуют.',
+  'elder.tie': 'За вас и за {R.acc} поровну голосов, и правила на такой случай нет. Как решить, скажете вы.',
+  'elder.won': 'Вожди назвали имена, и ваше прозвучало чаще. Каждый сказал, почему. Теперь все ждут, каким старшим вы будете: от этого зависит, кто останется с вами.',
+  'elder.lost': 'Вожди выбрали не вас. {R} теперь старш{R?ий|ая} над деревнями и хочет получать с них долю. Решите, как ваша деревня будет с этим жить.',
+  'elder.debt': 'Перед сходом вы дали слово прислать зерно, и {L} проголосовал{L?|а}, зная об этом. Сход прошёл, пора отдавать.',
+  'elder.raid': 'Перед сходом вы пообещали защищать «{=where}», и {L} на это рассчитывает. {R} решил{R?|а} проверить, правда ли вы придёте.',
+  'elder.judge': 'Вы старший, и спорить деревни приходят к вам. Кто из них прав, до конца неясно. Обидите одних — они припомнят, помирите — о вас станут говорить по всему острову.',
+  'elder.defy': (S, c) => c.again ? 'Судить споры деревень — ваше дело, а {R} делает это за вас. Если сейчас не договориться, на острове так и останется двое старших: один по голосам, другой сам по себе.' : 'На сходе {R} проиграл{R?|а}, но подчиняться не хочет. Остальные вожди смотрят, что вы сделаете: если ничего, кто-то из них тоже перестанет вас слушать.',
+  'elder.due': 'Старшим на острове выбрали {R.acc}, и вы согласились платить {R?ему|ей} долю. Можно платить, хитрить или отказаться и поссориться.',
+
   /* the full store */
   'store.full': 'Зерна в деревне больше, чем она может сохранить, и лишнее каждый месяц гниёт. Вы вождь, решать вам: раздать его, отвезти соседям, взять себе или оставить как есть.',
 
@@ -175,7 +198,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
+const PLAIN_READ = new Set(['elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -196,12 +219,14 @@ function plainEffects(S, sc, eff) {
     if (k === 'grain') { const P = S._a.get(A), v = Math.min(e[3] === 'all' ? Infinity : num(e[3]), A === hero ? has : P ? P.wealth : 0); if (A === hero) grain -= v; else if (B === hero) grain += v; }
     else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); else if (k === 'store' && A != null && S._a.has(A)) add(`в общий запас +${fmtM(yardNum(Math.min(num(e[2]), Math.max(0, S._a.get(A).wealth))))}`, 'gain'); }
     else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
+    else if (k === 'lean' || k === 'elder') elderGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
-    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full')) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
+    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.'))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
     else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
+      if (sc.key.startsWith('elder.') && (e[1] === '=mine' || e[1] === '=all')) { add(num(e[3]) > 0 ? 'вожди станут доверять вам больше' : 'вожди станут доверять вам меньше', num(e[3]) > 0 ? 'good' : 'bad'); continue; }
       const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)), camp = CROWN_CAMP[e[1]]; if (sc.key.startsWith('crown.') && camp && w.length) { const t = camp(S._a.get(sc.cast.L), num(e[3]) > 0, B === hero); if (t) add(t[0], t[1]); continue; } if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
     else if (k === 'rep') { if (A === hero) crowd += num(e[2]); }
     else if (k === 'bond') { if (B === hero && A != null && PLAIN_BOND[e[3]]) bonds[A] = e[3]; else if (A === hero && e[3] === 'debt' && B != null && S._a.has(B)) add(`вы будете в долгу у ${nameCase(S._a.get(B), 'genitive')}`, 'word'); }
@@ -238,7 +263,7 @@ function sceneGives(S, sc, o, a) {
   const g = { now: plainEffects(S, sc, read(o.do)), odds: '', win: [], lose: [] };
   if (o.roll) {
     const veil = PLAIN_VEIL.has(`${sc.key}:${o.id}`), p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1);
-    g.odds = veil ? 'как повезёт' : plainOdds(p, o.roll.or); if (o.roll.or) [g.yes, g.no] = o.roll.or; g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
+    g.odds = veil ? 'как повезёт' : plainOdds(p, o.roll.or && o.roll.or.map(t => sceneText(S, sc, t))); if (o.roll.or) [g.yes, g.no] = o.roll.or.map(t => sceneText(S, sc, t)); g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
   }
   return g.now.length || g.odds ? g : null;
 }

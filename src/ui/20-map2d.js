@@ -1588,7 +1588,7 @@ function drawVillageBanners(c, W0, { W, H, k, ox, oy, dpr, lod, fgs, selA, place
     c.font = popFont;
     const popW = wantFull ? c.measureText(popTxt).width : 0;
     // Keep Island overview sleek (single-line "Название · 58" like concept-2d-atlas.jpg); reveal regime subtitle on close-up or focus!
-    const subTxt = wantFull && (lod >= 2 || isFocus) && rt ? rt : '';
+    const mark = elderMark(W0, g), subTxt = mark && wantFull ? mark.label : wantFull && (lod >= 2 || isFocus) && rt ? rt : ''; // while the chiefs choose the elder, a village tells whom its chief is for
     c.font = subFont;
     const subW = subTxt ? c.measureText(subTxt).width : 0;
     const fObj = g.faith && W0.faiths && W0.faiths[g.faith];
