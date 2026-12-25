@@ -49,7 +49,7 @@ function handsGrain(S, g) {
 // why the village would not build now by itself (as jobs() decides), or ''
 function handsStop(S, g, st) {
   const n = g.members.length, season = seasonOf(S.tick, S.climate);
-  const lean = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
+  const lean = leanStore(g, season);
   if (lean && st.kind !== 'field' && st.kind !== 'clear' && st.kind !== 'well' && st.kind !== 'house') return 'в скудный год деревня сама не строит: стройка ждёт, пока в амбаре прибавится';
   return '';
 }
@@ -149,7 +149,7 @@ function bossWord(S, a, m) {
   const xb = (m.xp && m.xp.build) || 0, f = bossPace(m);
   const skill = m.master === 'build' ? 'мастер-строитель' : xb >= 0.5 ? 'строил много' : xb >= 0.1 ? 'строил немного' : 'почти не строил';
   const pace = Math.abs(f - 1) < 0.03 ? 'стройка пойдёт как шла' : f > 1 ? `стройка пойдёт быстрее на ${Math.round(100 * (f - 1))}%` : `стройка пойдёт медленнее на ${Math.round(100 * (1 - f))}%`;
-  const tie = a.spouse === m.id ? fem(m, 'ваш муж', 'ваша жена') : kin(a, m) ? 'родня' : a.bonds && a.bonds[m.id] && a.bonds[m.id][0] === 'friend' ? `${fem(m, 'ваш друг', 'ваша подруга')}` : (a.trust && a.trust[m.id] || 0) > 0.3 ? 'на вашей стороне' : '';
+  const tie = a.spouse === m.id ? fem(m, 'ваш муж', 'ваша жена') : kin(a, m) ? 'родня' : bondW(m, a) < 0 ? 'держит на вас обиду' : a.bonds && a.bonds[m.id] && a.bonds[m.id][0] === 'friend' ? `${fem(m, 'ваш друг', 'ваша подруга')}` : (a.trust && a.trust[m.id] || 0) > 0.3 ? 'на вашей стороне' : '';
   return { skill, pace, tie };
 }
 function askBoss(S, a, g, x) {

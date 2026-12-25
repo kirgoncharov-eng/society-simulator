@@ -28,7 +28,7 @@ function kidNames(S, k) {
   const taken = new Set([k.name, ...S.agents.filter(o => o.mother === a.id || o.father === a.id).map(o => o.name), ...(S.kids || []).filter(c => c !== k && kidMine(S, c)).map(c => c.name)]);
   const old = [a, sp].filter(Boolean).flatMap(p => [p.father, p.mother]).filter(id => id && !S._a.has(id)).map(id => personOf(S, id)).find(p => p && p.name && p.sex === k.sex && !taken.has(p.name));
   if (old) out.push({ nm: old.name, for: old.id, text: `в честь ${k.sex === 'f' ? 'бабушки' : 'деда'} ${nameCase(old, 'genitive')}` });
-  const near = Object.entries(a.bonds || {}).filter(([id, b]) => b[0] === 'friend' || b[0] === 'sworn').map(([id, b]) => [S._a.get(+id), b[2] + (b[0] === 'sworn' ? 1 : 0)]).filter(([o]) => o && o.group === a.group)
+  const near = Object.entries(a.bonds || {}).filter(([id, b]) => b[0] === 'friend' || b[0] === 'sworn').map(([id, b]) => [S._a.get(+id), b[2] + (b[0] === 'sworn' ? 1 : 0)]).filter(([o]) => o && bondW(o, a) >= 0 && o.group === a.group)
     .sort((x, y) => y[1] - x[1] || x[0].id - y[0].id).map(x => x[0]);
   const g = a.group && S._g.get(a.group), by = near[0] || (g ? g.members.map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 18 && !kin(o, a) && (o.trust[a.id] || 0) >= 0.25).sort((x, y) => y.trust[a.id] - x.trust[a.id] || x.id - y.id)[0] : null);
   const nm = by && kidSound(S, k, 1); if (nm) out.push({ nm, by: by.id, text: `имя выберет ${by.name}` });

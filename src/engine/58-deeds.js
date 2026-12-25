@@ -67,7 +67,7 @@ function deedActs(S, c, m) {
   if (same && warmTo) {
     const cost = feastCost(g), wait = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), can = !wait && a.wealth >= cost;
     // a feast out of reach is said once, on the leader's card; on the others it would only crowd the deeds
-    if (can || (P && P.L === m.id) || (g.leader === a.id && R && R.ch === m.id)) add({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)`, ok: can, sub: 'Вся деревня станет к вам теплее',
+    if (can || (P && P.L === m.id) || (g.leader === a.id && R && R.ch === m.id)) add({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})`, ok: can, sub: 'Вся деревня станет к вам теплее',
       why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
   }
   // КМ4: court him or her

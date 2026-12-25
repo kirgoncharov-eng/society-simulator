@@ -176,7 +176,7 @@ function aimOf(S, key, a, g) {
     if (f) push({ k: 'cmd', cmd: 'favor', arg: f.id, label: `${f.name}: ${aimFavor(f).charAt(0).toLowerCase()}${aimFavor(f).slice(1)}` });
     if (best) push({ k: 'cmd', cmd: 'promise', arg: best.k, label: `Обещать ${best.word} — этого ждут ${best.n}` });
     push(aimWork(S, a, 'canvass', 'Ходить по дворам, собирать своих'));
-    if (!P.feastWait && a.wealth >= P.feast) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(P.feast).replace('.', ',')} мер)` });
+    if (!P.feastWait && a.wealth >= P.feast) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(P.feast)})` });
     return out;
   }
   if (key === 'hold') {
@@ -186,7 +186,7 @@ function aimOf(S, key, a, g) {
     out.who = [R.ch];
     if ((R.can || []).some(c => c.k === 'share') && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
     const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
-    if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` });
+    if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` });
     push({ k: 'open', label: 'Что ещё можно сделать' });
     return out;
   }
@@ -236,7 +236,7 @@ function aimThreats(S, a, g, key) {
   if (g.leader === a.id && key !== 'hold') {
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean), angry = mem.filter(m => m.id !== a.id && (m.res || 0) > 0.55).length;
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
-    if (angry / Math.max(1, mem.length - 1) >= 0.2 && !fc && a.wealth >= cost) out.push({ k: 'coup', text: `Недовольных вами ${angry} из ${mem.length}`, act: { k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` } });
+    if (angry / Math.max(1, mem.length - 1) >= 0.2 && !fc && a.wealth >= cost) out.push({ k: 'coup', text: `Недовольных вами ${angry} из ${mem.length}`, act: { k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` } });
   }
   // what was promised in winter: the term is near (58-winter-camp)
   for (const o of S.oaths || []) if (o.k === 'spring' && o.st === 'open' && o.by === a.id && key === 'chief') {

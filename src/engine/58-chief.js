@@ -54,13 +54,16 @@ function chiefSiteSee(S, g, k) {
   Object.assign(S, top);
   return r;
 }
+// so little in the common store that the village builds nothing of its own and all hands go to food (the works' own rule, 56-works)
+const leanStore = (g, season) => ((g.members.length <= 6 && g.treasury < g.members.length * 3) || g.treasury < g.members.length * 1.2) && season !== 0;
 // what the village waits for from its chief, the most pressing first: { k, text, act? }
 function chiefNeeds(S, a, g) {
   const out = [], n = g.members.length, H = S.hero, T = H && H.task;
   // a low common store is no hunger by itself (it is shared out every month, and people eat at home): said is what it does
+  const lean = leanStore(g, seasonOf(S.tick, S.climate));
   if (g.treasury < n * 1.5) {
     const bare = g.members.filter(id => { const m = S._a.get(id); return m && m.id !== a.id && m.wealth < 1; }).length;
-    out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ': пока он так мал, стройки стоят'}` });
+    if (bare || lean) out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ''}${lean ? `${bare ? '; ' : ': '}пока он так мал, стройки стоят` : ''}` });
   }
   const F = chiefFade(S, a, g); if (F) out.push({ k: 'fade', text: fadeText(S, g, F) });
   const un = unhappy(S, g);
@@ -263,7 +266,7 @@ function chiefAim(S, a, g, out, push) {
   if (top && top.k === 'bread' && give) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
   // what they grumble at first is his own share: he can take less, and that lasts longer than a feast
   if (sore && g.take > 0.18 && (H.share || 'mid') !== 'low' && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
-  if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` }); }
+  if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` }); }
   if (first) push({ k: 'cmd', cmd: 'chief', arg: first.k, label: `${first.label}: ${first.sub}` });
   const fold = need.some(x => x.k === 'fade') ? chiefFold(S, a, g) : null;
   if (fold && out.acts.length < 2) push({ k: 'cmd', cmd: 'fold', arg: fold.o.id, label: foldLabel(fold) });
@@ -598,7 +601,7 @@ function woodIdle(S, g) {
   if (g.woodCell == null) return 'возить неоткуда: рядом нет леса';
   const n = g.members.length, season = seasonOf(S.tick, S.climate);
   if (g.fields.length && inHarvest(S.tick)) return 'возить некому: жатва, все руки в поле';
-  if (((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0) return 'возить некому: деревня впроголодь, все руки на хлебе';
+  if (leanStore(g, season)) return 'возить некому: деревня впроголодь, все руки на хлебе';
   const J = {}; for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader && m.age >= 14 && JOB_AT[m.job]) J[m.job] = (J[m.job] || 0) + 1; }
   const top = Object.entries(J).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 2);
   return top.length ? `возить некому: руки на других работах — ${top.map(([k, v]) => `${JOB_AT[k]} ${v}`).join(', ')}` : 'возить некому';

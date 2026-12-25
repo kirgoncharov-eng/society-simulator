@@ -110,13 +110,13 @@ sceneAdd({
   def: 'c', days: 3
 });
 
-/* 3. A villager who owes him grain by a word: the term is near, the store empty */
+/* 3. A villager who owes him grain by a word: the term is near, and what he has is not enough (he who has it pays on the day) */
 sceneAdd({
   key: 'ties.late', who: 'debtor', near: ['debtor'],
   when(S, a) {
     for (const o of grainTo(S, a.id)) {
       const d = S._a.get(o.by), left = o.due - S.tick;
-      if (!d || d.group !== a.group || left < 5 || left > 30 || d.wealth >= o.what.v + 2 || echoMem(S, `late:${o.id}:${o.late || 0}`)) continue;
+      if (!d || d.group !== a.group || left < 5 || left > 30 || S.tick - o.t < 20 || d.wealth >= o.what.v + 0.5 || echoMem(S, `late:${o.id}:${o.late || 0}`)) continue;
       return Object.assign(wordCtx(S, o), { debtor: d.id, dh: fmtM(Math.max(0, d.wealth)), left: `${left} ${pl(left, 'день', 'дня', 'дней')}`, take: Math.round(Math.max(0, Math.min(o.what.v, d.wealth - 0.5)) * 10) / 10 });
     }
     return null;

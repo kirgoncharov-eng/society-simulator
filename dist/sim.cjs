@@ -12774,7 +12774,7 @@ function aimOf(S, key, a, g) {
     if (f) push({ k: 'cmd', cmd: 'favor', arg: f.id, label: `${f.name}: ${aimFavor(f).charAt(0).toLowerCase()}${aimFavor(f).slice(1)}` });
     if (best) push({ k: 'cmd', cmd: 'promise', arg: best.k, label: `Обещать ${best.word} — этого ждут ${best.n}` });
     push(aimWork(S, a, 'canvass', 'Ходить по дворам, собирать своих'));
-    if (!P.feastWait && a.wealth >= P.feast) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(P.feast).replace('.', ',')} мер)` });
+    if (!P.feastWait && a.wealth >= P.feast) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(P.feast)})` });
     return out;
   }
   if (key === 'hold') {
@@ -12784,7 +12784,7 @@ function aimOf(S, key, a, g) {
     out.who = [R.ch];
     if ((R.can || []).some(c => c.k === 'share') && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
     const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
-    if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` });
+    if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` });
     push({ k: 'open', label: 'Что ещё можно сделать' });
     return out;
   }
@@ -12834,7 +12834,7 @@ function aimThreats(S, a, g, key) {
   if (g.leader === a.id && key !== 'hold') {
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean), angry = mem.filter(m => m.id !== a.id && (m.res || 0) > 0.55).length;
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
-    if (angry / Math.max(1, mem.length - 1) >= 0.2 && !fc && a.wealth >= cost) out.push({ k: 'coup', text: `Недовольных вами ${angry} из ${mem.length}`, act: { k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` } });
+    if (angry / Math.max(1, mem.length - 1) >= 0.2 && !fc && a.wealth >= cost) out.push({ k: 'coup', text: `Недовольных вами ${angry} из ${mem.length}`, act: { k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` } });
   }
   // what was promised in winter: the term is near (58-winter-camp)
   for (const o of S.oaths || []) if (o.k === 'spring' && o.st === 'open' && o.by === a.id && key === 'chief') {
@@ -13553,13 +13553,16 @@ function chiefSiteSee(S, g, k) {
   Object.assign(S, top);
   return r;
 }
+// so little in the common store that the village builds nothing of its own and all hands go to food (the works' own rule, 56-works)
+const leanStore = (g, season) => ((g.members.length <= 6 && g.treasury < g.members.length * 3) || g.treasury < g.members.length * 1.2) && season !== 0;
 // what the village waits for from its chief, the most pressing first: { k, text, act? }
 function chiefNeeds(S, a, g) {
   const out = [], n = g.members.length, H = S.hero, T = H && H.task;
   // a low common store is no hunger by itself (it is shared out every month, and people eat at home): said is what it does
+  const lean = leanStore(g, seasonOf(S.tick, S.climate));
   if (g.treasury < n * 1.5) {
     const bare = g.members.filter(id => { const m = S._a.get(id); return m && m.id !== a.id && m.wealth < 1; }).length;
-    out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ': пока он так мал, стройки стоят'}` });
+    if (bare || lean) out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ''}${lean ? `${bare ? '; ' : ': '}пока он так мал, стройки стоят` : ''}` });
   }
   const F = chiefFade(S, a, g); if (F) out.push({ k: 'fade', text: fadeText(S, g, F) });
   const un = unhappy(S, g);
@@ -13762,7 +13765,7 @@ function chiefAim(S, a, g, out, push) {
   if (top && top.k === 'bread' && give) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
   // what they grumble at first is his own share: he can take less, and that lasts longer than a feast
   if (sore && g.take > 0.18 && (H.share || 'mid') !== 'low' && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
-  if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` }); }
+  if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` }); }
   if (first) push({ k: 'cmd', cmd: 'chief', arg: first.k, label: `${first.label}: ${first.sub}` });
   const fold = need.some(x => x.k === 'fade') ? chiefFold(S, a, g) : null;
   if (fold && out.acts.length < 2) push({ k: 'cmd', cmd: 'fold', arg: fold.o.id, label: foldLabel(fold) });
@@ -14097,7 +14100,7 @@ function woodIdle(S, g) {
   if (g.woodCell == null) return 'возить неоткуда: рядом нет леса';
   const n = g.members.length, season = seasonOf(S.tick, S.climate);
   if (g.fields.length && inHarvest(S.tick)) return 'возить некому: жатва, все руки в поле';
-  if (((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0) return 'возить некому: деревня впроголодь, все руки на хлебе';
+  if (leanStore(g, season)) return 'возить некому: деревня впроголодь, все руки на хлебе';
   const J = {}; for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader && m.age >= 14 && JOB_AT[m.job]) J[m.job] = (J[m.job] || 0) + 1; }
   const top = Object.entries(J).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 2);
   return top.length ? `возить некому: руки на других работах — ${top.map(([k, v]) => `${JOB_AT[k]} ${v}`).join(', ')}` : 'возить некому';
@@ -14440,8 +14443,8 @@ const homeWord = (a, o) => (a.spouse === o.id ? fem(o, 'ваш муж', 'ваш�
 const homeHead = (a, L, post) => { const w = homeWord(a, L); return w ? `${w[0].toUpperCase()}${w.slice(1)}, ${post} ${L.name},` : `${post[0].toUpperCase()}${post.slice(1)} ${L.name}`; };
 const headWord = (a, L) => (L && homeWord(a, L) ? homeHead(a, L, 'староста') : 'Староста'); // where the post alone was named
 function trustLine(a, o) {
-  const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
-  if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
+  const b = [a.bonds && a.bonds[o.id], o.bonds && o.bonds[a.id]].find(x => x && (x[0] === 'rival' || x[0] === 'enemy')); // ИВ0: a rival or an enemy is never «по душе» on the same card, whichever of the two feels it
+  if (b) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
   if (homeWord(a, o)) return `${o.name} — ${homeWord(a, o)}`;
   const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt' ? `${o.name} вам ${fem(o, 'обязан', 'обязана')}` : a.bonds && a.bonds[o.id] && a.bonds[o.id][0] === 'debt' ? `вы в долгу перед ${nameCase(o, 'instrumental')}` : ((o.trust && o.trust[a.id]) || 0) > 0.2 ? `${o.name} вам доверяет` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
 function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
@@ -16008,7 +16011,7 @@ function deedActs(S, c, m) {
   if (same && warmTo) {
     const cost = feastCost(g), wait = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), can = !wait && a.wealth >= cost;
     // a feast out of reach is said once, on the leader's card; on the others it would only crowd the deeds
-    if (can || (P && P.L === m.id) || (g.leader === a.id && R && R.ch === m.id)) add({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)`, ok: can, sub: 'Вся деревня станет к вам теплее',
+    if (can || (P && P.L === m.id) || (g.leader === a.id && R && R.ch === m.id)) add({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})`, ok: can, sub: 'Вся деревня станет к вам теплее',
       why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
   }
   // КМ4: court him or her
@@ -16983,7 +16986,7 @@ function handsGrain(S, g) {
 // why the village would not build now by itself (as jobs() decides), or ''
 function handsStop(S, g, st) {
   const n = g.members.length, season = seasonOf(S.tick, S.climate);
-  const lean = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
+  const lean = leanStore(g, season);
   if (lean && st.kind !== 'field' && st.kind !== 'clear' && st.kind !== 'well' && st.kind !== 'house') return 'в скудный год деревня сама не строит: стройка ждёт, пока в амбаре прибавится';
   return '';
 }
@@ -17083,7 +17086,7 @@ function bossWord(S, a, m) {
   const xb = (m.xp && m.xp.build) || 0, f = bossPace(m);
   const skill = m.master === 'build' ? 'мастер-строитель' : xb >= 0.5 ? 'строил много' : xb >= 0.1 ? 'строил немного' : 'почти не строил';
   const pace = Math.abs(f - 1) < 0.03 ? 'стройка пойдёт как шла' : f > 1 ? `стройка пойдёт быстрее на ${Math.round(100 * (f - 1))}%` : `стройка пойдёт медленнее на ${Math.round(100 * (1 - f))}%`;
-  const tie = a.spouse === m.id ? fem(m, 'ваш муж', 'ваша жена') : kin(a, m) ? 'родня' : a.bonds && a.bonds[m.id] && a.bonds[m.id][0] === 'friend' ? `${fem(m, 'ваш друг', 'ваша подруга')}` : (a.trust && a.trust[m.id] || 0) > 0.3 ? 'на вашей стороне' : '';
+  const tie = a.spouse === m.id ? fem(m, 'ваш муж', 'ваша жена') : kin(a, m) ? 'родня' : bondW(m, a) < 0 ? 'держит на вас обиду' : a.bonds && a.bonds[m.id] && a.bonds[m.id][0] === 'friend' ? `${fem(m, 'ваш друг', 'ваша подруга')}` : (a.trust && a.trust[m.id] || 0) > 0.3 ? 'на вашей стороне' : '';
   return { skill, pace, tie };
 }
 function askBoss(S, a, g, x) {
@@ -17331,7 +17334,7 @@ function kidNames(S, k) {
   const taken = new Set([k.name, ...S.agents.filter(o => o.mother === a.id || o.father === a.id).map(o => o.name), ...(S.kids || []).filter(c => c !== k && kidMine(S, c)).map(c => c.name)]);
   const old = [a, sp].filter(Boolean).flatMap(p => [p.father, p.mother]).filter(id => id && !S._a.has(id)).map(id => personOf(S, id)).find(p => p && p.name && p.sex === k.sex && !taken.has(p.name));
   if (old) out.push({ nm: old.name, for: old.id, text: `в честь ${k.sex === 'f' ? 'бабушки' : 'деда'} ${nameCase(old, 'genitive')}` });
-  const near = Object.entries(a.bonds || {}).filter(([id, b]) => b[0] === 'friend' || b[0] === 'sworn').map(([id, b]) => [S._a.get(+id), b[2] + (b[0] === 'sworn' ? 1 : 0)]).filter(([o]) => o && o.group === a.group)
+  const near = Object.entries(a.bonds || {}).filter(([id, b]) => b[0] === 'friend' || b[0] === 'sworn').map(([id, b]) => [S._a.get(+id), b[2] + (b[0] === 'sworn' ? 1 : 0)]).filter(([o]) => o && bondW(o, a) >= 0 && o.group === a.group)
     .sort((x, y) => y[1] - x[1] || x[0].id - y[0].id).map(x => x[0]);
   const g = a.group && S._g.get(a.group), by = near[0] || (g ? g.members.map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 18 && !kin(o, a) && (o.trust[a.id] || 0) >= 0.25).sort((x, y) => y.trust[a.id] - x.trust[a.id] || x.id - y.id)[0] : null);
   const nm = by && kidSound(S, k, 1); if (nm) out.push({ nm, by: by.id, text: `имя выберет ${by.name}` });
@@ -19139,7 +19142,7 @@ function idleWhy(S, g, st) {
   const season = seasonOf(S.tick, S.climate), cs = constructionSeason(S, g, season), n = g.members.length;
   if (!buildAllowed(S, g, st, cs)) return cs === 'frozen' ? ['стоит: в мороз не строят', 'idle-frost'] : ['стоит: все руки в поле', 'idle-field'];
   if (g.fields.length && inHarvest(S.tick) && !urgentBuild(S, g, st)) return ['стоит до конца жатвы', 'idle-harvest'];
-  const lean = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
+  const lean = leanStore(g, season);
   if (lean && st.kind !== 'field' && st.kind !== 'clear') return [`стоит: в деревне скудно (в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}), все руки на еде`, 'idle-lean'];
   // the builders' turn comes after water, the watch, the herd and the boats: say where the hands are
   const by = {}; for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 14 && HANDS_WORD[m.job]) by[m.job] = (by[m.job] || 0) + 1; }
@@ -23614,13 +23617,13 @@ sceneAdd({
   def: 'c', days: 3
 });
 
-/* 3. A villager who owes him grain by a word: the term is near, the store empty */
+/* 3. A villager who owes him grain by a word: the term is near, and what he has is not enough (he who has it pays on the day) */
 sceneAdd({
   key: 'ties.late', who: 'debtor', near: ['debtor'],
   when(S, a) {
     for (const o of grainTo(S, a.id)) {
       const d = S._a.get(o.by), left = o.due - S.tick;
-      if (!d || d.group !== a.group || left < 5 || left > 30 || d.wealth >= o.what.v + 2 || echoMem(S, `late:${o.id}:${o.late || 0}`)) continue;
+      if (!d || d.group !== a.group || left < 5 || left > 30 || S.tick - o.t < 20 || d.wealth >= o.what.v + 0.5 || echoMem(S, `late:${o.id}:${o.late || 0}`)) continue;
       return Object.assign(wordCtx(S, o), { debtor: d.id, dh: fmtM(Math.max(0, d.wealth)), left: `${left} ${pl(left, 'день', 'дня', 'дней')}`, take: Math.round(Math.max(0, Math.min(o.what.v, d.wealth - 0.5)) * 10) / 10 });
     }
     return null;
