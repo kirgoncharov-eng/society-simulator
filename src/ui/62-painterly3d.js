@@ -183,6 +183,7 @@ function initPainterly3D(T) {
         float camDist = isSky > 0.5 ? 9999.0 : length(worldPos - uCamPos);
         // Water has depthWrite=false -> underwater seabed pixels sit below uWaterY, while boats/piers/shores sit above!
         float isWater = (1.0 - isSky) * (1.0 - smoothstep(uWaterY - 0.12, uWaterY + 0.18, worldPos.y));
+        if (isWater > 0.5) camDist *= clamp((uCamPos.y - uWaterY) / max(0.5, uCamPos.y - worldPos.y), 0.0, 1.0); // the mist lies on the water, not on its bed
 
         // 3. Scale-invariant 2nd-order log-depth silhouette ink (0 false lines on smooth hills!)
         float lzL = log(max(1.0, linDepth(texture2D(tDepth, vUv + vec2(-ts.x, 0.0)).r)));

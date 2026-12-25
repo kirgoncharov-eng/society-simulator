@@ -47,15 +47,18 @@ function waterInk3D(T) {
   const R = layer(many(56, 14, 46, 0.9, 2.7)), G = layer(many(54, 20, 64, 1.0, 3.0));
   const B = layer(g => { g.fillStyle = '#808080'; g.fillRect(0, 0, N, N); for (let i = 0; i < 150; i++) { const x = rnd() * N, y = rnd() * N, r = 24 + rnd() * 74, v = rnd() < 0.5 ? '255,255,255' : '0,0,0'; for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { if (x + dx + r < 0 || x + dx - r > N || y + dy + r < 0 || y + dy - r > N) continue; const q = g.createRadialGradient(x + dx, y + dy, r * 0.15, x + dx, y + dy, r); q.addColorStop(0, `rgba(${v},0.16)`); q.addColorStop(0.7, `rgba(${v},0.10)`); q.addColorStop(1, `rgba(${v},0)`); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); } } });
   const D = new Uint8Array(N * N * 4); for (let k = 0; k < N * N; k++) { D[k * 4] = R[k * 4]; D[k * 4 + 1] = G[k * 4]; D[k * 4 + 2] = B[k * 4]; D[k * 4 + 3] = 255; }
-  const t = waterInkTex3D = new T.DataTexture(D, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = waterInkTex3D = new T.DataTexture(D, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+
+let waterBlotTex3D = null;
+function waterBlot3D(T) { if (!waterBlotTex3D) { waterBlotTex3D = waterInk3D(T).clone(); waterBlotTex3D.anisotropy = 1; waterBlotTex3D.needsUpdate = true; } return waterBlotTex3D; } // the same sheet, read softly
 
 function waterMat3D(T) {
   const empty = new T.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1, T.RGBAFormat); empty.needsUpdate = true;
   return new T.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: {
-      uTime: { value: 0 }, uDrift: { value: new T.Vector2() }, uDepth: { value: empty }, uInk: { value: waterInk3D(T) },
+      uTime: { value: 0 }, uDrift: { value: new T.Vector2() }, uDepth: { value: empty }, uInk: { value: waterInk3D(T) }, uBlot: { value: waterBlot3D(T) },
       uDeepCol: { value: new T.Color(0x163d58) }, uMidCol: { value: new T.Color(0x286783) }, uShallowCol: { value: new T.Color(0x5ea9ad) },
       uSkyCol: { value: new T.Color(0xb8d4e8) }, uSunCol: { value: new T.Color(0xffe4b2) }, uSunDir: { value: new T.Vector3(-0.6, 0.42, 0.45).normalize() },
       uFogCol: { value: new T.Color(0x1e3547) }, uFogNear: { value: 1250 }, uFogFar: { value: 3400 },
@@ -68,14 +71,15 @@ function waterMat3D(T) {
     fragmentShader: `
       uniform float uTime, uFogNear, uFogFar, uFrozen, uNight, uDusk, uRain, uSimple;
       uniform vec2 uDrift;
-      uniform sampler2D uDepth, uInk;
+      uniform sampler2D uDepth, uInk, uBlot;
       uniform vec3 uDeepCol, uMidCol, uShallowCol, uSkyCol, uSunCol, uSunDir, uFogCol;
       varying vec3 vWorld; varying float vDist;
       float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       // the sheet at the scale that suits the distance: two neighbouring scales, one passing into the other
       vec3 ink(vec2 q, vec2 dx, vec2 dy, float lv) {
-        float l0 = floor(lv), f = smoothstep(0.25, 0.75, lv - l0), a = 1.0 / (52.0 * exp2(l0)), b = a * 0.5;
-        vec3 s = texture2DGradEXT(uInk, q * a + l0 * 0.37, dx * a, dy * a).rgb;
+        float l0 = floor(uSimple < 0.5 ? lv : lv + 0.5), f = uSimple < 0.5 ? smoothstep(0.36, 0.64, lv - l0) : 0.0, a = 1.0 / (52.0 * exp2(l0)), b = a * 0.5;
+        vec3 s = vec3(0.0); // both are read only in the narrow belt where one passes into the other
+        if (f < 0.999) s = texture2DGradEXT(uInk, q * a + l0 * 0.37, dx * a, dy * a).rgb;
         if (f > 0.001) s = mix(s, texture2DGradEXT(uInk, q * b + l0 * 0.37 + 0.37, dx * b, dy * b).rgb, f);
         return s;
       }
@@ -84,7 +88,7 @@ function waterMat3D(T) {
         vec2 P = vWorld.xz, uv = P / 1000.0;
         float inMap = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
         vec4 M = texture2D(uDepth, clamp(uv, 0.002, 0.998));
-        float depth = mix(1.0, M.r, inMap), shore = mix(400.0, M.g, inMap);
+        vec2 rim = min(uv, 1.0 - uv); float depth = mix(1.0, M.r, inMap * mix(1.0, smoothstep(0.0, 0.07, min(rim.x, rim.y)), smoothstep(0.20, 0.55, M.r))), shore = mix(400.0, M.g, inMap);
         if (depth <= 0.002) discard;
         float still = 1.0 - uFrozen, near = 1.0 - smoothstep(320.0, 1500.0, vDist), day = 1.0 - uNight;
 
@@ -95,21 +99,32 @@ function waterMat3D(T) {
         vec2 flow = vec2(dot(uDrift, ax), dot(uDrift, vec2(-ax.y, ax.x))) * 1.6;
         float bob = sin(uTime * 0.45 + q.x * 0.021 + q.y * 0.034);
         vec3 a = ink(q * vec2(1.0, 1.25) + vec2(bob * 1.4, -uTime * 1.1) - flow, dx, dy * vec2(1.0, 1.25), lv);
-        float wash = texture2D(uInk, P / 410.0 + uTime * 0.0012).b, gate = texture2D(uInk, P / 236.0 - uTime * vec2(0.0031, 0.0022)).b;
+        float wash = texture2D(uBlot, P / 410.0 + uTime * 0.0012).b, gate = texture2D(uBlot, P / 236.0 - uTime * vec2(0.0031, 0.0022)).b;
         vec3 b = a;
-        if (uSimple < 0.5) b = ink(q * vec2(0.83, 1.0) + vec2(-bob * 1.8 + 19.0, uTime * 0.7 + 7.0) - flow * 0.7, dx, dy, lv + 0.35);
-        if (river > 0.01) {
+        if (uSimple < 0.5 && uFrozen < 0.985) b = ink(q * vec2(0.83, 1.0) + vec2(-bob * 1.8 + 19.0, uTime * 0.7 + 7.0) - flow * 0.7, dx, dy, lv + 0.35);
+        if (river > 0.01 && uFrozen < 0.985) {
           vec2 r = vec2(M.b, M.a), rx = vec2(dFdx(M.b), dFdx(M.a)), ry = vec2(dFdy(M.b), dFdy(M.a)); // along, across
           vec3 c = ink(r * vec2(0.9, 1.5) - vec2(uTime * 5.2, 0.0), rx, ry, lv), e = uSimple < 0.5 ? ink(r * vec2(0.7, 1.2) - vec2(uTime * 3.4, -11.0), rx, ry, lv + 0.35) : c;
           a = mix(a, c, river); b = mix(b, e, river); gate = mix(gate, 0.62, river);
         }
+        vec2 px = dFdx(P), py = dFdy(P);
+        // ice: snow lying in patches, dark cracks drawn with the pen
+        vec3 ice = vec3(0.0);
+        if (uFrozen > 0.01) {
+          float drift = smoothstep(0.44, 0.60, wash * 0.6 + gate * 0.4), w1 = abs(texture2DGradEXT(uBlot, P / 170.0 + 0.31, px / 170.0, py / 170.0).b - 0.5), w2 = abs(texture2DGradEXT(uBlot, P.yx / 96.0 + 0.67, px.yx / 96.0, py.yx / 96.0).b - 0.5);
+          float crack = max(smoothstep(0.010, 0.002, w1), smoothstep(0.007, 0.001, w2) * 0.6) * (1.0 - drift) * near;
+          ice = mix(vec3(0.50, 0.64, 0.75), vec3(0.83, 0.88, 0.93), drift * 0.85); ice = mix(ice, vec3(0.90, 0.94, 0.97), a.r * 0.35 * near); ice = mix(ice, vec3(0.27, 0.40, 0.50), crack * 0.65);
+          ice = mix(ice, vec3(0.08, 0.14, 0.22), uNight * 0.75);
+        }
+        vec3 col = ice; float foam = 0.0;
+        if (uFrozen < 0.985) {
         float open = smoothstep(0.40, 0.66, gate);
         float light = max(a.r, b.r * 0.8) * (0.10 + 0.90 * open) * still, dark = max(a.g * 0.9, b.g) * (0.35 + 0.65 * (1.0 - open * 0.6)) * still;
 
         // washes: each one ends in a soft uneven edge
         float dw = depth + (wash - 0.5) * 0.16 * smoothstep(0.02, 0.2, depth);
         vec3 sand = mix(vec3(0.56, 0.55, 0.43), vec3(0.14, 0.19, 0.24), uNight * 0.78);
-        vec3 col = mix(sand, uShallowCol, smoothstep(0.01, 0.10, dw));
+        col = mix(sand, uShallowCol, smoothstep(0.01, 0.10, dw));
         col = mix(col, uMidCol, smoothstep(0.13, 0.25, dw) * 0.55 + smoothstep(0.24, 0.42, dw) * 0.45);
         col = mix(col, uDeepCol, smoothstep(0.44, 0.60, dw) * 0.5 + smoothstep(0.66, 0.92, dw) * 0.5);
         col *= 0.93 + wash * 0.16;
@@ -126,28 +141,28 @@ function waterMat3D(T) {
         col += uSunCol * light * path * (0.95 - uNight * 0.45) * (0.4 + 0.6 * near) * (1.0 - uRain * 0.7);
 
         // the shore: a cream edge that laps, an ink line behind it, and lines that follow it out, broken here and there
-        float aa = max(fwidth(M.g), 0.05), lap = sin(uTime * 0.85 + gate * 13.0 + P.x * 0.05) * 0.5 + 0.5, brk = texture2D(uInk, P / 74.0 + 0.2).b;
-        float edge = 1.1 + lap * 1.3 + (brk - 0.5) * 2.6 - river * 0.7, seen = inMap * still * (1.0 - smoothstep(500.0, 1300.0, vDist));
-        float foam = max(smoothstep(edge + aa, edge - aa, shore), 1.0 - smoothstep(0.012, 0.035, depth)) * inMap * still;
-        float pen = line(shore, edge + 0.45, 0.16, aa) * seen * step(aa, 1.2);
-        float out1 = shore - lap * 1.5 + (gate - 0.5) * 9.0, brk2 = texture2D(uInk, P / 91.0 + 0.55).b, brk3 = texture2D(uInk, P / 118.0 + 0.83).b, rings = line(out1, 5.2, 0.05 + 0.34 * smoothstep(0.40, 0.62, brk), aa) * smoothstep(0.40, 0.47, brk) * 0.62 + line(out1, 9.8, 0.04 + 0.26 * smoothstep(0.46, 0.66, brk2), aa) * smoothstep(0.46, 0.53, brk2) * 0.42 + line(out1, 16.5, 0.04 + 0.22 * smoothstep(0.50, 0.68, brk3), aa) * smoothstep(0.50, 0.57, brk3) * 0.28;
-        vec3 cream = mix(vec3(0.93, 0.90, 0.81), vec3(0.24, 0.29, 0.38), uNight * 0.75);
-        col = mix(col, cream, rings * (1.0 - river) * seen);
-        col = mix(col, uDeepCol * 0.62, pen * 0.42);
-        col = mix(col, cream, foam * 0.90);
+        if (shore < 34.0 || depth < 0.036) {
+          float aa = max(length(vec2(dFdx(M.g), dFdy(M.g))), 0.05), lap = sin(uTime * 0.85 + gate * 13.0 + P.x * 0.05) * 0.5 + 0.5, brk = texture2DGradEXT(uBlot, P / 74.0 + 0.2, px / 74.0, py / 74.0).b;
+          float edge = 1.1 + lap * 1.3 + (brk - 0.5) * 2.6 - river * 0.7, seen = inMap * still * (1.0 - smoothstep(500.0, 1300.0, vDist));
+          foam = max(smoothstep(edge + aa, edge - aa, shore), 1.0 - smoothstep(0.012, 0.035, depth)) * inMap * still;
+          float pen = line(shore, edge + 0.45, 0.16, aa) * seen * step(aa, 1.2), out1 = shore - lap * 1.5 + (gate - 0.5) * 9.0, rings = line(out1, 5.2, 0.05 + 0.34 * smoothstep(0.40, 0.62, brk), aa) * smoothstep(0.40, 0.47, brk) * 0.62;
+          if (uSimple < 0.5) {
+            float brk2 = texture2DGradEXT(uBlot, P / 91.0 + 0.55, px / 91.0, py / 91.0).b, brk3 = texture2DGradEXT(uBlot, P / 118.0 + 0.83, px / 118.0, py / 118.0).b;
+            rings += line(out1, 9.8, 0.04 + 0.26 * smoothstep(0.46, 0.66, brk2), aa) * smoothstep(0.46, 0.53, brk2) * 0.42 + line(out1, 16.5, 0.04 + 0.22 * smoothstep(0.50, 0.68, brk3), aa) * smoothstep(0.50, 0.57, brk3) * 0.28;
+          }
+          vec3 cream = mix(vec3(0.93, 0.90, 0.81), vec3(0.24, 0.29, 0.38), uNight * 0.75);
+          col = mix(col, cream, rings * (1.0 - river) * seen);
+          col = mix(col, uDeepCol * 0.62, pen * 0.42);
+          col = mix(col, cream, foam * 0.90);
+        }
 
         // drops open rings on the water
         if (uRain > 0.02 && vDist < 230.0 && uSimple < 0.5) {
-          float r = 0.0, px = max(length(fwidth(P)), 0.01); for (int k = 0; k < 2; k++) { float cell = k == 0 ? 6.0 : 9.5; vec2 g = P / cell + float(k) * 4.7, c = floor(g); float t = uTime * 0.75 + h1(c) * 9.0, n = floor(t), f = t - n, w = px / cell + 0.006; vec2 o = vec2(h1(c + n * 1.7), h1(c + n * 2.3 + 5.0)) * 0.44 + 0.28; r += smoothstep(w * 1.6, 0.0, abs(length(g - c - o) - f * 0.20)) * (1.0 - f) * step(h1(c + n), uRain * 0.6); }
+          float r = 0.0, wide = max(length(abs(px) + abs(py)), 0.01); for (int k = 0; k < 2; k++) { float cell = k == 0 ? 6.0 : 9.5; vec2 g = P / cell + float(k) * 4.7, c = floor(g); float t = uTime * 0.75 + h1(c) * 9.0, n = floor(t), f = t - n, w = wide / cell + 0.006; vec2 o = vec2(h1(c + n * 1.7), h1(c + n * 2.3 + 5.0)) * 0.44 + 0.28; r += smoothstep(w * 1.6, 0.0, abs(length(g - c - o) - f * 0.20)) * (1.0 - f) * step(h1(c + n), uRain * 0.6); }
           col = mix(col, uSkyCol, clamp(r, 0.0, 1.0) * 0.38 * still * (1.0 - smoothstep(110.0, 230.0, vDist)));
         }
 
-        // ice: snow lying in patches, dark cracks drawn with the pen
-        if (uFrozen > 0.01) {
-          float drift = smoothstep(0.44, 0.60, wash * 0.6 + gate * 0.4), w1 = abs(texture2D(uInk, P / 170.0 + 0.31).b - 0.5), w2 = abs(texture2D(uInk, P.yx / 96.0 + 0.67).b - 0.5);
-          float crack = max(smoothstep(0.010, 0.002, w1), smoothstep(0.007, 0.001, w2) * 0.6) * (1.0 - drift) * near;
-          vec3 ice = mix(vec3(0.50, 0.64, 0.75), vec3(0.83, 0.88, 0.93), drift * 0.85); ice = mix(ice, vec3(0.90, 0.94, 0.97), a.r * 0.35 * near); ice = mix(ice, vec3(0.27, 0.40, 0.50), crack * 0.65);
-          col = mix(col, mix(ice, vec3(0.08, 0.14, 0.22), uNight * 0.75), uFrozen * 0.90);
+        col = mix(col, ice, uFrozen * 0.90);
         }
         col *= mix(vec3(1.0), vec3(0.30, 0.37, 0.56), uDusk); // the lamp of the scene does not reach this card by itself
         float alpha = clamp(mix(max(smoothstep(0.002, 0.05, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, foam * 0.94), 0.98, uFrozen), 0.0, 1.0);
@@ -191,7 +206,7 @@ function skyDome3D(T) {
       uHorizon: { value: new T.Color(0x9ab8cc) }, uMidSky: { value: new T.Color(0x5b82a6) }, uZenith: { value: new T.Color(0x27476c) },
       uSunCol: { value: new T.Color(0xffe1a8) }, uSunDir: { value: new T.Vector3(-0.6, 0.35, 0.45).normalize() }, uSunGlow: { value: 0.45 },
       uComet: { value: 0.0 }, uCometDir: { value: new T.Vector3(0.42, 0.38, -0.82).normalize() },
-      uBelt: { value: cloudBelt3D(T) }, uInk: { value: waterInk3D(T) }, uDrift: { value: new T.Vector2() }, uClouds: { value: 0.5 }, uNight: { value: 0 }, uRain: { value: 0 }
+      uBelt: { value: cloudBelt3D(T) }, uInk: { value: waterInk3D(T) }, uDrift: { value: new T.Vector2() }, uClouds: { value: 0.5 }, uNight: { value: 0 }, uRain: { value: 0 }, uSimple: { value: 0 }
     },
     vertexShader: `
       varying vec3 vDir;
@@ -199,7 +214,7 @@ function skyDome3D(T) {
     `,
     fragmentShader: `
       uniform vec3 uHorizon, uMidSky, uZenith, uSunCol, uSunDir, uCometDir;
-      uniform float uSunGlow, uComet, uClouds, uNight, uRain;
+      uniform float uSunGlow, uComet, uClouds, uNight, uRain, uSimple;
       uniform vec2 uDrift; uniform sampler2D uBelt, uInk;
       varying vec3 vDir;
       // one row of clouds; the seam of the angle must not blur the sheet, so its scale is given by hand
@@ -216,7 +231,7 @@ function skyDome3D(T) {
         float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
         col += uSunCol * (pow(sunAmt, 14.0) * 0.38 + pow(sunAmt, 96.0) * 0.55) * uSunGlow;
         // thin strokes high up
-        if (h > 0.10) { vec2 p = d.xz / (h + 0.12); float s = texture2D(uInk, p * vec2(0.16, 0.42) + uDrift * 0.0004).r * smoothstep(0.52, 0.66, texture2D(uInk, p * 0.11 + 0.4).b); col = mix(col, mix(uHorizon * 1.12, uSunCol, 0.25 * (1.0 - uNight)), s * 0.40 * smoothstep(0.10, 0.24, h) * (1.0 - uNight * 0.6)); }
+        if (h > 0.10 && uSimple < 0.5) { vec2 p = d.xz / (h + 0.12); float s = texture2D(uInk, p * vec2(0.16, 0.42) + uDrift * 0.0004).r * smoothstep(0.52, 0.66, texture2D(uInk, p * 0.11 + 0.4).b); col = mix(col, mix(uHorizon * 1.12, uSunCol, 0.25 * (1.0 - uNight)), s * 0.40 * smoothstep(0.10, 0.24, h) * (1.0 - uNight * 0.6)); }
         // two rows of cumulus
         float at = atan(d.z, d.x) / 6.2831853; vec2 gx = vec2(length(dFdx(d.xz)) / 6.2831853, dFdx(d.y)), gy = vec2(length(dFdy(d.xz)) / 6.2831853, dFdy(d.y));
         vec3 lit = mix(vec3(0.97, 0.94, 0.88), uSunCol, 0.35), shade = mix(uMidSky, uHorizon, 0.55) * 0.92; lit = mix(lit, uHorizon * 1.15, uRain * 0.75); lit = mix(lit, uMidSky * 1.5 + 0.02, uNight * 0.88); shade = mix(shade, uMidSky * 0.9, uNight * 0.6);

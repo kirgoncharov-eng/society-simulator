@@ -633,7 +633,7 @@ vec2 gWP = vGndWPos.xz;
 if (uSnowG > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.32, 0.56, 0.12))) * vec3(0.95, 1.00, 1.07), 0.72 * uSnowG);
 float gSlope = 1.0 - clamp(vGndWNorm.y, 0.0, 1.0);
 float cliffK = smoothstep(0.16, 0.42, gSlope) * smoothstep(-1.5, 4.5, vGndWPos.y);
-if (cliffK > 0.005) {
+if (cliffK > 0.14) { // below this the paint of the rock does not show
   // Painted rock: slabs that lie in bent layers, each with a lit lip and a dark seam, split by cracks from top to bottom
   float ry = vGndWPos.y, bend = dot(gWP, vec2(0.016, 0.027)) + gNoise2(gWP * 0.028) * 2.6 + gNoise2(gWP * 0.11 + 3.0) * 0.9, lay = ry * 0.27 + bend, id = floor(lay), f = lay - id;
   float ap = max(fwidth(lay), 0.02), thick = 0.35 + 0.65 * gHash2(vec2(id, 3.0)), wide = gNoise2(gWP * 0.09 + id * 3.7);
@@ -726,7 +726,6 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
 
   // Custom depth-aware animated water shader (full waves/foam on laptop; clean lightweight depth ramp on mobile)
   V3.waterMat = waterMat3D(T);
-  if (isMob3 && V3.waterMat.uniforms?.uSimple) V3.waterMat.uniforms.uSimple.value = 1.0;
   V3.water = new T.Mesh(new T.PlaneGeometry(13000, 13000).rotateX(-Math.PI / 2).translate(500, WATER_Y, 500), V3.waterMat);
   V3.scene.add(V3.water);
 
@@ -2348,7 +2347,7 @@ function updateAtmosphere3D(W0, now) {
     }
   }
   if (V3.waterMat?.uniforms) {
-    const wu = V3.waterMat.uniforms;
+    const wu = V3.waterMat.uniforms; wu.uSimple.value = V3.sky.mat.uniforms.uSimple.value = V3.isMob || V3.picture === 0 ? 1 : 0; // fewer strokes where the machine is slow
     wu.uTime.value = reduce ? 1.5 : now * 0.001;
     wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ); wu.uRain.value = rain;
     wu.uSunDir.value.copy(sunDir);
