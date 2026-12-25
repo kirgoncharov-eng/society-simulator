@@ -982,14 +982,16 @@ function renderYard3D(kit, hh, P, g = null) {
   if (!hh || hh.ruined || !hh.out || typeof SIM.yardLayout !== 'function') return;
   const lay = visualYard3D(hh);
   if (!lay) return;
+  const painted = V3.yardDetail?.h === hh ? V3.yardDetail.drawn : null; // 18-hero-yard has woven this fence and built the store and the byre
   for (const o of lay.out || []) {
+    if (painted?.has(o.kind)) continue;
     const def = MODEL_REGISTRY[o.kind];
     if (def && def.build3D) {
       const B = makeLocalBuilder3D(kit, o.x, o.y, o.angle || 0);
       buildOnPlot3D(B,o,def,'standing',{P});
     }
   }
-  if (lay.fence && lay.fence.length >= 3) {
+  if (!painted && lay.fence && lay.fence.length >= 3) {
     const skipKey = g ? `h:${g.id}:${hh.id}` : null;
     const baseY = gh(hh.x, hh.y);
     const [p0, p1] = lay.fence, gate = lay.gate;
@@ -1162,7 +1164,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const lx = 0.18*sx0*Math.cos(yaw0) + 0.22*sz0*Math.sin(yaw0);
     const lz = 0.18*sx0*Math.sin(yaw0) - 0.22*sz0*Math.cos(yaw0);
     const top = 2.16 * wallH;
-    if (useCabin || V3.yardDetail?.h === hh) {
+    if (useCabin && V3.yardDetail?.h !== hh) { // over the hero's straw smoke leaves by the ridge
       B.put('stoneBox',lx,top-2.1*fitSc,lz,1.16*fitSc,3.9*fitSc,1.16*fitSc,P.chimney,yaw0);
       B.put('stoneBox',lx,top-0.14*fitSc,lz,1.44*fitSc,0.38*fitSc,1.44*fitSc,P.stone,yaw0);
       B.put('woodBox',lx,top+0.05*fitSc,lz,0.83*fitSc,0.06*fitSc,0.83*fitSc,P.darkTimber,yaw0);
@@ -1173,15 +1175,16 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;
-    if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow, fitSc);
+    if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow, fitSc, rc, ctx.W0?.tick || 0);
     else if (useCabin) {
       const tint = wc.clone().lerp(new B.kit.T.Color(0xffffff),0.72);
       B.put('cabin'+rawD,0,0,0,fitSc,fitSc,fitSc,tint,yaw0);
       if (ctx.nightGlow) for (const side of [-1,1])
         B.put('glowBox',side*w*0.31,3.18*fitSc,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68*fitSc,0.08,null,yaw0);
     } else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
-    B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
-    if (mat.roofType === 'thatch' && (ctx.lod ?? 2) >= 1) {
+    const painted = V3.yardDetail?.h === hh; // the hero's roof is laid straw by straw in 18-hero-yard
+    if (!painted) B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
+    if (!painted && mat.roofType === 'thatch' && (ctx.lod ?? 2) >= 1) {
       B.put('ridgePoles', 0, 0, 0, sx0, wallH, sz0, P.darkTimber, yaw0, tiltX, tiltZ);
     }
     if (!useCabin && V3.yardDetail?.h !== hh) B.put('houseTrim', 0, 0, 0, sx0, wallH, sz0, trimCol, yaw0, tiltX, tiltZ);

@@ -16,9 +16,8 @@ const CAMP_HUD = (() => {
     return arr[(h >>> shift) % arr.length];
   }
 
-  // Builds an inline watercolor & iron-gall ink portrait SVG from real agent fields
-  function portraitSvg(a, opts = {}) {
-    if (!a) return '';
+  // How a person looks: the card and the figure in the yard (61-people3d) take the same hair, beard, scarf and cloak from here
+  function portraitLook(a) {
     const id = Number.isFinite(a.id) ? a.id : 1;
     const h = hash32(id * 2654435761 + (a.sex === 'f' ? 97 : 13));
     const female = a.sex === 'f';
@@ -48,6 +47,17 @@ const CAMP_HUD = (() => {
     const cloak = pick(cloaks, h, 6);
     const tunic = isLeader ? '#d9caa8' : isPriest ? '#e2d7be' : pick(['#d5c5a5', '#c8b896', '#cbb694', '#d9ccb2'], h, 9);
     const scarfColor = pick(['#d9ccb0', '#c7b089', '#9c5243', '#5f7359', '#566875'], h, 12);
+    const hasBeard = !female && (age >= 22 || ((h >>> 15) & 3) > 0);
+    const fullBeard = hasBeard && (age >= 32 || isLeader || ((h >>> 17) & 1) === 1);
+    const hasHeadscarf = female && (!!a.spouse || age >= 30 || ((h >>> 18) & 1) === 1);
+    const hasFurCollar = isLeader || (age >= 42 && (a.wealth || 0) >= 8);
+    return { id, h, female, age, isLeader, isRetainer, isPriest, isElder, skin, skinShade, hair, hairDark, cloak, tunic, scarfColor, hasBeard, fullBeard, hasHeadscarf, hasFurCollar };
+  }
+
+  // Builds an inline watercolor & iron-gall ink portrait SVG from real agent fields
+  function portraitSvg(a, opts = {}) {
+    if (!a) return '';
+    const { id, h, female, isLeader, isElder, skin, skinShade, hair, hairDark, cloak, tunic, scarfColor, hasBeard, fullBeard, hasHeadscarf, hasFurCollar } = portraitLook(a);
 
     const bgGrad = isLeader
       ? ['#efe3c6', '#d8c296']
@@ -56,10 +66,6 @@ const CAMP_HUD = (() => {
         : ['#ede2c8', '#d5c4a1'];
 
     const uid = `p${id}_${(opts.tag || 'h')}_${(h & 0xff)}`;
-    const hasBeard = !female && (age >= 22 || ((h >>> 15) & 3) > 0);
-    const fullBeard = hasBeard && (age >= 32 || isLeader || ((h >>> 17) & 1) === 1);
-    const hasHeadscarf = female && (!!a.spouse || age >= 30 || ((h >>> 18) & 1) === 1);
-    const hasFurCollar = isLeader || (age >= 42 && (a.wealth || 0) >= 8);
     const browTilt = isLeader ? 1.2 : ((h >>> 20) % 3) - 1;
     const mouthSmile = opts.mood === 'foe' ? -1.8 : opts.mood === 'friend' ? 1.6 : ((h >>> 22) % 3) - 0.5;
     const jawW = female ? 13.5 : 15;
@@ -1041,5 +1047,5 @@ const CAMP_HUD = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 
-  return { portraitSvg, openTitleScreen, closeTitleScreen, update: updateCampaignHud };
+  return { portraitSvg, portraitLook, openTitleScreen, closeTitleScreen, update: updateCampaignHud };
 })();
