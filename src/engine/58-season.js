@@ -171,7 +171,7 @@ function seasonPick(S, a, x, opt, said) {
   }
   if (opt === 'help' || opt === 'help2') T.who = (x.help || [])[opt === 'help2' ? 1 : 0];
   if (opt === 'court') T.who = courtPicks(S, a);
-  if (opt === 'hunt') T.luck = x.huntLuck ?? Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
+  if (opt === 'hunt') T.luck = x.huntLuck ?? Math.round((0.55 + dramaRoll(S, 'season') * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
   if (opt === 'learn') { const M = teacherFor(S, g, a); if (!M) return said('Поздно: учиться не у кого', false); T.who = M.id; T.job = M.master; T.xp0 = (a.xp && a.xp[M.master]) || 0; }
   if (opt === 'canvass') { const P = heroPower(S); T.sup0 = P && P.n || 0; }
   if (ROLE_SEASON[opt]) { const err = rolePick(S, a, g, x, opt, T); if (err) return said(err, false); } // m84
@@ -297,10 +297,10 @@ function seasonWork(S, a, g, T) {
     if (L && L !== a) bump(L, a, -0.002);
   } else if (T.k === 'learn') {
     const M = S._a.get(T.who);
-    if (M && M.group === g.id && a.job === T.job) { const x = (a.xp[T.job] || 0); if (x < 0.999) a.xp[T.job] = Math.min(0.999, x + 0.0018); if (rnd(S) < 0.1) bump(M, a, 0.01); }
+    if (M && M.group === g.id && a.job === T.job) { const x = (a.xp[T.job] || 0); if (x < 0.999) a.xp[T.job] = Math.min(0.999, x + 0.0018); if (dramaRoll(S, 'season') < 0.1) bump(M, a, 0.01); }
   } else if (T.k === 'canvass') {
     const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.id !== g.leader && m.age >= 16);
-    const m = ms.length && rnd(S) < 0.6 ? ms[Math.floor(rnd(S) * ms.length)] : null;
+    const m = ms.length && dramaRoll(S, 'season') < 0.6 ? ms[Math.floor(dramaRoll(S, 'season') * ms.length)] : null;
     if (m) bump(m, a, 0.015 + 0.02 * Math.max(0, a.rep || 0));
     if (L && L !== a) bump(L, a, -0.003);
   } else if (T.k === 'help') {
@@ -315,7 +315,7 @@ function seasonWork(S, a, g, T) {
     const who = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse && !a.spouse);
     if (!who.length) return;
     a.wealth -= COURT_GIFT;
-    for (const o of who) if (rnd(S) < COURT_MEET) { bump(o, a, 0.035 + 0.02 * Math.max(0, a.rep || 0)); bump(a, o, 0.025); T.met = (T.met || 0) + 1; }
+    for (const o of who) if (dramaRoll(S, 'season') < COURT_MEET) { bump(o, a, 0.035 + 0.02 * Math.max(0, a.rep || 0)); bump(a, o, 0.025); T.met = (T.met || 0) + 1; }
     if (S.tick - T.t >= 40 && (S.tick - T.t) % COURT_ASK === 0 && !askOpen(S, 'wed')) {
       const o = who.slice().sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0))[0];
       if (o && (o.trust[a.id] || 0) > 0.38 && !askRefused(S, 'wed', o.id)) {

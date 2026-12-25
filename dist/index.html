@@ -29927,7 +29927,7 @@ const quarrelsNow = (S, g) => QUARREL.filter(x => (!x.crop || (seasonOf(S.tick, 
 
 const caseNote = (T, s) => { const n = T.notes || (T.notes = []); n.push(s); if (n.length > 4) n.shift(); };
 const caseAdults = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16 && !m.captive && !m.thrall);
-const pickOne = (S, arr) => (arr.length ? arr[Math.floor(rnd(S) * arr.length)] : null);
+const pickOne = (S, arr) => (arr.length ? arr[Math.floor(dramaRoll(S, 'case') * arr.length)] : null);
 const gnC = o => nameCase(o, 'genitive'), dat = o => nameCase(o, 'dative'), acc = o => nameCase(o, 'accusative'), ins = o => nameCase(o, 'instrumental');
 const siteWordOf = g => g.site && BUILD_KINDS[g.site.kind] && g.site.kind !== 'house' ? BUILD_KINDS[g.site.kind].word : null;
 function neighbourVillage(S, g, far) {
@@ -30004,7 +30004,7 @@ const CASES = {
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2);
     if (opt === 'b' || !o) { a.energy = Math.max(0.1, a.energy - 0.05); return 'вы возили лес издалека, устали, но совесть чиста'; }
-    if (rnd(S) < 0.35) {
+    if (dramaRoll(S, 'case') < 0.35) {
       hostAdd(S, g, o, 0.08); a.rep = Math.max(-1, (a.rep || 0) - 0.03);
       const L2 = S._a.get(o.leader); if (L2) bump(L2, a, -0.2);
       note(S, 'border', `Люди «${o.name}» ловят ${acc(a)} из «${g.name}» за рубкой в своём лесу`, a.x, a.y, o.hue, { who: [a.id], gs: [g.id, o.id] });
@@ -30033,7 +30033,7 @@ const CASES = {
     const z = S._a.get(x.who), fav = S._a.get(x.fav); if (!z || !fav) return 'соперник ушёл сам';
     if (opt === 'a') { T.who = (T.who || []).filter(id => id !== fav.id); bond(S, z, a, 'friend', `${a.name} уступил${fem(a, '', 'а')} ${dat(fav)}`, 0.5); return `вы уступили ${acc(fav)} ${dat(z)}`; }
     if (opt === 'c') { a.wealth -= 1.5; bump(fav, a, 0.12); bump(z, a, -0.08); return `ваши подарки ${dat(fav)} перебили ${acc(z)}`; }
-    const me = a.skill * a.energy * (a.age < 40 ? 1 : 0.8) + rnd(S) * 0.5, him = z.skill * z.energy * (z.age < 40 ? 1 : 0.8) + rnd(S) * 0.5;
+    const me = a.skill * a.energy * (a.age < 40 ? 1 : 0.8) + dramaRoll(S, 'case') * 0.5, him = z.skill * z.energy * (z.age < 40 ? 1 : 0.8) + dramaRoll(S, 'case') * 0.5;
     bond(S, z, a, 'rival', `подрались из-за ${gnC(fav)}`, 0.6);
     if (me >= him) { bump(fav, a, 0.15); a.rep = Math.min(1, (a.rep || 0) + 0.02); z.energy = Math.max(0.1, z.energy - 0.1); return `вы побили ${acc(z)} на посиделках`; }
     a.energy = Math.max(0.1, a.energy - 0.15); bump(fav, a, 0.03); return `${z.name} побил${fem(z, '', 'а')} вас на посиделках`;
@@ -30108,7 +30108,7 @@ const CASES = {
     let best = null, bv = 9;
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
-    const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(rnd(S) * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
+    const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(dramaRoll(S, 'case') * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
     const home = [p, q].find(m => homeWord(a, m)), then = (w, l) => (home === w ? `Дома будет мир. А ${l.name} скажет всем, что своих вы не судите.` : home === l ? `Деревня такое помнит долго. ${l.name} тоже.` : `${w.name} станет вам другом, ${l.name} обидится.`);
     return { who: p.id, w2: q.id, quarrel: what.t, title: `${p.name} и ${q.name} спорят ${what.t}`, def: 'c',
       why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : (w => w[0].toLowerCase() + w.slice(1))(headWord(a, S._a.get(g.leader))) + ' велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
@@ -30120,7 +30120,7 @@ const CASES = {
       if (homeWord(a, l)) { a.rep = Math.min(1, (a.rep || 0) + 0.05); return `вы рассудили против своих: прав${fem(w, '', 'а')} ${w.name}. Деревня это запомнит`; }
       if (homeWord(a, w)) a.rep = Math.max(-1, (a.rep || 0) - 0.04);
       bond(S, l, a, 'rival', `${a.name} рассудил${fem(a, '', 'а')} не в мою пользу`, 0.4); return `вы рассудили в пользу ${gnC(w)}, ${l.name} обижен${fem(l, '', 'а')}`; }
-    if (rnd(S) < Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)) { bump(p, q, 0.12); bump(q, p, 0.12); bump(p, a, 0.08); bump(q, a, 0.08); a.rep = Math.min(1, (a.rep || 0) + 0.03); a.status += 0.5; return `вы помирили ${acc(p)} и ${acc(q)}`; }
+    if (dramaRoll(S, 'case') < Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)) { bump(p, q, 0.12); bump(q, p, 0.12); bump(p, a, 0.08); bump(q, a, 0.08); a.rep = Math.min(1, (a.rep || 0) + 0.03); a.status += 0.5; return `вы помирили ${acc(p)} и ${acc(q)}`; }
     bump(p, a, -0.05); bump(q, a, -0.05); return `${p.name} и ${q.name} так и не помирились, и оба недовольны вами`;
   } },
   foreman: { on: ['serve'], make(S, a, g, T) {
@@ -30237,7 +30237,7 @@ const CASES = {
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who), L = S._a.get(x.w2); if (!o || !L) return '';
     if (opt === 'a') { const v = Math.min(1.5, Math.max(0, o.wealth)); o.wealth -= v; g.treasury += v; bump(L, a, 0.1); bond(S, o, a, 'enemy', `${fem(a, 'отнял', 'отняла')} у меня зерно силой`, 0.5); return `вы взыскали с ${gnC(o)} долг силой`; }
-    if (opt === 'b') { if (rnd(S) < 0.5 + 0.3 * (o.trust[a.id] || 0)) { o.wealth -= 0.75; g.treasury += 0.75; bump(L, a, 0.04); return `${o.name} ${fem(o, 'отдал', 'отдала')} половину миром`; } bump(L, a, -0.03); return `${o.name} не ${fem(o, 'отдал', 'отдала')} ничего`; }
+    if (opt === 'b') { if (dramaRoll(S, 'case') < 0.5 + 0.3 * (o.trust[a.id] || 0)) { o.wealth -= 0.75; g.treasury += 0.75; bump(L, a, 0.04); return `${o.name} ${fem(o, 'отдал', 'отдала')} половину миром`; } bump(L, a, -0.03); return `${o.name} не ${fem(o, 'отдал', 'отдала')} ничего`; }
     bump(L, a, -0.12); return `вы отказались взыскивать долг для ${gnC(L)}`;
   } },
   order: { on: ['trade', 'teach'], make(S, a, g, T) {
@@ -30248,7 +30248,7 @@ const CASES = {
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2); if (!o || opt === 'b') return 'вы отказались от чужого заказа';
     a.wealth += x.pay; T.got = (T.got || 0) + x.pay; a.energy = Math.max(0.1, a.energy - 0.05);
-    for (const m of o.members.map(id => S._a.get(id))) if (m && rnd(S) < 0.3) bump(m, a, 0.05);
+    for (const m of o.members.map(id => S._a.get(id))) if (m && dramaRoll(S, 'case') < 0.3) bump(m, a, 0.05);
     return `вы выполнили заказ «${o.name}» за ${fmtM(x.pay)}`;
   } },
   /* ---- any season ---- */
@@ -30280,12 +30280,12 @@ function seasonCase(S, a, g, T) {
   if (tableOn(S)) return; // while the winter against the chief (or the evenings, or the nine days) goes on no question is put to him: it would be lost unheard (59-day-intents)
   if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP) return;
   const dry = !T.cases && S.tick - T.t >= CASE_DRY; // half a season and nothing told: it does not wait for luck any more
-  if (rnd(S) > (dry ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < CASE_LAST) return;
+  if (dramaRoll(S, 'case') > (dry ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < CASE_LAST) return;
   const can = [];
   const seen = S.hero.caseT || (S.hero.caseT = {});
   for (const [c, C] of Object.entries(CASES)) if ((C.on === 'any' || C.on.includes(T.k)) && !(seen[c] !== undefined && S.tick - seen[c] < (C.cool || CASE_COOL))) can.push(c);
   // try them in a random order; the first that fits the village as it is now
-  for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
+  for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(dramaRoll(S, 'case') * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   can.sort((p, q) => (seen[p] === undefined ? 0 : 1) - (seen[q] === undefined ? 0 : 1)); // what this life has not seen yet comes first
   for (const c of can) {
     if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
@@ -30666,7 +30666,7 @@ function seasonPick(S, a, x, opt, said) {
   }
   if (opt === 'help' || opt === 'help2') T.who = (x.help || [])[opt === 'help2' ? 1 : 0];
   if (opt === 'court') T.who = courtPicks(S, a);
-  if (opt === 'hunt') T.luck = x.huntLuck ?? Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
+  if (opt === 'hunt') T.luck = x.huntLuck ?? Math.round((0.55 + dramaRoll(S, 'season') * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
   if (opt === 'learn') { const M = teacherFor(S, g, a); if (!M) return said('Поздно: учиться не у кого', false); T.who = M.id; T.job = M.master; T.xp0 = (a.xp && a.xp[M.master]) || 0; }
   if (opt === 'canvass') { const P = heroPower(S); T.sup0 = P && P.n || 0; }
   if (ROLE_SEASON[opt]) { const err = rolePick(S, a, g, x, opt, T); if (err) return said(err, false); } // m84
@@ -30792,10 +30792,10 @@ function seasonWork(S, a, g, T) {
     if (L && L !== a) bump(L, a, -0.002);
   } else if (T.k === 'learn') {
     const M = S._a.get(T.who);
-    if (M && M.group === g.id && a.job === T.job) { const x = (a.xp[T.job] || 0); if (x < 0.999) a.xp[T.job] = Math.min(0.999, x + 0.0018); if (rnd(S) < 0.1) bump(M, a, 0.01); }
+    if (M && M.group === g.id && a.job === T.job) { const x = (a.xp[T.job] || 0); if (x < 0.999) a.xp[T.job] = Math.min(0.999, x + 0.0018); if (dramaRoll(S, 'season') < 0.1) bump(M, a, 0.01); }
   } else if (T.k === 'canvass') {
     const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.id !== g.leader && m.age >= 16);
-    const m = ms.length && rnd(S) < 0.6 ? ms[Math.floor(rnd(S) * ms.length)] : null;
+    const m = ms.length && dramaRoll(S, 'season') < 0.6 ? ms[Math.floor(dramaRoll(S, 'season') * ms.length)] : null;
     if (m) bump(m, a, 0.015 + 0.02 * Math.max(0, a.rep || 0));
     if (L && L !== a) bump(L, a, -0.003);
   } else if (T.k === 'help') {
@@ -30810,7 +30810,7 @@ function seasonWork(S, a, g, T) {
     const who = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse && !a.spouse);
     if (!who.length) return;
     a.wealth -= COURT_GIFT;
-    for (const o of who) if (rnd(S) < COURT_MEET) { bump(o, a, 0.035 + 0.02 * Math.max(0, a.rep || 0)); bump(a, o, 0.025); T.met = (T.met || 0) + 1; }
+    for (const o of who) if (dramaRoll(S, 'season') < COURT_MEET) { bump(o, a, 0.035 + 0.02 * Math.max(0, a.rep || 0)); bump(a, o, 0.025); T.met = (T.met || 0) + 1; }
     if (S.tick - T.t >= 40 && (S.tick - T.t) % COURT_ASK === 0 && !askOpen(S, 'wed')) {
       const o = who.slice().sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0))[0];
       if (o && (o.trust[a.id] || 0) > 0.38 && !askRefused(S, 'wed', o.id)) {
