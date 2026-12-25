@@ -89,7 +89,10 @@ const share = f => rows.filter(f).length;
 console.log(`season: своя изба за 3 года — ${share(r => r.roof.roofT != null)}/${rows.length} (служба ${share(r => r.serve.roofT != null)}); свадьба с посиделками — ${share(r => r.court.wedT != null)} (служба ${share(r => r.serve.wedT != null)}); промысел богаче службы — ${share(r => r.hunt.wealth > r.serve.wealth)}; помощь даёт обязанных — ${share(r => r.help.owed > r.serve.owed)}`);
 assert.ok(share(r => r.roof.roofT != null) >= Math.ceil(rows.length / 2), 'own timber rarely brings an own house');
 assert.ok(share(r => r.court.wedT != null) >= share(r => r.serve.wedT != null), 'the gatherings do not help to marry');
-assert.ok(share(r => r.help.owed > r.serve.owed) === rows.length, 'help does not make anyone owe the hero');
+// (a small village where everybody is fed and housed offers no help at all: such a life says nothing of what help brings)
+const helped = rows.filter(r => (r.help.picks.help || 0) + (r.help.picks.help2 || 0) > 0);
+assert.ok(helped.length >= Math.ceil(rows.length * 0.75), `help was on offer only in ${helped.length} lives of ${rows.length}`);
+assert.equal(helped.filter(r => r.help.owed > r.serve.owed).length, helped.length, 'help does not make anyone owe the hero');
 console.log(`season: случаи — ${Object.entries(CASES).sort((p, q) => q[1] - p[1]).map(([c, n]) => `${c} ${n}`).join(', ')}`);
 assert.ok(Object.keys(CASES).length >= 8, `too few kinds of cases: ${Object.keys(CASES)}`);
 console.log('season-check: ok');
