@@ -129,11 +129,11 @@ function willFaith(S, g, a, fid, ev) {
     opts: [['go', 'Принять вместе со всеми', 'Будете молиться как соседи. Старые обряды придётся оставить.'], ['keep', 'Остаться при своей вере', `Молиться будете ${fem(a, 'один', 'одна')}. Иноверцу в деревне живётся труднее${f && f.stance === 'hostile' ? ', могут и прогнать' : ''}.`]] });
   return true;
 }
-function willCast(S, g, L, m) {
+function willCast(S, g, L, m, creed) { // creed: driven out for another faith (57-faith)
   if (!willHero(S, m)) return false;
   const all = g.members.map(id => S._a.get(id)).filter(o => o && o !== m && o.age >= 16), ok = all.filter(o => o !== L && ((o.trust[m.id] || 0) > 0.15 || kin(o, m))), p = clamp(0.1 + 0.9 * ok.length / Math.max(1, all.length), 0.1, 0.85), rich = m.wealth >= WILL_FINE;
-  willAsk(S, 'cast', { who: L.id, g1: g.id, p, def: 'talk', title: `${L.name} при всех велит вам уходить из «${g.name}»`,
-    why: ['о вас давно идёт дурная слава', ok.length ? `заступиться могут ${ok.slice(0, 3).map(o => o.name).join(', ')}${ok.length > 3 ? ' и другие' : ''}` : 'заступиться за вас некому', rich ? '' : `на виру нужно ${fmtM(WILL_FINE)}, у вас ${fmtM(Math.max(0, m.wealth))}`].filter(Boolean),
+  willAsk(S, 'cast', { who: L.id, g1: g.id, p, creed: creed ? 1 : undefined, def: 'talk', title: `${L.name} при всех велит вам уходить из «${g.name}»`,
+    why: [creed ? 'здесь не терпят чужой веры, а вы от своей не отрекаетесь' : 'о вас давно идёт дурная слава', ok.length ? `заступиться могут ${ok.slice(0, 3).map(o => o.name).join(', ')}${ok.length > 3 ? ' и другие' : ''}` : 'заступиться за вас некому', rich ? '' : `на виру нужно ${fmtM(WILL_FINE)}, у вас ${fmtM(Math.max(0, m.wealth))}`].filter(Boolean),
     opts: [...(rich ? [['pay', `Заплатить деревне виру: ${fmtM(WILL_FINE)}`, 'Старое простят. Помнить будут, но вслух не скажут.']] : []),
       ['talk', 'Просить людей заступиться', `${ok.length ? 'Встанут за вас — останетесь' : 'Может, кто-то и пожалеет'}: так выходит ${willTimes(p)}. Нет — изгонят, и назад не пустят.`],
       ['walk', `Уйти ${fem(m, 'самому', 'самой')}`, 'Без позора: ворота за вами закроют, но не навсегда.']] });
@@ -282,6 +282,7 @@ function willResolve(S, a, x, opt, late, said) {
   const o = x.who != null ? S._a.get(x.who) : null, g = willIn(S, x.g1), T = willIn(S, x.g2), St = S.stats.will || (S.stats.will = {}), k = `${x.what}.${opt}`; St[k] = (St[k] || 0) + 1;
   const gone = said('Поздно: всё уже решилось без вас', false);
   if ((x.what === 'law' || x.what === 'shop') && (opt === 'no' || opt === 'keep')) S.hero.chW[`${x.what}.${x.sub}`] = S.tick + (x.sub === 'reform' ? 1080 : 1800); // he has said no: not again next year
+  if (x.what === 'bye') return byeResolve(S, a, x, opt, said); // 58-farewell
   if (x.what === 'leave') {
     if (!g || a.group !== g.id || g.leader === a.id) return gone; const L = o && o.id === g.leader ? o : S._a.get(g.leader), sp = willSpouseHere(S, a);
     if (opt === 'talk' && L) {
@@ -339,7 +340,7 @@ function willResolve(S, a, x, opt, late, said) {
     if (opt === 'pay' && a.wealth >= WILL_FINE) { a.wealth -= WILL_FINE; g.treasury += WILL_FINE; a.rep = Math.max(-0.1, (a.rep || 0) + 0.35); return said(`Вы высыпали ${fmtM(WILL_FINE)} в общий амбар. ${L.name} ${fem(L, 'кивнул', 'кивнула')}: оставайтесь`); }
     if (opt === 'talk' && willRoll(S, 'cast', x.p)) { a.rep = Math.max(-0.25, (a.rep || 0) + 0.2); return said(`Кто-то сказал: «Пусть живёт». Потом ещё кто-то. ${L.name} ${fem(L, 'махнул', 'махнула')} рукой`); }
     if (opt === 'walk') { const sp = willSpouseHere(S, a); willExit(S, g, a, L); const w = sp && sp.id !== g.leader && (sp.trust[a.id] || 0) > 0 ? sp : null; if (w && w.group) leave(S, w, 'move'); a.rep = Math.max(-0.4, a.rep || 0); return said(`Вы ушли до того, как вас повели к воротам${w ? `. ${w.name} — с вами` : ''}`); }
-    exileBad(S, g, L, a); return said('Никто не поднял глаз. Ворота закрыли за вами засветло');
+    exileBad(S, g, L, a, x.creed ? 'чужая вера' : undefined); return said('Никто не поднял глаз. Ворота закрыли за вами засветло');
   }
   if (x.what === 'betrayed') {
     const ev = eventById(S, x.ev), P = S._a.get(x.wed), O = S._a.get(x.lover), who = o || O; if (!ev || ev.closed || !O || !P || P.spouse !== a.id) return gone;

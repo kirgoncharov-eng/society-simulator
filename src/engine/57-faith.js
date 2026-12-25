@@ -58,6 +58,7 @@ function faithYear(S) {
       if (a.faith === g.faith || a.age < 16) continue;
       S.stats.faithMinorityYears = (S.stats.faithMinorityYears || 0) + 1;
       if (f.zeal === 'fanatic' && f.stance === 'hostile' && (a.piety || 0) > 0.6 && a.id !== g.leader && hash01(a.id * 31 + S.tick) < 0.1) {
+        const FL = S.hero && S._a.get(g.leader); if (FL && (willCast(S, g, FL, a, true) || byeCast(S, g, FL, a, true))) continue; // 58-will, 58-farewell
         const ev = note(S, 'faith', `${a.name} ${fem(a, 'изгнан', 'изгнана')} из «${g.name}»: ${fem(a, 'он', 'она')} не отрекается от своей веры`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]} и ${FAITH_CHAR.stance.words[f.stance]}` });
         bio(S, a, 'exiled', `Изгнан${fem(a, '', 'а')} из «${g.name}» за чужую веру`, ev.id); leave(S, a, 'move'); S.stats.faithExiled = (S.stats.faithExiled || 0) + 1; continue;
       }

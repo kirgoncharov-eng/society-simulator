@@ -4267,22 +4267,28 @@ function seaMonth(S) {
     const head = mem.filter(m => m.spouse && m.role !== 'leader' && m.age > 22 && m.age < 50).sort((a, b) => b.res - a.res).find(m => mine < 0 || !famOf(m).some(x => x.id === mine)); if (!head) continue;
     const fam = famOf(head);
     if (fam.length < 2) continue;
-    g.wood -= 8;
-    const tx = `Уплывает с семьёй за море: в «${g.name}» ${g.thirst ? 'нет воды' : hungryF > 0.3 ? 'голодно' : 'тесно, свободной земли нет'}`;
-    for (const m of fam) bio(S, m, 'emigr', tx);
-    S.kids = (S.kids || []).filter(k => {
-      if (!fam.some(m => m.id === k.mo || m.id === k.fa)) return true;
-      if (S.ageAudit && k.t > 0 && k.t <= S.ageAudit.lastBirthTick) S.ageAudit.leftBefore60++;
-      return false;
-    });
-    const d = Math.hypot(bs.x - S.isle.x, bs.y - S.isle.y) || 1;
-    const offshore = { x: bs.x + (bs.x - S.isle.x) / d * 160, y: bs.y + (bs.y - S.isle.y) / d * 160 };
-    S.boats.push({ x0: bs.x, y0: bs.y, x1: offshore.x, y1: offshore.y, t: S.tick, out: true, durationMinutes: boatMinutes(bs, offshore) });
-    S.stats.emigrated = (S.stats.emigrated || 0) + fam.length;
-    const departure = log(S, 'emigr', `Семья ${nameCase(head, 'genitive')} уплывает из «${g.name}» искать новую землю`, bs.x, bs.y, g.hue, { first: !S.firstEmigr, why: sent([g.thirst ? 'в деревне нет воды' : hungryF > 0.3 ? `в деревне голодают ${Math.round(hungryF * 100)}%` : 'остров тесен: вокруг деревни не осталось свободной земли', `на лодку ушло дерево, а с острова — ${fam.length} ${pl(fam.length, 'человек', 'человека', 'человек')}`, 'кто уплыл, тот не вернётся: о них больше никто не услышит']), who: fam.map(m => m.id), gs: [g.id] });
-    S.firstEmigr = true;
-    for (const m of fam) removeAgent(S, m, 'emigr', departure.id);
+    const sail = { x: bs.x, y: bs.y, tx: `Уплывает с семьёй за море: в «${g.name}» ${g.thirst ? 'нет воды' : hungryF > 0.3 ? 'голодно' : 'тесно, свободной земли нет'}`,
+      why: g.thirst ? 'в деревне нет воды' : hungryF > 0.3 ? `в деревне голодают ${Math.round(hungryF * 100)}%` : 'остров тесен: вокруг деревни не осталось свободной земли' };
+    if (S.hero && byeSea(S, g, fam, sail.why, sail)) continue; // 58-farewell: somebody dear to the hero says goodbye first
+    sailOff(S, g, head, fam, sail);
   }
+}
+// the family takes a boat, and nobody hears of them again
+function sailOff(S, g, head, fam, sail) {
+  g.wood -= 8; const bs = { x: sail.x, y: sail.y };
+  for (const m of fam) bio(S, m, 'emigr', sail.tx);
+  S.kids = (S.kids || []).filter(k => {
+    if (!fam.some(m => m.id === k.mo || m.id === k.fa)) return true;
+    if (S.ageAudit && k.t > 0 && k.t <= S.ageAudit.lastBirthTick) S.ageAudit.leftBefore60++;
+    return false;
+  });
+  const d = Math.hypot(bs.x - S.isle.x, bs.y - S.isle.y) || 1;
+  const offshore = { x: bs.x + (bs.x - S.isle.x) / d * 160, y: bs.y + (bs.y - S.isle.y) / d * 160 };
+  S.boats.push({ x0: bs.x, y0: bs.y, x1: offshore.x, y1: offshore.y, t: S.tick, out: true, durationMinutes: boatMinutes(bs, offshore) });
+  S.stats.emigrated = (S.stats.emigrated || 0) + fam.length;
+  const departure = log(S, 'emigr', `Семья ${nameCase(head, 'genitive')} уплывает из «${g.name}» искать новую землю`, bs.x, bs.y, g.hue, { first: !S.firstEmigr, why: sent([sail.why, `на лодку ушло дерево, а с острова — ${fam.length} ${pl(fam.length, 'человек', 'человека', 'человек')}`, 'кто уплыл, тот не вернётся: о них больше никто не услышит']), who: fam.map(m => m.id), gs: [g.id] });
+  S.firstEmigr = true;
+  for (const m of fam) removeAgent(S, m, 'emigr', departure.id);
 }
 function beachNear(S, x, y, R0) { let best = null, bd = R0; const ci = Math.floor(x / CS), cj = Math.floor(y / CS), r = Math.ceil(R0 / CS); for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const c = j * N + i; if (S.ter[c] !== 'b') continue; const bx = i * CS + 10, by = j * CS + 10, d = Math.hypot(bx - x, by - y); if (d < bd && reach(S, x, y, bx, by)) { bd = d; best = { x: bx, y: by }; } } return best; }
 function spawnBand(S, size, bx, by, kidsMax, o) {
@@ -13579,6 +13585,7 @@ function faithYear(S) {
       if (a.faith === g.faith || a.age < 16) continue;
       S.stats.faithMinorityYears = (S.stats.faithMinorityYears || 0) + 1;
       if (f.zeal === 'fanatic' && f.stance === 'hostile' && (a.piety || 0) > 0.6 && a.id !== g.leader && hash01(a.id * 31 + S.tick) < 0.1) {
+        const FL = S.hero && S._a.get(g.leader); if (FL && (willCast(S, g, FL, a, true) || byeCast(S, g, FL, a, true))) continue; // 58-will, 58-farewell
         const ev = note(S, 'faith', `${a.name} ${fem(a, 'изгнан', 'изгнана')} из «${g.name}»: ${fem(a, 'он', 'она')} не отрекается от своей веры`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]} и ${FAITH_CHAR.stance.words[f.stance]}` });
         bio(S, a, 'exiled', `Изгнан${fem(a, '', 'а')} из «${g.name}» за чужую веру`, ev.id); leave(S, a, 'move'); S.stats.faithExiled = (S.stats.faithExiled || 0) + 1; continue;
       }
@@ -16325,7 +16332,7 @@ function woodlandMonth(S, g) {
     }
     if (H && dest && dv > 2) {
       const ms = fam.get(H.id) || [H];
-      if (!(S.hero && willWood(S, g, dest, ms, H))) woodMove(S, g, dest, ms, H); // 58-will: the hero's family is asked
+      if (!(S.hero && (willWood(S, g, dest, ms, H) || byeWood(S, g, dest, ms, H)))) woodMove(S, g, dest, ms, H); // 58-will: the hero's family is asked; 58-farewell: his friends say goodbye
     }
   }
 }
@@ -20387,6 +20394,177 @@ function heroFall(S) {
   return { yours, since, from: F.from, t: F.t, how: F.how, gname: F.gname, gone: !g || g.dead, by: F.byName, opt: F.opt || null, here, now: L ? L.name : null, nowYou: L === a,
     take: F.take, takeNow: g && !g.dead ? g.take : null, orders: ords, loyal, ng: F.ng != null && S._g.has(F.ng) ? S._g.get(F.ng).name : null };
 }
+/* ---------- Свои не уходят молча ----------
+   Found by playing by hand: the hero stood by the old chief, the village threw the chief down, and within a year his sworn
+   brother, his friend with her husband and the old chief himself had gone — «не ладит с вождём». The best drama of that
+   life, and the page never said a word of it: he looked up, and the village was half empty.
+   Now one who is dear to the hero comes to him before he goes. The world still says who has had enough and why (61-monthly:
+   the exits and the exiles; 10-island: the families that sail; 57-woodland: those who go where there is forest); the hero is
+   only asked what he does about it: ask him to stay, stand up for him, go together, give bread for the road, let him go.
+   What is dear: kin, a sworn brother, a friend, one whose roof he shares, one who trusts him much and is trusted back.
+   S.hero.bye remembers the ones who left. «Пока здесь вождём она, меня не жди» is a promise: when that chief is gone, he
+   comes back by himself (byeDay), and in between he sends word (58-scenes-farewell). One who goes while a question can not
+   come is at least named by a line of the hero's story. Every hook stands behind S.hero; chance is dramaRoll, said on the
+   button. The world without a hero is byte for byte the same. */
+const BYE_BREAD = 2, BYE_KEEP = 3, BYE_CREW = 3, BYE_LEFT = 3, BYE_FEE = 4, BYE_GAP = 40, BYE_STAY = 270, BYE_BACK = 0.06, BYE_NEAR = 12;
+ASK_OPT.push('less');
+// what he is to the hero, or ''
+function byeTie(S, a, m) {
+  if (!a || !m || m === a || m.age < 14 || a.spouse === m.id) return '';
+  const b = [bondOf(a, m), bondOf(m, a)].filter(Boolean).map(x => x[0]); if (b.includes('enemy') || b.includes('rival')) return '';
+  const w = homeWord(a, m); if (w) return w; if (kin(a, m)) return fem(m, 'ваш брат', 'ваша сестра');
+  if (b.includes('sworn')) return fem(m, 'ваш побратим', 'ваша названая сестра'); if (b.includes('friend')) return fem(m, 'ваш друг', 'ваша подруга');
+  if (byeHost(S, a, m)) return fem(m, 'хозяин дома, где вы живёте', 'хозяйка дома, где вы живёте');
+  return (m.trust[a.id] || 0) >= 0.5 && (a.trust[m.id] || 0) >= 0.3 ? 'вы давно верите друг другу' : '';
+}
+const byeHost = (S, a, m) => { const g = a.lodger && a.group === m.group && S._g.get(a.group), h = g && houseOf(g, a.house); return !!h && h.owner === m.id; };
+const byeMe = (S, g) => { const a = S.hero && S._a.get(S.hero.id); return willHero(S, a) && a.group === g.id && !unfree(a) ? a : null; };
+const byeK = S => S.hero.byeK || (S.hero.byeK = {}); // who has given his word to stay, and till when
+// who would go with him: his own house, and those who do not believe the chief either
+function byeCrew(S, g, a, m, L) {
+  const own = new Set([a.id, a.spouse, L && L.id, L && L.spouse]), sp = m.spouse && S._a.get(m.spouse), l = [m]; if (sp && sp.group === g.id && !own.has(sp.id)) l.push(sp);
+  for (const id of g.members) { const o = S._a.get(id); if (!o || own.has(id) || l.includes(o) || o.age < 16 || unfree(o) || (L && (o.patron === L.id || kin(o, L)))) continue;
+    if (byeTie(S, a, o) ? (L ? (o.trust[L.id] || 0) < 0.2 : false) : L && (o.trust[L.id] || 0) < 0 && (o.trust[a.id] || 0) + (o.trust[m.id] || 0) > 0.3) l.push(o); }
+  return l;
+}
+// a village that would take both
+function byeShelter(S, a, m) { const f = friendVillage(S, a), ok = q => willTakes(S, a, q) && !exiledBy(S, m, q.id); return f && ok(f.g) ? f.g : S.groups.filter(q => q.home && !q.dead && q.id !== a.group && ok(q)).sort((p, q) => q.treasury / q.members.length - p.treasury / p.members.length || p.id - q.id)[0] || null; }
+const byeOdds = (S, a, m, base) => clamp(base + 0.5 * (m.trust[a.id] || 0) + (kin(a, m) ? 0.12 : 0) + Math.max(0, bondW(m, a)) * 0.2 - (byeK(S)[m.id] ? 0.3 : 0), 0.08, 0.85);
+// the question; true: he does not go today (he waits for the answer, or for the evening when it can be asked)
+function byeAsk(S, g, L, m, how, x = {}) {
+  const a = byeMe(S, g); if (!a) return false; const H = S.hero, tie = byeTie(S, a, m); if (!tie) return false;
+  if (byeK(S)[m.id] > S.tick) return true; // he has stayed for the hero's sake: he keeps to it for the better part of a year
+  if (askOpen(S, 'will', q => q.what === 'bye' && q.who === m.id)) return true; if (tableOn(S)) return how !== 'cast';
+  if (S.tick - (H.byeT ?? -1e9) < BYE_GAP || askOpen(S, 'will', q => q.what === 'bye')) { byeNote(S, a, g, m, how, L); return false; }
+  const lead = L === a, he = fem(m, 'он', 'она'), him = fem(m, 'него', 'неё'), sp = m.spouse && S._a.get(m.spouse), two = sp && sp.group === g.id && sp.id !== g.leader ? sp : null, opts = [], d = { how, who: m.id, g1: g.id, L: L ? L.id : undefined, urgent: true };
+  const went = H.bye ? H.bye.filter(q => q.g === g.id && S.tick - q.t < 540).length : 0, p = byeOdds(S, a, m, how === 'sea' ? 0.08 : how === 'wood' ? 0.15 : 0.2);
+  // ask him to stay, or speak for him
+  if (how === 'cast') {
+    const q = clamp(0.25 + 0.4 * (a.rep || 0) + 0.02 * Math.min(10, a.status || 0) + 0.3 * (L.trust[a.id] || 0), 0.1, 0.8); d.p2 = q;
+    if (a.wealth >= BYE_FEE + 1) opts.push(['pay', `Внести за ${him} виру: ${fmtM(BYE_FEE)}`, `${m.name} останется и будет у вас в долгу. Так принято: старое прощают за зерно.`]);
+    opts.push(['stand', `Встать и сказать за ${him} при всех`, `Послушают ${willTimes(q)}. Нет — ${fem(m, 'его', 'её')} выведут за ворота, а вождь запомнит, за кого вы просили.`]);
+  } else {
+    d.p = p; if (how === 'quit' && lead && g.take > 0.12) opts.push(['less', `Брать себе меньше: ${P0(g.take * 0.65)} урожая вместо ${P0(g.take)}`, `${m.name} останется. Другие тоже заметят.`]);
+    opts.push(['talk', 'Просить остаться', `${byeK(S)[m.id] ? 'Однажды вы уже просили. ' : ''}Послушает ${willTimes(p)}. Останется ради вас — и какое-то время будет терпеть.`]);
+    if (how === 'quit' && !lead && L && a.spouse !== L.id && !['enemy', 'rival'].includes((bondOf(L, a) || [])[0])) { const q = clamp(willHears(L, a), 0.15, 0.8); d.p2 = q; opts.push(['stand', `Пойти к ${nameCase(L, 'dative')} и просить за ${him}`, `${L.name} уступит ${willTimes(q)}: ${m.name} останется и будет у вас в долгу. Нет — вы и сами поссоритесь с вождём.`]); }
+  }
+  // go together
+  if (!lead && how !== 'sea') {
+    const crew = how === 'wood' ? [] : byeCrew(S, g, a, m, L), mine = willSpouseHere(S, a), rest = g.members.length - crew.length - 1 - (mine ? 1 : 0), T = how === 'wood' ? x.to : byeShelter(S, a, m), wife = mine && (mine.trust[a.id] || 0) > 0 && mine.id !== g.leader ? ` ${mine.name} пойдёт с вами.` : '';
+    if (how !== 'wood' && crew.length >= BYE_CREW && rest >= BYE_LEFT) { d.crew = crew.map(o => o.id); const n = crew.slice(0, 4).map(o => o.name); opts.push(['go', 'Уйти вместе и поставить свою деревню', `Пойдут ${n.join(', ')}${crew.length > 4 ? ' и другие' : ''}.${wife} Вождём станете вы. Дом останется здесь, а ${L.name} вам этого не простит.`]); }
+    else if (T) { d.g2 = T.id; opts.push(['go', `Уйти вместе в «${T.name}»`, `Там примут вас обоих.${wife} Дом и начатые дела останутся здесь.`]); }
+    else if (how !== 'wood') opts.push(['go', 'Уйти вместе и жить своим умом', `Ни амбара, ни соседей, ни вождя. Зато рядом свой человек.${wife}`]);
+  }
+  if (how !== 'cast' && a.wealth >= BYE_BREAD + BYE_KEEP) opts.push(['feed', `Дать в дорогу ${fmtM(BYE_BREAD)} зерна`, how === 'sea' ? 'Вы их больше не увидите. Но уплывут они не голодными.' : `${m.name} этого не забудет: там, куда ${he} придёт, у вас будет свой человек.`]);
+  const key = how === 'sea' && byeKey(S, g, a, m) ? 1 : 0; if (key) d.key = 1;
+  opts.push(['walk', how === 'cast' ? 'Промолчать' : 'Обнять и отпустить', how === 'cast' ? `${willCap(fem(m, 'его', 'её'))} выведут за ворота. ${willCap(he)} увидит, что вы молчали.` : key ? 'Их изба останется вам.' : how === 'sea' ? 'Больше вы их не увидите.' : `${m.name} уйдёт${two && how === 'quit' ? `, а ${two.name}, скорее всего, следом` : ''}. Обиды не будет.`]);
+  const T1 = { quit: lead ? `${m.name} уходит из-за вас и пришёл это сказать` : `${m.name} уходит из деревни и пришёл проститься`, cast: `${L ? L.name : 'Вождь'} выгоняет из деревни ${nameCase(m, 'accusative')}`, sea: `${m.name} уплывает с семьёй и пришёл проститься`, wood: `${m.name} уходит в «${x.to ? x.to.name : ''}» и пришёл проститься` }[how].replace('пришёл', fem(m, 'пришёл', 'пришла'));
+  const why = [/^вы /.test(tie) ? tie : `${m.name} — ${tie}`, how === 'quit' ? (lead ? `вы берёте себе ${P0(g.take)} общего урожая, и ${he} вам больше не верит` : `${he} не ладит с вождём ${nameCase(L, 'instrumental')}`) : how === 'cast' ? (x.creed ? `${he} держится своей веры, а здесь чужую не терпят` : `о ${fem(m, 'нём', 'ней')} давно идёт дурная слава`) : how === 'sea' ? x.why : 'топить нечем уже который месяц',
+    how === 'quit' && !lead && (a.trust[L.id] || 0) < 0 ? 'вы и сами этому вождю не верите' : '', went ? `за полтора года из ваших ${went === 1 ? 'уже один ушёл' : `ушли уже ${went}`}` : ''].filter(Boolean);
+  H.byeT = S.tick; if (how === 'wood') d.g2 = x.to.id; if (x.fam) d.fam = x.fam; if (x.creed) d.creed = 1; if (x.sail) d.sail = x.sail;
+  ask(S, 'will', Object.assign({ what: 'bye', days: ASK_DAYS.will, def: 'walk', title: T1, why, opts }, d));
+  return true;
+}
+// a house left by those who sail goes to the one who shared it, or to a friend without a roof
+function byeKey(S, g, a, m) { const h = houseOf(g, m.house); return h && !h.ruined && [m.id, m.spouse].includes(h.owner) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1]) ? h : null; }
+const byeNote = (S, a, g, m, how, L) => { byeKeep(S, a, g, m, how, L); heroLife(S, 'farewell', `${m.name} уходит из «${g.name}»`, { who: [a.id, m.id], gs: [g.id], x: m.x, y: m.y, you: `${m.name} ${fem(m, 'ушёл', 'ушла')} из деревни. Простились на ходу`, why: how === 'quit' && L ? `Не ${fem(m, 'поладил', 'поладила')} с вождём ${nameCase(L, 'instrumental')}.` : how === 'cast' ? 'Вождь велел уходить.' : '' }); };
+function byeKeep(S, a, g, m, how, L, fed) { const l = S.hero.bye || (S.hero.bye = []), old = l.findIndex(q => q.id === m.id); if (old >= 0) l.splice(old, 1); l.push({ id: m.id, name: m.name, sex: m.sex, g: g.id, L: L ? L.id : 0, how, t: S.tick, ...(fed ? { fed: 1 } : {}) }); if (l.length > 12) l.shift(); if (S.hero.byeN) S.hero.byeN = S.hero.byeN.filter(id => id !== m.id); }
+
+/* --- the world's hooks --- */
+const byeQuit = (S, g, L, m) => byeAsk(S, g, L, m, 'quit');
+const byeCast = (S, g, L, m, creed) => byeAsk(S, g, L, m, 'cast', { creed });
+function byeWood(S, g, dest, ms, H) { const a = byeMe(S, g), m = a && !ms.includes(a) && ms.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'wood', { to: dest, fam: ms.map(q => q.id).concat(H.id) }) : false; }
+function byeSea(S, g, fam, why, sail) { const a = byeMe(S, g), m = a && fam.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'sea', { why, sail, fam: fam.map(q => q.id) }) : false; }
+
+/* --- the answer --- */
+function byeOut(S, g, a, m, L, x) { // he goes, as the world would have it
+  if (x.how === 'cast') { exileBad(S, g, L, m, x.creed ? 'чужая вера' : undefined); return ''; }
+  if (x.how === 'wood') { const T = willIn(S, x.g2) || byeShelter(S, a, m), ms = x.fam.slice(0, -1).map(id => S._a.get(id)).filter(q => q && q.group === g.id); if (T) woodMove(S, g, T, ms, S._a.get(x.fam[x.fam.length - 1]) || m); else willExit(S, g, m, L || a); return ''; }
+  if (x.how === 'sea') { const ms = x.fam.map(id => S._a.get(id)).filter(q => q && q.group === g.id); if (ms.length) sailOff(S, g, m, ms, x.sail); return ''; }
+  const sp = m.spouse && S._a.get(m.spouse), two = sp && sp.group === g.id && sp.id !== g.leader && willRoll(S, 'two', 0.75) ? sp : null;
+  willExit(S, g, m, L); bond(S, m, L, 'rival', `не поладили в «${g.name}»`, 0.4, L === a); if (g.dead) return '';
+  if (two && two.group === g.id) { bio(S, two, 'quit', `Уходит из «${g.name}» вслед за ${fem(m, 'мужем', 'женой')} ${nameCase(m, 'instrumental')}`); (two.quit = two.quit || {})[g.id] = S.tick; leave(S, two, 'move'); return ` С ${fem(m, 'ним', 'ней')} — ${two.name}.`; }
+  return '';
+}
+function byeResolve(S, a, x, opt, said) {
+  const g = willIn(S, x.g1), m = S._a.get(x.who); if (!g || !m || m.group !== g.id || a.group !== g.id) return said('Поздно: всё уже решилось без вас', false);
+  const L = S._a.get(g.leader), lead = L === a, F = (p, q) => fem(m, p, q), wait = !lead && L ? `«Пока здесь вождём ${L.name}, меня не жди»` : '', stay = () => { m.res = Math.min(m.res, 0.3); byeK(S)[m.id] = S.tick + BYE_STAY; };
+  const owe = (why, s) => { if (!byeTie(S, a, m) || !(m.bonds && m.bonds[a.id])) bond(S, m, a, 'debt', why, s); bump(m, a, 0.2); };
+  if (opt === 'less' && lead) { g.take *= 0.65; stay(); bump(m, a, 0.25); for (const id of g.members) { const o = S._a.get(id); if (o && o !== a) { o.res = Math.max(0, o.res - 0.12); bump(o, a, 0.04); } } return said(`${m.name} долго ${F('смотрел', 'смотрела')} на вас, а потом ${F('пошёл', 'пошла')} развязывать мешки. К вечеру о новой доле знала вся деревня`); }
+  if (opt === 'talk' && willRoll(S, 'stay', x.p)) { stay(); bump(m, a, 0.15); return said(`${m.name} ${F('помолчал', 'помолчала')} и ${F('занёс', 'занесла')} узел обратно в дом. «Ради тебя, — ${F('сказал', 'сказала')}. — ${lead ? 'Но я всё вижу' : x.how === 'quit' ? `Не ради ${fem(L, 'него', 'неё')}` : 'Одну зиму ещё потерпим'}»`); }
+  if (opt === 'pay' && a.wealth >= BYE_FEE) { a.wealth -= BYE_FEE; g.treasury += BYE_FEE; m.rep = Math.max(-0.1, (m.rep || 0) + 0.35); owe(`${fem(a, 'внёс', 'внесла')} за меня виру`, 0.7); return said(`Вы высыпали ${fmtM(BYE_FEE)} на весы. ${L.name} ${fem(L, 'махнул', 'махнула')} рукой: пусть живёт. ${m.name} до вечера не ${F('поднимал', 'поднимала')} глаз, а утром ${F('пришёл', 'пришла')} чинить вам забор`); }
+  if (opt === 'stand' && L && !lead) {
+    if (willRoll(S, 'stand', x.p2)) { stay(); if (x.how === 'cast') m.rep = Math.max(-0.25, (m.rep || 0) + 0.2); else bump(m, L, 0.3); owe(`${fem(a, 'просил', 'просила')} за меня вождя`, 0.6); a.status += 0.6;
+      return said(x.how === 'cast' ? `Вы говорили недолго. Потом кто-то сказал: «Пусть живёт». ${m.name} ${F('остался', 'осталась')}, и теперь за ${F('него', 'неё')} отвечаете и вы` : `${L.name} ${fem(L, 'слушал', 'слушала')} и ${fem(L, 'смотрел', 'смотрела')} в сторону. «Скажи, пусть остаётся. И пусть ${F('сам', 'сама')} ко мне зайдёт». К вечеру ${m.name} ${F('распряг', 'распрягла')} воз`); }
+    bump(L, a, -0.15); if (x.how === 'quit') bond(S, L, a, 'rival', `${fem(a, 'приходил', 'приходила')} спорить из-за ${nameCase(m, 'genitive')}`, 0.35);
+    byeKeep(S, a, g, m, x.how, L, 1); const w = byeOut(S, g, a, m, L, x); bump(m, a, 0.25);
+    return said(x.how === 'cast' ? `Вас выслушали, и никто не поддержал. ${m.name} у ворот ${F('пожал', 'пожала')} вам руку. ${wait}` : `«За себя просить ${fem(a, 'пришёл', 'пришла')} или за ${F('него', 'неё')}?» — ${fem(L, 'спросил', 'спросила')} ${L.name}. Теперь и вы не в ладах с вождём. ${m.name} ${F('ушёл', 'ушла')} засветло.${w} ${wait}`);
+  }
+  if (opt === 'go' && !lead) {
+    const sp = willSpouseHere(S, a), mine = sp && sp.id !== g.leader && (sp.trust[a.id] || 0) > 0 ? sp : null, T = willIn(S, x.g2);
+    if (x.crew) { const go = x.crew.map(id => S._a.get(id)).filter(q => q && q.group === g.id && q !== L); if (mine && !go.includes(mine)) go.push(mine); if (go.length < BYE_CREW) return said('Пока вы собирались, они передумали', false); const r = splitOff(S, a, g, L, go, [`${m.name} ${F('собирался', 'собиралась')} уйти, и ${a.name} ${fem(a, 'позвал', 'позвала')} за собой всех, кому здесь тесно`, `вождю ${nameCase(L, 'dative')} они больше не верят`]), ng = S._g.get(r.g); for (const q of go) bump(q, a, 0.15);
+      return said(`Вышли до света: ${go.slice(0, 4).map(q => q.name).join(', ')}${go.length > 4 ? ' и другие' : ''}. К полудню дым старой деревни пропал из виду. Теперь вы — «${ng ? ng.name : 'своя деревня'}», и решать вам`); }
+    if (T) { const fam = x.how === 'wood' ? x.fam.slice(0, -1).map(id => S._a.get(id)) : [m, m.spouse && S._a.get(m.spouse)], r = moveCmd(S, { by: a.id, to: T.id }); if (!r.moved) return said(`Не вышло: ${r.why || 'вас не приняли'}`, false);
+      if (x.how === 'wood') woodMove(S, g, T, fam.filter(q => q && q.group === g.id), S._a.get(x.fam[x.fam.length - 1]) || m); else for (const q of fam) if (q && q.group === g.id && q.id !== g.leader) { (q.quit = q.quit || {})[g.id] = S.tick; join(S, q, T, a.id); }
+      bump(m, a, 0.3); return said(`Вещей набралось на одни сани. В «${T.name}» вам отвели угол, и первый вечер вы с ${nameCase(m, 'instrumental')} молча слушали чужие голоса за стеной`); }
+    willExit(S, g, a, L); if (mine && mine.group) { bio(S, mine, 'quit', `Уходит из «${g.name}» вслед за ${fem(a, 'мужем', 'женой')} ${nameCase(a, 'instrumental')}`); (mine.quit = mine.quit || {})[g.id] = S.tick; leave(S, mine, 'move'); }
+    const w = byeOut(S, g, a, m, L, x); bump(m, a, 0.3); return said(`Ушли вместе, не дожидаясь, пока выйдет вождь.${w} Первую ночь спали у костра, и никто не жаловался`);
+  }
+  // bread for the road, a parting, or he would not be talked round
+  const fed = opt === 'feed' && a.wealth >= BYE_BREAD ? 1 : 0, key = x.how === 'sea' ? byeKey(S, g, a, m) : null;
+  if (fed) { a.wealth -= BYE_BREAD; m.wealth += BYE_BREAD; owe(`${fem(a, 'дал', 'дала')} хлеба в дорогу`, 0.6); } else if (x.how === 'cast') bump(m, a, -0.3);
+  byeKeep(S, a, g, m, x.how, L, fed); const T = x.how === 'wood' && willIn(S, x.g2), w = byeOut(S, g, a, m, L, x);
+  if (key && !key.ruined) { const [, ms] = heroFamily(S, g, a), sp = a.spouse && S._a.get(a.spouse); key.owner = a.id; key.oname = a.name; key.spouseOf = sp ? sp.id : null; key.emptyT = null; for (const q of ms) { q.house = key.id; q.lodger = false; } bio(S, a, 'house', `Получает избу ${nameCase(m, 'genitive')}: хозяева уплыли за море`); }
+  if (x.how === 'cast') return said(`${m.name} ${F('оглянулся', 'оглянулась')} на вас один раз. Вы смотрели в землю`);
+  if (x.how === 'sea') return said(`${opt === 'talk' ? `«Здесь мы своё уже прожили», — ${F('сказал', 'сказала')} ${m.name}. ` : fed ? `Мешок взяли, не споря. ` : ''}Лодка долго стояла на краю воды, а потом её не стало.${key ? ` Дверь избы ${F('оставил открытой', 'оставила открытой')}: живите, она теперь ваша` : ''}`);
+  if (x.how === 'wood') return said(`${opt === 'talk' ? `«А топить чем?» — ${F('спросил', 'спросила')} ${m.name}, и вы не нашлись что ответить. ` : fed ? `Мешок ${F('взял', 'взяла')} и ${F('обещал', 'обещала')} вернуть дровами. ` : ''}${T ? `«${T.name}» недалеко: зимой туда видно дым` : 'Ушли по первому снегу'}`);
+  return said(`${opt === 'talk' ? `«Ты бы на моём месте ${fem(a, 'остался', 'осталась')}?» — ${F('спросил', 'спросила')} ${m.name}. Вы не нашлись что ответить.` : fed ? `${m.name} ${F('взвесил', 'взвесила')} мешок на руке: «Верну».` : `Простились у ворот, коротко.`}${w}${wait ? ` ${wait}` : ''}`);
+}
+
+const byeMonths = d => { const n = Math.max(1, Math.round(d / 30)); return n >= 24 ? yrs(Math.round(n / 12)) : `${n} ${pl(n, 'месяц', 'месяца', 'месяцев')}`; };
+/* --- every day: who has come back, who has gone past the questions --- */
+function byeDay(S) {
+  const H = S.hero, a = heroDeciding(S); if (!a) return; const g = a.group && S._g.get(a.group);
+  // «пока здесь вождём она» — and she is the chief no longer
+  if (g && g.home) for (const q of (H.bye || []).slice()) {
+    const m = S._a.get(q.id); if (!m) { H.bye.splice(H.bye.indexOf(q), 1); continue; }
+    if (m.group === g.id) { // the world itself has brought him back
+      H.bye.splice(H.bye.indexOf(q), 1); heroLife(S, 'farewell', `${m.name} снова живёт в «${g.name}»`, { who: [a.id, m.id], gs: [g.id], x: m.x, y: m.y, you: `${m.name} снова живёт в «${g.name}»`, youWhy: `Не было ${byeMonths(S.tick - q.t)}.` }); continue; }
+    if (q.how === 'wood' || g.id !== q.g && g.leader !== a.id || !q.L || g.leader === q.L || S.tick - q.t < 45 || unfree(m) || !byeTie(S, a, m) && !q.fed || g.wantOut) continue;
+    const og = m.group && S._g.get(m.group); if (og && (og.leader === m.id || (S.hostility[key(og.id, g.id)] || 0) > 0.75) || dramaRoll(S, `bye:back:${q.id}:${S.tick}`) > BYE_BACK) continue;
+    const sp = m.spouse && S._a.get(m.spouse), two = sp && sp.group === m.group && !(og && og.leader === sp.id) ? sp : null, was = S._a.get(q.L);
+    H.bye.splice(H.bye.indexOf(q), 1); join(S, m, g, g.leader); if (two) join(S, two, g, m.id); for (const o of [m, two]) if (o) { if (o.quit) delete o.quit[g.id]; if (o.exiled) delete o.exiled[g.id]; if (o.exiledFrom === g.id) o.exiledFrom = null; bio(S, o, 'returned', `Возвращается в «${g.name}»: прежнего вождя больше нет`); }
+    bump(m, a, 0.3); m.res = 0; H.byeB = (H.byeB || 0) + 1; const lead = g.leader === a.id, name = was ? was.name : 'прежнего вождя';
+    const ev = log(S, 'return', `${m.name} возвращается в «${g.name}»${two ? ` вместе с ${fem(two, 'мужем', 'женой')}` : ''}`, g.home.x, g.home.y, g.hue, { who: [m.id, a.id, ...(two ? [two.id] : [])], gs: [g.id], why: `${was ? `${was.name} больше не вождь` : 'Прежнего вождя больше нет'}, а ${fem(m, 'он обещал', 'она обещала')} не приходить, пока ${was ? fem(was, 'тот', 'та') : 'он'} правит.` });
+    heroLife(S, 'farewell', `${m.name} возвращается к ${nameCase(a, 'dative')}`, { who: [a.id, m.id], gs: [g.id], x: g.home.x, y: g.home.y, ev: ev && ev.id, back: 1, you: `${m.name} ${fem(m, 'вернулся', 'вернулась')}${two ? `, и ${two.name} с ${fem(m, 'ним', 'ней')}` : ''}. ${lead ? `«${fem(m, 'Сказал', 'Сказала')} же: не приду, пока ${was ? `${was.name} вождь` : 'вождь прежний'}. К тебе — приду»` : `Стоит у ворот и спрашивает, цела ли ${fem(m, 'его', 'её')} лавка`}`, youWhy: `${was ? `${was.name} больше не вождь` : 'Прежнего вождя больше нет'}. Не было ${byeMonths(S.tick - q.t)}.` });
+  }
+  // the dear ones of this month who are no longer here, though nobody has said goodbye
+  if (H.byeG === a.group && g) for (const id of (H.byeN || []).slice()) { const m = S._a.get(id); if (m && m.group === g.id) continue; H.byeN.splice(H.byeN.indexOf(id), 1); if (!m) continue; const og = m.group && S._g.get(m.group), L = S._a.get(g.leader), last = (m.bio || [])[m.bio.length - 1];
+    if (og) heroLife(S, 'farewell', `${m.name} перебирается в «${og.name}»`, { who: [a.id, m.id], gs: [g.id, og.id], x: m.x, y: m.y, you: `${m.name} теперь живёт в «${og.name}»`, why: last && last[0] >= S.tick - 2 ? `${last[2]}.` : '' }); else byeNote(S, a, g, m, /изгнан/i.test(last && last[2] || '') ? 'cast' : 'quit', L); }
+  // a husband or a wife who is gone from the house without a word (the questions of 58-will cover the known ways)
+  const w = a.spouse && S._a.get(a.spouse); if (H.byeW && H.byeG === a.group && w && w.id === H.byeW && w.group !== a.group && !(H.last1 && S.tick - H.last1.t < 3)) { const og = w.group && S._g.get(w.group); heroLife(S, 'farewell', `${w.name} уходит от ${nameCase(a, 'genitive')}`, { who: [a.id, w.id], gs: g ? [g.id] : undefined, x: w.x, y: w.y, you: `${w.name} больше не живёт с вами${og ? `: теперь ${fem(w, 'он', 'она')} в «${og.name}»` : ''}`, why: '' }); }
+  H.byeW = w && a.group && w.group === a.group ? w.id : 0;
+  if (S.tick % 15 === 0 || H.byeG !== a.group) { H.byeG = a.group; H.byeN = g && g.home ? g.members.map(id => S._a.get(id)).filter(m => m && byeTie(S, a, m)).sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0) || p.id - q.id).slice(0, BYE_NEAR).map(m => m.id) : []; }
+}
+// one who was dear to him dies: a line of his story (his own house has its card: heroLifeDeath)
+function byeDeath(S, me, m, why) {
+  const tie = byeTie(S, me, m), was = (S.hero.bye || []).find(q => q.id === m.id); if (S.hero.byeN) S.hero.byeN = S.hero.byeN.filter(id => id !== m.id); if (!tie && !was) return;
+  const g = m.group && S._g.get(m.group), dear = /^ваш/.test(tie) ? tie.replace(/^ваш[аи]? /, '') : '', cause = (LIFE_DIED[why] || 'болезнь').split(':')[0], far = g && g.id !== me.group ? ` в «${g.name}»` : '';
+  heroLife(S, 'farewell', `Умирает ${m.name}${far}`, { who: [m.id], gs: g ? [g.id] : undefined, x: m.x, y: m.y, end: 1, you: `${fem(m, 'Умер', 'Умерла')} ${m.name}${dear ? `, ${/^ваш /.test(tie) ? 'ваш' : 'ваша'} ${dear}` : ''}${far}`, why: sent([`причина — ${cause}`, `${fem(m, 'ему', 'ей')} было ${yrs(Math.floor(m.age || 0))}`]) });
+}
+// «пока здесь вождём он, меня не жди» — and the world does not lead him back either (60-step, interact)
+const byeAway = (S, m, g) => (S.hero.bye || []).some(q => q.id === m.id && q.g === g.id && q.L === g.leader && q.L !== S.hero.id && ['quit', 'cast'].includes(q.how));
+// for the winter against the chief: has somebody dear left because of him
+const byeCause = (S, a, L) => (S.hero.bye || []).some(q => q.L === L.id && q.g === a.group && ['quit', 'cast'].includes(q.how) && S._a.has(q.id));
+// for checks only: the situation is set up as the world would find it
+function byeStage(S, how) {
+  const a = S.hero && S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group), L = g && S._a.get(g.leader); if (!g) return null;
+  const l = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m !== L && m.id !== a.spouse && m.age >= 18 && !unfree(m) && !kin(m, L)), m = l.find(q => q.spouse && S._a.get(q.spouse)?.group === g.id && q.spouse !== L.id) || l[0]; if (!m) return null;
+  delete S.hero.byeT; bond(S, m, a, 'friend', 'росли через забор', 0.8); m.trust[a.id] = 0.6; a.trust[m.id] = 0.6; m.trust[L.id] = -0.4; m.res = 0.9; const sp = S._a.get(m.spouse), fam = [m].concat(sp ? [sp] : []);
+  const T = S.groups.find(q => q.home && !q.dead && q !== g && q.members.length > 3); let ok = false;
+  if (how === 'quit') ok = byeQuit(S, g, L, m); if (how === 'cast') { m.rep = -0.6; ok = L !== a && byeCast(S, g, L, m); } if (how === 'sea') ok = byeSea(S, g, fam, 'вокруг деревни не осталось свободной земли', { tx: `Уплывает с семьёй за море: в «${g.name}» тесно, свободной земли нет`, why: 'Остров тесен.', x: g.home.x, y: g.home.y }); if (how === 'wood') ok = !!T && byeWood(S, g, T, fam, m);
+  return ok ? (S.hero.asks || []).find(x => x.k === 'will' && x.what === 'bye') || null : null;
+}
 /* ---------- КМ10.1 Заслужить делом: whose voice the hero could win, what each one needs, and the deed that wins it ---------- */
 // In a village, support comes from deeds, not speeches. People stand with the one who stood by them: who fed their
 // children in a lean spring, paid their debt, helped raise their house (gift and obligation: Mauss 1925; the big man
@@ -21878,7 +22056,7 @@ function heroLifeKid(S, k, mo, fa, age, g, hungry, help) {
 function heroLifeDeath(S, a, why) {
   const H = S.hero; if (!H || H.dead || a.id === H.id) return;
   const me = S._a.get(H.id); if (!me) return;
-  const spouse = me.spouse === a.id, child = a.mother === H.id || a.father === H.id; if (!spouse && !child) return;
+  const spouse = me.spouse === a.id, child = a.mother === H.id || a.father === H.id; if (!spouse && !child) return byeDeath(S, me, a, why); // 58-farewell: a friend, a parent, a sworn brother
   const word = spouse ? (a.sex === 'f' ? 'жена' : 'муж') : (a.sex === 'f' ? 'дочь' : 'сын'), g = a.group && S._g.get(a.group);
   const cause = (LIFE_DIED[why] || 'болезнь').replace('утонул', fem(a, 'утонул', 'утонула')).replace('ушёл', fem(a, 'ушёл', 'ушла')).replace('не вернулся', fem(a, 'не вернулся', 'не вернулась'));
   heroLife(S, 'death', `Умирает ${a.name}, ${word} ${nameCase(me, 'genitive')}`, { who: [a.id], gs: g ? [g.id] : undefined, x: a.x, y: a.y, rel: spouse ? 'spouse' : 'child', you: `${fem(a, 'Умер ваш', 'Умерла ваша')} ${word} ${a.name}`,
@@ -26069,6 +26247,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
     else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
+    else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
@@ -27290,6 +27469,45 @@ function elderGives(S, sc, e, add) {
   else if (m === 'raidNo') add('ваше слово нарушено', 'bad');
   else if (m === 'begin') add('начнётся борьба за голоса', '');
 }
+/* ---------- «Свои не уходят молча»: a word from the one who has left (58-farewell holds the memory) ---------- */
+// some months after the parting a man from the other village stops at the hero's gate. Once for each who left.
+const FAREWELL_SOON = 100, FAREWELL_SACK = 3;
+const farewellOf = (S, id) => (S.hero.bye || []).find(q => q.id === id);
+function farewellDo(S, sc, mode) { // ['farewell', 'sent' | 'home']
+  const q = farewellOf(S, sc.cast.m), m = S._a.get(sc.cast.m), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (q) q.sent = 1;
+  if (mode !== 'home' || !m || !g || m.group === g.id) return;
+  if (q) S.hero.bye.splice(S.hero.bye.indexOf(q), 1); const og = m.group && S._g.get(m.group), sp = m.spouse && S._a.get(m.spouse), two = sp && og && sp.group === og.id && og.leader !== sp.id ? sp : null;
+  for (const o of [m, two]) if (o) { if (o.quit) delete o.quit[g.id]; if (o.exiled) delete o.exiled[g.id]; if (o.exiledFrom === g.id) o.exiledFrom = null; join(S, o, g, o === m ? g.leader : m.id); bio(S, o, 'returned', `Возвращается в «${g.name}»: позвал${fem(a, '', 'а')} ${a.name}`); o.res = Math.min(o.res, 0.3); }
+  byeK(S)[m.id] = S.tick + BYE_STAY;
+}
+sceneAdd({
+  key: 'farewell.word', ambient: true, near: [], far: ['m'], days: 12, p: 0.5, pKey: c => c.sk,
+  when(S, a) {
+    const g = a.group && S._g.get(a.group); if (!g || !g.home) return null;
+    for (const q of S.hero.bye || []) {
+      const m = S._a.get(q.id), o = m && m.group && S._g.get(m.group); if (q.sent || S.tick - q.t < FAREWELL_SOON || !o || !o.home || o.dead || o.id === g.id || unfree(m) || (S.hostility[key(g.id, o.id)] || 0) > 0.6) continue;
+      const L = S._a.get(q.L), still = q.g === g.id && L && g.leader === L.id && L !== a ? 1 : 0, head = o.leader === m.id ? 1 : 0;
+      return { m: m.id, sk: `bye:${q.id}:${q.t}`, on: o.name, o: o.id, g1: g.id, fed: q.fed ? 1 : 0, how: q.how, still, L: still ? L.name : '', head, ago: `${byeMonths(S.tick - q.t)} назад`, same: q.g === g.id ? 1 : 0 };
+    }
+    return null;
+  },
+  roles: { m: (S, c) => c.m },
+  need: (S, c) => { const m = S._a.get(c.m); return m && m.group === c.o ? '' : 'там уже другие новости'; },
+  title: 'Весть от {m.gen}',
+  why: (S, c) => [`{m} {m?ушёл|ушла} ${c.ago}${c.how === 'cast' ? ': выгнали' : ''} и теперь ${c.head ? 'вождь' : 'живёт'} в «${c.on}»`, c.fed ? 'вы тогда не бросили {m?его|её} в беде, и {m?он|она} это помнит' : 'простились вы тогда коротко', c.still ? `вождь у вас всё тот же: ${c.L}` : ''],
+  opts: [
+    { id: 'a', label: 'Взять мешок, который {m} прислал{m?|а}', then: 'Это за хлеб на дорогу. С лихвой.', need: (S, c) => !!c.fed, do: [['find', 'hero', FAREWELL_SACK], ['quit', 'm', 'hero'], ['farewell', 'sent']],
+      say: 'В мешке зерно, а сверху — завёрнутый в тряпку пирог. Пирог доехал не весь: посыльный честно в этом признаётся' },
+    { id: 'b', label: 'Сходить к {m.dat} в гости', then: 'День туда, день обратно. В «{=on}» у вас будут свои люди.', do: [['tire', 'hero', 0.1], ['bond', 'm', 'hero', 'friend', '{hero?пришёл|пришла|пришли} ко мне на новое место', 0.6], ['trust', 'hero', 'm', 0.1], ['hostile', '=g1', '=o', -0.12], ['farewell', 'sent']],
+      say: '{m} показывает {hero.dat} новый дом, новую печь и новых соседей. Про старых спрашивает, только когда {you?тот уже стоит|вы уже стоите} в дверях' },
+    { id: 'c', label: 'Позвать назад', then: (S, c) => (c.still ? `${c.L} всё ещё вождь, так что надежды мало.` : 'Прежней причины уходить больше нет.'), need: (S, c) => !c.head,
+      roll: { or: ['вернётся', 'не вернётся'], p: (S, c, sc) => { const m = S._a.get(sc.cast.m); return clamp(0.12 + 0.4 * (m.trust[S.hero.id] || 0) + (c.still ? 0 : 0.35), 0.08, 0.85); }, win: [['farewell', 'home'], ['trust', 'm', 'hero', 0.15]], lose: [['farewell', 'sent']],
+        winSay: 'Через неделю {m} стоит у ворот с тем же узлом, с каким {m?уходил|уходила}. «Там тоже люди, — говорит. — Но не свои»',
+        loseSay: 'Посыльный возвращается с ответом: «Скажи, что я ещё не {m?остыл|остыла}. И что скучаю»' } },
+    { id: 'd', label: 'Передать, что всё по-старому', then: '{m} будет знать, что {m?его|её} помнят.', do: [['trust', 'm', 'hero', 0.05], ['farewell', 'sent']], say: 'Посыльный трижды повторяет: «Всё по-старому». На третий раз это звучит как плохая новость' }
+  ],
+  def: 'd'
+});
 /* ---------- Ш4 «Пир и похвальба»: what is said at the table is a word before everyone (кампания v2) ---------- */
 // A feast is the world's own (57-beer: the harvest feast, a wedding, a house-raising; not a wake). When the hero sits at
 // the table the cups go round and somebody boasts. A boast here is a vow in the register of words (58-oaths, kind
@@ -27896,6 +28114,7 @@ const SCENE_PLAIN = {
   'woods.again': (S, c) => `Этого зверя вы знаете: ${c.meet > 1 ? 'он уходил уже не раз' : 'однажды он уже ушёл'}. Чем лучше вы его знаете, тем больше у вас удачи. ${c.vow ? 'Сегодня есть случай сдержать обещание.' : 'Можно взять его сейчас, а можно разойтись миром.'}`,
   'woods.yard': 'Зверь, который ушёл от вас в лесу, теперь ходит к деревне. Пострадал чужой двор, и люди ждут, что скажете вы: охотник здесь вы.',
   'woods.guests': 'Люди из соседней деревни охотятся там, где охотитесь вы. Как вы с ними обойдётесь сейчас, так они поведут себя и потом.',
+  'farewell.word': 'Близкий вам человек ушёл из деревни и прижился в другой. Он подал весть, и вам решать, что будет дальше: помнить, повидаться или звать обратно.',
   'woods.invite': 'Когда-то вы обошлись с {z.ins} по-хорошему, хотя могли и прогнать. Теперь вас зовут в гости, и это случай подружиться с соседней деревней.',
   'woods.snares': 'Кто-то испортил ваши ловушки, и вы знаете кто: {z}, с которым вы не поделили лес. Можно мириться, можно отвечать тем же, можно не связываться.',
   'woods.hut': 'Чужие охотники решили, что ваш лес ничей, и обосновались в нём. Если ничего не сделать, он и станет ничьим.',
@@ -33592,11 +33811,11 @@ function willFaith(S, g, a, fid, ev) {
     opts: [['go', 'Принять вместе со всеми', 'Будете молиться как соседи. Старые обряды придётся оставить.'], ['keep', 'Остаться при своей вере', `Молиться будете ${fem(a, 'один', 'одна')}. Иноверцу в деревне живётся труднее${f && f.stance === 'hostile' ? ', могут и прогнать' : ''}.`]] });
   return true;
 }
-function willCast(S, g, L, m) {
+function willCast(S, g, L, m, creed) { // creed: driven out for another faith (57-faith)
   if (!willHero(S, m)) return false;
   const all = g.members.map(id => S._a.get(id)).filter(o => o && o !== m && o.age >= 16), ok = all.filter(o => o !== L && ((o.trust[m.id] || 0) > 0.15 || kin(o, m))), p = clamp(0.1 + 0.9 * ok.length / Math.max(1, all.length), 0.1, 0.85), rich = m.wealth >= WILL_FINE;
-  willAsk(S, 'cast', { who: L.id, g1: g.id, p, def: 'talk', title: `${L.name} при всех велит вам уходить из «${g.name}»`,
-    why: ['о вас давно идёт дурная слава', ok.length ? `заступиться могут ${ok.slice(0, 3).map(o => o.name).join(', ')}${ok.length > 3 ? ' и другие' : ''}` : 'заступиться за вас некому', rich ? '' : `на виру нужно ${fmtM(WILL_FINE)}, у вас ${fmtM(Math.max(0, m.wealth))}`].filter(Boolean),
+  willAsk(S, 'cast', { who: L.id, g1: g.id, p, creed: creed ? 1 : undefined, def: 'talk', title: `${L.name} при всех велит вам уходить из «${g.name}»`,
+    why: [creed ? 'здесь не терпят чужой веры, а вы от своей не отрекаетесь' : 'о вас давно идёт дурная слава', ok.length ? `заступиться могут ${ok.slice(0, 3).map(o => o.name).join(', ')}${ok.length > 3 ? ' и другие' : ''}` : 'заступиться за вас некому', rich ? '' : `на виру нужно ${fmtM(WILL_FINE)}, у вас ${fmtM(Math.max(0, m.wealth))}`].filter(Boolean),
     opts: [...(rich ? [['pay', `Заплатить деревне виру: ${fmtM(WILL_FINE)}`, 'Старое простят. Помнить будут, но вслух не скажут.']] : []),
       ['talk', 'Просить людей заступиться', `${ok.length ? 'Встанут за вас — останетесь' : 'Может, кто-то и пожалеет'}: так выходит ${willTimes(p)}. Нет — изгонят, и назад не пустят.`],
       ['walk', `Уйти ${fem(m, 'самому', 'самой')}`, 'Без позора: ворота за вами закроют, но не навсегда.']] });
@@ -33745,6 +33964,7 @@ function willResolve(S, a, x, opt, late, said) {
   const o = x.who != null ? S._a.get(x.who) : null, g = willIn(S, x.g1), T = willIn(S, x.g2), St = S.stats.will || (S.stats.will = {}), k = `${x.what}.${opt}`; St[k] = (St[k] || 0) + 1;
   const gone = said('Поздно: всё уже решилось без вас', false);
   if ((x.what === 'law' || x.what === 'shop') && (opt === 'no' || opt === 'keep')) S.hero.chW[`${x.what}.${x.sub}`] = S.tick + (x.sub === 'reform' ? 1080 : 1800); // he has said no: not again next year
+  if (x.what === 'bye') return byeResolve(S, a, x, opt, said); // 58-farewell
   if (x.what === 'leave') {
     if (!g || a.group !== g.id || g.leader === a.id) return gone; const L = o && o.id === g.leader ? o : S._a.get(g.leader), sp = willSpouseHere(S, a);
     if (opt === 'talk' && L) {
@@ -33802,7 +34022,7 @@ function willResolve(S, a, x, opt, late, said) {
     if (opt === 'pay' && a.wealth >= WILL_FINE) { a.wealth -= WILL_FINE; g.treasury += WILL_FINE; a.rep = Math.max(-0.1, (a.rep || 0) + 0.35); return said(`Вы высыпали ${fmtM(WILL_FINE)} в общий амбар. ${L.name} ${fem(L, 'кивнул', 'кивнула')}: оставайтесь`); }
     if (opt === 'talk' && willRoll(S, 'cast', x.p)) { a.rep = Math.max(-0.25, (a.rep || 0) + 0.2); return said(`Кто-то сказал: «Пусть живёт». Потом ещё кто-то. ${L.name} ${fem(L, 'махнул', 'махнула')} рукой`); }
     if (opt === 'walk') { const sp = willSpouseHere(S, a); willExit(S, g, a, L); const w = sp && sp.id !== g.leader && (sp.trust[a.id] || 0) > 0 ? sp : null; if (w && w.group) leave(S, w, 'move'); a.rep = Math.max(-0.4, a.rep || 0); return said(`Вы ушли до того, как вас повели к воротам${w ? `. ${w.name} — с вами` : ''}`); }
-    exileBad(S, g, L, a); return said('Никто не поднял глаз. Ворота закрыли за вами засветло');
+    exileBad(S, g, L, a, x.creed ? 'чужая вера' : undefined); return said('Никто не поднял глаз. Ворота закрыли за вами засветло');
   }
   if (x.what === 'betrayed') {
     const ev = eventById(S, x.ev), P = S._a.get(x.wed), O = S._a.get(x.lover), who = o || O; if (!ev || ev.closed || !O || !P || P.spouse !== a.id) return gone;
@@ -33976,6 +34196,7 @@ function wncKinds(S, g, L) {
 function wncOwn(S, a, L) {
   const R = S.hero.river, mine = (a.bonds && a.bonds[L.id] || [])[0], his = (L.bonds && L.bonds[a.id] || [])[0];
   if (R && R.by === a.id && R.id === L.id && S.tick - R.t < WNC_RIVER) return 'river';
+  if (byeCause(S, a, L)) return 'gone'; // 58-farewell: somebody dear has left the village because of him
   if ([mine, his].some(b => b === 'enemy' || b === 'rival')) return 'foe';
   return mine === 'debt' ? 'owe' : his === 'debt' ? 'debt' : [mine, his].some(b => b === 'friend' || b === 'sworn') ? 'friend' : '';
 }
@@ -34250,6 +34471,7 @@ const WN_WHY = {
 // friend, an old foe, a debtor, or waited for him one night by the river (58-winter-camp wncOwn chooses)
 const WN_OWN = {
   river: L => `${L.name} <ждал|ждала> вас у реки, а вы не пришли. С тех пор <он|она> здоровается с вами, как с чуж[им|ой]. Вчера при всей деревне <он|она> <велел|велела> вам встать и уступить место у огня: «Здесь сидят те, кто приходит, когда зовут». Никто не понял. Вы поняли.`,
+  gone: L => `Из-за ${wnGen(L)} из деревни уже ушли ваши близкие. Вчера у общего костра <он|она> <спросил|спросила> при всех: «Скучаешь? Дорога сухая, иди следом». Кто-то засмеялся. Вы встали и вышли, и никто не пошёл за вами.`,
   foe: L => `Вы с ${wnIns(L)} давно в ссоре. Вчера у общего костра <он|она> <отдал|отдала> вашу полосу у ручья своим людям. «Кому не нравится, пусть скажет». И <посмотрел|посмотрела> на вас. Соседи смотрели в огонь.`,
   owe: L => `Вы в долгу у ${wnGen(L)}. Вчера <он|она> <напомнил|напомнила> об этом при всей деревне: <велел|велела> вам встать и уступить место у огня. «[Должник|Должница] постоит». Вы встали. И никто не сказал ни слова.`,
   debt: L => `${L.name} у вас в долгу, и вся деревня это знает. Вчера <он|она> при всех <велел|велела> вам встать и уступить место у огня. «Долги здесь считаю я». Вы встали. И никто не сказал ни слова.`,
@@ -36545,6 +36767,7 @@ function step(S, plans) {
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
   if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
@@ -36776,7 +36999,7 @@ function interact(S, a, b) {
     const s = ga ? b : a, m = ga ? a : b, g = S._groupsById[m.group], L = S._agentsById[g.leader];
     bump(s, m, 0.035 * s.coop + 0.008); bump(m, s, 0.02 * m.coop);
     const open = 0.18 + 0.5 * L.coop - 0.004 * g.members.length;
-    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && willCall(S, s, g, m, 'lone'))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
+    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && (byeAway(S, s, g) || willCall(S, s, g, m, 'lone')))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
   } else {
     const h = S.hostility[key(ga, gb)] || 0, al = allied(S, ga, gb);
     const d = al ? 0.02 : h > 0.4 ? -0.03 * h : 0.012 * (a.coop + b.coop) / 2 - 0.004;
@@ -37372,14 +37595,14 @@ function groupMonth(S, g) {
   for (const m of g.members.map(id => S._a.get(id))) {
     if (m.id === g.leader) continue;
     if (m.res > 0.7 && (m.trust[g.leader] || 0) < -0.15 && rnd(S) < 0.25 * (0.25 + 0.75 * room) * exitCost(S, m, g) * faithExit(S, m, g)) {
-      if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m))) continue; // 58-will
+      if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m) || byeQuit(S, g, L, m))) continue; // 58-will, 58-farewell
       if (!g.faith || m.faith === g.faith) { const fz = faithOf(S, g.faith); const k = 'quitZ_' + ((fz && fz.zeal) || 'none'); S.stats[k] = (S.stats[k] || 0) + 1; } // В1: exits of believers by the zeal of their faith
       const qev = note(S, 'quit', `${m.name} уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id] }).id;
       bio(S, m, 'quit', `Уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, qev); bond(S, m, L, 'rival', `не поладили в «${g.name}»`, 0.4, false, qev); (m.quit = m.quit || {})[g.id] = S.tick;
       if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, qev, 'quit');
       gone.push(m.id); leave(S, m, 'move'); exits++; if (g.dead) return;
       const sp = m.spouse && S._a.get(m.spouse); if (sp && sp.group === g.id && sp.id !== g.leader && rnd(S) < 0.75) { bio(S, sp, 'quit', `Уходит из «${g.name}» вслед за ${fem(m, 'мужем', 'женой')} ${nameCase(m, 'instrumental')}`, qev); (sp.quit = sp.quit || {})[g.id] = S.tick; leave(S, sp, 'move'); exits++; if (g.dead) return; }
-    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } if (S.hero && willCast(S, g, L, m)) continue; exileBad(S, g, L, m); if (g.dead) return; }
+    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } if (S.hero && (willCast(S, g, L, m) || byeCast(S, g, L, m))) continue; exileBad(S, g, L, m); if (g.dead) return; }
   }
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
@@ -37408,7 +37631,7 @@ function reformDo(S, g, L) {
   const why = sent([`в деревне ${word('entropy', Math.min(1, g.entropy / 1.6), null, true)}`, stepsWord(g.depth), `путаница в делах копилась ${yrs(Math.max(1, Math.round((S.tick - g.founded) / 360)))}`, 'вождь убирает лишних старших и сам берётся за дела, но те, кто ему не доверяет, уходят']);
   g.bureau *= 0.3; g.cool = S.tick + 720; L.energy -= 0.25; S.stats.reforms++; g.reforms++;
   let gone = 0;
-  for (const m of mem) if ((m.trust[L.id] || 0) < 0 && rnd(S) < 0.4) { leave(S, m, 'move'); gone++; }
+  for (const m of mem) if ((m.trust[L.id] || 0) < 0 && rnd(S) < 0.4) { if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m) || byeQuit(S, g, L, m))) continue; leave(S, m, 'move'); gone++; } // 58-will, 58-farewell
   (gone >= Math.max(5, 0.2 * n) ? log : note)(S, 'reform', `${L.name} наводит порядок в «${g.name}»: лишние старшие сняты${gone ? (one(gone) ? `, ${gone} несогласный уходит` : `, ${gone} несогласных уходят`) : ''}`, L.x, L.y, g.hue, { why, who: [L.id], gs: [g.id] });
 }
 function abandonDo(S, g, best, dry0) {
@@ -37912,7 +38135,7 @@ function restore(str) {
   return S;
 }
 
-return { elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { byeStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -57760,7 +57983,8 @@ function foodFor(v) {
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
 const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [], open: null };
-const LIFE_LINE = new Set(['grown', 'built', 'word']); // a page of his story told by a line, never by a stop
+const LIFE_LINE = new Set(['grown', 'built', 'word', 'farewell']); // a page of his story told by a line, never by a stop
+const lifeLine = m => LIFE_LINE.has(m.type) && !m.back; // one who has come back is worth a look: he waited for this
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
 function lifeFamily(a) {
@@ -57803,7 +58027,7 @@ function lifeTick() {
     // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
     const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
     LIFE.q = [];
-    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id]) && !LIFE_LINE.has(H.mem[id].type)) LIFE.q.push([id, S.tick]);
+    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id]) && !lifeLine(H.mem[id])) LIFE.q.push([id, S.tick]);
     for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
     Object.assign(LIFE, { key, ev: S.evId || 0, page: H.lifeId || 0 });
     LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
@@ -57811,7 +58035,7 @@ function lifeTick() {
   }
   for (let id = LIFE.ev + 1; id <= (S.evId || 0); id++) { const e = SIM.eventById(S, id); if (e && !e.secret && lifeClaims(e)) LIFE.q.push([id, S.tick]); }
   LIFE.ev = S.evId || 0;
-  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) { const m = H.mem && H.mem[id]; if (m && LIFE_LINE.has(m.type)) { GUIDE.toast = m.you; GUIDE.toastAt = S.tick; } else LIFE.q.push([id, S.tick]); } // a child is grown: a line, not a stop
+  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) { const m = H.mem && H.mem[id]; if (m && lifeLine(m)) { GUIDE.toast = m.you; GUIDE.toastAt = S.tick; } else LIFE.q.push([id, S.tick]); } // a child is grown: a line, not a stop
   LIFE.page = H.lifeId || 0;
   for (const id of S.secrets || []) if (!LIFE.told.has(id) && H.ev[id] && H.ev[id][1] === 'told') { LIFE.told.add(id); LIFE.q.push([id, S.tick]); }
 }
@@ -57832,6 +58056,7 @@ function lifeYou(e, a) {
   if (e.secret) return 'Вам рассказали. Это тайна: о ней знают немногие.';
   if (e.type === 'birth' || e.type === 'kid') return 'Ваш ребёнок';
   if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
+  if (e.id < 0 && e.back) return 'К вам вернулись';
   const fam = lifeFamily(a), ids = lifeIds(e);
   if (ids.includes(a.id)) return 'Вы — участник';
   if (e.type === 'battle' || e.type === 'ransom') return 'Война вашей деревни';
@@ -59791,9 +60016,9 @@ function stageMoment(e) {
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
   if (x.war || STG_WAR.test(x.k)) return warSet(x);
-  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what}` : x.k, me = S.hero.id, away = stageAway(x, S._a.get(me)), g = S._g.get(away || S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x), host = away && cast.length ? cast[0] : me, guests = host === me ? cast : [me, ...cast.slice(1)];
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what === 'bye' && x.how === 'cast' ? 'cast' : x.what}` : x.k, me = S.hero.id, away = stageAway(x, S._a.get(me)), g = S._g.get(away || S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x), host = away && cast.length ? cast[0] : me, guests = host === me ? cast : [me, ...cast.slice(1)];
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
-  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
+  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) || key === 'will.bye' ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
   const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = townClear(g, x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
   let yaw = 0, fire = null, from;
   if (crowd) {
@@ -74157,6 +74382,7 @@ const CHRONICLE_ART = (() => {
     if (k === 'war' || k === 'threat' || k === 'feud' || k === 'retainer') return SCENES.fire_raid();
     if (k === 'oath') return SCENES.council_law();
     if (k === 'brink') return x.what === 'sick' ? SCENES.plague() : /лёд/i.test(x.title) ? SCENES.blizzard() : SCENES.flood(); // 58-danger
+    if (k === 'will' && x.what === 'bye' && x.how !== 'quit') return SCENES[{ sea: 'sea_voyage', wood: 'forest_wood', cast: 'council_law' }[x.how]](); // 58-farewell
     if (k === 'will') return SCENES[{ brawl: 'wedding_feast', wood: 'forest_wood', rise: 'council_law', cast: 'council_law', crown: 'council_law', law: 'council_law', march: 'fire_raid', faith: 'omen_ancient' }[x.what] || seasonKey(w || S)](); // 58-will
     if (k === 'wed') return SCENES.wedding_feast();
     if (k === 'faith') return SCENES.omen_ancient();

@@ -6,7 +6,8 @@
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
 const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [], open: null };
-const LIFE_LINE = new Set(['grown', 'built', 'word']); // a page of his story told by a line, never by a stop
+const LIFE_LINE = new Set(['grown', 'built', 'word', 'farewell']); // a page of his story told by a line, never by a stop
+const lifeLine = m => LIFE_LINE.has(m.type) && !m.back; // one who has come back is worth a look: he waited for this
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
 function lifeFamily(a) {
@@ -49,7 +50,7 @@ function lifeTick() {
     // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
     const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
     LIFE.q = [];
-    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id]) && !LIFE_LINE.has(H.mem[id].type)) LIFE.q.push([id, S.tick]);
+    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id]) && !lifeLine(H.mem[id])) LIFE.q.push([id, S.tick]);
     for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
     Object.assign(LIFE, { key, ev: S.evId || 0, page: H.lifeId || 0 });
     LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
@@ -57,7 +58,7 @@ function lifeTick() {
   }
   for (let id = LIFE.ev + 1; id <= (S.evId || 0); id++) { const e = SIM.eventById(S, id); if (e && !e.secret && lifeClaims(e)) LIFE.q.push([id, S.tick]); }
   LIFE.ev = S.evId || 0;
-  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) { const m = H.mem && H.mem[id]; if (m && LIFE_LINE.has(m.type)) { GUIDE.toast = m.you; GUIDE.toastAt = S.tick; } else LIFE.q.push([id, S.tick]); } // a child is grown: a line, not a stop
+  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) { const m = H.mem && H.mem[id]; if (m && lifeLine(m)) { GUIDE.toast = m.you; GUIDE.toastAt = S.tick; } else LIFE.q.push([id, S.tick]); } // a child is grown: a line, not a stop
   LIFE.page = H.lifeId || 0;
   for (const id of S.secrets || []) if (!LIFE.told.has(id) && H.ev[id] && H.ev[id][1] === 'told') { LIFE.told.add(id); LIFE.q.push([id, S.tick]); }
 }
@@ -78,6 +79,7 @@ function lifeYou(e, a) {
   if (e.secret) return 'Вам рассказали. Это тайна: о ней знают немногие.';
   if (e.type === 'birth' || e.type === 'kid') return 'Ваш ребёнок';
   if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
+  if (e.id < 0 && e.back) return 'К вам вернулись';
   const fam = lifeFamily(a), ids = lifeIds(e);
   if (ids.includes(a.id)) return 'Вы — участник';
   if (e.type === 'battle' || e.type === 'ransom') return 'Война вашей деревни';

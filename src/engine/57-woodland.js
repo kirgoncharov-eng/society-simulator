@@ -148,7 +148,7 @@ function woodlandMonth(S, g) {
     }
     if (H && dest && dv > 2) {
       const ms = fam.get(H.id) || [H];
-      if (!(S.hero && willWood(S, g, dest, ms, H))) woodMove(S, g, dest, ms, H); // 58-will: the hero's family is asked
+      if (!(S.hero && (willWood(S, g, dest, ms, H) || byeWood(S, g, dest, ms, H)))) woodMove(S, g, dest, ms, H); // 58-will: the hero's family is asked; 58-farewell: his friends say goodbye
     }
   }
 }
