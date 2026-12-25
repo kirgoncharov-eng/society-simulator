@@ -39,6 +39,7 @@ function wncKinds(S, g, L) {
 function wncOwn(S, a, L) {
   const R = S.hero.river, mine = (a.bonds && a.bonds[L.id] || [])[0], his = (L.bonds && L.bonds[a.id] || [])[0];
   if (R && R.by === a.id && R.id === L.id && S.tick - R.t < WNC_RIVER) return 'river';
+  if (byeCause(S, a, L)) return 'gone'; // 58-farewell: somebody dear has left the village because of him
   if ([mine, his].some(b => b === 'enemy' || b === 'rival')) return 'foe';
   return mine === 'debt' ? 'owe' : his === 'debt' ? 'debt' : [mine, his].some(b => b === 'friend' || b === 'sworn') ? 'friend' : '';
 }

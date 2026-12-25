@@ -56,22 +56,28 @@ function seaMonth(S) {
     const head = mem.filter(m => m.spouse && m.role !== 'leader' && m.age > 22 && m.age < 50).sort((a, b) => b.res - a.res).find(m => mine < 0 || !famOf(m).some(x => x.id === mine)); if (!head) continue;
     const fam = famOf(head);
     if (fam.length < 2) continue;
-    g.wood -= 8;
-    const tx = `Уплывает с семьёй за море: в «${g.name}» ${g.thirst ? 'нет воды' : hungryF > 0.3 ? 'голодно' : 'тесно, свободной земли нет'}`;
-    for (const m of fam) bio(S, m, 'emigr', tx);
-    S.kids = (S.kids || []).filter(k => {
-      if (!fam.some(m => m.id === k.mo || m.id === k.fa)) return true;
-      if (S.ageAudit && k.t > 0 && k.t <= S.ageAudit.lastBirthTick) S.ageAudit.leftBefore60++;
-      return false;
-    });
-    const d = Math.hypot(bs.x - S.isle.x, bs.y - S.isle.y) || 1;
-    const offshore = { x: bs.x + (bs.x - S.isle.x) / d * 160, y: bs.y + (bs.y - S.isle.y) / d * 160 };
-    S.boats.push({ x0: bs.x, y0: bs.y, x1: offshore.x, y1: offshore.y, t: S.tick, out: true, durationMinutes: boatMinutes(bs, offshore) });
-    S.stats.emigrated = (S.stats.emigrated || 0) + fam.length;
-    const departure = log(S, 'emigr', `Семья ${nameCase(head, 'genitive')} уплывает из «${g.name}» искать новую землю`, bs.x, bs.y, g.hue, { first: !S.firstEmigr, why: sent([g.thirst ? 'в деревне нет воды' : hungryF > 0.3 ? `в деревне голодают ${Math.round(hungryF * 100)}%` : 'остров тесен: вокруг деревни не осталось свободной земли', `на лодку ушло дерево, а с острова — ${fam.length} ${pl(fam.length, 'человек', 'человека', 'человек')}`, 'кто уплыл, тот не вернётся: о них больше никто не услышит']), who: fam.map(m => m.id), gs: [g.id] });
-    S.firstEmigr = true;
-    for (const m of fam) removeAgent(S, m, 'emigr', departure.id);
+    const sail = { x: bs.x, y: bs.y, tx: `Уплывает с семьёй за море: в «${g.name}» ${g.thirst ? 'нет воды' : hungryF > 0.3 ? 'голодно' : 'тесно, свободной земли нет'}`,
+      why: g.thirst ? 'в деревне нет воды' : hungryF > 0.3 ? `в деревне голодают ${Math.round(hungryF * 100)}%` : 'остров тесен: вокруг деревни не осталось свободной земли' };
+    if (S.hero && byeSea(S, g, fam, sail.why, sail)) continue; // 58-farewell: somebody dear to the hero says goodbye first
+    sailOff(S, g, head, fam, sail);
   }
+}
+// the family takes a boat, and nobody hears of them again
+function sailOff(S, g, head, fam, sail) {
+  g.wood -= 8; const bs = { x: sail.x, y: sail.y };
+  for (const m of fam) bio(S, m, 'emigr', sail.tx);
+  S.kids = (S.kids || []).filter(k => {
+    if (!fam.some(m => m.id === k.mo || m.id === k.fa)) return true;
+    if (S.ageAudit && k.t > 0 && k.t <= S.ageAudit.lastBirthTick) S.ageAudit.leftBefore60++;
+    return false;
+  });
+  const d = Math.hypot(bs.x - S.isle.x, bs.y - S.isle.y) || 1;
+  const offshore = { x: bs.x + (bs.x - S.isle.x) / d * 160, y: bs.y + (bs.y - S.isle.y) / d * 160 };
+  S.boats.push({ x0: bs.x, y0: bs.y, x1: offshore.x, y1: offshore.y, t: S.tick, out: true, durationMinutes: boatMinutes(bs, offshore) });
+  S.stats.emigrated = (S.stats.emigrated || 0) + fam.length;
+  const departure = log(S, 'emigr', `Семья ${nameCase(head, 'genitive')} уплывает из «${g.name}» искать новую землю`, bs.x, bs.y, g.hue, { first: !S.firstEmigr, why: sent([sail.why, `на лодку ушло дерево, а с острова — ${fam.length} ${pl(fam.length, 'человек', 'человека', 'человек')}`, 'кто уплыл, тот не вернётся: о них больше никто не услышит']), who: fam.map(m => m.id), gs: [g.id] });
+  S.firstEmigr = true;
+  for (const m of fam) removeAgent(S, m, 'emigr', departure.id);
 }
 function beachNear(S, x, y, R0) { let best = null, bd = R0; const ci = Math.floor(x / CS), cj = Math.floor(y / CS), r = Math.ceil(R0 / CS); for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const c = j * N + i; if (S.ter[c] !== 'b') continue; const bx = i * CS + 10, by = j * CS + 10, d = Math.hypot(bx - x, by - y); if (d < bd && reach(S, x, y, bx, by)) { bd = d; best = { x: bx, y: by }; } } return best; }
 function spawnBand(S, size, bx, by, kidsMax, o) {

@@ -96,7 +96,7 @@ function heroLifeKid(S, k, mo, fa, age, g, hungry, help) {
 function heroLifeDeath(S, a, why) {
   const H = S.hero; if (!H || H.dead || a.id === H.id) return;
   const me = S._a.get(H.id); if (!me) return;
-  const spouse = me.spouse === a.id, child = a.mother === H.id || a.father === H.id; if (!spouse && !child) return;
+  const spouse = me.spouse === a.id, child = a.mother === H.id || a.father === H.id; if (!spouse && !child) return byeDeath(S, me, a, why); // 58-farewell: a friend, a parent, a sworn brother
   const word = spouse ? (a.sex === 'f' ? 'жена' : 'муж') : (a.sex === 'f' ? 'дочь' : 'сын'), g = a.group && S._g.get(a.group);
   const cause = (LIFE_DIED[why] || 'болезнь').replace('утонул', fem(a, 'утонул', 'утонула')).replace('ушёл', fem(a, 'ушёл', 'ушла')).replace('не вернулся', fem(a, 'не вернулся', 'не вернулась'));
   heroLife(S, 'death', `Умирает ${a.name}, ${word} ${nameCase(me, 'genitive')}`, { who: [a.id], gs: g ? [g.id] : undefined, x: a.x, y: a.y, rel: spouse ? 'spouse' : 'child', you: `${fem(a, 'Умер ваш', 'Умерла ваша')} ${word} ${a.name}`,

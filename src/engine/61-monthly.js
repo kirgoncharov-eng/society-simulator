@@ -342,14 +342,14 @@ function groupMonth(S, g) {
   for (const m of g.members.map(id => S._a.get(id))) {
     if (m.id === g.leader) continue;
     if (m.res > 0.7 && (m.trust[g.leader] || 0) < -0.15 && rnd(S) < 0.25 * (0.25 + 0.75 * room) * exitCost(S, m, g) * faithExit(S, m, g)) {
-      if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m))) continue; // 58-will
+      if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m) || byeQuit(S, g, L, m))) continue; // 58-will, 58-farewell
       if (!g.faith || m.faith === g.faith) { const fz = faithOf(S, g.faith); const k = 'quitZ_' + ((fz && fz.zeal) || 'none'); S.stats[k] = (S.stats[k] || 0) + 1; } // В1: exits of believers by the zeal of their faith
       const qev = note(S, 'quit', `${m.name} уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id] }).id;
       bio(S, m, 'quit', `Уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, qev); bond(S, m, L, 'rival', `не поладили в «${g.name}»`, 0.4, false, qev); (m.quit = m.quit || {})[g.id] = S.tick;
       if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, qev, 'quit');
       gone.push(m.id); leave(S, m, 'move'); exits++; if (g.dead) return;
       const sp = m.spouse && S._a.get(m.spouse); if (sp && sp.group === g.id && sp.id !== g.leader && rnd(S) < 0.75) { bio(S, sp, 'quit', `Уходит из «${g.name}» вслед за ${fem(m, 'мужем', 'женой')} ${nameCase(m, 'instrumental')}`, qev); (sp.quit = sp.quit || {})[g.id] = S.tick; leave(S, sp, 'move'); exits++; if (g.dead) return; }
-    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } if (S.hero && willCast(S, g, L, m)) continue; exileBad(S, g, L, m); if (g.dead) return; }
+    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } if (S.hero && (willCast(S, g, L, m) || byeCast(S, g, L, m))) continue; exileBad(S, g, L, m); if (g.dead) return; }
   }
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
@@ -378,7 +378,7 @@ function reformDo(S, g, L) {
   const why = sent([`в деревне ${word('entropy', Math.min(1, g.entropy / 1.6), null, true)}`, stepsWord(g.depth), `путаница в делах копилась ${yrs(Math.max(1, Math.round((S.tick - g.founded) / 360)))}`, 'вождь убирает лишних старших и сам берётся за дела, но те, кто ему не доверяет, уходят']);
   g.bureau *= 0.3; g.cool = S.tick + 720; L.energy -= 0.25; S.stats.reforms++; g.reforms++;
   let gone = 0;
-  for (const m of mem) if ((m.trust[L.id] || 0) < 0 && rnd(S) < 0.4) { leave(S, m, 'move'); gone++; }
+  for (const m of mem) if ((m.trust[L.id] || 0) < 0 && rnd(S) < 0.4) { if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m) || byeQuit(S, g, L, m))) continue; leave(S, m, 'move'); gone++; } // 58-will, 58-farewell
   (gone >= Math.max(5, 0.2 * n) ? log : note)(S, 'reform', `${L.name} наводит порядок в «${g.name}»: лишние старшие сняты${gone ? (one(gone) ? `, ${gone} несогласный уходит` : `, ${gone} несогласных уходят`) : ''}`, L.x, L.y, g.hue, { why, who: [L.id], gs: [g.id] });
 }
 function abandonDo(S, g, best, dry0) {
