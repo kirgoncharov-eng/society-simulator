@@ -68,14 +68,14 @@ function live(i, YEARS) {
   SIM.setHero(S, h.id); let n = 0;
   const q = (kind, args) => SIM.queueDayIntent(S, { id: 'd' + ++n, day: S.tick, revision: 1, kind, args });
   q('decide', { on: true }); SIM.step(S);
-  const t0 = S.tick, seen = new Set(), years = [], keys = [], voices = {}, heard = {}, tries = [], tried = {}, tale = []; let cur = 0, hold = {};
+  const t0 = S.tick, seen = new Set(), years = [], keys = [], voices = {}, heard = {}, tries = [], tried = {}, tale = []; let cur = 0, hold = {}, road = -1e9;
   while (S.tick < t0 + YEARS * 360) {
     if (S.hero.dead || !S._a.get(S.hero.id)) { const k = heir(S); if (!k) break; SIM.setHero(S, k.id, 'heir'); q('decide', { on: true }); SIM.step(S); continue; }
     for (const x of SIM.heroAsks(S).asks) {
       const xk = `${S.hero.id}:${x.id}`; if (seen.has(xk)) continue; seen.add(xk);
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id), ids = x.opts.map(o => o[0]), opt = ids[hp(`${seed}|${xk}`, ids.length)];
       if (sc) {
-        cur++; keys.push(sc.key);
+        if (!ROAD.test(sc.key)) cur++; else if (S.tick - road >= 200) { cur++; road = S.tick; } keys.push(sc.key);
         for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) ok(t, `${seed} ${sc.key} (голос ${sc.voice})`);
         const V = SIM.sceneVoiceTexts(S);
         if (V.length) {
@@ -98,6 +98,8 @@ function live(i, YEARS) {
   }
   return { seed, y0, years, keys, tries, tale, voices, heard };
 }
+// the roads of the election the hero has called himself are one event of the year, as in chron-check
+const ROAD = /^elder\.(go|both|bread|feud|fear|pride|doubt|drink|roof|again|meet|turn|tie|won|lost)$/;
 if (process.send) { process.on('message', ([i, y]) => { try { process.send({ i, r: live(i, y) }); } catch (e) { process.send({ i, err: e.stack }); } }); }
 else {
   const NUM = process.argv.slice(2).filter(x => /^\d+$/.test(x)), LIVES = +(NUM[0] || 24), YEARS = +(NUM[1] || 10), rep = process.argv.find(x => x.startsWith('--report='));

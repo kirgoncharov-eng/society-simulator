@@ -37,6 +37,25 @@ function pick(S) {
   }
   return best;
 }
+// one deed ordered on a copy: its price, its line in the chronicle, and what it gives to whom
+function tryDeed(S, seed, hid, g, V, x) {
+  const a = S._a.get(hid);
+  assert.ok(x.label.includes(String(x.v).replace('.', ',')), `${seed}: the price is not on the button: ${x.label}`);
+  assert.ok(a.wealth - x.v >= V.keep - 1e-9, `${seed}: the deed leaves less than the hero keeps`);
+  const args = x.to != null ? { by: hid, to: x.to } : { by: hid, v: x.v }, Z = copy(S); SIM.step(Z); const w0 = Z._a.get(hid).wealth, O = order(S, x.cmd, args);
+  assert.ok(O.ok, `${seed}: ${x.cmd} refused: ${O.why}`);
+  const a1 = O.C._a.get(hid); assert.ok(Math.abs((w0 - a1.wealth) - x.v) < 0.6, `${seed}: ${x.cmd} cost ${w0 - a1.wealth} (against the same day without it), the button said ${x.v}`);
+  const e = evs(O.C).filter(y => y.t >= S.tick && (y.who || []).includes(hid))[0];
+  assert.ok(e && /хлеба|свадьбу|общий амбар/.test(e.text), `${seed}: ${x.cmd} is not in the chronicle`);
+  if (x.cmd === 'kinbread') {
+    const b = S._a.get(x.to), b1 = O.C._a.get(x.to), bz = Z._a.get(x.to); assert.ok(b.wealth < 1, `${seed}: kin was not hungry`);
+    assert.ok(b1.wealth - (bz ? bz.wealth : b.wealth) >= x.v - 0.6, `${seed}: kin did not get the bread`);
+    assert.ok(((b1.bonds || {})[hid] || [])[0] === 'debt' || (b1.trust[hid] || 0) > (b.trust[hid] || 0), `${seed}: kin does not remember`);
+  }
+  if (x.cmd === 'wed') assert.ok(!SIM.spendView(O.C).acts.some(y => y.cmd === 'wed' && y.to === x.to), `${seed}: the same wedding offered twice`);
+  if (x.cmd === 'dole') { assert.ok(g && g.leader !== hid, `${seed}: the chief offered the villager's gift`); assert.ok(O.C._g.get(g.id).treasury - Z._g.get(g.id).treasury >= x.v - 0.6, `${seed}: the granary did not get it`); }
+  return args;
+}
 const T = { kinbread: 0, wed: 0, dole: 0, cards: 0 }, M = [];
 for (const seed of SEEDS) {
   const runs = {};
@@ -52,20 +71,7 @@ for (const seed of SEEDS) {
         const a = S._a.get(hid), g = a && S._g.get(a.group);
         if (V && pol === 'all') for (const x of V.acts) {
           T.cards++;
-          assert.ok(x.label.includes(String(x.v).replace('.', ',')), `${seed}: the price is not on the button: ${x.label}`);
-          assert.ok(a.wealth - x.v >= V.keep - 1e-9, `${seed}: the deed leaves less than the hero keeps`);
-          const args = x.to != null ? { by: hid, to: x.to } : { by: hid, v: x.v }, Z = copy(S); SIM.step(Z); const w0 = Z._a.get(hid).wealth, O = order(S, x.cmd, args);
-          assert.ok(O.ok, `${seed}: ${x.cmd} refused: ${O.why}`);
-          const a1 = O.C._a.get(hid); assert.ok(Math.abs((w0 - a1.wealth) - x.v) < 0.6, `${seed}: ${x.cmd} cost ${w0 - a1.wealth} (against the same day without it), the button said ${x.v}`);
-          const e = evs(O.C).filter(y => y.t >= S.tick && (y.who || []).includes(hid))[0];
-          assert.ok(e && /хлеба|свадьбу|общий амбар/.test(e.text), `${seed}: ${x.cmd} is not in the chronicle`);
-          if (x.cmd === 'kinbread') {
-            const b = S._a.get(x.to), b1 = O.C._a.get(x.to), bz = Z._a.get(x.to); assert.ok(b.wealth < 1, `${seed}: kin was not hungry`);
-            assert.ok(b1.wealth - (bz ? bz.wealth : b.wealth) >= x.v - 0.6, `${seed}: kin did not get the bread`);
-            assert.ok(((b1.bonds || {})[hid] || [])[0] === 'debt' || (b1.trust[hid] || 0) > (b.trust[hid] || 0), `${seed}: kin does not remember`);
-          }
-          if (x.cmd === 'wed') assert.ok(!SIM.spendView(O.C).acts.some(y => y.cmd === 'wed' && y.to === x.to), `${seed}: the same wedding offered twice`);
-          if (x.cmd === 'dole') { assert.ok(g && g.leader !== hid, `${seed}: the chief offered the villager's gift`); assert.ok(O.C._g.get(g.id).treasury - Z._g.get(g.id).treasury >= x.v - 0.6, `${seed}: the granary did not get it`); }
+          const args = tryDeed(S, seed, hid, g, V, x);
           // take it for real
           q(x.cmd, args); spent[x.cmd] += x.v; T[x.cmd]++;
           break; // one deed a month
@@ -101,6 +107,19 @@ console.table(M);
   assert.ok((O.C._a.get(b.id).bonds || {})[me.id], 'the kin does not remember');
   assert.ok(!SIM.spendView(O.C).acts.some(y => y.cmd === 'kinbread' && y.to === b.id), 'bread for the same kin offered again within the wait');
   console.log(`хлеб родне: ${b.name} получает ${x.v} — «${x.label}»`);
+}
+// a poor village is a matter of luck on one island, so the gift to the granary is also tried on a store made short on purpose
+{
+  const seed = SEEDS[0], S = SIM.newWorld(seed, {}); for (let d = 0; d < 360 * 6; d++) SIM.step(S);
+  const me = pick(S); SIM.setHero(S, me.id); assert.ok(SIM.queueDayIntent(S, { id: 'd', day: S.tick, revision: 1, kind: 'decide', args: { on: true } })); SIM.step(S);
+  let n = 0; const gift = C => SIM.spendView(C).acts.find(y => y.cmd === 'dole');
+  for (let k = 0; k < 6; k++, SIM.step(S)) {
+    const C = copy(S), a = C._a.get(me.id), g = C._g.get(a.group); if (!g || g.leader === a.id) continue;
+    a.wealth = Math.max(a.wealth, 14 + k * 3); g.treasury = g.members.length * 4; assert.ok(!gift(C), 'a gift is asked for a granary that is not short');
+    g.treasury = g.members.length * (0.5 + k * 0.4); const V = SIM.spendView(C), x = gift(C); assert.ok(x, `the granary is short (${g.treasury} for ${g.members.length}), and the gift is not offered`);
+    tryDeed(C, seed, me.id, g, V, x); T.cards++; T.dole++; n++;
+  }
+  assert.ok(n >= 4, `the gift to a short granary was tried ${n} times`);
 }
 console.log('дел предложено', T.cards, '— хлеб родне', T.kinbread, ', свадьбы', T.wed, ', в амбар', T.dole);
 assert.ok(T.kinbread + T.wed + T.dole >= 6, 'too few deeds to judge');

@@ -51,7 +51,7 @@ for (const seed of SEEDS) {
         if (T.hero.woos.at(-1).how !== e.how) fail('сватовство не записано в жизни героя');
         const w = (T.oaths || []).filter(o => o.k === 'bride'); if (w.length !== e.prom.length) fail(`обещано ${e.prom.length}, а слов ${w.length}`); words += w.length;
         if (broken(JSON.stringify(SIM.heroOaths(T)))) fail('сломанное слово');
-        if (w.length && promised < 24) { promised++; const due = Math.max(...w.map(o => o.due)); while (T.tick <= due + 2 && T._a.has(a.id)) SIM.step(T); if (T._a.has(a.id)) for (const o of w) { if (o.st === 'open') fail(`срок обещания «${o.what.w}» прошёл, а оно висит`); if (o.st === 'kept') kept++; } }
+        if (w.length && promised < 24) { promised++; const due = () => Math.max(...w.map(o => o.due)), top = due() + 60; /* the term waits while another table of his is open */ while (T.tick <= Math.min(due(), top) + 2 && T._a.has(a.id)) SIM.step(T); if (T._a.has(a.id)) for (const o of w) { if (o.st === 'open') fail(`срок обещания «${o.what.w}» прошёл, а оно висит`); if (o.st === 'kept') kept++; } }
       }
     }
   }

@@ -346,7 +346,7 @@ function seasonEnd(S, a, g, T) {
     lines.push(gain > 0.3 ? `своё поле прибавило к запасу` : 'хлеб со своего поля придёт с жатвой');
   } else if (T.k === 'court') {
     const who = (T.who || []).map(id => S._a.get(id)).filter(Boolean), liked = who.filter(o => (o.trust[a.id] || 0) > 0.2);
-    if (a.spouse) lines.push(`вы ${fem(a, 'женаты', 'замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}`);
+    if (a.spouse) lines.push(fem(a, `вы женились на ${nameCase(S._a.get(a.spouse) || { name: '?' }, 'prepositional')}`, `вы вышли замуж за ${nameCase(S._a.get(a.spouse) || { name: '?' }, 'accusative')}`));
     else if (liked.length) lines.push(`вы ${fem(a, 'приглянулись', 'приглянулись')}: ${liked.map(o => o.name).join(', ')}`);
     else lines.push('на посиделках вас пока не замечают');
     const o = !a.spouse && T.asked && S._a.get(T.asked);

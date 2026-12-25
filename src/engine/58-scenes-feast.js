@@ -47,6 +47,7 @@ sceneAdd({
     c.bvn = clamp(Math.round(B.wealth * 0.9) + 3, 3, 40); // a boast: about all one has, and a bit more — the year decides
     c.dueG = dateTo(S.tick + FEAST_VOW_DAYS, S.climate); c.dueH = dateTo(S.tick + FEAST_HOUSE_DAYS, S.climate);
     c.n = c.wit.length;
+    const wb = woodsBeast(S, S._g.get(c.g)), wm = wb && wb.seen && !woodsVowed(S, a, wb) && woodsMark(wb); if (wm) { c.wb = wb.id; c.wnick = wm[1]; c.wnickA = wm[2]; c.wacc = WOODS_BEAST[wb.k].acc; }
     (S.scenes || sceneState(S)).mem[`feast:${c.g}:${c.t}`] = 1;
   },
   title: 'Пир в «{=gname}» ({=kindWord}): чаши идут по кругу',
@@ -59,9 +60,14 @@ sceneAdd({
       do: [['vow', 'hero', 'host', { do: 'grain', v: '=vn' }, FEAST_VOW_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
       say: '{hero} {you?поднимает|поднимаете} чашу на пиру и при всех {you?обещает|обещаете} {=vowText}' },
     { id: 'b', label: 'Поклясться поставить свою избу до {=dueH}', then: 'Обет при всех. Изба встанет — обет сдержан сам.',
-      need: (S, c, sc, a) => !feastOwnHouse(S, a),
+      need: (S, c, sc, a) => !c.wb && !feastOwnHouse(S, a),
       do: [['vow', 'hero', 'host', { do: 'house' }, FEAST_HOUSE_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
       say: '{hero} {you?клянётся|клянётесь} на пиру в «{=gname}» при всех {=vowText}' },
+    // «Лес помнит» (58-woods): the beast that got away from him, known to the whole table by name
+    { id: 'f', label: 'Пообещать взять {=wacc} по кличке {=wnick} до {=dueH}', then: '{=wnick} ушёл от вас, и за столом это знают все. Возьмёте — будут рассказывать внукам. Не возьмёте — тоже.',
+      need: (S, c) => !!c.wb,
+      do: [['vow', 'hero', 'host', { do: 'beast', b: '=wb', nick: '=wnick', nickA: '=wnickA', acc: '=wacc' }, FEAST_HOUSE_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
+      say: '{hero} {you?ставит|ставите} чашу и при всех {you?обещает|обещаете} {=vowText}. За столом делают ставки, и не все на {hero.acc}' },
     { id: 'c', label: 'Выпить ещё и сказать от души', then: 'Хмель может выручить, а может сказать за вас больше, чем вы хотели бы обещать.',
       roll: { p: 0.5,
         win: [['trustAll', '=wit', 'hero', 0.05]], winSay: '{hero} {you?говорит|говорите} на пиру складно и смешно: за столом смеются и пьют за {hero.acc}',

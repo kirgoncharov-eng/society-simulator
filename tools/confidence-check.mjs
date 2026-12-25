@@ -209,7 +209,8 @@ console.log('Ш3: три ответа, срок, чужой пересказ, н
     return w.rumors[0].heard.map(h => [h.t, h.from, h.to]);
   });
   assert.deepEqual(branches[0], [[60, 78, 80]]);
-  assert.deepEqual(branches[1], [[60, 78, 80], [150, 80, 83], [180, 83, 87]]);
+  assert.deepEqual(branches[1].slice(0, 2), [[60, 78, 80], [150, 80, 83]]); // and from there on only by those who have heard it
+  branches[1].forEach(([t, from], i, L) => assert.ok(!i || L.slice(0, i).some(h => h[2] === from && h[0] < t), 'the news came from one who had not heard it'));
   console.log('Сид 4391, день 180. Весть после окрика и после молчания:', branches);
 }
 

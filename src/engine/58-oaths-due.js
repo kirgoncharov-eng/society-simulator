@@ -9,6 +9,9 @@
 const OATH_ASK = 2; // days before the term
 ASK_OPT.push('keep', 'delay', 'part', 'break');
 ASK_DAYS.oath = OATH_ASK;
+const vowDeed = o => o.k === 'vow' && (o.what.do === 'house' || o.what.do === 'beast');
+// what is still missing for a vow that is kept by a deed
+const vowLack = o => (o.what.do === 'house' ? 'своей избы у вас пока нет' : o.what.do === 'beast' ? `${o.what.nick} всё ещё ходит по лесу` : '');
 function oathAsk(S, o) {
   const a = heroDeciding(S); if (!a || o.by !== a.id || o.due == null || o.due - S.tick > OATH_ASK || o.due < S.tick || o.asked === o.due) return;
   const what = o.k === 'vow' ? o.what.do : o.k === 'grain' ? 'word' : o.k === 'spring' && SPRING[o.what.w].act ? 'spring' : '';
@@ -17,16 +20,16 @@ function oathAsk(S, o) {
   if (!b || (what === 'word' && !enough && S.scenes && S.scenes.mem[`oath.short:${o.id}`])) return; // he has already chosen to say nothing
   o.asked = o.due;
   const own = homeWord(a, b), W = o.wit.map(id => S._a.get(id)).filter(m => m && m !== b), ear = W.slice(0, 3).map(m => m.name).join(', ');
-  const opts = [];
-  if (enough && what !== 'house') opts.push(['keep', what === 'grain' ? `Внести ${fmtM(v)} в общий амбар` : what === 'word' ? `Отдать ${nameCase(b, 'dative')} ${fmtM(v)}` : SPRING[o.what.w].act,
+  const opts = [], deed = what === 'house' || what === 'beast'; // kept by the deed itself, not by a sack carried over
+  if (enough && !deed) opts.push(['keep', what === 'grain' ? `Внести ${fmtM(v)} в общий амбар` : what === 'word' ? `Отдать ${nameCase(b, 'dative')} ${fmtM(v)}` : SPRING[o.what.w].act,
     what === 'spring' ? `${springTip(S, o)}. Слово будет сдержано.` : `Слово сдержано. ${W.length ? `${b.name} и все, кто его слышал, станут` : `${b.name} ${fem(b, 'станет', 'станет')}`} доверять вам больше.${has - v < 1 ? ' Но себе почти ничего не останется.' : ` Вам останется ${fmtM(has - v)}.`}`]);
   if (what === 'word' && !enough && has >= 0.5) opts.push(['part', `Отдать сколько есть: ${fmtM(has)}`, `Остальное — через месяц. ${b.name} увидит, что вы не прячетесь, но себе не останется ничего.`]);
-  if (!o.late) opts.push(['delay', `Попросить ${nameCase(b, 'accusative')} подождать ${what === 'house' ? 'три месяца' : 'месяц'}`, `${own ? 'Дома согласятся.' : 'Согласится, но поморщится.'} Просить можно один раз.`]);
+  if (!o.late) opts.push(['delay', `Попросить ${nameCase(b, 'accusative')} подождать ${deed ? 'три месяца' : 'месяц'}`, `${own ? 'Дома согласятся.' : 'Согласится, но поморщится.'} Просить можно один раз.`]);
   opts.push(['break', 'Не сдержать слова', `${own ? `${b.name} этого не забудет` : `${b.name} будет с вами в ссоре`}${W.length ? ', остальные станут верить вам меньше' : ''}. О вас пойдёт худая слава.`]);
   const at = Math.max(1, S.tick - o.t);
   ask(S, 'oath', { oath: o.id, who: b.id, def: opts.some(p => p[0] === 'keep') ? 'keep' : opts.some(p => p[0] === 'delay') ? 'delay' : 'break', title: 'Подходит срок вашего слова', about: `Вы обещали ${oathText(S, o)}.`,
     why: [W.length ? `это слышали ${ear}${W.length > 3 ? ' и другие' : ''}` : 'слово дано с глазу на глаз', `слово дано ${nameCase(b, 'dative')} ${at < 45 ? `${at} ${pl(at, 'день', 'дня', 'дней')} назад` : `${Math.round(at / 30)} ${pl(Math.round(at / 30), 'месяц', 'месяца', 'месяцев')} назад`}`,
-      grain && !enough ? `обещано ${fmtM(v)}, а у вас ${fmtM(has)}` : what === 'house' ? 'своей избы у вас пока нет' : bar, o.late ? 'один раз вам уже дали отсрочку' : ''].filter(Boolean), opts });
+      grain && !enough ? `обещано ${fmtM(v)}, а у вас ${fmtM(has)}` : deed ? vowLack(o) : bar, o.late ? 'один раз вам уже дали отсрочку' : ''].filter(Boolean), opts });
 }
 function oathAskResolve(S, a, x, opt, late, said) {
   const o = oathById(S, x.oath), b = o && S._a.get(o.to);
@@ -41,7 +44,7 @@ function oathAskResolve(S, a, x, opt, late, said) {
     not = `Сдержать не вышло: ${r.why}. `; opt = o.late ? 'break' : 'delay';
   }
   if (opt === 'part') { const v = oathPay(S, o, Infinity); oathDelay(S, o, 30); bump(b, a, 0.04); return said(`${b.name} ${fem(b, 'взял', 'взяла')} ${fmtM(v)}. Осталось отдать ${fmtM(o.what.v)} за месяц`); }
-  if (opt === 'delay') { oathDelay(S, o, o.k === 'vow' && o.what.do === 'house' ? 90 : 30); if (!own) bump(b, a, -0.04); return said(`${not}${own ? `${b.name} ${fem(b, 'вздохнул', 'вздохнула')} и ${fem(b, 'согласился', 'согласилась')}` : `${b.name} ${fem(b, 'поморщился', 'поморщилась')}, но ${fem(b, 'согласился', 'согласилась')}`}: у вас ещё ${o.k === 'vow' && o.what.do === 'house' ? 'три месяца' : 'месяц'}`); }
+  if (opt === 'delay') { oathDelay(S, o, vowDeed(o) ? 90 : 30); if (!own) bump(b, a, -0.04); return said(`${not}${own ? `${b.name} ${fem(b, 'вздохнул', 'вздохнула')} и ${fem(b, 'согласился', 'согласилась')}` : `${b.name} ${fem(b, 'поморщился', 'поморщилась')}, но ${fem(b, 'согласился', 'согласилась')}`}: у вас ещё ${vowDeed(o) ? 'три месяца' : 'месяц'}`); }
   oathEnd(S, o, 'broken', late || not ? 'срок вышел, а слово не сдержано' : `${fem(a, 'отказался', 'отказалась')} от своего слова`);
   return said(`${not}Слово нарушено. ${own ? `${b.name} молчит третий день` : `${b.name} отвернулся при встрече`.replace('отвернулся', fem(b, 'отвернулся', 'отвернулась'))}${o.wit.length ? ', а соседи пересказывают, как вы обещали' : ''}`);
 }

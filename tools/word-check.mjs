@@ -21,6 +21,8 @@ const OLD = oldArg ? require(resolve(oldArg.slice(6))) : null;
 const ok = r => !!(r && r.result && r.result.ok);
 const hash = (M, S) => createHash('md5').update(M.serialize(S)).digest('hex');
 const YEARS = 4;
+// the rite of the word is held at the village's shrine or its home place; a funeral or a feast of the same evening is not it
+const atWord = (S, m) => { const g = S._g.get(m.group), sh = (g.builds || []).find(b => b.kind === 'shrine' && b.state !== 'ruin'), at = sh || g.home; return m.rite.x === at.x && m.rite.y === at.y; };
 
 function play(seed, text) {
   const S = SIM.newWorld(seed, {}); for (let d = 0; d < 30; d++) SIM.step(S);
@@ -48,7 +50,7 @@ function play(seed, text) {
       const P = SIM.wordView(S).rite, by = {};
       for (const id in hold) { const m = S._a.get(+id); if (hold[id][0] && m && +id !== S.hero.id && m.group && m.age >= 14) (by[m.group] ||= []).push(m); }
       let days = 0, food = 0;
-      for (const M of Object.values(by)) if (M.length >= P.min) for (const m of M) if (m.rite && m.rite !== rite0.get(m.id)) { assert.ok(m.rite.until > S.tick + 1, `${seed}: the rite covers tomorrow's work`); days++; food += before.get(m.id) - m.wealth; }
+      for (const M of Object.values(by)) if (M.length >= P.min) for (const m of M) if (m.rite && m.rite !== rite0.get(m.id) && atWord(S, m)) { assert.ok(m.rite.until > S.tick + 1, `${seed}: the rite covers tomorrow's work`); days++; food += before.get(m.id) - m.wealth; }
       const c1 = W.cost || { days: 0, food: 0 };
       if (c1.days > c0.days) riteN++;
       assert.equal(c1.days - c0.days, days, `${seed}: rite days counted ${c1.days - c0.days}, kept ${days}`);

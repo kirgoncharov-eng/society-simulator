@@ -145,6 +145,8 @@ for (const r of results) {
   if (stops10 > MAX_STOPS) fails.push(`остановок ${stops10}`);
   if (!r.effect) fails.push('нет видимого последствия своего приказа');
   if (r.errors.length) fails.push(`ошибки страницы: ${r.errors[0]}`);
+  // the winter's page comes unasked: never within three months of another decision (the season's council aside)
+  r.stops.forEach((x, i) => { const p = r.stops.slice(0, i).filter(y => !['season', 'совет', 'карточка'].includes(y.k)).pop(); if (x.k === 'зима' && p && x.day - p.day < 85) fails.push(`зима против вождя пришла через ${x.day - p.day} дн. после «${p.title}»`); });
   bad += fails.length ? 1 : 0;
   console.log(`\nсид ${r.seed} · ${r.who}`);
   console.log(`  община встала на берег: ${sec(r.settled)}`);
