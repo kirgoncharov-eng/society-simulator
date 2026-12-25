@@ -1702,7 +1702,7 @@ const DAY_SCENE = (() => {
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
     if (h) {
       const hp = personPos(h.id);
-      const hsp = hp && projectWorld(hp.x, hp.y, 9.2);
+      const hsp = hp && projectWorld(hp.x, hp.y, headLift3D(9.2));
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
         const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
@@ -1719,7 +1719,7 @@ const DAY_SCENE = (() => {
     let neighborShown = 0;
     for (const c of cands.slice(0, 3)) {
       const p = personPos(c.a.id);
-      const sp = p && projectWorld(p.x, p.y, 8.2);
+      const sp = p && projectWorld(p.x, p.y, headLift3D(8.2));
       if (!sp) continue;
       const isActive = tm && tm.kind === 'helpField' && tm.who === c.a.id;
       const isHot = st.hoverId === c.a.id || st.inspectId === c.a.id;
@@ -1741,7 +1741,7 @@ const DAY_SCENE = (() => {
       for (const item of living) {
         if (neighborShown >= 3) break;
         const p = personPos(item.a.id);
-        const sp = p && projectWorld(p.x, p.y, 7.6);
+        const sp = p && projectWorld(p.x, p.y, headLift3D(7.6));
         if (!sp) continue;
         const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
         if (sx == null) continue;
@@ -1848,7 +1848,7 @@ const DAY_SCENE = (() => {
     } else {
       p = personPos(st.inspectId);
     }
-    const sp = p && projectWorld(p.x, p.y, 7);
+    const sp = p && projectWorld(p.x, p.y, headLift3D(7));
     if (!sp) return;
     const pw = plate.clientWidth, ph = plate.clientHeight;
     const boxW = pop.offsetWidth || 286, boxH = pop.offsetHeight || 180;

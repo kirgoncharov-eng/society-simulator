@@ -52467,7 +52467,7 @@ function placeSayBubble() {
   let sx, sy;
   if (V3.on && V3.cam) {
     const p3 = V3.actors && V3.actors.get(a.id), d = p3 ? { x: p3.x, y: p3.z } : D.get(a.id) || a;
-    const v = new THREE.Vector3(d.x, Math.max(0, gh(d.x, d.y)) + 7.5, d.y).project(V3.cam);
+    const v = new THREE.Vector3(d.x, Math.max(0, gh(d.x, d.y)) + headLift3D(7.5), d.y).project(V3.cam);
     if (v.z > 1) { el.style.visibility = 'hidden'; return; }
     sx = (v.x + 1) / 2 * plate.clientWidth; sy = (1 - v.y) / 2 * plate.clientHeight;
   } else {
@@ -65455,6 +65455,11 @@ function drawKid3D(kd, i, act, how, fade) {
   if (how.rod) { o.kind = 'fish'; parts.push('rod'); }
   return putPerson3D(how.x, how.y - (o.kind === 'sit' ? 0.3 * how.s : 0), how.z, act.yaw, how.s, look.sex, peoplePose(o), look.dyes, parts, how.near, fade, 0, 3);
 }
+// How high over the ground a name hangs: close by it lies right above the head, from afar it keeps clear of the roofs.
+function headLift3D(far) {
+  const d = V3.ready && V3.cam && V3.ctl ? V3.cam.position.distanceTo(V3.ctl.target) : 999;
+  return 4.0 + (far - 4.0) * Math.max(0, Math.min(1, (d - 32) / 120));
+}
 /* ---------- A season passes like one long day ---------- */
 // In the campaign a season takes a minute and a half. Its light goes with it: the season opens in the low
 // morning sun and ends in blue dusk with lit windows — the hour when the player sits down to decide.
@@ -66402,7 +66407,7 @@ function placeNeighbourBubble(now) {
   if (!el || el.hidden) return;
   const act = NB.who != null && V3.on && V3.actors && V3.actors.get(NB.who);
   if (!act || act.hidden || performance.now() > NB.until || (SAY.id != null && performance.now() < SAY.until)) { el.hidden = true; return; }
-  const v = new THREE.Vector3(act.x, Math.max(0, gh(act.x, act.z)) + 7.5, act.z).project(V3.cam);
+  const v = new THREE.Vector3(act.x, Math.max(0, gh(act.x, act.z)) + headLift3D(7.5), act.z).project(V3.cam);
   if (v.z > 1) { el.style.visibility = 'hidden'; return; }
   const sx = (v.x + 1) / 2 * plate.clientWidth, sy = (1 - v.y) / 2 * plate.clientHeight, w = el.offsetWidth, h = el.offsetHeight;
   el.style.visibility = '';
@@ -68347,7 +68352,7 @@ const DAY_SCENE = (() => {
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
     if (h) {
       const hp = personPos(h.id);
-      const hsp = hp && projectWorld(hp.x, hp.y, 9.2);
+      const hsp = hp && projectWorld(hp.x, hp.y, headLift3D(9.2));
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
         const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
@@ -68364,7 +68369,7 @@ const DAY_SCENE = (() => {
     let neighborShown = 0;
     for (const c of cands.slice(0, 3)) {
       const p = personPos(c.a.id);
-      const sp = p && projectWorld(p.x, p.y, 8.2);
+      const sp = p && projectWorld(p.x, p.y, headLift3D(8.2));
       if (!sp) continue;
       const isActive = tm && tm.kind === 'helpField' && tm.who === c.a.id;
       const isHot = st.hoverId === c.a.id || st.inspectId === c.a.id;
@@ -68386,7 +68391,7 @@ const DAY_SCENE = (() => {
       for (const item of living) {
         if (neighborShown >= 3) break;
         const p = personPos(item.a.id);
-        const sp = p && projectWorld(p.x, p.y, 7.6);
+        const sp = p && projectWorld(p.x, p.y, headLift3D(7.6));
         if (!sp) continue;
         const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
         if (sx == null) continue;
@@ -68493,7 +68498,7 @@ const DAY_SCENE = (() => {
     } else {
       p = personPos(st.inspectId);
     }
-    const sp = p && projectWorld(p.x, p.y, 7);
+    const sp = p && projectWorld(p.x, p.y, headLift3D(7));
     if (!sp) return;
     const pw = plate.clientWidth, ph = plate.clientHeight;
     const boxW = pop.offsetWidth || 286, boxH = pop.offsetHeight || 180;

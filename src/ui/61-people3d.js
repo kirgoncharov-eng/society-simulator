@@ -198,3 +198,8 @@ function drawKid3D(kd, i, act, how, fade) {
   if (how.rod) { o.kind = 'fish'; parts.push('rod'); }
   return putPerson3D(how.x, how.y - (o.kind === 'sit' ? 0.3 * how.s : 0), how.z, act.yaw, how.s, look.sex, peoplePose(o), look.dyes, parts, how.near, fade, 0, 3);
 }
+// How high over the ground a name hangs: close by it lies right above the head, from afar it keeps clear of the roofs.
+function headLift3D(far) {
+  const d = V3.ready && V3.cam && V3.ctl ? V3.cam.position.distanceTo(V3.ctl.target) : 999;
+  return 4.0 + (far - 4.0) * Math.max(0, Math.min(1, (d - 32) / 120));
+}
