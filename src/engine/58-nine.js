@@ -65,7 +65,7 @@ function nineBegin(S, o = {}) {
   const foes = sus.filter(m => m !== T.pal), w = T.w, c = twist === 'friend' ? T.pal : twist === 'shield' ? foes.slice().sort((p, q) => (w.trust[q.id] || 0) + (kin(p, w) ? -1 : 0) - (w.trust[p.id] || 0) - (kin(q, w) ? -1 : 0) || p.id - q.id)[0] : D('who', twist === 'tried' ? sus : foes);
   const signs = [D('s0', ['foot', 'hand']), D('s1', ['dog', 'limp']), D('s2', ['tall', 'coat'])], mask = signs.map((_, i) => R(`m${i}`) < 0.5 ? 1 : 0), code = {}, codes = mix(NINE_CODES, 'code');
   sus.forEach((m, i) => { code[m.id] = codes[i].map((b, k) => b ^ mask[k]); });
-  const fake = twist === 'plant' ? (R('fake') < 0.5 ? 0 : 1) : twist === 'shield' ? 2 : -1, temper = wnTempers(S, sus), red = D('red', sus.filter(m => m !== c)), why = {}, pool = mix(Object.keys(NINE_WHY).filter(k => !['forgot', 'shade'].includes(k)), 'why');
+  const fake = twist === 'plant' ? (R('fake') < 0.5 ? 0 : 1) : twist === 'shield' ? 2 : -1, temper = wnTempers(S, sus, 1), red = D('red', sus.filter(m => m !== c)), why = {}, pool = mix(Object.keys(NINE_WHY).filter(k => !['forgot', 'shade'].includes(k)), 'why');
   { const said = new Set(); for (const m of [...foes, T.pal]) { const l = nineFacts(S, a, m), y = l.find(q => !said.has(q.k)) || (m === T.pal ? null : l.find(q => q.k === 'old')); if (y) said.add(y.k); why[m.id] = { ...(y || { k: m === T.pal ? D('pal', ['forgot', 'shade']) : pool.pop() }), ...(m === T.pal ? { hid: 1 } : {}) }; } }
   { const l = mix(sus.filter(m => m !== T.pal && why[m.id].k !== 'old'), 'hid'); if (l.length) why[l[0].id].hid = 1; }
   const lost = kind === 'barn' ? Math.round(a.wealth * 0.45 * 10) / 10 : 0; if (lost) a.wealth -= lost;

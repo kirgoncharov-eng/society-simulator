@@ -5,7 +5,7 @@
 //   trusting believes what the friend says and what is found under a porch
 //   rough    goes from one to another and presses everyone
 //   random   anything
-export const NINE_WAY = { 'робк': 'firm', 'горд': 'soft', 'расч': 'deal', 'упря': 'firm', 'болт': 'bluff', 'сове': 'soft' };
+export const NINE_WAY = { 'робк': 'firm', 'горд': 'soft', 'жадн': 'deal', 'упря': 'firm', 'болт': 'bluff', 'сове': 'soft' };
 export const way = p => NINE_WAY[p.temper.slice(0, 4)];
 const has = (l, op) => l.some(a => a.op === op), rank = p => p.marks.reduce((s, m) => s + m.fit, 0) + (p.was === 'no' ? 1.2 : p.was === 'ok' ? -5 : 0) + (p.eyes === 'slip' ? 9 : p.eyes === 'red' || p.eyes === 'clean' ? -9 : 0);
 export function nineMove(v, name, R) {

@@ -119,8 +119,10 @@ const kill = (S, id) => { const m = S._a.get(id); if (!m) return true; m.health 
 function stage(seed, pickHero, years = 6) {
   const S = warm(seed, years);
   const h = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader !== a.id && pickHero(S, a)).sort((a, b) => a.id - b.id)[0];
-  if (!h) return null;
-  SIM.setHero(S, h.id); S.noTales = true; let n = 0; // a word is staged here by hand: no tale takes the year from it (the lives above have them)
+  return h ? stageOn(S, h.id) : null;
+}
+function stageOn(S, id) {
+  const h = S._a.get(id); SIM.setHero(S, h.id); S.noTales = true; let n = 0; // a word is staged here by hand: no tale takes the year from it (the lives above have them)
   const q = (kind, args) => { const id = 's' + ++n; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
   q('decide', { on: true }); SIM.step(S);
   const seen = new Set();
@@ -206,11 +208,28 @@ for (const seed of SEEDS) {
   staged.surety = staged.surety || `${r.x.title} → ${o.why}`;
   if (staged['vouch.good'] && staged['vouch.bad']) break;
 }
+// d. a ряд is broken and no court gives it back (once in some fifteen years of an island): a neighbour of the wronged lives there as the hero
+let wronged = 0;
+for (const seed of OLD.concat(SEEDS)) {
+  if (staged.wronged) break;
+  const S = warm(seed, OLD.includes(seed) ? 22 : 6), tried = new Set();
+  for (let d = 0; d < 360 * 8 && !staged.wronged; d++) {
+    SIM.step(S);
+    const D = (S.deals || []).find(x => x.breach && !tried.has(x.id) && S.tick - x.breach.t >= 4); if (!D) continue; tried.add(D.id);
+    const B = D.breach, v = S._a.get(B.victim), b = S._a.get(B.by), g = S._g.get(D.g); if (B.suit === 'restore' || !v || !b || !g || v.group !== g.id || b.group !== g.id) continue;
+    wronged++;
+    for (const h of g.members.map(id => S._a.get(id)).filter(m => m && m !== v && m !== b && m.id !== g.leader && m.age >= 18 && m.age < 60).sort((x, y) => x.id - y.id).slice(0, 4)) {
+      const W = stageOn(SIM.restore(SIM.serialize(S)), h.id), r = W.until(60, 'ryad.wronged'); if (!r) continue;
+      const res = W.answer(r, 'a'); assert.ok(res && res.ok, `${seed}: ${JSON.stringify(res)}`);
+      staged.wronged = `${r.x.title} — ${r.x.why.join('; ')} → ${res.said}`; break;
+    }
+  }
+}
 console.log(`\nПрицельно:\n- голос: дано ${votes}, кандидат избран ${won}\n` + Object.entries(staged).map(([k, v]) => `- ${k}: ${v}`).join('\n'));
 if (repArg) writeFileSync(repArg.slice(9), lines.join('\n') + '\n' + stories.join('\n') + `\n\nПрицельно:\n- голос: дано ${votes}, кандидат избран ${won}\n` + Object.entries(staged).map(([k, v]) => `- ${k}: ${v}`).join('\n') + '\n');
 
 // 1: every scene came
-const stagedKey = { 'kin.share': 'testament', 'power.vote': 'vote', 'power.bribe': 'bribe', 'vouch.ask': 'surety', 'vouch.good': 'vouch.good', 'vouch.bad': 'vouch.bad' };
+const stagedKey = { 'ryad.wronged': 'wronged', 'kin.share': 'testament', 'power.vote': 'vote', 'power.bribe': 'bribe', 'vouch.ask': 'surety', 'vouch.good': 'vouch.good', 'vouch.bad': 'vouch.bad' };
 for (const k of MIR) assert.ok(fired[k] > 0 || staged[stagedKey[k]], `the scene ${k} came on some world`);
 // 2
 assert.ok(votes > 0 && staged.testament && staged.surety, 'the words of «мир» are carried out by the world');

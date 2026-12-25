@@ -207,13 +207,15 @@ function answerCmd(S, o) {
   return r;
 }
 function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
+// a question that has lost its sense is taken away, and the count of questions knows it: none is lost in silence
+function askMoot(S, x) { const St = S.stats.asks || (S.stats.asks = {}), k = x.k + '_moot'; St[k] = (St[k] || 0) + 1; }
 function askDay(S) {
   const H = S.hero, a = H && S._a.get(H.id);
   if (!a) return;
   if (H.decide && a.feud && !a.feud.done && !a.feud.asked && S.tick - a.feud.t < 30) askFeud(S, a);
   if (!H.asks || !H.asks.length) return;
   // ИВ0: a request for a roof loses its sense once the family has one (its own house was raised, kin took it in)
-  for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) H.asks.splice(H.asks.indexOf(x), 1);
+  for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) { H.asks.splice(H.asks.indexOf(x), 1); askMoot(S, x); }
 }
 // the days of a question ran out: the rule's own answer — only after the player's orders of the day are heard (59-day-intents).
 // Review 8: it ran first, so an answer given on the last day was lost and the blizzard always ended in «бросить всё»

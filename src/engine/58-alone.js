@@ -68,7 +68,7 @@ function aloneBegin(S, a) {
   const near = from && (out ? S.tick - (ex[from] ?? S.tick) : S.tick - (q[from] ?? -1e9)) < 30;
   S.hero.alone = { hid: a.id, t: S.tick, from: near ? from : 0, name: near ? g ? g.name : nm : '', L: near && g ? g.leader : 0, how: near ? out ? 'exile' : 'quit' : 'lost', with: [], last: S.tick, stan: a.guide ? 1 : 0, n: 0, came: {}, met: {}, ruins: {} };
   S.hero.alone.seen = aloneSeen(S, S.hero.alone);
-  if (S.hero.asks) S.hero.asks = S.hero.asks.filter(x => !ALONE_VILLAGE.has(x.k)); // what the village asked of him is not his any more
+  if (S.hero.asks) S.hero.asks = S.hero.asks.filter(x => !ALONE_VILLAGE.has(x.k) || void askMoot(S, x)); // what the village asked of him is not his any more
 }
 // the villages he could walk to, the nearest first
 function aloneNear(S, a) { return S.groups.filter(g => g.home && !g.dead && S._a.get(g.leader) && reach(S, a.x, a.y, g.home.x, g.home.y)).sort((p, q) => Math.hypot(p.home.x - a.x, p.home.y - a.y) - Math.hypot(q.home.x - a.x, q.home.y - a.y) || p.id - q.id); }
