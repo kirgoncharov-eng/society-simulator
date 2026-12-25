@@ -43,7 +43,7 @@ for (let seed = 7000; isles < N && seed < 7600; seed += 13) {
           for (const q of SIM.heroAsks(W).asks) SIM.queueDayIntent(W, { id: `b${++n}`, day: W.tick, revision: 1, kind: 'answer', args: { ask: q.id, opt: q.def } }); SIM.step(W);
           if (W._a.get(x.who)?.group === g0 && W._a.get(pick.id)?.group === g0) { home = true; break; }
         }
-        if (change) { waited++; if (home) { back++; SIM.step(W); const p = Object.values(W.hero.mem || {}).find(q => q.type === 'farewell' && q.who.includes(x.who)); assert.ok(p, `${w}: вернулся молча`); clean(p.you, w); clean(p.youWhy, w); if (p.back) self++; } } else if (home) kept++;
+        if (change) { waited++; if (home) { back++; SIM.step(W); const p = Object.values(W.hero.mem || {}).find(q => q.type === 'farewell' && q.who.includes(x.who)); assert.ok(p, `${w}: вернулся молча`); clean(p.you, w); clean(p.why, w); if (p.back) self++; } } else if (home) kept++;
       }
     }
   }
@@ -64,7 +64,7 @@ for (let i = 0; i < N; i++) for (const pk of [0, 1]) {
     for (const x of SIM.heroAsks(S).asks) { if (seen.has(x.id)) continue; seen.add(x.id); last = S.tick; if (x.k === 'will' && ['bye', 'spouse'].includes(x.what)) { asked++; told.set(x.who, S.tick); if (x.fam) for (const id of x.fam) told.set(id, S.tick); const m = S._a.get(x.who); if (m && m.spouse) told.set(m.spouse, S.tick); } q('answer', { ask: x.id, opt: x.def, ...(x.k === 'season' && { keep: true }) }); }
     const g = h.group && S._g.get(h.group), near = g && g.home ? g.members.map(id => S._a.get(id)).filter(m => m && m.id !== h.id && (h.spouse === m.id || SIM.byeTie(S, h, m))).map(m => m.id) : [], gid = h.group;
     SIM.step(S); days++;
-    for (let id = page - 1; id >= (S.hero.lifeId || 0); id--) { const m = S.hero.mem[id]; if (m && m.type === 'farewell') { lines++; if (m.back) came++; clean(m.you, `${S.seed}/страница`); clean(m.text, `${S.seed}/страница`); } if (m) for (const w of m.who || []) told.set(w, S.tick); } page = S.hero.lifeId || 0;
+    for (let id = page - 1; id >= (S.hero.lifeId || 0); id--) { const m = S.hero.mem[id]; if (m && m.type === 'farewell') { lines++; if (m.back) came++; clean(m.you, `${S.seed}/страница`); clean(m.text, `${S.seed}/страница`); clean(m.why, `${S.seed}/причина`); } if (m) for (const w of m.who || []) told.set(w, S.tick); } page = S.hero.lifeId || 0;
     if (h.group !== gid) { const was = S._g.get(gid); if (!h.group && was && !was.dead && !h.captive && !h.thrall && S.tick - last > 2) assert.fail(`${S.seed}/${h.name}, день ${S.tick}: ушёл из «${was.name}» без вопроса: ${(h.bio[h.bio.length - 1] || [])[2]}`); continue; }
     for (const id of near) { const m = S._a.get(id); if (!m || m.group !== gid) { left++; wait.push([id, S.tick, m ? m.name : `№${id}`, m ? (m.bio[m.bio.length - 1] || [])[2] : 'нет на острове', m && (m.captive || m.thrall)]); } }
     for (const z of wait.splice(0)) if (!(told.get(z[0]) >= z[1] - 40)) { if (S.tick - z[1] < 4) wait.push(z); else if (!z[4]) silent.push(`${S.seed}/${h.name}, день ${z[1]}: ${z[2]} — ${z[3]}`); }
