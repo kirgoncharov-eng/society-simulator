@@ -30,6 +30,8 @@ function aimActHtml(x, main) {
   if (x.k === 'sure') return heroTwoStep(x.cmd, x.label, x.tip || '').replace('<button type="button"', `<button type="button" class="${cls}"`).replace('class="main"', '');
   return `<button type="button" class="${cls}" data-hero-open>${l}</button>`;
 }
+// folded by the player, or for the time a window is open on a phone (49-now): there «+» folds that window away
+const aimFolded = () => AIM.min || (typeof NOW !== 'undefined' && !!NOW.tight);
 function aimRender() {
   const hud = $('campHud');
   let el = $('campAim');
@@ -41,7 +43,7 @@ function aimRender() {
   if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
   const a = heroA(), H = S.hero;
   const k = [S.tick, H.id, H.aim || '', (S.dayIntents || []).filter(d => d.status === 'draft').length, Math.round((a.wealth || 0) * 10), Math.round((H.logs || 0) * 10),
-    H.task ? `${H.task.k}:${H.task.t}` : '', HERO_UI.sure || '', AIM.min, AIM.more].join('|');
+    H.task ? `${H.task.k}:${H.task.t}` : '', HERO_UI.sure || '', aimFolded(), AIM.more].join('|');
   if (el && AIM.key === k) return;
   AIM.key = k;
   const A = SIM.heroAim(S, H.aim || null);
@@ -49,7 +51,7 @@ function aimRender() {
   el.hidden = !A;
   if (!A) return;
   el.dataset.aim = A.key;
-  el.classList.toggle('is-min', AIM.min);
+  el.classList.toggle('is-min', aimFolded());
   const tabs = A.open && A.open.length > 1 ? `<div class="aim-tabs" role="tablist">${A.open.map(o => `<button type="button" role="tab" class="aim-tab${o.key === A.key ? ' on' : ''}" aria-selected="${o.key === A.key}" data-aim-key="${o.key}">${esc(o.title)}</button>`).join('')}</div>` : '';
   const rest = A.acts.length - 1, acts = A.acts.length ? `<div class="ca-opts aim-acts">${A.acts.slice(0, AIM.more ? 9 : 1).map((x, i) => aimActHtml(x, i === 0)).join('')}${rest > 0 ? `<button type="button" class="aim-more" data-aim-more aria-expanded="${AIM.more}">${AIM.more ? 'Свернуть' : `Другие шаги · ${rest}`}</button>` : ''}</div>` : '';
   const threat = t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${t.act ? aimActHtml(t.act, false) + (t.act.k === 'oath' && t.act.tip ? `<small class="aim-tip">${esc(t.act.tip)}</small>` : '') : ''}</div>`;
@@ -57,7 +59,7 @@ function aimRender() {
   const due = (A.threats || []).filter(t => t.act && t.act.k === 'oath').map(threat).join(''), threats = (A.threats || []).filter(t => !(t.act && t.act.k === 'oath')).map(threat).join('');
   // разбор 2: the card was rebuilt every day even when nothing in it changed, so a press that spanned the dawn was lost
   // (the button under the mouse was a new one by the time it was let go): the same text keeps the same buttons
-  const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и что с этим сделать. Другую цель можно выбрать внизу">Моё дело <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${AIM.min ? 'Развернуть' : 'Свернуть'}" aria-label="${AIM.min ? 'Развернуть' : 'Свернуть'}">${AIM.min ? '+' : '−'}</button></header>
+  const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и что с этим сделать. Другую цель можно выбрать внизу">Моё дело <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${aimFolded() ? 'Развернуть' : 'Свернуть'}" aria-label="${aimFolded() ? 'Развернуть' : 'Свернуть'}">${aimFolded() ? '+' : '−'}</button></header>
     <strong class="aim-title">${esc(A.title)}</strong>
     <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
     ${due ? `<div class="aim-threats aim-due">${due}</div>` : ''}
@@ -71,7 +73,7 @@ document.addEventListener('click', ev => {
   if (!t || !S || !heroOn()) return;
   const ds = t.dataset, a = heroA(), g = a && a.group && S._g.get(a.group);
   if (ds.aimMore !== undefined) { AIM.more = !AIM.more; aimRender(); return; }
-  if (ds.aimMin !== undefined) { AIM.min = !AIM.min; aimRender(); return; }
+  if (ds.aimMin !== undefined) { if (aimFolded() && !AIM.min) nowPick('-'); else { AIM.min = !AIM.min; if (!AIM.min && NOW.tight) nowPick('-'); } aimRender(); return; }
   if (ds.aimKey) { S.hero.aim = AIM.pick = ds.aimKey; AIM.of = S.hero.id; if (ds.aimKey === 'power' && typeof winCampPicked === 'function') winCampPicked(); aimRender(); return; }
   if (ds.aimPick) {
     if (playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }

@@ -159,8 +159,8 @@ function sceneGivesHtml(g) {
   if (!g) return '';
   const now = g.now && g.now.length ? `<span class="sc-gives">${scGiveChips(g.now)}</span>` : '';
   if (!g.odds) return now;
-  const side = (word, L) => (L && L.length ? `<span class="sc-odds-row"><em>${word}</em>${scGiveChips(L)}</span>` : '');
-  return `${now}<span class="sc-odds"><span class="sc-odds-top">Риск: ${esc(g.odds)}</span>${side('Получится', g.win && g.win.length ? g.win : g.lose && g.lose.length ? [['увидите сами', '']] : [])}${side('Не получится', g.lose)}</span>`;
+  const cap = w => w[0].toUpperCase() + w.slice(1), side = (word, L) => (L && L.length ? `<span class="sc-odds-row"><em>${word}</em>${scGiveChips(L)}</span>` : '');
+  return `${now}<span class="sc-odds"><span class="sc-odds-top">Риск: ${esc(g.odds)}</span>${side(cap(g.yes || 'получится'), g.win && g.win.length ? g.win : g.lose && g.lose.length ? [[/^н/.test(g.yes || '') ? 'обойдётся' : 'увидите сами', '']] : [])}${side(cap(g.no || 'не получится'), g.lose)}</span>`;
 }
 function sceneModalHtml(x, h, rel, o) {
   SCENE_UI.rel = rel; // the stage asks the same (49-stage)

@@ -185,7 +185,8 @@ const CROWN_CAMP = {
   '=foes': (L, up, me) => me ? [`те, кто не любит ${nameCase(L, 'accusative')}, ${up ? 'одобрят' : 'осудят'}`, up ? 'good' : 'bad'] : null,
   '=thin': (L, up, me) => me ? [`эти дворы станут верить вам ${up ? 'больше' : 'меньше'}`, up ? 'good' : 'bad'] : up ? [`эти дворы станут верить ${nameCase(L, 'dative')} больше`, 'bad'] : null
 };
-const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
+// roll.or: ['не заметят', 'заметят'] — what the die is about, where «получится» would not say it (he gets the grain either way)
+const plainOdds = (p, or) => { const [y, n] = or || ['получится', 'не получится']; return p >= 0.9 ? `почти наверняка ${y}` : p >= 0.62 ? `скорее ${y}` : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? `скорее ${n}` : `почти наверняка ${n}`; };
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
   let grain = 0, crowd = 0, tire = 0;
@@ -237,7 +238,7 @@ function sceneGives(S, sc, o, a) {
   const g = { now: plainEffects(S, sc, read(o.do)), odds: '', win: [], lose: [] };
   if (o.roll) {
     const veil = PLAIN_VEIL.has(`${sc.key}:${o.id}`), p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1);
-    g.odds = veil ? 'как повезёт' : plainOdds(p); g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
+    g.odds = veil ? 'как повезёт' : plainOdds(p, o.roll.or); if (o.roll.or) [g.yes, g.no] = o.roll.or; g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
   }
   return g.now.length || g.odds ? g : null;
 }

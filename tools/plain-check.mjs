@@ -28,6 +28,8 @@ for (let i = FROM; i < FROM + N; i++) {
       assert.ok(x.about && x.about.length > 40 && x.about.length < 330, `${key}: объяснение «${x.about}»`);
       const words = [x.about, ...x.opts.flatMap(p => (p[3] ? [...p[3].now, ...p[3].win, ...p[3].lose].map(q => q[0]).concat(p[3].odds) : []))];
       for (const w of words) assert.ok(!BAD.test(w), `${key}: «${w}»`);
+      // the same gain on both sides: then the risk is about something else, and the card names it («не заметят / заметят»)
+      for (const p of x.opts) { const q = p[3], both = q && q.odds && q.win.some(w => w[1] === 'gain' && q.lose.some(l => l[0] === w[0])); assert.ok(!both || q.yes, `${key}: «${p[1]}» — зерно в любом случае ваше, а в чём риск, не сказано`); }
       if (PRINT && seen[key] === 1) console.log(`\n[${key}] ${x.title}\n  ${x.about}\n  · ${x.why.join('\n  · ')}\n${x.opts.map(p => `   > ${p[1]} — ${p[2]}\n       ${p[3] ? p[3].now.map(q => q[0]).join('; ') + (p[3].odds ? ` | риск: ${p[3].odds} | да: ${p[3].win.map(q => q[0]).join('; ')} | нет: ${p[3].lose.map(q => q[0]).join('; ')}` : '') : '—'}`).join('\n')}`);
       const h = () => S._a.get(S.hero.id), w0 = h().wealth, g = o[3];
 
