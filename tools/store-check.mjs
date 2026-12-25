@@ -39,7 +39,7 @@ for (let i = 0; i < N; i++) {
         const dG = Q._g.get(g.id).treasury - P._g.get(g.id).treasury, dA = Q._a.get(a.id).wealth - P._a.get(a.id).wealth; C[opt]++;
         assert.ok(Math.abs(total(Q) - total(P)) < 0.5, `${seed}: ${opt}: зерна в мире стало ${(total(Q) - total(P)).toFixed(1)} (${before.toFixed(0)}, ${gt.toFixed(0)}, ${w.toFixed(0)})`);
         if (opt === 'd') assert.ok(Math.abs(dG) < 0.01); else assert.ok(dG < -5, `${seed}: ${opt}: из амбара ушло ${(-dG).toFixed(1)}`);
-        if (opt === 'c') assert.ok(dA > 5, `${seed}: себе ${dA.toFixed(1)}`); if (opt === 'a') assert.ok(dA > 0.3 && dA < 6, `${seed}: по дворам ${dA.toFixed(1)}`);
+        if (opt === 'c') assert.ok(dA > 5, `${seed}: себе ${dA.toFixed(1)}`); if (opt === 'a') { const told = +((o[2].match(/по ([\d,]+) мер/) || [])[1] || '1').replace(',', '.'); assert.ok(Math.abs(dA - told) < 0.3, `${seed}: по дворам ${dA.toFixed(1)}, а обещали ${told}`); } // his own share is what the button says
         if (PRINT) console.log(`— ${x.title}\n   ${x.about}\n   ${x.why.join('; ')}\n${x.opts.map(q => `   ${q[0]}) ${q[1]} — ${q[2]} ${JSON.stringify(q[3])}`).join('\n')}\n   → ${o[1]} → ${said.said}`);
         send('answer', { ask: x.id, opt }); continue;
       }

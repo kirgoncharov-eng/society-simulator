@@ -130,7 +130,7 @@ const COUNCIL_AGAIN = 360;
 // while reading counts in the town's stats)
 function quietSeason(S, a, g) {
   const H = S.hero, O = seasonOptions(S, a, g), { opts, help, data, chief } = O;
-  if (g.leader !== a.id || currentLodging(S, a, g)) return O;
+  if (g.leader !== a.id || data.stayDeal != null) return O; // a lodger whose host has work for him has something to choose; a bed alone is nothing to weigh
   if (!chief || opts.some(p => p[0] === 'roof') || !opts.some(p => p[0] === 'rule')) return O;
   const C = H.council && S.tick - H.council.t < COUNCIL_AGAIN ? H.council.ids : [];
   if ((data.priced || []).some(id => !C.includes(id))) return O;

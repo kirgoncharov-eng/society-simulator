@@ -344,7 +344,7 @@ aloneScene({
 
 /* 18. A quiet evening: what is all this for */
 aloneScene({
-  key: 'alone.quiet', faces: 1, cool: 240, days: 10,
+  key: 'alone.quiet', faces: 1, cool: 150, days: 10,
   when(S, a) { const A = aloneOn(S, a, 60); if (!A || S.tick - A.t < 110) return null; const D = aloneDoor(S, a); if (!D) return null; const n = aloneBand(S).filter(m => m.age >= 15).length; return { g: D.g.id, gn: D.g.name, then: aloneThen(D.J), d: S.tick - A.t, stan: A.stan ? 1 : 0, left: Math.max(1, ALONE_BAND - n) }; },
   roles: { hero: 'hero' },
   title: 'Тихий вечер. Куда дальше?',

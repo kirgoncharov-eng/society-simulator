@@ -29,7 +29,7 @@ const answerAll = (S, seen, skip) => { for (const x of M.heroAsks(S).asks) if (!
 // Герою дают выстоять («Без вас — не вы», 58-will): он выходит говорить, и жребий бывает разный. Берём тот, при котором его не послушали.
 const lost = (S, x) => { const snap = M.serialize(S); for (let n = 0; n < 80; n++) { const W = M.restore(snap); W.hero.chN = n; q(W, 'answer', { ask: x.id, opt: 'stand' }); M.step(W); const f = M.heroAsks(W).asks.find(y => y.k === 'fall'); if (f) return [W, f]; } return null; };
 let S, seen, hid, fall = null, worlds = 0, falls = 0;
-for (let i = 0; i < 30 && !fall; i++) {
+for (let i = 0; i < 70 && !fall; i++) {
   S = M.newWorld(SEED + i * 7, {}); seen = new Set();
   for (let d = 0; d < 60; d++) M.step(S);
   const g0 = S.groups.filter(g => g.home && !g.dead && g.members.length >= 10 && S._a.get(g.leader)).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0]; if (!g0) continue;

@@ -18,12 +18,13 @@ function stage(i) {
   const seed = 7100 + i * 37, S0 = SIM.newWorld(seed, {}); for (let d = 0; d < 360 * [3, 5, 8, 12][i % 4]; d++) SIM.step(S0);
   const V = S0.groups.filter(g => g.home && !g.dead && g.members.length >= 5 && !g.monastery && S0._a.get(g.leader)).sort((p, q) => p.members.length - q.members.length), out = [];
   if (V.length < 3) return out;
-  const base = SIM.serialize(S0), KINDS = ['under', 'more', 'free', 'ally', 'join', 'join2', 'yoke'];
+  const base = SIM.serialize(S0), KINDS = ['under', 'more', 'free', 'ally', 'join', 'join2', 'yoke', 'over'];
   for (const kk of KINDS) {
-    const k = kk.replace('2', ''), small = kk === 'join2' || kk === 'yoke' ? V[V.length - 1] : V[0], S = SIM.restore(base), g = S._g.get(small.id), o = S._g.get((kk === 'join2' || kk === 'yoke' ? V[0] : V[V.length - 1]).id);
+    const k = kk.replace('2', ''), big = ['join2', 'yoke', 'over'].includes(kk), small = big ? V[V.length - 1] : V[0], S = SIM.restore(base), g = S._g.get(small.id), o = S._g.get((big ? V[0] : V[V.length - 1]).id);
     if (S._a.get(o.leader).name === S._a.get(g.leader).name) continue;
     SIM.setHero(S, g.leader); S.hero.decide = true; const a = S._a.get(g.leader), foe = V[1].id !== o.id && V[1].id !== g.id ? S._g.get(V[1].id) : null;
     g.lord = null; o.lord = null; g.treasury = Math.max(g.treasury, 30); o.treasury = Math.max(o.treasury, 40); a.wealth = Math.max(a.wealth, 20); S.alliances = i % 2 ? [] : S.alliances.filter(x => k !== 'ally' || !ally({ alliances: [x] }, g.id, o.id));
+    if (kk === 'over' && i % 2) o.treasury = o.members.length * 2; // a hungry one: he may simply give them grain
     if (foe && i % 3) { S.hostility[hk(o.id, foe.id)] = 0.6; S.hostility[hk(g.id, foe.id)] = 0.5; }
     assert.ok(SIM.handStage(S, k, o.id), `${seed} ${kk}: час не настал`);
     const open = T => { for (const x of SIM.heroAsks(T).asks) { const sc = x.k === 'scene' && SIM.heroScenes(T).open.find(q => q.ask === x.id); if (sc && sc.key === 'hand.' + k) return { x, sc }; } return null; };
@@ -46,6 +47,7 @@ function stage(i) {
       if (kk === 'ally') same(z[0] === 'c' ? !A : A);
       if (kk === 'join') same(z[0] === 'a' ? T._a.get(a.id).group === o.id && !T.groups.some(x => x.id === g.id && x.members.length) : T._a.get(a.id).group === g.id);
       if (kk === 'join2') same(z[0] === 'a' ? G.members.length >= b.n + b.on - 2 && T._a.get(a.id).group === g.id : G.members.length <= b.n + 1 || !T.groups.includes(O));
+      if (kk === 'over') { same(z[0] === 'a' ? lordOf(T, o.id) === g.id : !lordOf(T, o.id)); if (z[0] === 'b') same(A); if (z[0] === 'c') same(O.treasury > b.ot + 1); const w = ((T.hero.hand || {}).ward || {})[o.id]; same(z[0] === 'a' || z[0] === 'b' ? w > T.tick : !w); }
       if (kk === 'yoke') { same(z[0] === 'a' ? lordOf(T, o.id) === g.id : !lordOf(T, o.id)); if (z[0] === 'b') same(O.treasury < b.ot - 1); if (z[0] === 'c') same(H < 0.35); }
       if (win == null) break;
     }
@@ -83,7 +85,7 @@ else {
   const y = R.reduce((s, r) => s + r.y, 0), asked = {}; for (const r of R) for (const k in r.asked) asked[k] = (asked[k] || 0) + r.asked[k];
   console.log(`hand: ${R.length} жизней вождём, ${Math.round(y)} лет; спросили ${JSON.stringify(asked)}, решений со словом героя ${R.reduce((s, r) => s + r.done, 0)}`);
   const bad = R.flatMap(r => r.bad); for (const b of bad.slice(0, 12)) console.log(`  без вопроса: ${b}`);
-  for (const k of ['under', 'more', 'free', 'ally', 'join', 'join2', 'yoke']) assert.ok(by[k] && Object.keys(by[k]).length >= 2, `сцена ${k} не сыграна`);
+  for (const k of ['under', 'more', 'free', 'ally', 'join', 'join2', 'yoke', 'over']) assert.ok(by[k] && Object.keys(by[k]).length >= 2, `сцена ${k} не сыграна`);
   for (const [k, o] of [['under', 'c'], ['more', 'c'], ['free', 'b']]) assert.ok(by[k][o + '+'] && by[k][o + '-'], `${k}.${o}: видели только один исход`);
   if (LIVES >= 12) assert.ok(Object.keys(asked).length >= 2, 'в жизнях вождей эти вопросы не приходят');
   assert.deepEqual(bad.filter(b => !/становится данником/.test(b)), [], 'деревня героя решила без него');

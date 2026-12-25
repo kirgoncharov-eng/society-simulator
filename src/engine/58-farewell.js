@@ -78,7 +78,10 @@ function byeKeep(S, a, g, m, how, L, fed) { const l = S.hero.bye || (S.hero.bye 
 /* --- the world's hooks --- */
 const byeQuit = (S, g, L, m) => byeAsk(S, g, L, m, 'quit');
 const byeCast = (S, g, L, m, creed) => byeAsk(S, g, L, m, 'cast', { creed });
-function byeWood(S, g, dest, ms, H) { const a = byeMe(S, g), m = a && !ms.includes(a) && ms.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'wood', { to: dest, fam: ms.map(q => q.id).concat(H.id) }) : false; }
+function byeWood(S, g, dest, ms, H) {
+  const a = byeMe(S, g), K = S.hero.byeK; if (a && K && !ms.includes(a) && ms.some(q => K[q.id] > S.tick)) return true; // one of them has given his word to stay: the cold does not take the family away either
+  const m = a && !ms.includes(a) && ms.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'wood', { to: dest, fam: ms.map(q => q.id).concat(H.id) }) : false;
+}
 function byeSea(S, g, fam, why, sail) { const a = byeMe(S, g), m = a && fam.find(q => byeTie(S, a, q)); return m ? byeAsk(S, g, S._a.get(g.leader), m, 'sea', { why, sail, fam: fam.map(q => q.id) }) : false; }
 
 /* --- the answer --- */

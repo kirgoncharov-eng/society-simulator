@@ -1,5 +1,5 @@
 // «Меньше остановок»: как часто игра останавливает время ради решения. Сначала npm run build. Без браузера.
-// Запуск: node tools/stops-check.mjs [островов=5] [--report]
+// Запуск: node tools/stops-check.mjs [островов=14] [--report]
 // Три человека на острове (холостой, семейный, глава) живут 600 дней: день — секунда, это первые десять минут игры.
 // Два игрока: один не трогает вопросы сбоку, другой отвечает на них сразу. Остановка — вопрос, который не ждёт сбоку,
 // совет сезона и событие семьи (рождение, смерть), как их считает страница (49-choice, 49-life).
@@ -7,14 +7,15 @@
 //    остальные ждут сбоку не меньше SIDE_DAYS дней, и у вопроса есть ответ по умолчанию.
 // 2. Случайная остановка в деле сезона (метель, свежий след) не приходит скоро после другой.
 // 3. Остановок за десять минут в среднем не больше MEAN, а в худшей жизни — не больше WORST.
+// Пять островов — пятнадцать жизней — гуляли на полостановки от одной перетасовки мира, поэтому их четырнадцать.
 // Было до правила: в среднем 17, в худшей жизни 21. Приёмка настоящей страницы — tools/first-minute-check.mjs.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
-const islands = +(process.argv.slice(2).find(x => /^\d+$/.test(x)) || 5), report = process.argv.includes('--report');
+const islands = +(process.argv.slice(2).find(x => /^\d+$/.test(x)) || 14), report = process.argv.includes('--report');
 const DAYS = 600, SIDE_DAYS = 25, CHANCE_GAP = 60, MEAN = { still: 5.5, busy: 6 }, WORST = 12;
-const SEEDS = [5000, 12919, 20838, 31, 77, 404, 1234, 9].slice(0, islands), HEAVY = new Set(['retainer', 'faith']);
+const SEEDS = [5000, 12919, 20838, 31, 77, 404, 1234, 9, 7, 501, 902, 3333, 4444, 6161, 7272, 8383, 9494, 10111, 11222, 13333].slice(0, islands), HEAVY = new Set(['retainer', 'faith']);
 const WHO = [a => !a.spouse && a.age < 30 && a.role !== 'leader', a => a.spouse && a.role !== 'leader', a => a.role === 'leader'];
 const out = { still: [], busy: [] }, kinds = { still: {}, busy: {} };
 let aside = 0, now = 0;

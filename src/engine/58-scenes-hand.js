@@ -6,8 +6,9 @@
 // is the chief it stops there and asks:
 //   hand.under — go under a stronger neighbour's hand · hand.more — the lord wants more than was agreed
 //   hand.free — stop paying · hand.ally — a union · hand.join — two villages become one · hand.yoke — the beaten
-// S.hero.hand = { ask: {k,o,g,t}|null, no: {'k:o': tick}, pact: {o,t,due,quiet?,free?} }. Only a hero who decides has it.
-const HAND_AGAIN = { under: 720, more: 360, free: 540, ally: 1080, join: 1080, yoke: 360 }, HAND_WAIT = 60, HAND_GUARD = 0.35;
+//   hand.over — a small neighbour asks to come under the hero's own hand
+// S.hero.hand = { ask: {k,o,g,t}|null, no: {'k:o': tick}, pact: {o,t,due,quiet?,free?}, ward: {village: until} }. Only a hero who decides has it.
+const HAND_AGAIN = { under: 720, over: 720, more: 360, free: 540, ally: 1080, join: 1080, yoke: 360 }, HAND_WAIT = 60, HAND_GUARD = 0.35;
 const handYear = r => 1 - Math.pow(1 - r, 12), handPart = r => { const p = handYear(r); return p > 0.19 ? 'пятую' : p > 0.155 ? 'шестую' : p > 0.13 ? 'седьмую' : p > 0.11 ? 'восьмую' : 'десятую'; };
 // the world has come to a decision of the hero's village: true — it is his, and the world goes on without it
 function handAsk(S, k, g, o) {
@@ -18,6 +19,8 @@ function handAsk(S, k, g, o) {
 }
 // those whose word he has bought or won come to his gate (42-war): only a pact the hero has made himself
 function handGuard(S, B) {
+  const W = S.hero && S.hero.hand && S.hero.hand.ward, h = W && (W[B.id] || 0) > S.tick && S.hero.decide && S._a.get(S.hero.id), G = h && h.group && S._g.get(h.group);
+  if (G && G !== B && G.home && !G.dead && G.leader === h.id) return defence(S, G) * HAND_GUARD; // he has promised them, and his people come
   const P = S.hero && S.hero.hand && S.hero.hand.pact, g = P && S.hero.decide && S._a.get(S.hero.id); if (!g || g.group !== B.id || P.g !== B.id || (P.until || 0) < S.tick) return 0;
   const o = S._g.get(P.o); return o && o.home && !o.dead && o !== B ? defence(S, o) * HAND_GUARD : 0;
 }
@@ -157,7 +160,35 @@ sceneAdd({
   def: 'c'
 });
 
-/* 6. The beaten */
+/* 6. A small neighbour asks to come under his hand */
+sceneAdd({
+  key: 'hand.over', over: true, follow: true, days: 10, who: 'L',
+  when(S, a) {
+    const N = handNow(S, a, 'over'); if (!N) return null; const { g, o } = N; if (o.lord) { N.H.ask = null; return null; }
+    const foe = handFoe(S, o, g), raid = S.tick - (o.raided || -1e9) < 360 * 3, hungry = o.treasury < o.members.length * 2, v = Math.round(clamp(Math.min(g.treasury * 0.1, o.members.length * 1.5), 2, 12));
+    return { ...handBase(S, a, N), v, vt: fmtM(v), yr: fmtM(yardNum(o.treasury * handYear(0.012))), foe: foe ? foe.id : 0, fn: foe ? foe.name : '', few: g.treasury >= v + g.members.length * 2 && o.treasury < o.members.length * 5 ? 1 : 0, // a full barn needs no gift
+     
+      why1: raid ? 'недавно их ограбили' : hungry ? `в их амбаре ${measN(yardNum(o.treasury))} на ${crownEat(o)}` : foe ? `«${foe.name}» давно смотрят на них зло` : 'соседи им грозят, а своих сил мало' };
+  },
+  roles: { hero: 'hero', L: (S, c) => c.L }, near: [], need: (S, c, sc) => handNeed(S, c, sc) || (S._g.get(c.o).lord ? 'они уже пошли под чужую руку' : ''), prep: handPrep,
+  title: '{L} из «{=on}» просит: «Возьмите нас под свою руку»',
+  why: [(S, c) => c.why1, 'в «{=on}» {=oe}, у вас {=n}', (S, c) => (c.al ? 'вы и так союзники' : 'раньше они жили сами по себе')],
+  opts: [
+    { id: 'a', label: 'Взять под руку за дань', then: (S, c) => `Каждый год они будут отдавать вам седьмую часть запаса, сейчас это ${c.yr}. Нападут на них — ваши люди пойдут защищать.${c.foe ? ` «${c.fn}» это не понравится.` : ''}`,
+      do: [['hand', 'over', 0.012], ['trust', 'L', 'hero', 0.1], ['trustAll', '=folk', 'hero', 0.03]],
+      say: '{L} снимает шапку. {hero} {you?просит|просите} надеть обратно. Так и стоят: один не знает, можно ли, другой не знает, зачем' },
+    { id: 'b', label: 'Защищать без дани, как союзников', then: (S, c) => `Зерна вы не получите, зато получите друга.${c.foe ? ` «${c.fn}» это не понравится.` : ''}`,
+      do: [['hand', 'shield'], ['trust', 'L', 'hero', 0.3], ['trustAll', '=folk', 'hero', -0.03]],
+      say: '«Даром?» — переспрашивает {L} и смотрит по сторонам: кто смеётся. Никто не смеётся. Дома {hero.dat} скажут, что даром бывает только снег' },
+    { id: 'c', label: 'Дать {=vt} зерна и отпустить', then: 'Зиму они проживут. Дальше пусть справляются сами.', need: (S, c) => c.few, do: [['hand', 'alms'], ['trust', 'L', 'hero', 0.15]],
+      say: '{L} грузит мешки и ни разу не говорит «спасибо». Говорит уже от ворот, громко, чтобы слышали все' },
+    { id: 'd', label: 'Отказать', then: 'Чужие беды останутся чужими. {L} пойдёт просить у других.', do: [['trust', 'L', 'hero', -0.1]],
+      say: '«Понятно», — говорит {L}. Уходит {L?он|она} не в ту сторону, откуда {L?пришёл|пришла}: там тоже живут соседи' }
+  ],
+  def: 'd'
+});
+
+/* 7. The beaten */
 sceneAdd({
   key: 'hand.yoke', over: true, follow: true, now: true, days: 8, who: 'L',
   when(S, a) {
@@ -194,6 +225,12 @@ function handDo(S, sc, mode, x) {
   else if (mode === 'ally') { handUnion(S, g, o, a, L, say); if (c.foe) S.hostility[key(g.id, c.foe)] = Math.min(1.5, (S.hostility[key(g.id, c.foe)] || 0) + 0.25); }
   else if (mode === 'table') { const v = Math.min(c.v, g.treasury); g.treasury -= v; pact({ until: S.tick + 1080 }); }
   else if (mode === 'join') taleAside(S, `hand:join:${S.tick}`, () => { const [big, sm] = c.up ? [g, o] : [o, g]; if (!allied(S, g.id, o.id)) S.alliances.push({ a: g.id, b: o.id, since: S.tick }); merge(S, big, sm); });
+  else if (mode === 'over' || mode === 'shield') {
+    (H.ward || (H.ward = {}))[o.id] = S.tick + 360 * 10; if (c.foe) S.hostility[key(g.id, c.foe)] = Math.min(1.5, (S.hostility[key(g.id, c.foe)] || 0) + 0.2);
+    if (mode === 'over') { o.lord = g.id; o.tribRate = x; say('state', `«${o.name}» идёт под руку «${g.name}» и будет платить дань`, `Так просит ${L ? L.name : 'их вождь'}, и ${a.name} соглашается: «${g.name}» обещают прийти на помощь, если на «${o.name}» нападут.`); }
+    else if (!allied(S, g.id, o.id)) handUnion(S, g, o, a, L, say);
+  }
+  else if (mode === 'alms') { const v = Math.min(c.v, g.treasury); g.treasury -= v; o.treasury += v; }
   else if (mode === 'yoke') { o.lord = g.id; o.tribRate = 0.02; S.stats.conquests++; say('conquest', `«${o.name}» становится данником «${g.name}»`, `Так решает ${a.name} после победы. Теперь «${o.name}» каждый год отдаёт пятую часть общего запаса.`, g); if (L) for (const h of lineHeads(S, o)) bio(S, h, 'tribute', `«${o.name}» платит дань «${g.name}»: часть урожая семьи уходит победителям`); }
   else if (mode === 'loot') { const v = Math.min(c.v, o.treasury); o.treasury -= v; g.treasury += v; S.hostility[k] = Math.min(1.5, (S.hostility[k] || 0) + 0.4); }
   else if (mode === 'peace') { const v = Math.min(c.back, g.treasury); g.treasury -= v; o.treasury += v; S.hostility[k] = 0.1; }
@@ -208,6 +245,7 @@ function handGives(S, sc, e, add) {
   else if (m === 'pay' || m === 'table') add(`из общего запаса −${c.vt}`, 'pay'); else if (m === 'quiet') add('сверх дани просить перестанут', 'good'); else if (m === 'free') { add('дани больше не будет', 'gain'); add('могут прийти войной', 'bad'); }
   else if (m === 'part') { add('дани больше не будет', 'gain'); add('вы станете союзниками', 'good'); } else if (m === 'ally') { add('вы станете союзниками', 'good'); if (c.foe) add(`«${c.fn}» разозлятся`, 'bad'); }
   else if (m === 'join') { if (c.up) add(`+${c.on2} ${pl(+c.on2, 'человек', 'человека', 'человек')} в деревне`, 'gain'); else { add('вашей деревни не станет', 'pay'); add('вы больше не будете вождём', 'pay'); } }
+  else if (m === 'over') { add('дань с соседей каждый год', 'gain'); add('вы обязаны их защищать', 'pay'); if (c.foe) add(`«${c.fn}» разозлятся`, 'bad'); } else if (m === 'shield') { if (!c.al) add('вы станете союзниками', 'good'); add('вы обязаны их защищать', 'pay'); if (c.foe) add(`«${c.fn}» разозлятся`, 'bad'); } else if (m === 'alms') add(`из общего запаса −${c.vt}`, 'pay');
   else if (m === 'yoke') add('дань с соседей каждый год', 'gain'); else if (m === 'loot') { add(`в общий запас +${c.vt}`, 'gain'); add('деревни станут враждебнее', 'bad'); } else if (m === 'peace') { add(`из общего запаса −${c.bt}`, 'pay'); add('вражда между деревнями утихнет', 'good'); }
 }
 // for the checks: the hour of a scene, set by hand

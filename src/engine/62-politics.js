@@ -128,7 +128,7 @@ function protection(S) {
       if (tr > 0.15 && v > bv) { bv = v; best = o; }
     }
     if (!best || rnd(S) > 0.35) continue;
-    if (handAsk(S, 'under', g, best)) continue; // the hero is the chief: it is his to say (58-scenes-hand)
+    if (handAsk(S, 'under', g, best) || handAsk(S, 'over', best, g)) continue; // the hero is the chief of one of the two: it is his to say (58-scenes-hand)
     g.lord = best.id; g.tribRate = 0.012; convertForAlliance(S, g, best); // В3
     const LO = S._a.get(best.leader);
     const pe = log(S, 'state', `«${g.name}» просит покровительства «${best.name}» и становится её вассалом`, g.home.x, g.home.y, best.hue, { why: sent([`маленькой деревне (${g.members.length} чел.) ${(g.threat || 0) > 0.6 ? 'всерьёз угрожают' : 'угрожают'} соседи`, `«${best.name}» сильнее вдвое и ей доверяют${S.routes[key(g.id, best.id)] ? ': они давно торгуют' : ''}${best.faith && best.faith === g.faith ? ', и вера у них одна' : ''}`, 'за защиту вассал платит половину обычной дани', LO ? `покровитель — ${LO.name}` : '']), gs: [g.id, best.id] });

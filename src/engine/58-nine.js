@@ -28,7 +28,7 @@ function nineCast(S, a, v, ask) { // ask — only «is it possible»: no die is 
 function nineCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), H = S.hero; if (!a || !g || !g.home || g.leader === a.id || a.age < 17 || tableOn(S)) return null;
   const last = (H.nines || [])[(H.nines || []).length - 1]; if (last && S.tick - last.t < NINE_COOL) return null;
-  return (a.wealth >= 6 || nineDear(S, a)) && nineCast(S, a, null, 1) ? { ok: true } : null;
+  const dear = nineDear(S, a); return a.wealth >= 6 && nineCast(S, a, null, 1) || dear && nineCast(S, a, dear, 1) ? { ok: true } : null; // the beaten one is no suspect: in a small village that may leave too few
 }
 const nineDear = (S, a) => { const g = S._g.get(a.group), l = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.id !== g.leader); return l.filter(m => m.id === a.spouse || kin(m, a) || (a.trust[m.id] || 0) > 0.35).sort((p, q) => (q.id === a.spouse) - (p.id === a.spouse) || (a.trust[q.id] || 0) - (a.trust[p.id] || 0) || p.id - q.id)[0] || null; };
 
@@ -57,7 +57,7 @@ function nineFacts(S, a, m) {
 function nineBegin(S, o = {}) {
   if (!nineCan(S)) return { ok: false, why: 'сейчас это не может начаться' };
   const H = S.hero, a = S._a.get(H.id), g = S._g.get(a.group), n = (H.nines || []).length, R = q => dramaRoll(S, `nine:${a.id}:${n}:${S.tick}:${q}`), D = (q, l) => l[Math.floor(R(q) * l.length)];
-  const dear = nineDear(S, a), kinds = [...(a.wealth >= 6 ? ['barn'] : []), ...(dear ? ['beat'] : [])], kind = o.dead ? 'kin' : kinds.includes(o.kind) ? o.kind : D('kind', kinds); if (!kind) return { ok: false, why: 'нечего терять' };
+  const dear = nineDear(S, a), kinds = [...(a.wealth >= 6 ? ['barn'] : []), ...(dear && nineCast(S, a, dear, 1) ? ['beat'] : [])], kind = o.dead ? 'kin' : kinds.includes(o.kind) ? o.kind : D('kind', kinds); if (!kind) return { ok: false, why: 'нечего терять' };
   const v = kind === 'beat' ? dear : null, T = nineCast(S, a, v); if (!T) return { ok: false, why: 'слишком мало людей' };
   const past = (H.nines || []).map(q => q.twist), all = ['plain', 'plant', 'shield', 'friend', 'tried'].filter(q => q !== past[past.length - 1]), twist = all.includes(o.twist) ? o.twist : D('twist', all);
   const mix = (l, q) => l.map(m => [R(q), m]).sort((p, r) => p[0] - r[0]).map(r => r[1]), sus = mix(T.sus, 'mix');

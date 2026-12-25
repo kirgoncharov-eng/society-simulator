@@ -159,6 +159,7 @@ function scenesDay(S) {
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
 function sceneNow(S, def, c) {
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
+  if ((def.days || ASK_DAYS.scene) > 8) return false; // what can wait for more than a week waits aside, whatever came the day before
   if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside
   const p = def.follow && S.scenes && S.scenes.done[0];
   if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it

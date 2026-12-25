@@ -165,7 +165,7 @@ for (const [seed, y0] of MILL_SCENES) {
   let k = 0; while (SIM.dealView(S, rYes.id).state === 'open' && k++ < 400) SIM.step(S);
   const built = SIM.dealView(S, rYes.id);
   if (built.state !== 'paying') { console.log(`seed ${seed}, год ${y0}: мельницу на троих не достроили (${built.state}); сценка — дальше`); continue; }
-  const right = SIM.rightsOf(S, { group: elan.id });
+  const right = SIM.rightsOf(S, { group: elan.id }).filter(r => r.of === isan.id); // the village may hold other rights of its own
   assert.equal(right.length, 1); assert.equal(right[0].what, 'grind'); assert.equal(right[0].of, isan.id);
   assert.equal(SIM.millView(S, elan).grindsAt, isan.name, 'the neighbours grind at the new mill');
   console.log(`day ${built.built}: ${SIM.eventById(S, built.builtEv).text} — ${SIM.eventById(S, built.builtEv).why}`);

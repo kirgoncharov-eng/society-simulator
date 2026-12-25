@@ -29,7 +29,7 @@ function secretNow(S, a, k) {
   const l = S.hero.known; if (!l) return null;
   const K = l.find(q => q.k === k && !q.st); if (!K || S.tick < K.due) return null;
   const g = S._g.get(a.group), m = S._a.get(K.m), x = K.x ? S._a.get(K.x) : null;
-  if (S.tick > K.due + SEC_LATE || !m || !g || g.dead || !g.home || m.group !== g.id || unfree(m) || m.id === a.spouse) { if (S.tick > K.due + SEC_LATE || !m) K.st = 'gone'; return null; }
+  if (S.tick > K.due + SEC_LATE || !m || !g || g.dead || !g.home || m.group !== g.id || unfree(m) || m.id === a.spouse || m.name === a.name || x && x.name === a.name) { if (S.tick > K.due + SEC_LATE || !m) K.st = 'gone'; return null; } // a namesake: «лучину оставил Лейол» would read as the hero himself
   return { K, g, m, x, L: S._a.get(g.leader), lead: g.leader === a.id ? 1 : 0 };
 }
 const secretAsked = (S, k) => { const K = (S.hero.known || []).find(q => q.k === k && !q.st); if (K) { K.st = 'asked'; K.t = S.tick; } };

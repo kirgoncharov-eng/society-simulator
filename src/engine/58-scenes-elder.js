@@ -602,6 +602,8 @@ function elderGives(S, sc, e, add) {
   const step = (v, d) => v && lvl(v, clamp(v.lvl + d, -2, 2), d), V = id => C && C.V.find(v => v.id === id), some = (t, up) => add(t, up ? 'good' : 'bad');
   if (e[0] === 'lean') { step(V(sceneId(S, sc, e[1])), e[2]); return; }
   const dat = R ? nameCase(R, 'dative') : '';
+  // what he has promised the chiefs «after the circle» falls due the day it ends, whoever has won (elderEnd)
+  const due = C && ['me', 'him', 'both', 'none', 'yield'].includes(m) ? C.debts.filter(d => !d.off && S._a.has(d.to) && elderG(S, d.g)).reduce((n, d) => n + d.v, 0) : 0; if (due) add(`вы дадите обещание отдать вождям обещанное: ${fmtM(due)}`, 'word');
   if (m === 'give') add(`из общего запаса −${fmtM(c.v)}`, 'pay'); else if (m === 'gift') add(`из общего запаса −${fmtM(c.gift)}`, 'pay'); else if (m === 'cart') add(`из общего запаса −${fmtM(c.cart)}`, 'pay'); else if (m === 'roof') add('вы задержитесь, и в следующую дорогу выйдете на 5 дней позже', 'pay'); else if (m === 'men') add(`двое ваших людей устанут`, 'pay');
   else if (m === 'pay' || m === 'soothe' || m === 'dueAll') add(`из общего запаса −${fmtM(c.v)}`, 'pay'); else if (m === 'half' || m === 'dueHalf') add(`из общего запаса −${fmtM(c.half)}`, 'pay');
   else if (m === 'debt') add(`вы пообещаете ${fmtM(c.v2)}`, 'word'); else if (m === 'noTax') add('вы пообещаете не брать дани', 'word');
