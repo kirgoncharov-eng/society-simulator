@@ -134,6 +134,16 @@ const SCENE_PLAIN = {
   'woods.again': (S, c) => `Этого зверя вы знаете: ${c.meet > 1 ? 'он уходил уже не раз' : 'однажды он уже ушёл'}. Чем лучше вы его знаете, тем больше у вас удачи. ${c.vow ? 'Сегодня есть случай сдержать обещание.' : 'Можно взять его сейчас, а можно разойтись миром.'}`,
   'woods.yard': 'Зверь, который ушёл от вас в лесу, теперь ходит к деревне. Пострадал чужой двор, и люди ждут, что скажете вы: охотник здесь вы.',
   'woods.guests': 'Люди из соседней деревни охотятся там, где охотитесь вы. Как вы с ними обойдётесь сейчас, так они поведут себя и потом.',
+  'near.grief': 'Вы пришли в дом, где горе. {w} ни о чём не просит. Можно остаться, помочь хлебом или просто сказать слово: здесь запомнят, кто что сделал.',
+  'near.build': '{w} ставит дом, и каждая пара рук на счету. Поможете — {w} этого не забудет и когда-нибудь вернёт добро. Но и ваше дело будет стоять.',
+  'near.court': '{l} и {w} теперь в ссоре, и вы пришли к ним сами. Можно попробовать помирить обоих, поддержать кого-то одного или остаться в стороне.',
+  'near.sit': '{w} помнит, что вы когда-то сделали, и теперь {w?пришёл|пришла}, потому что горе у вас. Это возвращается ваше же добро.',
+  'near.bread': 'У вас почти не осталось зерна, и {w} это видит. Когда-то вы помогли {w.dat}, и теперь {w} хочет вернуть добро. Можно взять, взять в долг или отказаться.',
+  'near.hearth': 'Дом, которому вы помогли подняться, готов. {w} собирает гостей и вас зовёт одним из первых. Решите, чем вам запомнится этот вечер.',
+  'near.year': 'Год назад в этом доме было горе, и вы тогда пришли. Теперь {w} собирает близких, чтобы помянуть. Можно прийти, помочь делом или остаться дома.',
+  'near.hands': 'Когда-то вы помогли {w.dat}. Теперь вы строите свой дом, и {w} предлагает поработать на вашем срубе.',
+  'near.judge': '{p} и {q} давно в ссоре. Они слышали, что вы умеете мирить людей, и пришли к вам. Получится или нет, зависит и от того, верят ли вам оба.',
+  'near.reproach': '{w} ждал{w?|а}, что вы придёте, когда это было нужно, а вы не пришли. Теперь {w} держит обиду. Её ещё можно загладить.',
   'farewell.word': 'Близкий вам человек ушёл из деревни и прижился в другой. Он подал весть, и вам решать, что будет дальше: помнить, повидаться или звать обратно.',
   'woods.invite': 'Когда-то вы обошлись с {z.ins} по-хорошему, хотя могли и прогнать. Теперь вас зовут в гости, и это случай подружиться с соседней деревней.',
   'woods.snares': 'Кто-то испортил ваши ловушки, и вы знаете кто: {z}, с которым вы не поделили лес. Можно мириться, можно отвечать тем же, можно не связываться.',
@@ -209,7 +219,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
+const PLAIN_READ = new Set(['near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -232,6 +242,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
     else if (k === 'lean' || k === 'elder') elderGives(S, sc, e, add);
     else if (k === 'woods') woodsGives(S, sc, e, add);
+    else if (k === 'near') nearGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
     else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.'))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale)/.test(sc.key)) food = 'мяса'; } }

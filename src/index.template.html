@@ -2507,6 +2507,13 @@ button.vm-tag{cursor:pointer;pointer-events:auto}
 .vm-tag.is-death svg{stroke:#4c473e}
 .vm-tag.is-wedding,.vm-tag.is-birth{border-color:#a5721c}
 .vm-tag.is-out{opacity:0}
+.vm-tag.is-near{border-width:2px;padding-right:6px;transition:none;box-shadow:0 3px 10px rgba(40,26,8,.34)}
+.vm-tag.is-near b{margin-left:3px;padding:4px 10px;border-radius:999px;background:#8b5d19;color:#fff8e6;font-weight:700}
+.vm-tag.is-near:hover b,.vm-tag.is-near:focus-visible b{background:#6d4610}
+.vm-tag.is-near[aria-disabled=true] b{background:transparent;color:#6b5a3c;padding:4px 4px;font-weight:500}
+.vm-tag.is-near small{font-size:11px;color:#6b5a3c}
+.vm-tag.is-near.is-last b{background:#a5401c}
+.vm-tag.is-here{border-style:dashed}
 @keyframes vm-in{from{opacity:0;margin-top:10px}to{opacity:1;margin-top:0}}
 @media (prefers-reduced-motion:reduce){.vm-tag{animation:none;transition:none}}
 .ds-pin{

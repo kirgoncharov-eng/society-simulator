@@ -93,5 +93,5 @@ function kidDeath(S, k, mo, fa, age, g, hungry, help) {
   S.stats.childDeaths = (S.stats.childDeaths || 0) + 1;
   const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${kidNm(k)}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`;
   if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx);
-  if (S.hero) { heroLifeKid(S, k, mo, fa, age, g, hungry, help); wordKid(S, k, mo, fa, g, hungry); }
+  if (S.hero) { heroLifeKid(S, k, mo, fa, age, g, hungry, help); wordKid(S, k, mo, fa, g, hungry); nearKid(S, k, mo, fa, age); }
 }

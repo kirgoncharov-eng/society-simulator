@@ -28,6 +28,7 @@
 | Разборы агентов | `docs/playtest/review-1.md` … `review-7.md` (итоговый), `review-8.md` (понятно ли новичку), `ipad-1.md` |
 | Журнал | `docs/CHANGELOG.md`, новые записи сверху |
 | Камера кампании | `src/ui/29-hero-view.js`: где стоит, с какой стороны смотрит, когда отпускает двор. Надписи над избами — `29-village-moments.js` |
+| Соседи | правила `src/engine/58-neighbours.js`, сцены `58-scenes-neighbours.js`, надписи `src/ui/29-village-near.js`. Первые три повода: смерть, стройка, суд. Рождение и новосёлов добавим, если Кириллу понравится |
 | Как рисуются постройки | лист и инструменты — `src/ui/18-yard-forms.js`, формы деревни — `18-village-forms.js`, двор героя — `18-hero-yard.js`, звери — `18-beast-forms.js`, лодки, мосты, поля — `18-land-forms.js`, вода и небо — `18-water-forms.js`. Готовых 3D-моделей в игре больше нет |
 | Очередь графики | `docs/GEMINI_QUEUE.md`, эталонные кадры в `docs/assets/concept-v2/` |
 | Вера, культ | `docs/FAITH.md`, «Слово героя» в конце `docs/ROADMAP.md` |

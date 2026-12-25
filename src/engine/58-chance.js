@@ -57,6 +57,11 @@ function heroChances(S) {
       risk: n.give === 'work' ? 'До конца сезона своё дело придётся отложить.' : 'Помощь не обязывает голосовать за вас.' });
   }
 
+  // «Соседи» (58-neighbours): where something has happened and he may still come
+  for (const o of heroNear(S)?.open || []) if (!o.no)
+    add('near', o.id, o.tie ? 8 : 6, 'near', { id: o.id }, { who: o.who, where: site(o, g.id), since: o.t, until: o.until, source: 'Соседи', title: `Пойти к ${nameCase(S._a.get(o.who), 'dative')}`,
+      why: `${o.text}.${o.tie ? ` ${o.tie[0].toUpperCase()}${o.tie.slice(1)}: там вас ждут.` : ''}`, risk: 'Что сделать, решите на месте. Сходить и просто поздороваться ничего не стоит.' });
+
   if (g?.home && !g.dead) {
     const P = heroPower(S);
     if (P.L && !P.feastWait && a.wealth >= P.feast)
