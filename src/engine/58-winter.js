@@ -102,7 +102,7 @@ function winterStart(S, o) {
     if (P[m.id].sec || !kinds.length || (m === byV[0] && R('warm') < 0.6)) continue;
     const k = D('sec', o.camp && !wncFull(m) ? kinds.filter(q => q !== 'hoard') : kinds); if (!k) continue; // nobody hides six sacks he has not got
     if (k === 'affair') {
-      const x = D('aff', free.filter(q => q !== m && !P[q.id].sec && q.sex !== m.sex && q.spouse !== m.id && !kin(q, m)).map(q => q.id));
+      const x = D('aff', free.filter(q => q !== m && grownPair(q, m) && !P[q.id].sec && q.sex !== m.sex && q.spouse !== m.id && !kin(q, m)).map(q => q.id));
       kinds.splice(kinds.indexOf(k), 1); if (!x) continue;
       P[m.id].sec = { k, x }; P[x].sec = { k, x: m.id }; continue;
     }

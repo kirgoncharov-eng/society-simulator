@@ -9,7 +9,7 @@ const lightV = (S, c) => taleById(S, c.tale).v;
 function lightPair(S, g, F) {
   const has = id => F.find(m => m.id === id);
   for (const id of S.secrets || []) { const e = S.evArch && S.evArch[id]; if (!e || e.closed || e.secret !== 'affair' || e.know.includes(S.hero.id)) continue; const [x, y] = e.guilty.map(has); if (x && y) return { x, y, aff: id }; }
-  const free = F.filter(m => m.age >= 17 && m.age < 40 && !m.spouse && !m.vow).sort((p, q) => hash01(p.id * 5 + S.tick) - hash01(q.id * 5 + S.tick));
+  const free = F.filter(m => m.age >= WED_AGE && m.age < 40 && !m.spouse && !m.vow).sort((p, q) => hash01(p.id * 5 + S.tick) - hash01(q.id * 5 + S.tick));
   for (const x of free) for (const y of free) if (x.sex === 'f' && y.sex === 'm' && Math.abs(x.age - y.age) < 9 && !kin(x, y)) return { x, y, aff: 0 };
   return null;
 }

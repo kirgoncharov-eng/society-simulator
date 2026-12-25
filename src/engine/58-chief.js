@@ -399,11 +399,11 @@ const SVAT_COOL = 180;      // after a refusal, days before matchmakers go to th
 const SVAT_N = 3;           // the brides the card weighs
 // whom his matchmakers could go to now, best first: { b, g, v, ok, why[], gift }
 function chiefSvaty(S, a, g, n = SVAT_N) {
-  if (!a || !g || !g.home || a.spouse || a.age < 16 || S.tick - (a.widowT || -1e9) < 360) return [];
+  if (!a || !g || !g.home || a.spouse || a.age < WED_AGE || S.tick - (a.widowT || -1e9) < 360) return [];
   const lead = g.leader === a.id; // разбор 5: anyone may send them; a chief's are an honour
   const H = S.hero, gift = a.wealth >= SVAT_GIFT, out = [];
   for (const b of S.agents) {
-    if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || b.unfree || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
+    if (b.sex === a.sex || b.spouse || b.age < WED_AGE || b.age >= 52 || b.vow || b.captive || b.unfree || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
     const bg = b.group && S._g.get(b.group); if (!bg || bg === g || !bg.home || bg.dead || bg.leader === b.id) continue;
     const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
     const d = Math.min(320, Math.hypot(g.home.x - bg.home.x, g.home.y - bg.home.y)), hh = S.hostility[key(g.id, bg.id)] || 0;

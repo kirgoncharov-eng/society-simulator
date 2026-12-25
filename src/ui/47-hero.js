@@ -159,7 +159,7 @@ function heroNeeds(a, g) {
   if (g && g.home && !a.shel && !a.shelter) out.push(['Нет крыши', 'Ночевать негде. Можно проситься на постой к хозяину дома своей общины.']);
   if (g && g.home && g.thirst) out.push(['Вода', `«${g.name}» мучается жаждой.`]);
   if (g && g.home && g.treasury < g.members.length * 2) out.push(['Хлеб', 'В общем амбаре мало хлеба до новой жатвы.']);
-  if (!a.spouse && a.age >= 17) out.push(['Семья', `${sexW(a, 'Жены', 'Мужа')} нет. Без детей род кончится на ${sexW(a, 'нём', 'ней')}.`]);
+  if (!a.spouse && a.age >= 18) out.push(['Семья', `${sexW(a, 'Жены', 'Мужа')} нет. Без детей род кончится на ${sexW(a, 'нём', 'ней')}.`]);
   const k = heroKids(a);
   if (a.spouse && !k.grown.length && !k.small.length && a.age >= 18) out.push(['Дети', 'Детей пока нет.']);
   if (a.debt) out.push(['Долг', `Должен ${Math.round(a.debt)}${a.bond ? ', в кабале' : ''}.`]);
@@ -266,7 +266,7 @@ function wardOf(a) {
 function heroFamily(a, g) {
   const k = heroKids(a), lines = [], acts = [];
   const form = HERO_UI.form && HERO_UI.form.type;
-  if (!a.spouse && a.age >= 16) {
+  if (!a.spouse && a.age >= 18) {
     if (form === 'court') {
       const ch = SIM.courtChoices(S, a.id, 6);
       lines.push(ch.length ? `<p class="rel"><b>К кому свататься${a.sex === 'f' ? ' (позвать жениха)' : ''}:</b></p><ul>${ch.map(c => `<li><button type="button" class="evlink" data-hero-cmd="court:${c.id}">${esc(c.name)}, ${esc(yearsW(c.age))}${placeOf(c.group)}</button> — <i>${c.likely ? 'скорее согласится' : 'скорее откажет'}</i>${c.why.length ? ` <small>${esc(c.why.slice(0, 2).join('; '))}</small>` : ''}</li>`).join('')}</ul>` : '<p class="note">Свободных по годам и поблизости нет. Можно перебраться туда, где они есть.</p>');

@@ -245,6 +245,7 @@ function willMarch(S, w, A, B, LA) {
 /* --- they will not be given to each other: two villages at odds (52-people, elope) --- */
 function willElope(S, f, m) {
   const a = willHero(S, f) ? f : willHero(S, m) ? m : null; if (!a) return false;
+  if (!grownPair(f, m)) return true; // nobody runs away: too young
   const o = a === f ? m : f, ga = S._g.get(a.group), go = S._g.get(o.group);
   willAsk(S, 'elope', { who: o.id, f: f.id, m: m.id, def: 'keep', title: `${o.name} шепчет: «Уйдём вдвоём»`,
     why: [`${ga ? `«${ga.name}»` : 'ваши'} и ${go ? `«${go.name}»` : 'чужие'} враждуют, свадьбы вам не дадут`, `${o.name} верит вам больше, чем своим`],

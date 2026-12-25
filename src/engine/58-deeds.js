@@ -71,7 +71,7 @@ function deedActs(S, c, m) {
       why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
   }
   // КМ4: court him or her
-  if (!a.spouse && a.age >= 16 && !m.spouse && m.age >= 16 && m.sex !== a.sex) {
+  if (!a.spouse && !m.spouse && grownPair(a, m) && m.sex !== a.sex) {
     const cc = courtChoices(S, a.id, 24).find(x => x.id === m.id), mourn = S.tick - (a.widowT || -1e9) < 360;
     if (cc) add({ k: 'cmd', cmd: 'court', to: m.id, label: a.sex === 'f' ? `Позвать ${m.name} в мужья` : `Посвататься к ${nameCase(m, 'dative')}`, ok: !mourn,
       sub: `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? `: ${cc.why[0]}` : ''}`, why: mourn ? 'год траура ещё не прошёл' : '' });

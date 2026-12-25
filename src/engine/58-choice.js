@@ -87,6 +87,7 @@ function askWed(S, f, m) {
   const a = deciding(S, f) ? f : deciding(S, m) ? m : null;
   if (!a) return false;
   const o = a === f ? m : f;
+  if (!grownPair(f, m)) return true; // not asked and not wed: one of the two is not grown yet
   if (askRefused(S, 'wed', o.id) || askOpen(S, 'wed')) return true;
   const og = o.group && S._g.get(o.group), mover = wedMover(S, f, m);
   const why = [
@@ -252,7 +253,7 @@ function askAnswer(S, a, x, opt, late) {
     const f = S._a.get(x.f), m = S._a.get(x.m);
     if (opt === 'look') { const q = wooBegin(S, x.who, 1); if (!q.ok) { x.until = Math.max(x.until, S.tick + ASK_DAYS.wed); H.asks.push(x); } return said(q.ok ? `Пять вечеров: ${o ? o.name : ''}` : `Присмотреться не выйдет: ${q.why}`, q.ok); }
     if (opt === 'yes') {
-      if (!f || !m || f.spouse || m.spouse || kin(f, m)) return said('Поздно: свадьбе не бывать', false);
+      if (!f || !m || f.spouse || m.spouse || kin(f, m) || !grownPair(f, m)) return said('Поздно: свадьбе не бывать', false);
       marry(S, f, m);
       const mate = f === a ? m : m === a ? f : null; return said(mate ? `Вы сыграли свадьбу. ${mate.name} теперь ${fem(mate, 'ваш муж', 'ваша жена')}` : `Свадьба: ${f.name} и ${m.name}`);
     }

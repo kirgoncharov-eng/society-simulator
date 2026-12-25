@@ -1,7 +1,7 @@
 /* ---------- Ш8, третья партия: the tales come back, the second ten ---------- */
 // The same rules as in 58-tales-echo: a mark of a tale, a person who has lived on in the world, one question.
 const markYrs = n => `${n} ${pl(n, 'год', 'года', 'лет')}`;
-const markFree = (x, y) => !x.spouse && !y.spouse && !x.vow && !y.vow && x.sex !== y.sex && !kin(x, y);
+const markFree = (x, y) => grownPair(x, y) && !x.spouse && !y.spouse && !x.vow && !y.vow && x.sex !== y.sex && !kin(x, y);
 // the small children of these parents, the eldest first
 const markSmall = (S, x, y) => (S.kids || []).filter(k => (k.mo === x.id || k.fa === x.id) && (!y || k.mo === y.id || k.fa === y.id)).sort((p, q) => p.t - q.t);
 const markPar = (S, x, a) => [x.father, x.mother].map(id => id && S._a.get(id)).find(p => p && p.id !== a.id) || null;

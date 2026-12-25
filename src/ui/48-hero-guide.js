@@ -30,7 +30,7 @@ function heroPath(a, g) {
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
   // 2. a family: without it the line ends with the hero
-  const court = !a.spouse && a.age >= 16;
+  const court = !a.spouse && a.age >= 18;
   steps.push({
     key: 'spouse', title: a.sex === 'f' ? 'Выйти замуж' : 'Жениться', done: !!a.spouse,
     doneText: a.spouse ? `${sexW(a, 'Вы женаты', 'Вы замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}.` : '',

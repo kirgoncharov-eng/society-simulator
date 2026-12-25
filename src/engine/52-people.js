@@ -13,7 +13,7 @@ function families(S) {
   const pop = popOf(S), crowd = pop > 650 ? 0.25 : pop > 520 ? 0.6 : 1;
   // marriages
   // a widow or widower keeps a year of mourning before marrying again (Ч4)
-  const singles = S.agents.filter(a => !a.spouse && !a.vow && !(a.wooed > S.tick) && !a.captive && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
+  const singles = S.agents.filter(a => !a.spouse && !a.vow && !(a.wooed > S.tick) && !a.captive && a.age >= WED_FROM && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
   const men = singles.filter(a => a.sex === 'm');
   for (const f of singles) {
     if (f.sex !== 'f' || f.spouse || rnd(S) > 0.14 || !men.length) continue;
@@ -35,7 +35,7 @@ function families(S) {
   courtMonth(S, singles, men); // КМ4: a man seeks a wife too; the woman and her kin answer by the same reckoning
   // births
   for (const a of S.agents) {
-    if (a.sex !== 'f' || !a.spouse || a.age < 17 || a.age > 42) continue;
+    if (a.sex !== 'f' || !a.spouse || a.age < WED_AGE || a.age > 42) continue;
     if (a.preg || S.tick - (a.lastBirth || -1e9) < 450 - PREGNANCY) continue;
     const h = S._a.get(a.spouse); if (!h) { a.spouse = null; continue; }
     const g = S._g.get(a.group), store = g ? g.treasury / Math.max(1, g.members.length) : 1;
@@ -80,6 +80,11 @@ function wedMover(S, f, m) {
   const toHer = m.role !== 'leader' && ownHouseIn(gf, f) && !ownHouseIn(gm, m);
   return f.role !== 'leader' && !toHer ? f : m.role !== 'leader' ? m : null;
 }
+// m98: a wedding, children and every scene of love are between grown people only: eighteen and up. The village marries
+// its young a year later than that, so there are grown ones not yet wed: the hero has whom to court, and the tales of
+// two who may not marry have whom to be about
+const WED_AGE = 18, WED_FROM = 19;
+const grownPair = (a, b) => !!a && !!b && a.age >= WED_AGE && b.age >= WED_AGE;
 function marry(S, f, m) {
   f.spouse = m.id; m.spouse = f.id; bump(f, m, 0.5); bump(m, f, 0.5);
   // the wedding is an event: the couple's house, the spurned suitor's grudge and an alliance of villages point to it
@@ -92,7 +97,7 @@ function marry(S, f, m) {
   S.stats.marriages = (S.stats.marriages || 0) + 1;
   // the one who hoped for her: a spurned suitor turns rival to the groom
   let sp = null, sv = 0.35;
-  for (const o of S.agents) if (o !== m && o.sex === 'm' && !o.spouse && o.age >= 17 && o.group === f.group && (o.trust[f.id] || 0) > sv && !kin(o, f)) { sv = o.trust[f.id]; sp = o; }
+  for (const o of S.agents) if (o !== m && o.sex === 'm' && !o.spouse && o.age >= WED_AGE && o.group === f.group && (o.trust[f.id] || 0) > sv && !kin(o, f)) { sv = o.trust[f.id]; sp = o; }
   if (sp) { bond(S, sp, f, 'love', `любит без ответа: ${f.name} выходит за другого`, 0.5, false, wev); bond(S, sp, m, 'rival', `${fem(m, 'женился', 'вышла')} на ${nameCase(f, 'accusative')}`, 0.6, false, wev); }
   const gf = S._g.get(f.group), gm = S._g.get(m.group);
   if (gf === gm) return;

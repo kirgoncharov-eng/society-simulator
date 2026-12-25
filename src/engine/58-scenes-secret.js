@@ -236,7 +236,7 @@ sceneAdd({
 sceneAdd({
   key: 'secret.affair', follow: true, days: 10, who: 's',
   when(S, a) {
-    const N = secretNow(S, a, 'affair'); if (!N) return null; const { K, g, m, x } = N; if (!x || x.group !== g.id || unfree(x) || x.id === a.spouse || m.spouse === x.id || kin(m, x)) { K.st = 'gone'; return null; }
+    const N = secretNow(S, a, 'affair'); if (!N) return null; const { K, g, m, x } = N; if (!grownPair(m, x) || x.group !== g.id || unfree(x) || x.id === a.spouse || m.spouse === x.id || kin(m, x)) { K.st = 'gone'; return null; }
     const wed = o => { const s = o.spouse && S._a.get(o.spouse); return s && s !== a && s.group === g.id && !unfree(s) ? s : null; }, s = wed(m) || wed(x), M = s && s === wed(x) && !wed(m) ? x : m, X = M === m ? x : m;
     if (!s && (m.spouse || x.spouse)) { K.st = 'gone'; return null; }
     const poor = [m, x].slice().sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0], t = s ? s.trust[a.id] || 0 : 0;

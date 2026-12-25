@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm97', date: '2026-12-18', note: 'Пристройка и клеть во дворе получают брёвна: деревня больше не стоит годами на одной стройке' };
+const MODEL = { v: 'm98', date: '2026-12-25', note: 'Женятся и растят детей только взрослые: с восемнадцати, а в деревне обычно с девятнадцати' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -6383,7 +6383,7 @@ function families(S) {
   const pop = popOf(S), crowd = pop > 650 ? 0.25 : pop > 520 ? 0.6 : 1;
   // marriages
   // a widow or widower keeps a year of mourning before marrying again (Ч4)
-  const singles = S.agents.filter(a => !a.spouse && !a.vow && !(a.wooed > S.tick) && !a.captive && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
+  const singles = S.agents.filter(a => !a.spouse && !a.vow && !(a.wooed > S.tick) && !a.captive && a.age >= WED_FROM && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
   const men = singles.filter(a => a.sex === 'm');
   for (const f of singles) {
     if (f.sex !== 'f' || f.spouse || rnd(S) > 0.14 || !men.length) continue;
@@ -6405,7 +6405,7 @@ function families(S) {
   courtMonth(S, singles, men); // КМ4: a man seeks a wife too; the woman and her kin answer by the same reckoning
   // births
   for (const a of S.agents) {
-    if (a.sex !== 'f' || !a.spouse || a.age < 17 || a.age > 42) continue;
+    if (a.sex !== 'f' || !a.spouse || a.age < WED_AGE || a.age > 42) continue;
     if (a.preg || S.tick - (a.lastBirth || -1e9) < 450 - PREGNANCY) continue;
     const h = S._a.get(a.spouse); if (!h) { a.spouse = null; continue; }
     const g = S._g.get(a.group), store = g ? g.treasury / Math.max(1, g.members.length) : 1;
@@ -6450,6 +6450,11 @@ function wedMover(S, f, m) {
   const toHer = m.role !== 'leader' && ownHouseIn(gf, f) && !ownHouseIn(gm, m);
   return f.role !== 'leader' && !toHer ? f : m.role !== 'leader' ? m : null;
 }
+// m98: a wedding, children and every scene of love are between grown people only: eighteen and up. The village marries
+// its young a year later than that, so there are grown ones not yet wed: the hero has whom to court, and the tales of
+// two who may not marry have whom to be about
+const WED_AGE = 18, WED_FROM = 19;
+const grownPair = (a, b) => !!a && !!b && a.age >= WED_AGE && b.age >= WED_AGE;
 function marry(S, f, m) {
   f.spouse = m.id; m.spouse = f.id; bump(f, m, 0.5); bump(m, f, 0.5);
   // the wedding is an event: the couple's house, the spurned suitor's grudge and an alliance of villages point to it
@@ -6462,7 +6467,7 @@ function marry(S, f, m) {
   S.stats.marriages = (S.stats.marriages || 0) + 1;
   // the one who hoped for her: a spurned suitor turns rival to the groom
   let sp = null, sv = 0.35;
-  for (const o of S.agents) if (o !== m && o.sex === 'm' && !o.spouse && o.age >= 17 && o.group === f.group && (o.trust[f.id] || 0) > sv && !kin(o, f)) { sv = o.trust[f.id]; sp = o; }
+  for (const o of S.agents) if (o !== m && o.sex === 'm' && !o.spouse && o.age >= WED_AGE && o.group === f.group && (o.trust[f.id] || 0) > sv && !kin(o, f)) { sv = o.trust[f.id]; sp = o; }
   if (sp) { bond(S, sp, f, 'love', `любит без ответа: ${f.name} выходит за другого`, 0.5, false, wev); bond(S, sp, m, 'rival', `${fem(m, 'женился', 'вышла')} на ${nameCase(f, 'accusative')}`, 0.6, false, wev); }
   const gf = S._g.get(f.group), gm = S._g.get(m.group);
   if (gf === gm) return;
@@ -12718,22 +12723,20 @@ function aimOf(S, key, a, g) {
     if (mourn > 0) { out.block = `Год траура: свататься можно будет через ${mourn} ${pl(mourn, 'день', 'дня', 'дней')}.`; return out; }
     if (!C.length) {
       // the nearest village with free ones of the hero's years (the same who courtChoices would weigh), if it takes the family
-      const free = x => x.members.filter(id => { const b = S._a.get(id); return b && b.sex !== a.sex && !b.spouse && b.age >= 16 && b.age < 52 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14; }).length;
+      const free = x => x.members.filter(id => { const b = S._a.get(id); return b && b.sex !== a.sex && !b.spouse && b.age >= WED_AGE && b.age < 52 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14; }).length;
       const R = g.leader === a.id ? [] : aimRefuge(S, a, g, x => free(x) > 0), yes = R.find(r => !r.why.length);
       const wd = a.sex === 'f' ? ['жених', 'жениха', 'женихов'] : ['невеста', 'невесты', 'невест'];
-      // разбор 2: a chief does not leave his village; who of its own grows up soonest (16, the age courtChoices takes)
-      const grow = g.members.map(id => S._a.get(id)).filter(b => b && b.sex !== a.sex && !b.spouse && b.age >= 12 && b.age < 16 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14).sort((x, y) => y.age - x.age)[0]; // разбор 5: for anyone
       // разбор 3: a chief sends matchmakers instead — the bride comes to him
       // разбор 5: anyone sends matchmakers, not only a chief — a villager waited for years with «move away» as his only
       // deed, leaving his house; a chief's are an honour (58-chief chiefSvaty)
       const sv = chiefSvaty(S, a, g), svy = sv.find(c => c.ok), lead = g.leader === a.id;
-      const Wd = wd[2].charAt(0).toUpperCase() + wd[2].slice(1), growWord = grow ? ` В «${g.name}» подрастает ${grow.name}: через ${yrs(Math.max(1, Math.ceil(16 - grow.age)))} ${fem(grow, 'ему', 'ей')} 16.` : '';
+      const Wd = wd[2].charAt(0).toUpperCase() + wd[2].slice(1);
       const svWord = svy && !lead ? (svy.moves ? ` Можно ${a.sex === 'f' ? `сосватать вас за ${nameCase(svy.b, 'accusative')}` : `послать сватов к ${nameCase(svy.b, 'dative')}`} из «${svy.g.name}»: ${fem(svy.b, 'он согласится', 'она согласится')}, жить вы будете у ${fem(svy.b, 'него', 'неё')}.` : ` Можно и не уходить: послать сватов — скорее согласится ${svy.b.name} из «${svy.g.name}», и ${fem(svy.b, 'он', 'она')} переедет к вам.`) : '';
-      out.block = `Свободных по годам и поблизости нет.${yes ? ` Ближе всех они в «${yes.g.name}»: ${free(yes.g)} ${pl(free(yes.g), ...wd)}, и вашу семью там примут.` : R.length ? ` Ближе всех они в «${R[0].g.name}», но ${R[0].why[0]}.` : g.leader === a.id ? ` Вождь не уходит от своих, но может послать сватов в другую деревню.${svy ? ` Скорее согласится ${svy.b.name} из «${svy.g.name}».` : sv.length ? ` Пока никто не согласится: ${sv[0].b.name} из «${sv[0].g.name}» откажет — ${sv[0].why[0]}.` : ` Свободных ${wd[2]} ваших лет нет и в других деревнях.`}${growWord}` : svy ? ` ${Wd} надо искать в других деревнях.`
+      out.block = `Свободных по годам и поблизости нет.${yes ? ` Ближе всех они в «${yes.g.name}»: ${free(yes.g)} ${pl(free(yes.g), ...wd)}, и вашу семью там примут.` : R.length ? ` Ближе всех они в «${R[0].g.name}», но ${R[0].why[0]}.` : g.leader === a.id ? ` Вождь не уходит от своих, но может послать сватов в другую деревню.${svy ? ` Скорее согласится ${svy.b.name} из «${svy.g.name}».` : sv.length ? ` Пока никто не согласится: ${sv[0].b.name} из «${sv[0].g.name}» откажет — ${sv[0].why[0]}.` : ` Свободных ${wd[2]} ваших лет нет и в других деревнях.`}` : svy ? ` ${Wd} надо искать в других деревнях.`
         // разбор 5: the card sent him to «look in other villages» for years when there was no free one of his years on the
         // whole island: moving would not help, and it says so
-        : sv.length ? ` ${Wd} есть в других деревнях, но сватам откажут: ${sv[0].b.name} из «${sv[0].g.name}» — ${sv[0].why[0]}.` : ` Нет их и в других деревнях.${growWord || ' Остаётся ждать, пока кто-то подрастёт.'}`}${svWord}`;
-      out.who = [svy ? svy.b.id : sv[0] ? sv[0].b.id : null, grow ? grow.id : null].filter(x => x != null);
+        : sv.length ? ` ${Wd} есть в других деревнях, но сватам откажут: ${sv[0].b.name} из «${sv[0].g.name}» — ${sv[0].why[0]}.` : ` Нет их и в других деревнях. Остаётся ждать: кто-нибудь придёт в деревню или овдовеет.`}${svWord}`;
+      out.who = [svy ? svy.b.id : sv[0] ? sv[0].b.id : null].filter(x => x != null);
       if (svy) push({ k: 'cmd', cmd: 'svaty', arg: svy.b.id, label: svatyLabel(S, svy) });
       if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Перебраться в «${yes.g.name}»` });
       if (g.leader !== a.id && (yes || R.length)) push({ k: 'form', form: 'move', label: yes ? 'Выбрать другую деревню' : 'Перебраться в другую деревню' });
@@ -12900,10 +12903,10 @@ function heroAim(S, pick) {
   const dry = (g.thirst || !g.wsrc) && g.leader !== a.id, wayOut = dry && aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc).length;
   if (wayOut) open.push('water'); // nothing to do about it — not the first thing on the screen
   // a single chief gets his house through a family: the wedding comes first
-  const wedFirst = g.leader === a.id && !a.spouse && a.age >= 16;
+  const wedFirst = g.leader === a.id && !a.spouse && a.age >= WED_AGE;
   if (wedFirst) open.push('spouse');
   if (r && r.live !== 'own') open.push('roof');
-  if (!a.spouse && a.age >= 16 && !wedFirst) open.push('spouse');
+  if (!a.spouse && a.age >= WED_AGE && !wedFirst) open.push('spouse');
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
   if (power && !mate) open.push('power');
   if (R && !R.quiet && R.you && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
@@ -14081,11 +14084,11 @@ const SVAT_COOL = 180;      // after a refusal, days before matchmakers go to th
 const SVAT_N = 3;           // the brides the card weighs
 // whom his matchmakers could go to now, best first: { b, g, v, ok, why[], gift }
 function chiefSvaty(S, a, g, n = SVAT_N) {
-  if (!a || !g || !g.home || a.spouse || a.age < 16 || S.tick - (a.widowT || -1e9) < 360) return [];
+  if (!a || !g || !g.home || a.spouse || a.age < WED_AGE || S.tick - (a.widowT || -1e9) < 360) return [];
   const lead = g.leader === a.id; // разбор 5: anyone may send them; a chief's are an honour
   const H = S.hero, gift = a.wealth >= SVAT_GIFT, out = [];
   for (const b of S.agents) {
-    if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || b.unfree || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
+    if (b.sex === a.sex || b.spouse || b.age < WED_AGE || b.age >= 52 || b.vow || b.captive || b.unfree || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
     const bg = b.group && S._g.get(b.group); if (!bg || bg === g || !bg.home || bg.dead || bg.leader === b.id) continue;
     const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
     const d = Math.min(320, Math.hypot(g.home.x - bg.home.x, g.home.y - bg.home.y)), hh = S.hostility[key(g.id, bg.id)] || 0;
@@ -14403,6 +14406,7 @@ function askWed(S, f, m) {
   const a = deciding(S, f) ? f : deciding(S, m) ? m : null;
   if (!a) return false;
   const o = a === f ? m : f;
+  if (!grownPair(f, m)) return true; // not asked and not wed: one of the two is not grown yet
   if (askRefused(S, 'wed', o.id) || askOpen(S, 'wed')) return true;
   const og = o.group && S._g.get(o.group), mover = wedMover(S, f, m);
   const why = [
@@ -14568,7 +14572,7 @@ function askAnswer(S, a, x, opt, late) {
     const f = S._a.get(x.f), m = S._a.get(x.m);
     if (opt === 'look') { const q = wooBegin(S, x.who, 1); if (!q.ok) { x.until = Math.max(x.until, S.tick + ASK_DAYS.wed); H.asks.push(x); } return said(q.ok ? `Пять вечеров: ${o ? o.name : ''}` : `Присмотреться не выйдет: ${q.why}`, q.ok); }
     if (opt === 'yes') {
-      if (!f || !m || f.spouse || m.spouse || kin(f, m)) return said('Поздно: свадьбе не бывать', false);
+      if (!f || !m || f.spouse || m.spouse || kin(f, m) || !grownPair(f, m)) return said('Поздно: свадьбе не бывать', false);
       marry(S, f, m);
       const mate = f === a ? m : m === a ? f : null; return said(mate ? `Вы сыграли свадьбу. ${mate.name} теперь ${fem(mate, 'ваш муж', 'ваша жена')}` : `Свадьба: ${f.name} и ${m.name}`);
     }
@@ -16253,7 +16257,7 @@ function deedActs(S, c, m) {
       why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
   }
   // КМ4: court him or her
-  if (!a.spouse && a.age >= 16 && !m.spouse && m.age >= 16 && m.sex !== a.sex) {
+  if (!a.spouse && !m.spouse && grownPair(a, m) && m.sex !== a.sex) {
     const cc = courtChoices(S, a.id, 24).find(x => x.id === m.id), mourn = S.tick - (a.widowT || -1e9) < 360;
     if (cc) add({ k: 'cmd', cmd: 'court', to: m.id, label: a.sex === 'f' ? `Позвать ${m.name} в мужья` : `Посвататься к ${nameCase(m, 'dative')}`, ok: !mourn,
       sub: `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? `: ${cc.why[0]}` : ''}`, why: mourn ? 'год траура ещё не прошёл' : '' });
@@ -17492,7 +17496,7 @@ function houseSettled(S, g, h, prevOwner, next, claimed, deathEv) {
 
 /* --- every month: goals open from long states, move on and resolve --- */
 function goalsMonth(S) {
-  const sons = S.agents.filter(m => m.sex === 'm' && !m.spouse && m.age >= 15 && m.age < 35 && isLeaderKin(S, m));
+  const sons = S.agents.filter(m => m.sex === 'm' && !m.spouse && m.age >= WED_AGE && m.age < 35 && isLeaderKin(S, m));
   for (const a of S.agents.slice()) {
     if (!S._a.has(a.id)) continue;
     const g = a.group && S._g.get(a.group);
@@ -17530,7 +17534,7 @@ function goalsMonth(S) {
     if (rt) returnStep(S, a, rt);
     // a parent's plan for a daughter of marrying age
     if (a.age >= 32 && a.age < 62 && a.ambition > 0.55 && g && g.home && a.role !== 'leader' && sons.length && !goalOf(a, 'match')) {
-      const d = S.agents.find(o => o.sex === 'f' && !o.spouse && o.age >= 15 && o.age < 17 && o.group === a.group && (o.father === a.id || o.mother === a.id) && !o.matchSeen);
+      const d = S.agents.find(o => o.sex === 'f' && !o.spouse && o.age >= WED_AGE && o.age < WED_AGE + 2 && o.group === a.group && (o.father === a.id || o.mother === a.id) && !o.matchSeen);
       if (d) {
         d.matchSeen = 1;
         const kinL = isLeaderKin(S, d);
@@ -18250,7 +18254,7 @@ function courtCmd(S, o) {
   if (!a || !b || a === b) return { ok: false, why: 'нет такого человека' };
   if (a.spouse) return { ok: false, why: 'он уже в браке' };
   if (a.sex === b.sex) return { ok: false, why: 'сватаются к мужчине или к женщине другого пола' };
-  if (a.age < 16 || b.age < 16) return { ok: false, why: 'рано ещё' };
+  if (!grownPair(a, b)) return { ok: false, why: 'рано ещё: сватаются с восемнадцати' };
   if (S.tick - (a.widowT || -1e9) < 360) return { ok: false, why: 'год траура ещё не прошёл' };
   const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a;
   if (m.spouse || f.spouse) return { ok: false, why: `${b.name} уже в браке` };
@@ -18325,7 +18329,7 @@ function courtChoices(S, id, n = 5) {
   const a = S._a.get(id); if (!a || a.spouse) return [];
   const out = [];
   for (const b of S.agents) {
-    if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
+    if (b.sex === a.sex || b.spouse || !grownPair(a, b) || b.age >= 52 || b.vow || b.captive || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
     const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.group !== b.group && d > 320) continue;
     const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
     const v = matchScore(S, f, m, d, gm, gf);
@@ -25539,7 +25543,7 @@ sceneAdd({
 sceneAdd({
   key: 'secret.affair', follow: true, days: 10, who: 's',
   when(S, a) {
-    const N = secretNow(S, a, 'affair'); if (!N) return null; const { K, g, m, x } = N; if (!x || x.group !== g.id || unfree(x) || x.id === a.spouse || m.spouse === x.id || kin(m, x)) { K.st = 'gone'; return null; }
+    const N = secretNow(S, a, 'affair'); if (!N) return null; const { K, g, m, x } = N; if (!grownPair(m, x) || x.group !== g.id || unfree(x) || x.id === a.spouse || m.spouse === x.id || kin(m, x)) { K.st = 'gone'; return null; }
     const wed = o => { const s = o.spouse && S._a.get(o.spouse); return s && s !== a && s.group === g.id && !unfree(s) ? s : null; }, s = wed(m) || wed(x), M = s && s === wed(x) && !wed(m) ? x : m, X = M === m ? x : m;
     if (!s && (m.spouse || x.spouse)) { K.st = 'gone'; return null; }
     const poor = [m, x].slice().sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0], t = s ? s.trust[a.id] || 0 : 0;
@@ -27599,7 +27603,7 @@ function courtTraits(S, a, o) {
   if (L && (o.father === L.id || o.mother === L.id)) push('chief', `${fem(o, 'Сын', 'Дочь')} вождя. Кто сидит рядом, про того вождю расскажут к утру.`, `«${fem(L, 'Отец', 'Мать')} спросит, кто это был, — говорит ${o.name}. — Что ${fem(L, 'ему', 'ей')} сказать?»`);
   if (kidsOf(S, o) > 0) push('kid', `${fem(o, 'Один', 'Одна')} растит ребёнка.`, `«У меня дома ребёнок, — говорит ${o.name} сразу. — Это чтобы потом не говорили, что не ${fem(o, 'предупреждал', 'предупреждала')}»`);
   else if (o.widowT != null) push('widow', `${fem(o, 'Вдовец', 'Вдова')}. Смеётся редко, зато по делу.`, `«Можешь не хвастаться, — говорит ${o.name}. — Я уже знаю, чем это кончается»`);
-  const z = S.agents.filter(m => m !== a && m.sex === a.sex && !m.spouse && m.age >= 16 && m.age < 46 && m.group === o.group && !kin(m, o) && (o.trust[m.id] || 0) > 0.3).sort((p, q) => (o.trust[q.id] || 0) - (o.trust[p.id] || 0))[0];
+  const z = S.agents.filter(m => m !== a && m.sex === a.sex && !m.spouse && m.age >= WED_AGE && m.age < 46 && m.group === o.group && !kin(m, o) && (o.trust[m.id] || 0) > 0.3).sort((p, q) => (o.trust[q.id] || 0) - (o.trust[p.id] || 0))[0];
   if (z) push('taken:' + z.id, `Рядом обычно сидит ${z.name}. Сегодня ${fem(z, 'он опаздывает', 'она опаздывает')}.`, `${z.name} приходит, видит вас рядом с ${ins(o)} и уходит к другому костру. Громко`);
   if ((o.trust[a.id] || 0) < -0.05) push('cold', 'Вас пока недолюбливает. И не скрывает.', `${o.name} двигается. Непонятно, чтобы освободить вам место или чтобы сесть подальше`);
   if (g && livingHouses(g).some(h => h.owner === o.id)) push('house', `${fem(o, 'У него', 'У неё')} своя изба.`, `«Все сперва про избу спрашивают, — говорит ${o.name}. — Ну, спрашивай»`);
@@ -28912,7 +28916,7 @@ function taleEffect(S, sc, e, P) {
   else if (k === 'exile') { const L = g && S._a.get(g.leader); if (A && L && L !== A && A.group === g.id) taleAside(S, `exile:${A.id}`, () => exileBad(S, g, L, A, sceneText(S, sc, e[2]))); } // ['exile', A, why]
   else if (k === 'movein') { const o = S._g.get(sceneVal(sc, e[2])); if (A && o && !o.dead && A.group !== o.id && !(g && g.leader === A.id)) taleAside(S, `move:${A.id}`, () => join(S, A, o, o.leader)); } // ['movein', A, '=village']
   else if (k === 'wed' || k === 'elope') {                                                                                                        // ['wed', A, B]: a real wedding · ['elope', A, B]: they run
-    const B = P(e[2]); if (!A || !B || A.spouse || B.spouse || A.sex === B.sex || kin(A, B)) return;
+    const B = P(e[2]); if (!grownPair(A, B) || A.spouse || B.spouse || A.sex === B.sex || kin(A, B)) return;
     const f = A.sex === 'f' ? A : B, m = f === A ? B : A;
     taleAside(S, `wed:${f.id}:${m.id}`, () => (k === 'wed' ? marry(S, f, m) : elope(S, f, m)));
   } else if (k === 'rest') { if (A) A.energy = clamp(A.energy + e[2], 0.06, 1); }                                                                 // ['rest', A, d]
@@ -28998,8 +29002,8 @@ taleAdd({
     const F = taleFolk(S, g, a), kin0 = m => kin(m, a) || m.id === a.spouse;
     const babies = id => (S.kids || []).some(k => k.mo === id && S.tick - k.t < 900);
     const N = F.filter(m => m.sex === 'f' && m.age >= 19 && m.age < 48 && !kin0(m)).sort((x, y) => babies(y.id) - babies(x.id) || (y.coop - x.coop) || x.id - y.id), n = N[0]; if (!n) return null;
-    const girl = F.filter(m => m.sex === 'f' && m !== n && m.age >= 17 && m.age < 34 && !m.spouse && !m.vow && !m.preg && !kin0(m)).sort((x, y) => hash01(x.id * 7 + S.tick) - hash01(y.id * 7 + S.tick))[0];
-    const M = girl ? F.filter(m => m.sex === 'm' && m.age >= 17 && m.age < 46 && !kin(m, girl) && !kin0(m)).sort((x, y) => hash01(x.id * 11 + S.tick) - hash01(y.id * 11 + S.tick)) : [];
+    const girl = F.filter(m => m.sex === 'f' && m !== n && m.age >= WED_AGE + 1 && m.age < 34 && !m.spouse && !m.vow && !m.preg && !kin0(m)).sort((x, y) => hash01(x.id * 7 + S.tick) - hash01(y.id * 7 + S.tick))[0];
+    const M = girl ? F.filter(m => m.sex === 'm' && m.age >= WED_AGE + 1 && m.age < 46 && !kin(m, girl) && !kin0(m)).sort((x, y) => hash01(x.id * 11 + S.tick) - hash01(y.id * 11 + S.tick)) : [];
     const D = (hash01(S.tick * 3 + g.id) < 0.5 && M.find(m => !m.spouse && !m.vow)) || M[0]; // in half of the cases one who could marry her, if there is such
     const near = o => o && o.home && !o.dead && o.id !== g.id && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 520;
     const P = (S.kids || []).filter(k => S.tick - k.t < 240 && k.mo0 === undefined && !k.tale).map(k => ({ k, m: S._a.get(k.mo) }))
@@ -29228,7 +29232,7 @@ function markEffect(S, sc, e, P) {
     const B = S._a.get(sceneVal(sc, e[2])); if (B && B !== A) { bump(A, B, 0.35); bump(B, A, 0.45); }
   } else if (k === 'settle') { // ['settle', A, B]: two who hid marry, or part, if one of them is not free
     const B = P(e[2]); if (!B) return;
-    if (!A.spouse && !B.spouse && A.sex !== B.sex && !kin(A, B)) { const f = A.sex === 'f' ? A : B; taleAside(S, `settle:${A.id}`, () => marry(S, f, f === A ? B : A)); return; }
+    if (grownPair(A, B) && !A.spouse && !B.spouse && A.sex !== B.sex && !kin(A, B)) { const f = A.sex === 'f' ? A : B; taleAside(S, `settle:${A.id}`, () => marry(S, f, f === A ? B : A)); return; }
     bump(A, B, -0.3); bump(B, A, -0.3);
     const M = S.tales.marks.find(m => m.from === sc.c.mark && m.k === 'lovers'), ev = M && M.aff && S.evArch && S.evArch[M.aff]; if (ev) ev.closed = true;
   }
@@ -29417,7 +29421,7 @@ markAdd({
 /* ---------- Ш8, третья партия: the tales come back, the second ten ---------- */
 // The same rules as in 58-tales-echo: a mark of a tale, a person who has lived on in the world, one question.
 const markYrs = n => `${n} ${pl(n, 'год', 'года', 'лет')}`;
-const markFree = (x, y) => !x.spouse && !y.spouse && !x.vow && !y.vow && x.sex !== y.sex && !kin(x, y);
+const markFree = (x, y) => grownPair(x, y) && !x.spouse && !y.spouse && !x.vow && !y.vow && x.sex !== y.sex && !kin(x, y);
 // the small children of these parents, the eldest first
 const markSmall = (S, x, y) => (S.kids || []).filter(k => (k.mo === x.id || k.fa === x.id) && (!y || k.mo === y.id || k.fa === y.id)).sort((p, q) => p.t - q.t);
 const markPar = (S, x, a) => [x.father, x.mother].map(id => id && S._a.get(id)).find(p => p && p.id !== a.id) || null;
@@ -29649,7 +29653,7 @@ markAdd({
 // plays with the other to shame the enemy's house (spite); the other father has known for long and is silent (father).
 const feudBond = (p, q) => { const b = bondOf(p, q); return b && BOND_W[b[0]] < 0 ? b : null; };
 function feudPair(S, g, a, far) {
-  const out = [], free = m => m && m.group && m.age >= 16 && m.age < 31 && !m.spouse && !unfree(m) && !m.vow && m.role !== 'leader' && m.id !== S.hero.id && !taleBusy(S, m.id) && !awayOf(S, m) && !mirBusy(S, m.id);
+  const out = [], free = m => m && m.group && m.age >= WED_AGE && m.age < 31 && !m.spouse && !unfree(m) && !m.vow && m.role !== 'leader' && m.id !== S.hero.id && !taleBusy(S, m.id) && !awayOf(S, m) && !mirBusy(S, m.id);
   const parents = m => [m.father, m.mother].map(i => S._a.get(i)).filter(p => p && p.group === m.group && !unfree(p) && !taleBusy(S, p.id));
   const A = g.members.map(id => S._a.get(id)).filter(free), B = S.agents.filter(m => free(m) && S._g.get(m.group).home && !S._g.get(m.group).dead);
   for (const x of A) for (const y of B) {
@@ -29836,7 +29840,7 @@ const lightV = (S, c) => taleById(S, c.tale).v;
 function lightPair(S, g, F) {
   const has = id => F.find(m => m.id === id);
   for (const id of S.secrets || []) { const e = S.evArch && S.evArch[id]; if (!e || e.closed || e.secret !== 'affair' || e.know.includes(S.hero.id)) continue; const [x, y] = e.guilty.map(has); if (x && y) return { x, y, aff: id }; }
-  const free = F.filter(m => m.age >= 17 && m.age < 40 && !m.spouse && !m.vow).sort((p, q) => hash01(p.id * 5 + S.tick) - hash01(q.id * 5 + S.tick));
+  const free = F.filter(m => m.age >= WED_AGE && m.age < 40 && !m.spouse && !m.vow).sort((p, q) => hash01(p.id * 5 + S.tick) - hash01(q.id * 5 + S.tick));
   for (const x of free) for (const y of free) if (x.sex === 'f' && y.sex === 'm' && Math.abs(x.age - y.age) < 9 && !kin(x, y)) return { x, y, aff: 0 };
   return null;
 }
@@ -31445,6 +31449,7 @@ function willMarch(S, w, A, B, LA) {
 /* --- they will not be given to each other: two villages at odds (52-people, elope) --- */
 function willElope(S, f, m) {
   const a = willHero(S, f) ? f : willHero(S, m) ? m : null; if (!a) return false;
+  if (!grownPair(f, m)) return true; // nobody runs away: too young
   const o = a === f ? m : f, ga = S._g.get(a.group), go = S._g.get(o.group);
   willAsk(S, 'elope', { who: o.id, f: f.id, m: m.id, def: 'keep', title: `${o.name} шепчет: «Уйдём вдвоём»`,
     why: [`${ga ? `«${ga.name}»` : 'ваши'} и ${go ? `«${go.name}»` : 'чужие'} враждуют, свадьбы вам не дадут`, `${o.name} верит вам больше, чем своим`],
@@ -32339,7 +32344,7 @@ function winterStart(S, o) {
     if (P[m.id].sec || !kinds.length || (m === byV[0] && R('warm') < 0.6)) continue;
     const k = D('sec', o.camp && !wncFull(m) ? kinds.filter(q => q !== 'hoard') : kinds); if (!k) continue; // nobody hides six sacks he has not got
     if (k === 'affair') {
-      const x = D('aff', free.filter(q => q !== m && !P[q.id].sec && q.sex !== m.sex && q.spouse !== m.id && !kin(q, m)).map(q => q.id));
+      const x = D('aff', free.filter(q => q !== m && grownPair(q, m) && !P[q.id].sec && q.sex !== m.sex && q.spouse !== m.id && !kin(q, m)).map(q => q.id));
       kinds.splice(kinds.indexOf(k), 1); if (!x) continue;
       P[m.id].sec = { k, x }; P[x].sec = { k, x: m.id }; continue;
     }
@@ -35700,7 +35705,7 @@ function restore(str) {
   return S;
 }
 
-return { aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { askWed, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

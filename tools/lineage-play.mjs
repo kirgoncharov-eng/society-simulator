@@ -69,7 +69,7 @@ export function runIsland(i, years) {
       if (a.spouse) h.everWed = true;
       const g = a.group && S._g.get(a.group);
       // single: court the best match who is likely to say yes, every two months
-      if (!a.spouse && a.age >= 17 && a.age < 50 && S.tick - (h.last.court || -1e9) >= 60) {
+      if (!a.spouse && a.age >= 18 && a.age < 50 && S.tick - (h.last.court || -1e9) >= 60) {
         const c = SIM.courtChoices(S, a.id, 3).find(x => x.likely) || SIM.courtChoices(S, a.id, 1)[0];
         if (c) { order('court', { by: a.id, to: c.id }); h.last.court = S.tick; h.courts = (h.courts || 0) + 1; }
       }

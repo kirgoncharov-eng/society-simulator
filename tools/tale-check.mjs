@@ -26,7 +26,7 @@ function start(seed, years, sex, single, feud) {
   if (feud) for (let d = 0; d < 360 * 6; d += 20) { // and some, one from a village where two yards that do not speak have grown children (1), or where one of the two is the hero's own (2)
     const snap = SIM.serialize(S);
     for (const g of S.groups.filter(g => g.home && !g.dead && g.members.length >= 8)) {
-      const M = S.agents.filter(m => m.group === g.id && m.sex === sex && m.age >= 25 && m.age < 58 && g.leader !== m.id && (feud < 2 || S.agents.some(k => (k.mother === m.id || k.father === m.id) && k.group === g.id && k.age >= 16 && !k.spouse)));
+      const M = S.agents.filter(m => m.group === g.id && m.sex === sex && m.age >= 25 && m.age < 58 && g.leader !== m.id && (feud < 2 || S.agents.some(k => (k.mother === m.id || k.father === m.id) && k.group === g.id && k.age >= 18 && !k.spouse)));
       for (const m of feud < 2 ? M.slice(0, 1) : M) { const C = SIM.restore(snap); SIM.setHero(C, m.id); q(C, 'decide', { on: true }); SIM.step(C); const can = SIM.taleCan(C, 'feud'); if (can && (feud < 2 ? can.c.b : can.c.own)) return C; }
     }
     for (let k = 0; k < 20; k++) SIM.step(S);
@@ -136,7 +136,7 @@ if (process.send) process.on('message', ([k, i, y]) => { try { process.send({ r:
 else {
   const NUM = process.argv.slice(2).filter(x => /^\d+$/.test(x)), LIVES = +(NUM[0] || 6), YEARS = +(NUM[1] || 10), WALKS = +(NUM[2] || 9), only = arg('only') ? arg('only').split(',') : null, t = Date.now();
   // (three worlds more for the widow: her rarest end needs a village without a groom, her rarest answer a rich hero at the harvest, and nine worlds may have neither)
-  const more1 = !only && WALKS >= 9 ? [3, 7, 10].map(i => ['walk', i, ['widow']]) : [];
+  const more1 = !only && WALKS >= 9 ? [3, 7, 10].map(i => ['walk', i, ['widow']]).concat([2, 10].map(i => ['walk', i, ['thief']])) : []; // and two for the thief: the one who sits on the barn's step and denies nothing is met in every third world
   const jobs = [...Array(WALKS).keys()].map(i => ['walk', i, only]).concat(more1, [...Array(LIVES).keys()].map(i => ['live', i, YEARS])), R = [], kids = []; let next = 0;
   await new Promise((end, bad) => { for (let w = 0; w < Math.max(2, availableParallelism()); w++) {
     const p = fork(fileURLToPath(import.meta.url)); let cur; kids.push(p); p.on('error', () => {}); const more = () => (next < jobs.length ? p.send(cur = jobs[next++]) : p.kill());

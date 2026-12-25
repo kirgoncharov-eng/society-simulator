@@ -41,8 +41,8 @@ taleAdd({
     const F = taleFolk(S, g, a), kin0 = m => kin(m, a) || m.id === a.spouse;
     const babies = id => (S.kids || []).some(k => k.mo === id && S.tick - k.t < 900);
     const N = F.filter(m => m.sex === 'f' && m.age >= 19 && m.age < 48 && !kin0(m)).sort((x, y) => babies(y.id) - babies(x.id) || (y.coop - x.coop) || x.id - y.id), n = N[0]; if (!n) return null;
-    const girl = F.filter(m => m.sex === 'f' && m !== n && m.age >= 17 && m.age < 34 && !m.spouse && !m.vow && !m.preg && !kin0(m)).sort((x, y) => hash01(x.id * 7 + S.tick) - hash01(y.id * 7 + S.tick))[0];
-    const M = girl ? F.filter(m => m.sex === 'm' && m.age >= 17 && m.age < 46 && !kin(m, girl) && !kin0(m)).sort((x, y) => hash01(x.id * 11 + S.tick) - hash01(y.id * 11 + S.tick)) : [];
+    const girl = F.filter(m => m.sex === 'f' && m !== n && m.age >= WED_AGE + 1 && m.age < 34 && !m.spouse && !m.vow && !m.preg && !kin0(m)).sort((x, y) => hash01(x.id * 7 + S.tick) - hash01(y.id * 7 + S.tick))[0];
+    const M = girl ? F.filter(m => m.sex === 'm' && m.age >= WED_AGE + 1 && m.age < 46 && !kin(m, girl) && !kin0(m)).sort((x, y) => hash01(x.id * 11 + S.tick) - hash01(y.id * 11 + S.tick)) : [];
     const D = (hash01(S.tick * 3 + g.id) < 0.5 && M.find(m => !m.spouse && !m.vow)) || M[0]; // in half of the cases one who could marry her, if there is such
     const near = o => o && o.home && !o.dead && o.id !== g.id && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 520;
     const P = (S.kids || []).filter(k => S.tick - k.t < 240 && k.mo0 === undefined && !k.tale).map(k => ({ k, m: S._a.get(k.mo) }))

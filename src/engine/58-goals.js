@@ -123,7 +123,7 @@ function houseSettled(S, g, h, prevOwner, next, claimed, deathEv) {
 
 /* --- every month: goals open from long states, move on and resolve --- */
 function goalsMonth(S) {
-  const sons = S.agents.filter(m => m.sex === 'm' && !m.spouse && m.age >= 15 && m.age < 35 && isLeaderKin(S, m));
+  const sons = S.agents.filter(m => m.sex === 'm' && !m.spouse && m.age >= WED_AGE && m.age < 35 && isLeaderKin(S, m));
   for (const a of S.agents.slice()) {
     if (!S._a.has(a.id)) continue;
     const g = a.group && S._g.get(a.group);
@@ -161,7 +161,7 @@ function goalsMonth(S) {
     if (rt) returnStep(S, a, rt);
     // a parent's plan for a daughter of marrying age
     if (a.age >= 32 && a.age < 62 && a.ambition > 0.55 && g && g.home && a.role !== 'leader' && sons.length && !goalOf(a, 'match')) {
-      const d = S.agents.find(o => o.sex === 'f' && !o.spouse && o.age >= 15 && o.age < 17 && o.group === a.group && (o.father === a.id || o.mother === a.id) && !o.matchSeen);
+      const d = S.agents.find(o => o.sex === 'f' && !o.spouse && o.age >= WED_AGE && o.age < WED_AGE + 2 && o.group === a.group && (o.father === a.id || o.mother === a.id) && !o.matchSeen);
       if (d) {
         d.matchSeen = 1;
         const kinL = isLeaderKin(S, d);
