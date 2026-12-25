@@ -19,8 +19,9 @@ function bladeTuft3D(T, blades, steps) {
 
 function initMeadow3D(T) {
   if (V3.isMob || !V3.ren.capabilities.isWebGL2 || window.__winterFast === 'rough') return; // the quick checks of the scenes look at people and places
+  const M0 = new T.DataTexture(new Uint8Array(4), 1, 1, T.RGBAFormat); M0.needsUpdate = true;
   const M = V3.meadow = { beds: [], baseTex: new T.CanvasTexture(V3.terrCv), heights: null, builds: -1,
-    u: { uHigh: { value: null }, uBare: { value: null }, uPainted: { value: V3.tex }, uWind: V3.kit.windUniform, uSnow: V3.kit.snowUniform, uSpring: { value: 0 }, uGust: { value: 1 } } };
+    u: { uHigh: { value: null }, uBare: { value: null }, uPainted: { value: V3.tex }, uWind: V3.kit.windUniform, uSnow: V3.kit.snowUniform, uSpring: { value: 0 }, uGust: { value: 1 }, uYard: { value: M0 }, uYardAt: { value: new T.Vector4() }, uYardWide: { value: 0 }, uPage: V3.pageUniform ||= { value: 0 } } };
   if (T.SRGBColorSpace) M.baseTex.colorSpace = T.SRGBColorSpace;
   M.u.uBare.value = M.baseTex;
   for (const [side, step, blades, steps, near, far, tall] of [[120, 0.56, 6, 2, 70, 118, 0.80], [168, 1.46, 5, 1, 240, 350, 1.02]]) {
@@ -34,7 +35,7 @@ function initMeadow3D(T) {
       Object.assign(s.uniforms, M.u, own);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec2 aCell; attribute float aTall;
-uniform vec2 uFocus; uniform float uStep, uReach, uGrow, uSnow, uSpring; uniform vec4 uWind; uniform highp sampler2D uHigh; uniform sampler2D uBare, uPainted;
+uniform vec2 uFocus; uniform float uStep, uReach, uGrow, uSnow, uSpring; uniform vec4 uWind, uYardAt; uniform float uYardWide, uPage; uniform highp sampler2D uHigh; uniform sampler2D uBare, uPainted, uYard;
 varying vec3 vBlade;
 float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mh(i), mh(i + vec2(1.0, 0.0)), f.x), mix(mh(i + vec2(0.0, 1.0)), mh(i + vec2(1.0)), f.x), f.y); }
@@ -51,7 +52,12 @@ float trod = smoothstep(0.045, 0.125, distance(sqrt(bare), sqrt(painted)));
 float grows = (1.0 - trod) * smoothstep(${(WATER_Y + 1.7).toFixed(2)}, ${(WATER_Y + 3.4).toFixed(2)}, y0) * (1.0 - smoothstep(15.0, 26.0, y0));
 grows *= step(dice, mix(0.30 + clump * 0.95, 0.05 + clump * 0.16, smoothstep(0.2, 0.8, uSnow)));
 grows *= 1.0 - smoothstep(0.78, 1.0, length(at - uFocus) / uReach);
-float size = grows * uGrow * (0.50 + clump * 0.72 + mh(cell + 77.0) * 0.40) * (1.0 - 0.28 * uSnow) * ${tall.toFixed(2)};
+float short_ = 1.0;
+if (uYardWide > 0.0) { // on the painted floor of a yard grass is trodden down
+  vec2 d = at - uYardAt.xy, q = vec2(d.x * uYardAt.z + d.y * uYardAt.w, d.y * uYardAt.z - d.x * uYardAt.w) / uYardWide;
+  if (max(abs(q.x), abs(q.y)) < 1.0) { float a = textureLod(uYard, vec2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5), 2.0).a; short_ = 1.0 - smoothstep(0.10, 0.46, a); short_ *= mix(0.62, 1.0, smoothstep(0.55, 0.95, length(q))); }
+}
+float size = short_ * grows * uGrow * (0.50 + clump * 0.72 + mh(cell + 77.0) * 0.40) * (1.0 - 0.28 * uSnow) * ${tall.toFixed(2)};
 vec3 transformed = vec3(at.x, y0 - 0.06, at.y);
 if (size > 0.06) {
   float cs = cos(turn), sn = sin(turn);
@@ -63,6 +69,7 @@ if (size > 0.06) {
 float dry = mn(at * 0.045 + 31.0);
 vec3 leaf = bare * mix(vec3(0.86, 0.96, 0.86), vec3(1.08, 1.01, 0.86), dry * 0.8 + (mh(cell + 3.0) - 0.5) * 0.5);
 leaf = mix(leaf, vec3(0.33, 0.25, 0.14), smoothstep(0.2, 0.8, uSnow));
+leaf *= mix(vec3(1.0), vec3(0.88, 0.90, 0.76), uPage * (1.0 - uSnow));
 vBlade = leaf * mix(0.78, 1.20, aTall) * (0.90 + 0.20 * mh(cell + 61.0));`)
         ;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBlade;').replace('#include <color_fragment>', 'diffuseColor.rgb = vBlade;')
@@ -81,6 +88,8 @@ function meadow3D() {
     const t = new THREE.DataTexture(Float32Array.from(V3.heights), HEIGHT_N, HEIGHT_N, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; M.u.uHigh.value = t;
   }
   if (M.builds !== V3.terrBaseBuilds) { M.builds = V3.terrBaseBuilds; M.baseTex.needsUpdate = true; }
+  const yard = V3.yardDetail, ym = yard?.mesh; M.u.uYardWide.value = ym && V3.yardFloor ? 17 : 0;
+  if (ym && V3.yardFloor) { M.u.uYard.value = V3.yardFloor; M.u.uYardAt.value.set(ym.position.x, ym.position.z, Math.cos(-ym.rotation.y), Math.sin(-ym.rotation.y)); }
   const cam = V3.cam.position, tg = V3.ctl.target, dist = cam.distanceTo(tg), dx = tg.x - cam.x, dz = tg.z - cam.z, flat = Math.hypot(dx, dz) || 1;
   for (const b of M.beds) {
     const show = dist < b.far && !(V3.picture === 0 && b.first); b.mesh.visible = show; if (!show) continue;

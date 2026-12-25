@@ -122,7 +122,7 @@ function makeBirchCrownGeo3D(T) {
     [0.1, 7.6, 1.6, 1.35, 1.45, 1.30, 0xd8cea8, 1.5],
     [0.0, 14.1, -0.1, 1.25, 1.55, 1.20, 0xffffff, 2.5]
   ];
-  return leafyCrown3D(T, puffs, { leaves: 380, size: 0.78, core: 0.74, droop: 0.55, seed: 11 });
+  return leafyCrown3D(T, puffs, { leaves: 440, size: 1.45, core: 0.52, droop: 0.55, seed: 11, card: true });
 }
 
 // Painterly multi-cluster broadleaf crown (alder/linden/oak/forest edge — replaces blocky lollipop!)
@@ -137,7 +137,7 @@ function makeBroadleafCrownGeo3D(T) {
     [-1.4, 4.6, 1.1, 2.0, 1.85, 1.95, 0xfaf6ec, 0.5],
     [0.2, 5.4, 0.1, 1.8, 1.6, 1.75, 0xffffff, 1.3]
   ];
-  return leafyCrown3D(T, puffs, { leaves: 360, size: 1.16, seed: 23 });
+  return leafyCrown3D(T, puffs, { leaves: 340, size: 2.1, core: 0.60, seed: 23, card: true });
 }
 
 // Graceful dark-barked multi-branch rowan tree (рябина)
@@ -160,7 +160,7 @@ function makeRowanCrownGeo3D(T) {
     [0.7, 6.2, -1.4, 1.55, 1.25, 1.50, 0xe8d6c6, 1.8],
     [0.1, 8.7, 0.0, 1.40, 1.15, 1.35, 0xffffff, 2.7]
   ];
-  return leafyCrown3D(T, puffs, { leaves: 250, size: 0.80, core: 0.78, droop: 0.4, seed: 5 });
+  return leafyCrown3D(T, puffs, { leaves: 270, size: 1.45, core: 0.58, droop: 0.4, seed: 5, card: true });
 }
 
 // Hanging bright scarlet autumn rowan berry clusters (рябина с ягодами осенью — clear outer clusters!)
@@ -187,39 +187,25 @@ function makeRowanBerriesGeo3D(T) {
 
 // Low organic leafy bush (куст) for fence corners, road verges & clearings
 function makeShrubGeo3D(T) {
-  const b = makeNatureBatch3D(T);
-  // Subtle dark woody twigs at root
-  b.addSegment(0, -0.1, 0, 0.4, 0.65, 0.2, 0.10, 0.05, 0x5c4530, 4);
-  b.addSegment(0, -0.1, 0, -0.4, 0.60, -0.25, 0.10, 0.05, 0x5c4530, 4);
-  const puffs = [
-    [0.0, 0.85, 0.0, 1.05, 0.82, 0.98, 0xf2eee2, 0.2],
-    [0.72, 0.62, 0.32, 0.76, 0.62, 0.72, 0xe8e4d6, 1.3],
-    [-0.68, 0.65, -0.28, 0.78, 0.64, 0.70, 0xe4e0d0, 2.1],
-    [0.15, 0.58, -0.66, 0.68, 0.54, 0.66, 0xdedac8, 0.9],
-    [-0.22, 0.60, 0.64, 0.70, 0.56, 0.65, 0xede8dc, 1.8]
-  ];
-  for (const [x, y, z, rx, ry, rz, hex, yaw] of puffs) b.addLeafPuff(x, y, z, rx, ry, rz, hex, yaw, 0.12);
-  return b.finish();
+  return leafyCrown3D(T, [ // hundreds of dabs of leaf round a few dark hearts, like the crowns of the trees
+    [0.0, 0.92, 0.0, 1.02, 0.80, 0.98, 0xf6f0e0], [0.76, 0.62, 0.32, 0.74, 0.60, 0.72, 0xeae4d2], [-0.70, 0.66, -0.28, 0.76, 0.62, 0.70, 0xe6e0cc],
+    [0.15, 0.56, -0.70, 0.68, 0.52, 0.66, 0xddd6c0], [-0.24, 0.60, 0.68, 0.72, 0.56, 0.66, 0xf0e9d6]
+  ], { leaves: 300, size: 0.70, core: 0.62, droop: 0.1, seed: 53, card: true });
 }
 
 // Lush meadow grass & wildflower cluster (трава и полевые цветы)
 function makeWildflowerTuftGeo3D(T) {
-  const b = makeNatureBatch3D(T);
-  // 8 curving grass blades fanning outward from root (white/light neutral so instanceColor + blossom hue reads nicely)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.22;
-    const r = 0.25 + (i % 3) * 0.14;
-    const h = 0.72 + (i % 3) * 0.26;
-    const bx = Math.cos(a) * r, bz = Math.sin(a) * r;
-    const tx = Math.cos(a) * (r + 0.42), tz = Math.sin(a) * (r + 0.42);
-    b.addSegment(bx, -0.08, bz, tx, h, tz, 0.075, 0.025, i % 2 === 0 ? 0x9cb462 : 0x7e9a4c, 4);
-    // Tiny wildflower blossoms on alternate tall stems (chamomile cream, buttercup gold, meadow white)
-    if (i % 2 === 0) {
-      const fCol = i === 0 ? 0xfff8e4 : i === 2 ? 0xf6ce4c : i === 4 ? 0xf4eee0 : 0xa6bee8;
-      b.addLeafPuff(tx, h + 0.08, tz, 0.16, 0.09, 0.16, fCol, a);
-    }
+  const m = leafMesh3D(T), r = leafRandom3D(29), up = new T.Vector3(0, 1, 0), g = new T.Color(), f = new T.Color();
+  for (let i = 0; i < 11; i++) { // thin stems that bend outward; five of them carry a small flower
+    const a = i / 11 * 6.283 + r() * 0.5, d = new T.Vector3(Math.cos(a), 0, Math.sin(a)), s = new T.Vector3(-d.z, 0, d.x), flower = i % 2 === 0, h = flower ? 0.78 + r() * 0.42 : 0.42 + r() * 0.34, lean = 0.16 + r() * 0.26, w = flower ? 0.022 : 0.05;
+    const p0 = d.clone().multiplyScalar(0.10 + r() * 0.16).setY(-0.06), p1 = p0.clone().addScaledVector(d, lean * 0.4).setY(h * 0.55), p2 = p0.clone().addScaledVector(d, lean).setY(h); g.set(i % 3 ? 0x93a860 : 0x7a9150);
+    const A = m.vert(p0.clone().addScaledVector(s, w), up, g, 0.72), B = m.vert(p0.clone().addScaledVector(s, -w), up, g, 0.72), C = m.vert(p1.clone().addScaledVector(s, w * 0.9), up, g, 0.95), D = m.vert(p1.clone().addScaledVector(s, -w * 0.9), up, g, 0.95), E = m.vert(p2, up, g, 1.15);
+    m.both(A, B, C); m.both(B, D, C); m.both(C, D, E);
+    if (!flower) continue;
+    f.set([0xfff8e4, 0xf6ce4c, 0xf4eee0, 0xf8dc86, 0xc9d3ea, 0xfff3d0][i / 2 | 0]); const q = 0.085 + r() * 0.035, heart = m.vert(p2.clone().setY(h + 0.03), up, g.set(0xc98f2c), 1), P = Array.from({ length: 7 }, (_, k) => { const b = k / 7 * 6.283; return m.vert(p2.clone().add(new T.Vector3(Math.cos(b) * q, 0.012 + Math.cos(b - a) * q * -0.35, Math.sin(b) * q)), up, f, 0.96 + 0.08 * (k % 2)); });
+    for (let k = 0; k < 7; k++) m.both(heart, P[k], P[(k + 1) % 7]);
   }
-  return b.finish();
+  return m.done(T);
 }
 
 // Field stone & mossy pebble cluster (камни у троп, плетней, берега)
@@ -317,11 +303,11 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
 
   const birchBarkTex = makeBirchBarkTex3D(T);
   const birchTrunkMat = mkMat({ map: birchBarkTex }, 0.88);
-  const birchCrownMat = mkMat({}, 0.91);
+  const leafy = { map: leafSheet3D(T), alphaTest: 0.30 }, birchCrownMat = mkMat(leafy, 0.91);
   const rowanTrunkMat = mkMat({}, 0.92);
-  const rowanCrownMat = mkMat({}, 0.91);
+  const rowanCrownMat = mkMat(leafy, 0.91);
   const rowanBerryMat = mkMat({}, 0.72);
-  const shrubMat = mkMat({}, 0.92);
+  const shrubMat = mkMat(leafy, 0.92);
   const flowerMat = mkMat({}, 0.93);
   const stoneMat = mkMat({}, 0.86);
   const puddleMat = isMob
@@ -531,7 +517,7 @@ function buildNatureG6Static3D(W0, season, clearGap) {
   const shrubPal = winter
     ? [0x6e7b79, 0x7d8a88, 0x5f6d6b]
     : autumn
-      ? [0x8c7b38, 0xa87132, 0x6f7438, 0x9c5a2c, 0x5c6d3a]
+      ? [0xa08c46, 0xb8823e, 0x86893f, 0xa8683a, 0x74824a]
       : spring
         ? [0x5d8d42, 0x6f9e4e, 0x4f7d38, 0x7eab56]
         : [0x4c7838, 0x5c8842, 0x3f6830, 0x669048];
@@ -542,6 +528,7 @@ function buildNatureG6Static3D(W0, season, clearGap) {
       : [0xf6f2dc, 0xeef4d8, 0xfceec4, 0xe2ecd8];
   const stonePal = [0x928e84, 0x848278, 0x7b7e72, 0x9e9788, 0x74766c];
 
+  const hearth = heroHome3D(W0)?.h, way = hearth && visualYard3D(hearth)?.gate, inWay = (x, z) => way && Math.hypot(x - way.x, z - way.y) < 4.2; // nothing grows in the gateway of the hero's yard
   // C1. Tuck shrubs, wildflowers & field stones naturally along village fence exteriors, lane verges & commons
   for (const g of W0.groups || []) {
     if (g.dead || !g.home) continue;
@@ -580,7 +567,8 @@ function buildNatureG6Static3D(W0, season, clearGap) {
           if (my > WATER_Y + 0.7 && !isPointInsideOtherBuilding3D(mx, mz, null, 0.7)) {
             if (!winter && flI < 3600) {
               const sc = 0.85 + ((hh >>> 3) % 5) * 0.13;
-              setInst3(g6.flowers, flI, mx, my, mz, sc, sc, sc, (hh % 628) / 100);
+              if (inWay(mx, mz)) continue;
+setInst3(g6.flowers, flI, mx, my, mz, sc, sc, sc, (hh % 628) / 100);
               col.setHex(flowerPal[(hh >>> 8) % flowerPal.length]);
               g6.flowers.setColorAt(flI++, col);
             }
@@ -617,7 +605,8 @@ function buildNatureG6Static3D(W0, season, clearGap) {
           if (y < WATER_Y + 0.8 || isPointInsideOtherBuilding3D(x, z, null, 0.9)) continue;
           if (!winter && flI < 3600) {
             const sc = 0.88 + ((hh >>> 5) % 5) * 0.14;
-            setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (hh % 628) / 100);
+            if (inWay(x, z)) continue;
+setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (hh % 628) / 100);
             col.setHex(flowerPal[(hh >>> 9) % flowerPal.length]);
             g6.flowers.setColorAt(flI++, col);
           }
@@ -655,7 +644,8 @@ function buildNatureG6Static3D(W0, season, clearGap) {
         const sl = Math.hypot(gh(x + 2, z) - gh(x - 2, z), gh(x, z + 2) - gh(x, z - 2)) / 4;
         if (sl > 0.30 || isPointInsideOtherBuilding3D(x, z, null, 1.2)) continue;
         const sc = 0.85 + ((h2 >>> 16) % 5) * 0.14;
-        setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (h2 % 628) / 100);
+        if (inWay(x, z)) continue;
+setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (h2 % 628) / 100);
         col.setHex(flowerPal[(h2 >>> 4) % flowerPal.length]);
         g6.flowers.setColorAt(flI++, col);
       }

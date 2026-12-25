@@ -114,7 +114,7 @@ function placeNeighbourBubble(now) {
   if (!el || el.hidden) return;
   const act = NB.who != null && V3.on && V3.actors && V3.actors.get(NB.who);
   if (!act || act.hidden || performance.now() > NB.until || (SAY.id != null && performance.now() < SAY.until)) { el.hidden = true; return; }
-  const v = new THREE.Vector3(act.x, Math.max(0, gh(act.x, act.z)) + 7.5, act.z).project(V3.cam);
+  const v = new THREE.Vector3(act.x, Math.max(0, gh(act.x, act.z)) + headLift3D(7.5), act.z).project(V3.cam);
   if (v.z > 1) { el.style.visibility = 'hidden'; return; }
   const sx = (v.x + 1) / 2 * plate.clientWidth, sy = (1 - v.y) / 2 * plate.clientHeight, w = el.offsetWidth, h = el.offsetHeight;
   el.style.visibility = '';
