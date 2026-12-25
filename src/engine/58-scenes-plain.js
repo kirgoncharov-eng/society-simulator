@@ -262,7 +262,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'woods') woodsGives(S, sc, e, add);
     else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
-    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.'))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
+    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale|alone\.cow)/.test(sc.key)) food = 'мяса'; } }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
