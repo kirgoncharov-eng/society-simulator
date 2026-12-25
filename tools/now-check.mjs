@@ -40,9 +40,21 @@ async function run(name, opts, pick) {
   const check = async (v, where) => { if (v.focus) return; for (let i = 0; i < 3 && (v.wins.length > 1 || clash(v).length); i++) { await p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))); v = await look(); if (v.focus) return; }
     assert.ok(v.wins.length <= 1, `${name}, ${where}: открыто сразу ${v.wins.join(', ')}`); const c = v.pop ? [] : clash(v); assert.deepEqual(c, [], `${name}, ${where}: ${c.join('; ')}`); };
   const since = () => Math.round((Date.now() - T0) / 1000), ready = since();
+  // what waits for the player's word is on the screen once the council is closed: its hidden page used to keep it out of
+  // sight till its days ran out. The pace is even for that moment: a letter may stand for a second
+  let councils = 0;
+  const councilKeeps = async () => {
+    const waits = await p.evaluate(() => { const f = document.getElementById('focus'), n = f.querySelector('.cm-council .cm-pet-card') ? window.__labNow().waits.length : 0; if (!n) return 0; window.__labTempo.dayMs(4000); f.querySelector('.cm-council-go').click(); return n; });
+    if (!waits) return false;
+    await p.waitForTimeout(700);
+    const lost = await p.evaluate(() => { const box = document.getElementById('campAsks'), has = (box && !box.hidden && box.dataset.ids || '').split(','); return document.getElementById('focus').hidden ? window.__labNow().waits.filter(x => !has.includes(`${x.id}`)).map(x => x.title) : []; });
+    assert.deepEqual(lost, [], `${name}: совет закрыт, а этого не видно: ${lost.join('; ')}`);
+    councils++; await p.evaluate(ms => window.__labTempo.dayMs(ms), DAYS > 300 ? 20 : 70); return true;
+  };
   let v, n = 0; const t0 = Date.now(), d0 = (await look()).tick;
   while (Date.now() - t0 < (DAYS > 300 ? 100000 : 40000)) {
     v = await look();
+    if (v.focus && councils < 3 && await councilKeeps()) continue;
     if (v.focus) { await p.evaluate(() => { const f = document.getElementById('focus'), later = window.__later = !window.__later; const b = (later && f.querySelector('.cm-council-go, #go')) || f.querySelector('[data-ask-opt]:not(:disabled), #go, .cm-council-go'); if (b) b.click(); else f.hidden = true; }); await p.waitForTimeout(120); continue; }
     n++; await check(v, `день ${v.tick}`);
     const k = v.wins[0] || '—'; if (!seen.has(k)) { seen.set(k, 0); await shot(k === '—' ? 'none' : k); } seen.set(k, seen.get(k) + 1);
@@ -52,7 +64,7 @@ async function run(name, opts, pick) {
     if (v.tick - d0 > DAYS && seen.size > 4) break;
     await p.waitForTimeout(150);
   }
-  console.log(`  ${name} (игра открылась за ${ready} с): ${v.tick - d0} дней, взглядов ${n}, ${[...seen].map(([k, c]) => `${k} ${c}`).join(', ')}`);
+  console.log(`  ${name} (игра открылась за ${ready} с): ${v.tick - d0} дней, взглядов ${n}, советов с просьбами ${councils}, ${[...seen].map(([k, c]) => `${k} ${c}`).join(', ')}`);
   // crowded on purpose: three letters at once, with whatever else is waiting
   // (time stands first: a card that opened with the last day is answered too, and no new day brings another)
   await p.evaluate(() => { window.__labTempo.dayMs(1e7); window.__labPause(); }); await p.waitForTimeout(600);

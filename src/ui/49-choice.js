@@ -156,7 +156,8 @@ function askLineHtml(x, main) {
 function sideAsksRender() {
   let el = $('campAsks');
   // while the council is on screen it already lists these asks: no second copy at the side
-  const inCouncil = !!document.querySelector('#focus .cm-council');
+  // (a closed council leaves its page in the hidden box: what waits was not shown at all till some other card came)
+  const inCouncil = !!document.querySelector('#focus:not([hidden]) .cm-council');
   const show = heroOn() && !titleActiveNow() && !inCouncil;
   const w = show ? choiceWaiting().filter(x => x.side || (CHOICE.shown.has(x.id) && CHOICE.open !== x.id)).sort((x, y) => x.left - y.left || x.id - y.id) : [];
   const key = w.map(x => `${x.id}:${Math.round(x.left)}:${x.council != null && x.council > S.tick}`).join(',');
@@ -312,14 +313,15 @@ document.addEventListener('click', async ev => {
   if (council) {
     const row = $('focus').querySelector(`[data-ask-row="${x.id}"]`);
     if (row) { row.classList.add('done'); row.querySelector('.ca-opts').innerHTML = `<span class="ca-said">✓ ${esc(label)}</span>`; }
-    const more = sideAsks().some(y => !CHOICE.sent.has(y.id));
+    // what is answered on this page keeps it open; a scene that only invites waits aside, under «Решить», and holds no time
+    const more = sideAsks().some(y => y.k !== 'scene' && !CHOICE.sent.has(y.id));
     // the last of the small matters is answered, but the season's own question still stands on this page: it stays open
     const main = x.side && choiceWaiting().find(y => !y.side && !CHOICE.sent.has(y.id) && $('focus').querySelector(`[data-ask-opt^="${y.id}:"]`));
     if (main) CHOICE.open = main.id;
     if (x.side && (more || main)) return;
     if (!x.side && more) { councilCard(null); return; }
   }
-  $('focus').hidden = true;
+  $('focus').hidden = true; sideAsksRender();
   if (choiceBack() || stopForChoice()) return;
   // The worker acknowledged the answer; only now can time advance (ИВ3: unless the player had paused it).
   resumeTime(); heroGuideRender(true);
