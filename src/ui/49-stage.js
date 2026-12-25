@@ -8,6 +8,7 @@
 const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
 const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last)|woods\.(track|again|guests|snares|hut|storm))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken)|elder\.(meet|turn|tie|won|lost)|will\.(rise|cast|crown|brawl|faith))/;
 const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), far = new Set(sc ? sc.cast.filter(c => c.far).map(c => c.id) : []), all = sc && STG_ROUND.test(sc.key), ids = all ? SIM.elderCircle(S) : sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && !far.has(id) && id !== S.hero.id && S._a.has(id)).slice(0, all ? 6 : 5); };
+const STG_NEAR = /^near\.(grief|build|court)$/; // «Соседи»: the hero has come to them — the scene is at their door, or by the frame of the new house
 const STG_ROUND = /^elder\.(meet|turn|tie|won|lost)$/; // the gathering of the chiefs: all of them sit round the fire
 // a talk in another village: the hero has walked there, and the host stands at his own door (58-elder)
 const stageAway = (x, a) => { const sc = x && x.k === 'scene' ? sceneForAsk(x) : null; return sc && /^elder\./.test(sc.key) && sc.g != null && a && sc.g !== a.group && a.visit && a.visit.g === sc.g ? sc.g : null; };
@@ -36,9 +37,9 @@ function stageMoment(e) {
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
   if (x.war || STG_WAR.test(x.k)) return warSet(x);
-  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what === 'bye' && x.how === 'cast' ? 'cast' : x.what}` : x.k, me = S.hero.id, away = stageAway(x, S._a.get(me)), g = S._g.get(away || S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x), host = away && cast.length ? cast[0] : me, guests = host === me ? cast : [me, ...cast.slice(1)];
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what === 'bye' && x.how === 'cast' ? 'cast' : x.what}` : x.k, me = S.hero.id, away = stageAway(x, S._a.get(me)), g = S._g.get(away || S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x), calls = STG_NEAR.test(key), host = (away || calls) && cast.length ? cast[0] : me, guests = host === me ? cast : [me, ...cast.slice(1)];
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
-  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) || key === 'will.bye' ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
+  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) || key === 'will.bye' ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : key === 'near.grief' ? light.sunset - 0.6 : key === 'near.build' ? 11.5 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
   const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = townClear(g, x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
   let yaw = 0, fire = null, from;
   if (crowd) {
@@ -47,19 +48,31 @@ function stageSet(x) {
     rest.slice(0, 10).forEach((id, i, L) => { const a = (205 + 130 * (i + 0.5) / L.length) * Math.PI / 180; put(id, f.x + Math.cos(a) * 19, f.y + Math.sin(a) * 14, f); }); from = f;
   } else {
     // at the hero's own door: he on the doorstep, they before him; the camera looks along the wall, from the side where it is clearer
-    const d = winDoor(host), o = winDoor(host, 1); let nx = o.x - d.x, ny = o.y - d.y, n = Math.hypot(nx, ny); if (n < 0.5) { nx = 0; ny = 1; n = 1; } nx /= n; ny /= n;
+    const frame = key === 'near.build' && g.site && g.site.kind === 'house' ? g.site : null, fa = frame ? stageOpenSide(g, frame) : 0, fx = Math.cos(fa), fy = Math.sin(fa);
+    const d = frame ? { x: frame.x + fx * 6.5, y: frame.y + fy * 6.5 } : winDoor(host), o = frame ? { x: d.x + fx * 4, y: d.y + fy * 4 } : winDoor(host, 1); let nx = o.x - d.x, ny = o.y - d.y, n = Math.hypot(nx, ny); if (n < 0.5) { nx = 0; ny = 1; n = 1; } nx /= n; ny /= n;
     const at = (out, side) => [d.x + nx * out - ny * side, d.y + ny * out + nx * side], hero = { x: at(1.5, 0)[0], y: at(1.5, 0)[1] };
     // two who have fallen out stand apart, the hero between them; two who came together stand together
-    const pair = guests.length === 2 ? (/feud|wronged|court|heart\.choose/.test(key) ? 5 : 2.6) : 0;
-    const who = guests.map((id, i) => [id, ...(pair ? at(pair > 4 ? 5 : 7.4, i ? -pair : pair) : at(7.6 + (i >> 1) * 2.4, i ? (i % 2 ? -4.4 : 4.4) : 0))]); put(host, ...at(1.5, 0), pair || !who.length ? { x: at(7, 0)[0], y: at(7, 0)[1] } : { x: who[0][1], y: who[0][2] }); for (const [id, px, py] of who) put(id, px, py, hero);
+    const pair = calls ? 0 : guests.length === 2 ? (/feud|wronged|court|heart\.choose/.test(key) ? 5 : 2.6) : 0;
+    const who = key === 'near.court' && cast[1] != null ? [[cast[1], ...at(1.5, 6)], [me, ...at(6.4, 3)]] : guests.map((id, i) => [id, ...(pair ? at(pair > 4 ? 5 : 7.4, i ? -pair : pair) : at(7.6 + (i >> 1) * 2.4, i ? (i % 2 ? -4.4 : 4.4) : 0))]); put(host, ...at(1.5, 0), pair || !who.length ? { x: at(7, 0)[0], y: at(7, 0)[1] } : { x: who[0][1], y: who[0][2] }); for (const [id, px, py] of who) put(id, px, py, hero);
+    if (frame) rest.filter(id => S._a.get(id).job === 'build').slice(0, 4).forEach((id, i) => { const p = at(-1 - (i >> 1) * 5, i % 2 ? -8.5 : 8.5); who.push([id, ...p]); put(id, ...p, frame); }); // those who build stand round it
     const near = p => Math.min(...who.map(q => Math.hypot(q[1] - p.x, q[2] - p.y)), Math.hypot(hero.x - p.x, hero.y - p.y));
     if (h > light.sunrise && h < light.sunset) for (const id of rest) { const p = STG.from && STG.from.get(id); if (p && p.stop?.pose !== 'inside' && near(p) > 11) put(id, p.x, p.y); }
-    const mid = { x: at(4.5, 0)[0], y: at(4.5, 0)[1] }, base = Math.atan2(nx, ny);
-    yaw = [62, -62, 40, -40, 85, -85].map(q => base + q * Math.PI / 180).map((q, i) => [q, stageBlock(g, mid, q) + i * 0.3 + (Math.cos(q) < -0.2 ? 1.5 : 0)]).sort((p, q) => p[1] - q[1])[0][0];
+    const mid = { x: at(frame ? 2 : 4.5, 0)[0], y: at(frame ? 2 : 4.5, 0)[1] }, base = Math.atan2(nx, ny);
+    yaw = (frame ? [22, -22, 38, -38, 8, 55, -55] : [62, -62, 40, -40, 85, -85]).map(q => base + q * Math.PI / 180).map((q, i) => [q, stageBlock(g, mid, q) + i * 0.3 + (Math.cos(q) < -0.2 ? 1.5 : 0)]).sort((p, q) => p[1] - q[1])[0][0];
     from = { nx, ny };
   }
   const start = new Map(); if (!crowd) for (const id of guests) { const p = goals.get(id); if (p) start.set(id, { x: p.x + from.nx * 15, y: p.y + from.ny * 15 }); } // those who come, come walking
   return { key, g, h, light, goals, start, fire, yaw, low: STG_LOW, cast, crowd };
+}
+// the open side of a house that is being raised: no neighbour's wall where the people stand, if possible towards the middle of the village
+function stageOpenSide(g, c) {
+  const home = Math.atan2(g.home.y - c.y, g.home.x - c.x); let best = home, cost = Infinity;
+  for (let i = 0; i < 16; i++) {
+    const a = home + i * Math.PI / 8, x = Math.cos(a), y = Math.sin(a); let w = 0.5 * (1 - Math.cos(a - home));
+    for (const [r, s] of [[7.5, 0], [11, 0], [14.5, 0], [7.5, 8.5], [7.5, -8.5]]) { const px = c.x + x * r - y * s, py = c.y + y * r + x * s; if (isPointInsideBuilding3D(px, py, 1.5)) w += s ? 1 : 3; for (const h of g.houses) if (!h.ruined && Math.hypot(h.x - px, h.y - py) < 7) w += s ? 0.6 : 1.5; if (gh(px, py) < 0.2) w += 4; }
+    if (w < cost - 1e-6) { cost = w; best = a; }
+  }
+  return best;
 }
 // what stands between the camera and the people: houses, and ground that rises
 function stageBlock(g, c, yaw, low = STG_LOW, wide = 4) {

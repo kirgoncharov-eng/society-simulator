@@ -1517,6 +1517,7 @@ const DAY_SCENE = (() => {
   function heroLivingSub(h, g, rs) {
     const liveAct = heroActivityLabel();
     if (liveAct) return liveAct;
+    const near = nearHere(); if (near) return near.text; // «Соседи»: these days he is with a neighbour
     const isRoof = h.htask === 'roof' || S.hero?.task === 'roof' || S.hero?.task?.k === 'roof';
     if (isRoof) {
       const b = typeof heroRoofWords === 'function' ? heroRoofWords().r?.build : null; // ИВ0: the same stages as the HUD

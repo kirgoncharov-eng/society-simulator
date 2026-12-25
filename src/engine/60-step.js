@@ -59,6 +59,7 @@ function step(S, plans) {
   if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
   if (S.hero) aloneDay(S); // 58-alone: a life without a village
   if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
+  if (S.hero) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
@@ -511,7 +512,7 @@ function removeAgent(S, a, why, departure) {
   if (why !== 'move' && why !== 'emigr') {
     const DW = { sick: 'Умирает от болезни', death: 'Умирает от старости', burnout: 'Умирает от истощения и голода', war: 'Гибнет в бою', plague: 'Умирает от мора', drown: 'Тонет при переправе', lostAtSea: 'Уходит в море на лодке и не возвращается', beast: 'Гибнет на охоте', frost: 'Замерзает в метель', killed: a.sex === 'f' ? 'Убита' : 'Убит' };
     if (why !== 'killed') bio(S, a, why === 'drown' || why === 'lostAtSea' ? 'drowned' : 'death', `${DW[why] || 'Умирает'}${a.age ? `, ${Math.floor(a.age)} ${pl(Math.floor(a.age), 'год', 'года', 'лет')}` : ''}`);
-    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); chronGrief(S, a); nineGrief(S, a, why); } // ИВ1; «Слово героя» (58-word); Ш6 летописец
+    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); chronGrief(S, a); nineGrief(S, a, why); nearDeath(S, a, why); } // ИВ1; «Слово героя» (58-word); Ш6 летописец
     const sp0 = a.spouse && S._a.get(a.spouse); if (sp0) bio(S, sp0, 'spouseDied', `${a.sex === 'f' ? 'Умирает жена' : 'Умирает муж'} ${a.name}${why === 'war' ? ', в бою' : why === 'lostAtSea' ? ', в море' : why === 'plague' ? ', от мора' : why === 'killed' ? ', убит' : why === 'beast' ? ', на охоте' : ''}`);
     if (sp0) sp0.widowT = S.tick;
     { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); if (S.hero && S.hero.id === a.id) heroWill(S, a, why, fev); if (S.oaths) oathsOnDeath(S, a); } // ИВ7: the hero layer only

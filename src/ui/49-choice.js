@@ -511,7 +511,7 @@ document.addEventListener('click', ev => {
   if (e && $('focus').hidden) focus(e, true);
 });
 // a card of any kind ends the fast run
-function ffTick() { if (CHOICE.ff && !$('focus').hidden && (!focusEv || focusGame)) ffEnd(); } // ИВ3: not a card the player opened to read
+function ffTick() { if (nearFast()) return; if (CHOICE.ff && !$('focus').hidden && (!focusEv || focusGame)) ffEnd(); } // ИВ3: not a card the player opened to read
 const newsW = n => { const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'весть' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'вести' : 'вестей'}`; };
 // the end of a fast run: the even pace again, and what passed meanwhile in one letter
 function ffEnd(mode = 'days') {

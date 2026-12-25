@@ -94,7 +94,7 @@ function vmStep(W0, now) {
   const look = vmLook(W0, g), was = VM.was, same = was && VM.world === W0.seed && was.g === g.id && W0.tick >= was.tick && W0.tick - was.tick <= 12;
   VM.world = W0.seed; VM.tick = W0.tick; VM.was = look;
   if (!same) { VM.list = []; return; }
-  const fresh = vmChanges(W0, was, look, a.id).sort((p, q) => VM_RANK[p.k] - VM_RANK[q.k]).slice(0, VM_MAX);
+  const fresh = nearNotices(W0, vmChanges(W0, was, look, a.id)).sort((p, q) => VM_RANK[p.k] - VM_RANK[q.k]).slice(0, VM_MAX);
   for (const m of fresh) VM.list.push({ ...m, key: ++VM.n, born: now });
   while (VM.list.length > VM_MAX) VM.list.shift();
 }
@@ -102,14 +102,15 @@ function vmStep(W0, now) {
 function villageMoments(W0, now) {
   let el = VM.el;
   const on = typeof heroOn === 'function' && heroOn() && !dayWatch && !(typeof STG !== 'undefined' && STG.on) && !WTN.on && effectiveMode === 'days';
-  if (!on) { if (el && !el.hidden) { el.hidden = true; el.textContent = ''; } VM.was = null; VM.list = []; return; }
+  if (!on) { if (el && !el.hidden) { el.hidden = true; el.textContent = ''; } VM.was = null; VM.list = []; nearClear(); return; }
   if (VM.tick !== W0.tick || VM.world !== W0.seed) vmStep(W0, now);
-  if (!VM.list.length) { if (el && el.firstChild) el.textContent = ''; return; }
+  const near = nearTags(W0);
+  if (!VM.list.length && !near.length) { if (el && el.firstChild) el.textContent = ''; return; }
   if (!el) { el = VM.el = document.createElement('div'); el.className = 'vm-box'; el.setAttribute('aria-hidden', 'true'); $('dayScenePins').before(el); }
   el.hidden = false;
   const w = plate.clientWidth, h = plate.clientHeight, v = VM.v || (VM.v = new THREE.Vector3()), taken = [];
   VM.list = VM.list.filter(m => now - m.born < VM_LIFE || (!playing && now - m.born < VM_LIFE * 3));
-  for (const m of VM.list) {
+  for (const m of near.concat(VM.list)) {
     let n = m.node;
     if (!n) {
       n = m.node = document.createElement(m.id && W0._a.has(m.id) ? 'button' : 'span'); n.className = `vm-tag is-${m.k}`;
@@ -120,12 +121,13 @@ function villageMoments(W0, now) {
     }
     v.set(m.x, Math.max(0, gh(m.x, m.y)) + 15, m.y).project(V3.cam);
     const off = v.z > 1 || Math.abs(v.x) > 1.12 || v.y < -1.1 || v.y > 1.25;
-    n.hidden = off; if (off) continue;
-    const half = m.w / 2 + 10, x = Math.max(half, Math.min(w - half, (v.x + 1) / 2 * w)); let y = Math.max(104, (1 - v.y) / 2 * h);
+    if (off && m.near) nearEdge(v); // a place to go to is never lost: beyond the frame its notice stands at the edge
+    n.hidden = off && !m.near; if (n.hidden) continue;
+    const half = m.w / 2 + 10, x = Math.max(half, Math.min(w - half, (v.x + 1) / 2 * w)); let y = Math.max(104, Math.min(h - 150, (1 - v.y) / 2 * h));
     for (let t = 0; t < 5; t++) { const r = [...(m.dodge || []), ...taken].find(r => x - half < r.right && x + half > r.left && y - 32 < r.bottom && y > r.top); if (!r) break; y = r.top - 6 > 104 ? r.top - 6 : r.bottom + 36; }
     taken.push({ left: x - half, right: x + half, top: y - 32, bottom: y });
     n.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
-    n.classList.toggle('is-out', now - m.born > VM_LIFE - 500);
+    if (!m.near) n.classList.toggle('is-out', now - m.born > VM_LIFE - 500);
   }
   for (const n of [...el.children]) if (!VM.list.some(m => m.node === n)) n.remove();
 }
