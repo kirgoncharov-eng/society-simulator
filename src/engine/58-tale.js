@@ -138,6 +138,7 @@ function taleEnd(S, T, end) {
   if (m) { Z.marks.unshift({ t: S.tick, hid: S.hero.id, from: T.id, ...m }); if (Z.marks.length > TALE_MARKS) Z.marks.length = TALE_MARKS; }
   const St = S.stats.tales || (S.stats.tales = {}); St[`${T.k}:${end}`] = (St[`${T.k}:${end}`] || 0) + 1;
 }
+const TALE_FULL = 3; // stops within a year
 const TALE_LOST = { word: 'оборвалось само' };
 // the door ['tale', to, set]: the hero's answer leads the tale on; it is walked once his own words are written (taleSaid)
 function taleDoor(S, sc, to, set) {
@@ -149,7 +150,7 @@ function taleKeepC(T, sc) { for (const k in sc.c) if (k !== 'tale' && k !== 'ev'
 const taleLine = (S, T, l) => (l.you && S.hero && T.hid === S.hero.id ? l.you : l.text); // an heir reads of his parent by name
 function taleSaid(S, sc, words, you) {
   const T = taleById(S, sc.c.tale); if (!T || T.end) return;
-  const n = T.next; delete T.next;
+  const n = T.next; delete T.next; if (!sc.late) T.up = S.tick; // he has taken it up himself
   taleKeepC(T, sc); taleMeet(S, T, words);
   T.ev = cite(S, sc.ev); T.log.push({ t: S.tick, text: words, ev: T.ev, me: 1, st: T.st, opt: sc.opt, ...(you && you !== words && { you }) });
   if (n && n.set) Object.assign(T.c, n.set);
@@ -175,6 +176,7 @@ function taleTick(S, T, a) {
   if (s.check) { const r = s.check(S, T, a); if (r) return taleRun(S, T, r); }
   if (S.tick < T.due) return;
   const ask = s.scene && !T.far && !T.asked && a.group === T.g;
+  if (ask && !T.up && (s.scene.now || s.scene.days <= 2) && (T.log.some(l => l.me) || heroHalts(S) >= TALE_FULL)) return taleRun(S, T, s.alone(S, T, a)); // he was asked and let it go its own way (or the year is full): it does not stop the clock, he hears how it ended
   const year = ask ? taleYear(S) : 0;
   if (ask && (year >= CHRON_TOP || year > CHRON_YEAR && !s.scene.follow && !s.hot)) { // a full year is not a queue
     if (s.skip) return taleRun(S, T, s.alone(S, T, a));

@@ -3,7 +3,7 @@
 // the mast; then she lies in the water under a rolled sail. The same boat carries him over the sea and lies at the other
 // shore while he is there. Clinker planks, a curl on the stem, a striped sail: own geometry, a handful of draw calls.
 const SEAB = { g: null, at: 0, cache: null };
-const seaBoatAt = W0 => (W0.sea && (W0.sea.guest ? W0.sea.at : W0.sea.boat)) || null; // where she lies: nothing grows there
+const seaBoatsAt = W0 => (W0.sea ? [W0.sea.guest ? W0.sea.at : W0.sea.boat, W0.sea.sail && W0.sea.sail.at].filter(Boolean) : []); // where she lies, where others land: nothing grows there
 const SEAB_HALF = 8.6, SEAB_STRAKES = 6;
 // places on board, in the boat's own frame: [forward, aside, height, seated]; the first is the helmsman
 const SEAB_SEAT = [[-5.6, 0, 0.95, 0], [-2.7, 1, 1, 1], [-2.7, -1, 1, 1], [2.4, 1, 1, 1], [2.4, -1, 1, 1], [5, 0.5, 1, 1], [-4.2, -0.9, 0.95, 1]], SEAB_K = 0.86;
@@ -63,16 +63,16 @@ function seaBoatMake(T) {
 }
 // how the boat of this world lies today: on the stocks, or in the water by the beach
 function seaBoatRest(B, p) {
-  if (!B) return null; const key = `${B.x},${B.y},${B.dx},${B.dy},${p >= 1}`; if (SEAB.cache && SEAB.cache.key === key && SEAB.cache.h === V3.heights) return { ...SEAB.cache, p };
+  if (!B) return null; const key = `${B.x},${B.y},${B.dx},${B.dy},${p >= 1}`, C = SEAB.cache && SEAB.cache.h === V3.heights ? SEAB.cache : (SEAB.cache = { h: V3.heights }); if (C[key]) return { ...C[key], p };
   let r = 0; const n = Math.hypot(B.dx, B.dy) || 1, ux = B.dx / n, uy = B.dy / n; while (r < 46 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.2) r += 1; // the water's edge
-  const out = p >= 1 ? r + 6.5 : Math.max(-6, r - 13), x = B.x + ux * out, y = B.y + uy * out; SEAB.cache = { key, h: V3.heights, x, y, ang: Math.atan2(uy, ux), edge: r, afloat: p >= 1, dry: p >= 1 ? 0 : Math.max(WATER_Y + 0.6, gh(x, y)) + 1.9 }; return { ...SEAB.cache, p };
+  const out = p >= 1 ? r + 6.5 : Math.max(-6, r - 13), x = B.x + ux * out, y = B.y + uy * out; C[key] = { x, y, ang: Math.atan2(uy, ux), edge: r, afloat: p >= 1, dry: p >= 1 ? 0 : Math.max(WATER_Y + 0.6, gh(x, y)) + 1.9 }; return { ...C[key], p };
 }
 // she rides the water: her place, her roll and pitch at this moment; by a storm they come from the waves under her
-function seaBoatPlace(P, now) {
-  const G = SEAB.g || seaBoatMake(THREE), p = P.p ?? 1, done = p >= 1, wild = P.wild ?? (S && S.weather && S.weather.kind === 'storm' ? 0.6 : 0.25), t = reduce ? 0 : now / 1000, W = done && SEAW.k > 0.02; let y = P.dry, rz = 0, rx = 0; G.rotation.order = 'YXZ';
+function seaBoatPlace(P, now, G = SEAB.g || seaBoatMake(THREE)) {
+  const p = P.p ?? 1, done = p >= 1, wild = P.wild ?? (S && S.weather && S.weather.kind === 'storm' ? 0.6 : 0.25), t = reduce ? 0 : now / 1000, W = done && SEAW.k > 0.02; let y = P.dry, rz = 0, rx = 0; G.rotation.order = 'YXZ';
   if (W) { const c = Math.cos(P.ang), s = Math.sin(P.ang), h = (f, a) => seaWaveH(P.x + f * c - a * s, P.y + f * s + a * c, t), b = h(-6, 0), f = h(6, 0), l = h(0, -3), r = h(0, 3); y = WATER_Y + 0.5 + (b + f + l + r) / 4; rz = Math.atan2(f - b, 12) * 0.9; rx = -Math.atan2(r - l, 6) * 0.8; }
   else if (done) { y = WATER_Y + 0.35 + Math.sin(t * 1.25) * 0.2 * (1 + wild * 3); rz = Math.sin(t * 1.05 + 0.6) * (0.02 + wild * 0.1); rx = Math.sin(t * 0.83) * (0.025 + wild * 0.1); }
-  G.position.set(P.x, y, P.y); G.rotation.set(rx, -P.ang, rz); G.updateMatrixWorld(true); SEAB.bob = y; return G;
+  G.position.set(P.x, y, P.y); G.rotation.set(rx, -P.ang, rz); G.updateMatrixWorld(true); return G;
 }
 /* --- the sea that has risen: a surface of its own round the boat, only for the scenes of a storm --- */
 const SEAW = { k: 0, want: 0, m: null, x: 0, z: 0, a: 0 };
@@ -105,9 +105,14 @@ function seaWaves(now) {
 }
 // the boat of the page: SEA.pose while the sea is on the screen, her berth at all other times
 function seaBoatDraw(W0, now) {
+  seaBoatTwins(W0, now);
   const Z = W0 && W0.sea; let P = null; if (SEA.on && SEA.pose) P = SEA.pose; else if (Z && Z.guest) P = seaBoatRest(Z.at, 1); else if (Z && Z.boat && !(Z.trip && Z.st !== 'ready')) P = seaBoatRest(Z.boat, Z.boat.p / Z.boat.need);
   if (!P) { if (SEAB.g) SEAB.g.visible = false; return; }
-  const G = seaBoatPlace(P, now), M = G.userData.M, p = P.p ?? 1, done = p >= 1, t = reduce ? 0 : now / 1000, far = !SEA.on && Math.hypot(V3.cam.position.x - P.x, V3.cam.position.z - P.y) > 900;
+  seaBoatDress(seaBoatPlace(P, now), P, now);
+}
+// what of her is seen today: half built, under sail, on oars, laden
+function seaBoatDress(G, P, now) {
+  const M = G.userData.M, p = P.p ?? 1, done = p >= 1, t = reduce ? 0 : now / 1000, far = !SEA.on && Math.hypot(V3.cam.position.x - P.x, V3.cam.position.z - P.y) > 900;
   G.visible = !far; if (far) return;
   M.keel.visible = p > 0.1; M.ribs.visible = p > 0.3; { const k = p >= 0.75 ? SEAB_STRAKES : Math.max(0, Math.floor((p - 0.33) / 0.42 * SEAB_STRAKES)); M.hull.visible = k > 0; M.hull.geometry.setDrawRange(0, k * M.hull.userData.row); }
   M.fit.visible = p > 0.76; M.mast.visible = p > 0.88 && !P.nomast; M.furl.visible = done && !P.sail && !P.nomast; M.sail.visible = done && !!P.sail && !P.nomast; if (M.sail.visible) M.sail.scale.x = (P.slack ? 0.25 : 1) * (1 + Math.sin(t * 2.1) * 0.06);
@@ -115,7 +120,15 @@ function seaBoatDraw(W0, now) {
   for (const k of ['oarR', 'oarL']) { M[k].visible = done && !!P.row; if (P.row) { M[k].rotation.y = Math.sin(t * 1.9) * 0.22 * (k === 'oarR' ? 1 : -1); M[k].rotation.x = Math.cos(t * 1.9) * 0.1 * (k === 'oarR' ? 1 : -1); } }
 }
 // where a person on board is now: the place, the height of the deck, which way he looks
-function seaBoatSeat(P, i) {
-  const [fx, sz, h, sit] = SEAB_SEAT[i % SEAB_SEAT.length], c = Math.cos(P.ang), s = Math.sin(P.ang), v = (SEAB.v || (SEAB.v = new THREE.Vector3())).set(fx, h, sz).applyMatrix4(SEAB.g.matrixWorld);
+// their boats (49-sea-sails): the same hull under a striped sail
+function seaBoatTwin(i) {
+  const L = SEAB.twins || (SEAB.twins = []); if (L[i]) return L[i]; const A = SEAB.g || seaBoatMake(THREE), G = A.clone(), M = {}; for (const k in A.userData.M) M[k] = G.children[A.children.indexOf(A.userData.M[k])]; G.userData = { M };
+  const g = M.sail.geometry.clone(), K = g.attributes.color, P = g.attributes.position, c = new THREE.Color(); for (let j = 0; j < K.count; j++) { const band = Math.floor((P.getZ(j - j % 3) + 40) / 1.5) % 2; c.set(band ? 0x9c3b2a : 0xe6d3a6); K.setXYZ(j, c.r, c.g, c.b); } M.sail.geometry = g; G.visible = false; V3.scene.add(G); return L[i] = G;
+}
+function seaBoatTwins(W0, now) {
+  const V = W0 && W0.sea && !W0.sea.guest && W0.sea.sail, L = SEA.on ? SEA.sails || [] : V ? sailPoses(V, 0) : []; L.forEach((P, i) => seaBoatDress(seaBoatPlace(P, now, seaBoatTwin(i)), P, now)); (SEAB.twins || []).forEach((G, i) => { if (i >= L.length) G.visible = false; });
+}
+function seaBoatSeat(P, i, G = SEAB.g) {
+  const [fx, sz, h, sit] = SEAB_SEAT[i % SEAB_SEAT.length], c = Math.cos(P.ang), s = Math.sin(P.ang), v = (SEAB.v || (SEAB.v = new THREE.Vector3())).set(fx, h, sz).applyMatrix4(G.matrixWorld);
   return { x: v.x, y: v.z, up: v.y, pose: sit ? 'sit' : '', look: { x: P.x + (fx + 40) * c, y: P.y + (fx + 40) * s } };
 }

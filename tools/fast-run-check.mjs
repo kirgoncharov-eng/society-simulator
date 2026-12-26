@@ -30,6 +30,7 @@ async function life(seed) {
     if (q.wed && !out.wed) { out.wed = q.wed; assert.ok(q.t - q.wed <= 2, `мир ${seed}: свадьба на ${q.wed}-й день, а игрок увидел мир только на ${q.t}-й`); }
     if (q.on) { out.winter = q.t; break; } if (q.t > 460) break;
     if (q.focus) out.stops++;
+    await page.evaluate(() => document.querySelector('[data-nd="act:leave:0"], [data-nd=live], [data-wo=live]')?.click()); // the page of another story (a search, a courtship): this player lets it go, and the life goes on
     if (q.open != null && (!out.over || !out.esc) && q.asks.some(x => x.id === q.open && x.k !== 'season')) {
       const over = !out.over && await page.evaluate(async () => { const f = document.getElementById('focus'), e = document.querySelector('.ann[data-event]'); if (!e) return null; e.click(); await new Promise(r => setTimeout(r, 200)); const ev = !f.querySelector('[data-ask-opt]'); document.getElementById('go')?.click(); await new Promise(r => setTimeout(r, 300)); return { ev, open: f.hidden ? null : window.__labChoice.open, opts: f.querySelectorAll('[data-ask-opt]').length }; });
       if (over && over.ev) { out.over = 1; assert.ok(over.open === q.open && over.opts > 1, `мир ${seed}: событие летописи закрыло вопрос на ${q.t}-й день, и он не вернулся: ${JSON.stringify(over)}`); }
