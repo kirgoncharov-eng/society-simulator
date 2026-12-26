@@ -239,7 +239,7 @@ function renderThingCard() {
     const g = S._g.get(t.gid);
     if (g && g.home) {
       if (t.kind === 'village') html = villageCard(g) + (typeof seenHtml === 'function' ? seenHtml(g.id) : ''); // КМ11.4
-      else if (t.kind === 'build') { const b = (g.builds || []).find(x => x.id === t.bid); if (b) html = buildCard(g, b) + (typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : '') + (typeof businessBuildSectionHtml === 'function' ? businessBuildSectionHtml(g, b) : ''); }
+      else if (t.kind === 'build') { const b = (g.builds || []).find(x => x.id === t.bid); if (b) html = buildCard(g, b) + (typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : '') + (typeof raiseCardHtml === 'function' ? raiseCardHtml(g, b) : '') + (typeof businessBuildSectionHtml === 'function' ? businessBuildSectionHtml(g, b) : ''); }
       else { const f = g.fields[t.fi]; if (f) html = fieldCard(g, f, t.fi); }
     }
   } else if (t.kind === 'place') { const p = (S.places || []).find(x => x.id === t.id); if (p) html = placeCard(p); }
