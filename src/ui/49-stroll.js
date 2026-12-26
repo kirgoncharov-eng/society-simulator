@@ -204,7 +204,7 @@ const strollWait = ms => new Promise(d => setTimeout(d, window.__winterFast ? 20
 // what a deed changed is seen over everyone it touched
 function strollPop(moves) { const now = performance.now(); for (const m of moves || []) { const p = strollAt(m.id); if (p) STR.pops.push({ id: m.id, d: m.d, at: now }); } }
 STR.pops = [];
-function strollSay(id, text, o = {}) { if (!text) return; const now = performance.now(); if (o.ms < 1e8 && STR.says.size > 3) for (const [k, q] of STR.says) if (q.until < 1e8 + now && k !== STR.with) { STR.says.delete(k); break; } STR.says.set(id, { text, tone: o.tone || '', far: !!o.far, until: now + (o.ms || 4000) }); }
+function strollSay(id, text, o = {}) { if (!text) return; const now = performance.now(); if (o.ms < 1e8 && STR.says.size > 3) for (const [k, q] of STR.says) if (q.until < 1e8 + now && k !== STR.with) { STR.says.delete(k); break; } STR.says.set(id, { text, tone: o.tone || '', far: !!o.far, until: now + (o.ms || 4000) }); vsSpeak(id, text, o.tone); }
 function strollHint(t) { STR.hint = t; STR.hintT = performance.now() + 2600; strollDraw(); }
 
 /* --- what is drawn over the village --- */

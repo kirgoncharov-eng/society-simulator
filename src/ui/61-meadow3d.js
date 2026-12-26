@@ -25,10 +25,9 @@ function initMeadow3D(T) {
   if (T.SRGBColorSpace) M.baseTex.colorSpace = T.SRGBColorSpace;
   M.u.uBare.value = M.baseTex;
   for (const [side, step, blades, steps, near, far, tall] of [[120, 0.56, 6, 2, 70, 118, 0.80], [168, 1.46, 5, 1, 240, 350, 1.02]]) {
-    const { pos, tall: up, idx } = bladeTuft3D(T, blades, steps), geo = new T.InstancedBufferGeometry(), cells = new Float32Array(side * side * 2);
-    for (let i = 0; i < side * side; i++) { cells[i * 2] = i % side - side / 2; cells[i * 2 + 1] = (i / side | 0) - side / 2; }
+    const { pos, tall: up, idx } = bladeTuft3D(T, blades, steps), geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-    geo.setAttribute('aTall', new T.Float32BufferAttribute(up, 1)); geo.setAttribute('aCell', new T.InstancedBufferAttribute(cells, 2)); geo.setIndex(idx); geo.instanceCount = side * side;
+    geo.setAttribute('aTall', new T.Float32BufferAttribute(up, 1)); geo.setIndex(idx);
     const own = { uFocus: { value: new T.Vector2() }, uStep: { value: step }, uReach: { value: side * step * 0.5 }, uGrow: { value: 1 } };
     const mat = new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide });
     mat.onBeforeCompile = s => {
@@ -76,8 +75,15 @@ vBlade = leaf * mix(0.78, 1.20, aTall) * (0.90 + 0.20 * mh(cell + 61.0));`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.06;'); // the pen of the final pass does not outline grass
     };
-    const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; V3.scene.add(mesh);
-    M.beds.push({ mesh, own, near, far, first: steps > 1 });
+    // The bed is a round of grass laid in tiles: the corners of the square, where nothing ever grows, are left out, and a
+    // tile the eye does not see is not drawn.
+    const K = 4, w = side / K, tiles = [];
+    for (let ty = 0; ty < K; ty++) for (let tx = 0; tx < K; tx++) {
+      const cells = []; for (let j = ty * w; j < (ty + 1) * w; j++) for (let i = tx * w; i < (tx + 1) * w; i++) { const x = Math.floor(i) - side / 2, z = Math.floor(j) - side / 2; if (Math.hypot(x, z) < side / 2 + 1.5) cells.push(x, z); }
+      if (!cells.length) continue; const g = new T.InstancedBufferGeometry(); g.index = geo.index; for (const k of ['position', 'normal', 'aTall']) g.setAttribute(k, geo.attributes[k]); g.setAttribute('aCell', new T.InstancedBufferAttribute(new Float32Array(cells), 2)); g.instanceCount = cells.length / 2;
+      const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false; V3.scene.add(mesh); tiles.push({ mesh, x: ((tx + 0.5) * w - side / 2) * step, z: ((ty + 0.5) * w - side / 2) * step, r: w * step * 0.75 + 3 });
+    }
+    M.beds.push({ tiles, own, near, far, first: steps > 1 });
   }
 }
 
@@ -91,10 +97,12 @@ function meadow3D() {
   const yard = V3.yardDetail, ym = yard?.mesh; M.u.uYardWide.value = ym && V3.yardFloor ? 17 : 0;
   if (ym && V3.yardFloor) { M.u.uYard.value = V3.yardFloor; M.u.uYardAt.value.set(ym.position.x, ym.position.z, Math.cos(-ym.rotation.y), Math.sin(-ym.rotation.y)); }
   const cam = V3.cam.position, tg = V3.ctl.target, dist = cam.distanceTo(tg), dx = tg.x - cam.x, dz = tg.z - cam.z, flat = Math.hypot(dx, dz) || 1;
+  M.ball ||= new THREE.Sphere(); M.eye ||= new THREE.Frustum(); M.look ||= new THREE.Matrix4(); V3.cam.updateMatrixWorld(); M.eye.setFromProjectionMatrix(M.look.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse));
   for (const b of M.beds) {
-    const show = dist < b.far && !(V3.picture === 0 && b.first); b.mesh.visible = show; if (!show) continue;
+    const show = dist < b.far && !(V3.picture === 0 && b.first); if (!show) { for (const t of b.tiles) t.mesh.visible = false; continue; }
     const ahead = Math.min(b.own.uReach.value * 0.24, dist * 0.10); // more of the meadow lies beyond the centre of the picture
     b.own.uFocus.value.set(tg.x + dx / flat * ahead, tg.z + dz / flat * ahead);
     b.own.uGrow.value = 1 - Math.max(0, Math.min(1, (dist - b.near) / (b.far - b.near)));
+    const f = b.own.uFocus.value; for (const t of b.tiles) { const x = f.x + t.x, z = f.y + t.z; M.ball.center.set(x, Math.max(0, gh(x, z)), z); M.ball.radius = t.r + 5; t.mesh.visible = M.eye.intersectsSphere(M.ball); }
   }
 }

@@ -136,9 +136,13 @@ function initBeasts3D(T, scene, mobile = false) {
   return true;
 }
 // names: which kinds are laid out anew now; then put them one by one, then close
-function beastsBegin3D(names) { for (const k of names) { const b = BEASTS3.set.get(k); if (b) b.n = 0; } }
+function beastsBegin3D(names) { for (const k of names) { const b = BEASTS3.set.get(k); if (b) { b.n = 0; b.ear = Infinity; b.at ||= { x: 0, z: 0 }; } } }
 function putBeast3D(kind, x, y, z, s, yaw, col, stride = 0, step = 0, head = 0, lie = 0, rx = 0, rz = 0) {
-  const b = BEASTS3.set.get(kind); if (!b || b.n >= b.cap) return; const i = b.n++;
+  const b = BEASTS3.set.get(kind); if (!b || b.n >= b.cap) return;
+  // the ear takes the nearest of each kind (65-village-sound); the eye only those in the view and by its edge, whose shade may fall into it
+  const t = V3.ctl.target, d = Math.hypot(x - t.x, z - t.z); if (d < b.ear) { b.ear = d; b.at.x = x; b.at.z = z; }
+  if (V3.frustum && V3.pt) { const q = BEASTS3.ball ||= new THREE.Sphere(); q.center.set(x, y + 3, z); q.radius = 16; if (!V3.frustum.intersectsSphere(q)) return; }
+  const i = b.n++;
   setInst3(b.m, i, x, y, z, s, s, s, yaw, rx, rz); b.m.setColorAt(i, col); b.gait.setXYZW(i, stride, step, head, lie);
 }
 function beastsEnd3D(names) {

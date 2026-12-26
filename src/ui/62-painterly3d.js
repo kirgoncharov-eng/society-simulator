@@ -426,7 +426,7 @@ function renderPainterlyFrame3D(night, winter, mood) {
     u.uDarkUI.value = C.dark ? 1.0 : 0.0;
 
     V3.ren.setRenderTarget(V3.postRT);
-    V3.ren.render(V3.scene, V3.cam);
+    shadowTurn3D(); V3.ren.render(V3.scene, V3.cam);
     const sc = V3.ren.info.render.calls;
     const st = V3.ren.info.render.triangles;
     if (V3.lightPasses) {
@@ -445,6 +445,6 @@ function renderPainterlyFrame3D(night, winter, mood) {
     V3.ren.info.render.triangles = st + 2;
   } else {
     V3.ren.setRenderTarget(null);
-    V3.ren.render(V3.scene, V3.cam);
+    shadowTurn3D(); V3.ren.render(V3.scene, V3.cam);
   }
 }
