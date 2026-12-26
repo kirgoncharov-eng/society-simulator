@@ -127,6 +127,7 @@ const HERO_CMD = {
   dole: { args: { by: 'id', v: 'num' }, run: (S, o) => spendCmd(S, o, 'dole') },
   sea: { args: { by: 'num', op: SEA_OPS, id: 'id', v: 'num', k: 'text', to: 'num' }, run: (S, o) => seaCmd(S, o) }, // «За морем» (58-sea); by: a guest's id has a minus
   near: { args: { by: 'id', id: 'id' }, run: (S, o) => nearCmd(S, o) }, // «Соседи»: he goes where something has happened (58-neighbours)
+  dusk: { args: { by: 'id', id: 'num' }, run: (S, o) => duskCmd(S, o) }, // «Успеть»: he goes to one with whom something is not finished (58-dusk)
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
   mut: { args: { by: 'id', to: 'id' }, run: (S, o) => mutCmd(S, o) }, // «Против вас» (58-mut): an evening at one of them, or at the rival's

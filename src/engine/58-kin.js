@@ -185,6 +185,7 @@ function heroInherit(S, H0, H) {
   H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
   if (H0.onWrong) H.onWrong = H0.onWrong;
   if (H0.decide) H.decide = 1;
+  if (H0.leave) H.leave = { ...H0.leave }; // «Успеть»: with whom it was settled, or not (58-dusk)
   nearInherit(S, H0, H); // «Соседи»: what the father did for others is returned to the heir
 }
 // the scripted «player» of tools/lineage-play.mjs and the hint on the page: the best match a person could court now

@@ -898,6 +898,7 @@ const CAMP_MODALS = (() => {
         <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}${g0 ? ` · «${esc(g0.name)}»` : ''}</p>
         ${deathWhy ? `<p class="cm-dyn-why">${esc(deathWhy)}</p>` : ''}
         ${epTxt ? `<p class="cm-epitaph">«${esc(epTxt)}»</p>` : ''}
+        ${duskFireHtml(H)}
         ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p class="cm-warn-line">Наследник не дожил до взрослых лет.</p>' : ''}
         ${heirs.length ? `<div class="cm-sec"><span class="cm-kicker">Кто продолжит род</span><div class="cm-heirs-grid">${heirs.slice(0, 4).map(heirCard).join('')}</div></div>` : ''}
         ${smallHtml}

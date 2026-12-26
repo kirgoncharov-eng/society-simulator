@@ -34,7 +34,15 @@ function elderTalk(want, def) {
 }
 
 /* 00. Where to go: the board of the whole matter in one question. He chooses the road, and with it whom he leaves to the rival */
-const elderGoOpt = i => ({ id: 'abcde'[i], label: (S, c) => c.to[i] ? c.to[i].l : '', then: (S, c) => c.to[i] ? c.to[i].h : '', need: (S, c) => !!c.to[i], do: [['elder', 'go', i]], say: (S, c) => `{hero} {you?выходит|выходите} на рассвете в «${c.to[i].n}». Идти ${c.to[i].km} км` });
+// the same road is walked ten times in a life: it is told by the time of the year, and every other time by the bread taken along
+const ELDER_ROAD = [
+  ['{hero} {you?выходит|выходите} затемно: зимний день короткий, а до «N» K км', 'До «N» K км. {hero} {you?обматывает|обматываете} ноги потеплее и {you?выходит|выходите}'],
+  ['{hero} {you?выходит|выходите} на рассвете в «N». Идти K км туда и столько же обратно', 'До «N» K км. {hero} {you?берёт|берёте} хлеба на дорогу и сухую рубаху'],
+  ['{hero} {you?выходит|выходите} до жары. До «N» K км', 'До «N» K км. {hero} {you?заворачивает|заворачиваете} хлеб в тряпицу и {you?выходит|выходите}'],
+  ['{hero} {you?выходит|выходите} на рассвете в «N». Идти K км', 'До «N» K км. {hero} {you?берёт|берёте} хлеб и {you?обещает|обещаете} не задерживаться'],
+];
+const elderRoad = (S, t) => { const l = ELDER_ROAD[seasonOf(S.tick, S.climate)] || ELDER_ROAD[1]; return l[(hash32(`${S.seed}|road|${S.tick}`) >>> 0) % l.length].replace('«N»', `«${t.n}»`).replace('K км', `${t.km}\u00a0км`); };
+const elderGoOpt = i => ({ id: 'abcde'[i], label: (S, c) => c.to[i] ? c.to[i].l : '', then: (S, c) => c.to[i] ? c.to[i].h : '', need: (S, c) => !!c.to[i], do: [['elder', 'go', i]], say: (S, c) => elderRoad(S, c.to[i]) });
 sceneAdd({
   key: 'elder.go', over: true, far: ['R'], follow: true, now: true, days: 10, who: 'R',
   when(S, a) {

@@ -332,6 +332,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'hungry') hgrDo(S, sc, e[1], e[2], e[3]); // ['hungry', mode, x, y]: the bread and the strength of the village (58-scenes-hungry)
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'sea') seaDo(S, sc, e[1], e[2], e[3]); // ['sea', mode, x, y]: the boat, the voyage, another shore (58-sea)
+    else if (k === 'dusk') duskDo(S, sc, e[1], e[2]); // ['dusk', mode, x]: the last year of the hero (58-dusk)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
@@ -361,7 +362,8 @@ function sceneVoiceTexts(S) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: sceneSeen(S, sc).map(([role, id]) => ({ role, id, ...(((SCENES[sc.key] || {}).far || []).includes(role) && { far: 1 }), name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: sceneSeen(S, sc).map(([role, id]) => ({ role, id, ...(((SCENES[sc.key] || {}).far || []).includes(role) && { far: 1 }), name: (personOf(S, id) || {}).name || null })).concat(sc.key === 'dusk.eve' ? duskCircle(S).filter(id => id !== sc.cast.W).map(id => ({ role: '', id, name: S._a.get(id).name })) : []), ...(sc.c.bed && { bed: 1 }), // all who have come sit round him (58-dusk)
+   
     opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };

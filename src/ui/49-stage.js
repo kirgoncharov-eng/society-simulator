@@ -7,13 +7,14 @@
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
 const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
 const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last)|woods\.(track|again|guests|snares|hut|storm)|hungry\.gate)$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken)|mut\.(meet|won)|hungry\.(open|bowl|spring)|elder\.(meet|turn|tie|won|lost)|will\.(rise|cast|crown|brawl|faith))/;
-const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), far = new Set(sc ? sc.cast.filter(c => c.far).map(c => c.id) : []), all = sc && STG_ROUND.test(sc.key), ids = all ? (/^mut/.test(sc.key) ? SIM.mutCircle(S) : SIM.elderCircle(S)) : sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && !far.has(id) && id !== S.hero.id && S._a.has(id)).slice(0, all ? 6 : 5); };
-const STG_NEAR = /^(near\.(grief|build|court)|mut\.(bread|share|grudge|quarrel|seat|fear|far|why|again|face)|hungry\.(old|bed|two|own|grave))$/; // «Соседи»: the hero has come to them — the scene is at their door, or by the frame of the new house
+const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), far = new Set(sc ? sc.cast.filter(c => c.far).map(c => c.id) : []), all = sc && STG_ROUND.test(sc.key), ids = sc && sc.key === 'dusk.eve' ? SIM.duskCircle(S) : all ? (/^mut/.test(sc.key) ? SIM.mutCircle(S) : SIM.elderCircle(S)) : sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && !far.has(id) && id !== S.hero.id && S._a.has(id)).slice(0, all ? 6 : 5); };
+const STG_NEAR = /^(near\.(grief|build|court)|mut\.(bread|share|grudge|quarrel|seat|fear|far|why|again|face)|hungry\.(old|bed|two|own|grave)|dusk\.(foe|word|blame|gone|child|thanks))$/; // «Соседи», «Успеть»: the hero has come to them — the scene is at their door, or by the frame of the new house
 const STG_ROUND = /^(elder\.(meet|turn|tie|won|lost)|mut\.(meet|won))$/; // the gathering of the chiefs, or of his own village against him: all of them sit round the fire
 // a talk in another village: the hero has walked there, and the host stands at his own door (58-elder)
-const stageAway = (x, a) => { const sc = x && x.k === 'scene' ? sceneForAsk(x) : null; return sc && /^elder\./.test(sc.key) && sc.g != null && a && sc.g !== a.group && a.visit && a.visit.g === sc.g ? sc.g : null; };
+const stageAway = (x, a) => { const sc = x && x.k === 'scene' ? sceneForAsk(x) : null; return sc && /^(elder|dusk)\./.test(sc.key) && sc.g != null && a && sc.g !== a.group && a.visit && a.visit.g === sc.g ? sc.g : null; };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
+  { const x = duskFilm(); if (x) return x; } // the fire of the hero who has died (49-dusk)
   if (STG.phase === 'sent' || STG.phase === 'end') return STG.x;
   const box = $('focus'); if (!box || box.hidden) return null;
   const life = CHOICE.open == null && LIFE.open && STG_LIFE.test(LIFE.open.type) && !LIFE.open.secret && box.querySelector('.life-moment') ? LIFE.open : null; if (CHOICE.open == null && !life) return null;
@@ -21,7 +22,7 @@ function stageFor() {
   if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
   const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead || x.k === 'brink' || x.k === 'will' && x.what === 'affair') return null; if (x.war) return x; // the river, the sea and the field of battle are not at his door (58-danger)
-  const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.key === 'mut.go' || sc.g != null && sc.g !== g.id && !stageAway(x, a))) return null;
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.key === 'mut.go' || sc.key === 'dusk.bed' || sc.bed || sc.g != null && sc.g !== g.id && !stageAway(x, a))) return null;
   return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
 // a moment of the hero's own family (49-life) is no question, but it is seen the same way: a wedding by the fire with the
@@ -36,6 +37,7 @@ function stageMoment(e) {
 }
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
+  if (x.k === 'dusk') return duskSet(x);
   if (x.war || STG_WAR.test(x.k)) return warSet(x);
   const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what === 'bye' && x.how === 'cast' ? 'cast' : x.what}` : x.k, me = S.hero.id, away = stageAway(x, S._a.get(me)), g = S._g.get(away || S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x), calls = STG_NEAR.test(key), host = (away || calls) && cast.length ? cast[0] : me, guests = host === me ? cast : [me, ...cast.slice(1)];
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
@@ -108,6 +110,7 @@ function stageWords(text) {
 }
 function stageRoot() { let el = $('stage'); if (!el) { el = document.createElement('section'); el.id = 'stage'; el.className = 'wn town'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); } return el; }
 function stageDraw() {
+  if (STG.x && STG.x.k === 'dusk') return duskDraw(stageRoot());
   const el = stageRoot(), x = STG.x, me = S.hero && S._a.get(S.hero.id); if (!me) return;
   const said = mutSaying(), hits = new Map((STG.end && !said ? STG.end.moves : []).map(m => [m.id, m.d])), words = said ? said.say : stageWords(STG.end ? STG.end.text : x.title), lead = said ? said.id : STG.set.cast[0];
   const tok = (p, rel, cls) => `<div class="wn-tok ${cls} ${rel.tone === 'good' || rel.tone === 'gold' ? 'yes' : rel.tone === 'bad' ? 'no' : ''}" data-tok="${p.id}">${p.id === lead && words ? `<q class="sg-say">${esc(words)}</q>` : ''}<span class="wn-por">${winPort(p.id, 's')}</span>${hits.get(p.id) ? `<span class="wn-hit ${hits.get(p.id) > 0 ? 'yes' : 'no'}">${hits.get(p.id) > 0 ? '▲' : '▼'}</span>` : ''}<strong>${esc(cls === 'wn-me' ? 'Вы' : p.name)}</strong>${rel.label ? `<small>${esc(rel.keep ? rel.label : rel.label.toLowerCase())}</small>` : ''}</div>`;

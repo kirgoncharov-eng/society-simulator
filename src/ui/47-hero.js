@@ -569,6 +569,7 @@ function heroDeath() {
   const box = $('focus'); box.style.setProperty('--c', C.ink);
   box.innerHTML = `<em>${esc(SIM.date(H.dead, S.climate))}</em><strong>${esc(p.name)} ${sexW(p, 'умер', 'умерла')}</strong>
     ${ep ? `<p class="epitaph">${esc(ep.text || ep)}</p>` : ''}
+    ${duskFireHtml(H)}
     ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p><b>Наследник не дожил до взрослых лет.</b></p>' : ''}
     ${heirs.length || small.length ? '<p><b>За кого продолжить?</b></p>' : ''}
     ${heirs.length ? `<div class="acts hero-heirs">${heirs.map(c => `<button class="main" data-hero-heir="${c.id}">${esc(c.name)}, ${esc(yearsW(c.age))}<small>${esc(heirFuture(c))}</small></button>`).join('')}</div>` : ''}
@@ -734,7 +735,7 @@ function heroTick() {
   } else if (W && S.hero && S.hero.since === W.since && !(S.kids || []).some(k => k.heir === S.hero.id) && !(S.dayIntents || []).some(d => d.kind === 'heir' && d.status === 'draft')) {
     HERO_UI.waiting = null; HERO_UI.heirLost = S.hero.since; HERO_UI.deathSeen = null; speedTo('years'); // the heir died a child: choose again
   }
-  if ((heroDeathPending() || heroDeathBack()) && $('focus').hidden) heroDeath();
+  if ((heroDeathPending() || heroDeathBack()) && $('focus').hidden && !duskFilm()) heroDeath(); // first the fire (49-dusk), then the heirs
   heroRender(false);
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();

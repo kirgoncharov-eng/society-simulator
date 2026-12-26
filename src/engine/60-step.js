@@ -63,6 +63,7 @@ function step(S, plans) {
   if (here && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
   if (here) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
   if (here) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
+  if (here) duskDay(S); // «Успеть» (58-dusk): the last year of the hero
   if (S.sea) seaDay(S); // the islands beside ours, the boat, the voyage, the days on another shore
   if (here && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
@@ -523,7 +524,7 @@ function removeAgent(S, a, why, departure) {
     if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); chronGrief(S, a); nineGrief(S, a, why); nearDeath(S, a, why); } // ИВ1; «Слово героя» (58-word); Ш6 летописец
     const sp0 = a.spouse && S._a.get(a.spouse); if (sp0) bio(S, sp0, 'spouseDied', `${a.sex === 'f' ? 'Умирает жена' : 'Умирает муж'} ${a.name}${why === 'war' ? ', в бою' : why === 'lostAtSea' ? ', в море' : why === 'plague' ? ', от мора' : why === 'killed' ? ', убит' : why === 'beast' ? ', на охоте' : ''}`);
     if (sp0) sp0.widowT = S.tick;
-    { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); if (S.hero && S.hero.id === a.id) heroWill(S, a, why, fev); if (S.oaths) oathsOnDeath(S, a); } // ИВ7: the hero layer only
+    { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); if (S.hero && S.hero.id === a.id) { heroWill(S, a, why, fev); duskFire(S, a, why); } if (S.oaths) oathsOnDeath(S, a); } // ИВ7: the hero layer only
     legend(S, a, why); shade(S, a, why);
     const kids = S.agents.filter(o => o !== a && (o.mother === a.id || o.father === a.id)), sp = a.spouse && S._a.get(a.spouse);
     const w = Math.max(0, a.wealth), g = S._g.get(a.group);

@@ -92,7 +92,7 @@ function placeResolve(S, a, x, opt, late, said) {
   if (!B || B.o !== x.o || B.begun || !g || !g.home) return said('Поздно: стройку уже начали или отменили', false);
   if (late) return said('Место выберут старшие');
   if (!p) return said('Такого места нет', false);
-  B.at = p;
+  B.at = p; const Pl = S.hero.placed || (S.hero.placed = {}); Pl[B.k] = (Pl[B.k] || 0) + 1;
   const O = orderOpen(S, o => o.n === B.o), word = placeLabel(S, g, p);
   if (O) { O.at = { x: p.x, y: p.y, n: i + 1, word }; O.h.push([S.tick, O.st, `место выбрано: ${word}`]); if (O.h.length > ORD_HIST) O.h.shift(); O.ch = S.tick; }
   return said(`${ucFirst(BUILD_NOM[B.k])} поставят на месте ${i + 1}: ${word}`);
