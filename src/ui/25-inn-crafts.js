@@ -241,6 +241,7 @@ registerBuildingKind('tavern', {
 registerBuildingKind('bath', {
   label: 'баня', fp: { width: 6, depth: 5 }, minZoom2D: 1.4,
   build3D(B, bd, state, { P }) {
+    if (bd.raised) { raiseBuild3D(B, bd, state, P); return; } // «Строю сам» (18-raise-forms)
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 6, 5, state, P); return; }
     const worn = state === 'worn';
     putLogBuilding3D(B, 0, 0, 0, 6.2, 3.3, 5.2, worn ? P.rot : P.logWall, worn ? P.rot : P.storeRoof, 'shingle', 0, worn, false, P);

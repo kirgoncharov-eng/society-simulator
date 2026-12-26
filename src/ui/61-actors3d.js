@@ -414,6 +414,7 @@ function isWorkingFieldOrBuild(a, plan, life, minute) {
   if (!plan || !Number.isFinite(minute)) return false;
   const seg = activeWorkSegOf(plan, minute);
   if (seg && seg.kind === 'build') return true;
+  if (life && (life.doing === 'raise' || life.doing === 'raising')) return true; // «Строю сам»
   if (life && life.doing === 'work' && minute >= plan.arrive && (plan.leave == null || minute < plan.leave)) {
     return plan.kind === 'build' || plan.kind === 'field' || plan.kind === 'farm' || a.job === 'farm' || a.job === 'build';
   }
@@ -554,7 +555,8 @@ function isCraftingRod(plan, minute) {
   return !!(seg && seg.kind === 'craftRod');
 }
 
-function isBuildingTimberSite(W0, a, plan, minute) {
+function isBuildingTimberSite(W0, a, plan, minute, life) {
+  if (life && (life.doing === 'raise' || life.doing === 'raising')) return true;
   if (!W0 || !a || !plan) return false;
   const g = a.group != null && W0._g && W0._g.get(a.group);
   const st = g && g.site;
@@ -599,7 +601,7 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   const wantsCraftRod = !hidden && !aboard && !wantsFish && isCraftingRod(plan, minute);
   const wantsChop = !hidden && !aboard && !wantsFish && !wantsCraftRod && life.pose !== 'sit' && isChoppingWood(a, plan, life, minute);
   const wantsWork = !hidden && !aboard && !wantsFish && !wantsCraftRod && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, minute);
-  const wantsCarpentry = wantsWork && isBuildingTimberSite(W0, a, plan, minute);
+  const wantsCarpentry = wantsWork && isBuildingTimberSite(W0, a, plan, minute, life);
 
   if (!hidden && !aboard) {
     if (wantsFish) {
@@ -616,6 +618,11 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
         preferYaw = ct.yaw;
         chopTarget = { x: ct.tx, z: ct.tz, r: ct.r };
       }
+    } else if (wantsWork && (life.doing === 'raise' || life.doing === 'raising') && W0.hero?.raise?.site) {
+      // «Строю сам»: each at his side of the frame; at a toloka they stand round it by their numbers
+      const st = W0.hero.raise.site, n = (st.team || []).indexOf(a.id), i = n < 0 ? a.id % 11 : n;
+      if (life.doing === 'raising') { const t = i * 2.39996 + 0.7, w = st.footprint.width / 2 + 1.9 + (i % 3) * 0.8, d = st.footprint.depth / 2 + 1.9 + (i % 3) * 0.8, u0 = Math.cos(t), v0 = Math.sin(t), k = Math.min(w / Math.max(1e-6, Math.abs(u0)), d / Math.max(1e-6, Math.abs(v0))), u = u0 * k, v = v0 * k, c = Math.cos(st.angle), s = Math.sin(st.angle); tx = st.x + u * c - v * s; tz = st.y + u * s + v * c; }
+      preferYaw = Math.atan2(st.x - tx, st.y - tz); workTarget = { x: st.x, z: st.y };
     } else if (wantsWork) {
       // Spread field / site workers naturally along distinct furrows/spots facing their work patch
       const ang = ((a.id * 1.91) % (Math.PI * 2));

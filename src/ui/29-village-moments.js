@@ -17,7 +17,7 @@ const VM_ICON = {
 };
 const VM_RANK = { death: 0, wedding: 1, birth: 2, leave: 3, come: 4, home: 5, court: 6, feast: 7 };
 const VM_HOUSE = { hut: 'Новая землянка', house: 'Новая изба', long: 'Новый длинный дом', hall: 'Новые хоромы' };
-const VM_BUILD = { granary: 'Готов амбар', well: 'Готов колодец', workshop: 'Готова мастерская', smithy: 'Готова кузня', shrine: 'Готово святилище', bridge: 'Готов мост',
+const VM_BUILD = { swing: 'Готовы качели', larder: 'Готов амбар на сваях', granary: 'Готов амбар', well: 'Готов колодец', workshop: 'Готова мастерская', smithy: 'Готова кузня', shrine: 'Готово святилище', bridge: 'Готов мост',
   palisade: 'Готов частокол', pier: 'Готова пристань', kiln: 'Готова гончарная печь', saltern: 'Готова солеварня', bloomery: 'Готов горн', haybarn: 'Готов сенник', mill: 'Готова мельница', bath: 'Готова баня' };
 
 // he, she: what the village says of those who did not die at home

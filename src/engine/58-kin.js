@@ -173,6 +173,7 @@ function heirGrown(S, k, a) {
 }
 // at the hero's death: his child carries on what concerns the family. The register already passes rights to heirs.
 function heroInherit(S, H0, H) {
+  raiseInherit(S, H0, H); // «Строю сам»: what he raised and what he had begun
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
   // Ш3: an heir can inherit the debt but cannot inherit a conversation.

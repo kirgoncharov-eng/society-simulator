@@ -60,6 +60,7 @@ function step(S, plans) {
   if (here) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
   if (here) aloneDay(S); // 58-alone: a life without a village
   if (here) byeDay(S); // 58-farewell: who has come back, who is no longer here
+  if (here && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
   if (here) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
   if (here) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
   if (S.sea) seaDay(S); // the islands beside ours, the boat, the voyage, the days on another shore
@@ -501,7 +502,7 @@ function lifecycle(S, season) {
             (a.energy < 0.3 ? 1.5 : 1) *
             (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
             (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0)) *
-            (gq?.bath ? 0.92 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
+            (gq?.bath ? 0.92 : 1) * (a.steam ? 0.85 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }
   }
   S.rng = state;
