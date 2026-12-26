@@ -22,7 +22,7 @@ sceneAdd({
   key: 'feast.boast', who: 'boaster', near: ['boaster'], cool: 60, p: 0.6, pKey: c => `${c.g}:${c.t}`, // not at every feast: a year has its quiet harvest
   when(S, a) {
     const F = S.hero.feast;
-    if (!F || S.tick - F.t > 1 || a.group !== F.g || (S.scenes && S.scenes.mem[`feast:${F.g}:${F.t}`])) return null;
+    if (!F || S.tick - F.t > 1 || a.group !== F.g || (S.scenes && S.scenes.mem[`feast:${F.g}:${F.t}`]) || wncEve(S)) return null;
     if (tiesWedKin(S, a, F)) return null; // the wedding of his own: the table asks for his gift, not for boasts (58-scenes-ties)
     const g = S._g.get(F.g); if (!g || g.dead) return null;
     return { g: F.g, t: F.t, gname: g.name, kindWord: BEER_KIND[F.kind] || 'пир', guests: F.guests.filter(id => S._a.has(id)), ev: F.ev };

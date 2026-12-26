@@ -21,6 +21,12 @@ function wncGap(S, wait) {
   let end = wait; while (end < wait + WNC_EARLY && wncWait({ tick: S.tick + end, climate: S.climate }) === 0) end++;
   if (gap < end) return gap; const g = Math.max(0, end - WNC_LAST, w + STOP_GAP / 3 - S.tick); return g < end ? g : gap;
 }
+// the eve of the first winter of a life: chance and the table keep still (a boast at the harvest feast, a fresh track), so that
+// the pause is not spent on them just before the great thing
+function wncEve(S) {
+  if (S.tick - (S.hero.since || 0) > 420 || (S.hero.winters || []).length) return false;
+  const w = wncWait(S); if (!w || w > 75) return false; const c = winterCan(S); return !!(c && c.fit);
+}
 // who has a voice: every grown-up; in a big village the eleven of most weight (and the two families, who are always there)
 function wnVoices(S, g, me, L) {
   const ms = g.members.map(id => wnA(S, id)).filter(m => m && m !== me && m !== L && wnGrown(m)), out = ms.slice();
