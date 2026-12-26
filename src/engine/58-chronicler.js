@@ -280,15 +280,16 @@ SWAN.murrain = {
     hide: (S, w, g) => swanMurrain(S, w, g, 0.7, 0.45, 0.2, 'мор пошёл по деревне; свой скот кое-кто успел отогнать')
   }
 };
+const swanHeads = n => { const k = Math.max(1, Math.round(n)); return `${one(k) ? 'пала' : 'пало'} ${k} ${pl(k, 'голова', 'головы', 'голов')}`; };
 function swanMurrain(S, w, g, fOw, fAll, fHero, how) {
   const H = S._a.get(S.hero.id); let lost = 0;
   for (const id of g.members) {
     const m = S._a.get(id); if (!m || !herdOf(m)) continue;
     const f = m.id === w.ow ? fOw : m === H ? fHero : fAll, n = herdOf(m) * f;
     m.herd -= n; lost += n; g.goats = Math.max(0, (g.goats || 0) - n);
-    if (n >= 1) bio(S, m, 'herdLoss', `Мор в стаде: пало ${fmtM(n)} голов`);
+    if (n >= 1) bio(S, m, 'herdLoss', `Мор в стаде: ${swanHeads(n)}`);
   }
-  const ev = log(S, 'swan', `Падёж скота в «${g.name}»: пало ${fmtM(lost)} голов`, g.home.x, g.home.y, g.hue, { who: [w.ow, S.hero.id], gs: [g.id], why: how, causes: [w.ev].filter(Boolean) }).id;
+  const ev = log(S, 'swan', `Падёж скота в «${g.name}»: ${swanHeads(lost)}`, g.home.x, g.home.y, g.hue, { who: [w.ow, S.hero.id], gs: [g.id], why: how, causes: [w.ev].filter(Boolean) }).id;
   return { say: `в стадах начался падёж: ${how}`, ev };
 }
 // a buried hoard in the roots of a tree the storm threw down: old copper and silver, nobody's — or the village's

@@ -18943,15 +18943,16 @@ SWAN.murrain = {
     hide: (S, w, g) => swanMurrain(S, w, g, 0.7, 0.45, 0.2, 'мор пошёл по деревне; свой скот кое-кто успел отогнать')
   }
 };
+const swanHeads = n => { const k = Math.max(1, Math.round(n)); return `${one(k) ? 'пала' : 'пало'} ${k} ${pl(k, 'голова', 'головы', 'голов')}`; };
 function swanMurrain(S, w, g, fOw, fAll, fHero, how) {
   const H = S._a.get(S.hero.id); let lost = 0;
   for (const id of g.members) {
     const m = S._a.get(id); if (!m || !herdOf(m)) continue;
     const f = m.id === w.ow ? fOw : m === H ? fHero : fAll, n = herdOf(m) * f;
     m.herd -= n; lost += n; g.goats = Math.max(0, (g.goats || 0) - n);
-    if (n >= 1) bio(S, m, 'herdLoss', `Мор в стаде: пало ${fmtM(n)} голов`);
+    if (n >= 1) bio(S, m, 'herdLoss', `Мор в стаде: ${swanHeads(n)}`);
   }
-  const ev = log(S, 'swan', `Падёж скота в «${g.name}»: пало ${fmtM(lost)} голов`, g.home.x, g.home.y, g.hue, { who: [w.ow, S.hero.id], gs: [g.id], why: how, causes: [w.ev].filter(Boolean) }).id;
+  const ev = log(S, 'swan', `Падёж скота в «${g.name}»: ${swanHeads(lost)}`, g.home.x, g.home.y, g.hue, { who: [w.ow, S.hero.id], gs: [g.id], why: how, causes: [w.ev].filter(Boolean) }).id;
   return { say: `в стадах начался падёж: ${how}`, ev };
 }
 // a buried hoard in the roots of a tree the storm threw down: old copper and silver, nobody's — or the village's
@@ -19170,7 +19171,7 @@ function askCourt(S, a, g, kind, A, B, cu, again) {
   const side = (m, o) => m === a ? 'в свою пользу' : `в пользу ${nameCase(m, 'genitive')}`;
   const tie = m => m === a ? '' : kin(a, m) ? ` ${m.name} вам родня.` : (m.trust[a.id] || 0) > 0.3 ? ` ${m.name} вам верит.` : (m.trust[a.id] || 0) < -0.2 ? ` ${m.name} вас недолюбливает.` : '';
   const gives = m => m === a ? 'Вы отдадите' : `${m.name} отдаст`, to = m => m === a ? 'вам' : nameCase(m, 'dative'); // he may be a side himself: then it is said to him
-  const cost = o => { const w = o === K.a ? A : B, l = o === K.a ? B : A; return kind === 'mezha' || (kind === 'potrava' && o === 'herder') ? `${gives(l)} ${to(w)} ${qty(K.cost, 'food')}, если у ${l === a ? 'вас' : fem(l, 'него', 'неё')} есть.` : kind === 'dolg' ? (o === 'repay' ? `${gives(B)} ${to(A)} что есть, до 4 мер.` : A === a ? 'Вы подождёте до урожая.' : `${A.name} подождёт до урожая.`) : `Следующая свободная изба — ${w === a ? 'ваша' : nameCase(w, 'dative')}.`; };
+  const cost = o => { const w = o === K.a ? A : B, l = o === K.a ? B : A; return kind === 'mezha' || (kind === 'potrava' && o === 'herder') ? `${gives(l)} ${to(w)} ${qty(K.cost, 'food')}, если у ${l === a ? 'вас' : fem(l, 'него', 'неё')} есть.` : kind === 'dolg' ? (o === 'repay' ? `${gives(B)} ${to(A)} что есть, до 4 мер.` : A === a ? 'Вы подождёте до урожая.' : `${A.name} подождёт до урожая.`) : kind === 'potrava' ? `${l === a ? 'Вы не получите' : `${l.name} не получит`} ничего и ${l === a ? 'сами будете' : fem(l, 'сам будет', 'сама будет')} ставить изгородь.` : `Следующая свободная изба — ${w === a ? 'ваша' : nameCase(w, 'dative')}.`; };
   const cw = o => cu ? (cu === o ? ' Так велит обычай.' : ` Против обычая: ${party ? 'деревня увидит, что вы ломаете его себе в пользу; нарушенный дважды обычай забудут' : 'проигравший обидится на вас, а не на обычай'}.`) : '';
   const opt = o => { const w = o === K.a ? A : B; return [o === K.a ? 'a' : 'b', `${ucFirst(side(w))}: ${K.win[o]}`, `${cost(o)}${tie(w)}${cw(o)}`]; };
   const M = again && a !== A && a !== B && COURT_MEND[kind], due = Math.min(3, B.lent && B.lent.grain || 3), won = again && again[4] && personOf(S, again[4]), ago = again ? S.tick - again[3] : 0, mend = M && (kind !== 'dolg' || a.wealth >= due + 1);
@@ -22929,6 +22930,7 @@ function mutAim(S, a, g, out, push) {
   out.goal = `Остаться вождём: ${R.name} собирает людей против вас`;
   out.block = `Сейчас: ${C.st === 'meet' ? 'сход собрался' : `до схода ${elderDays(left)}`}. За вас точно ${n.me} из ${n.of}, за ${nameCase(R, 'accusative')} точно ${n.R}${n.und ? `, не ${pl(n.und, 'решил', 'решили', 'решили')} ${n.und}` : ''}${n.no ? `, про ${n.no === 1 ? 'одного' : n.no} неизвестно` : ''}. Если голосов будет поровну, вы останетесь.${C.st === 'road' && C.step !== 'sign' ? lf ? ` ${no && C.home > S.tick ? `Свободный вечер через ${elderDays(C.home - S.tick)}. Потом успеете` : 'Успеете'} зайти к людям ещё ${lf} ${pl(lf, 'раз', 'раза', 'раз')}.` : ' Ходить к людям больше некогда.' : ''}`;
   out.who = [C.R];
+  if (C.step === 'won' && C.res) { out.goal = `Вы остались вождём: за вас ${C.res[0]}, за ${nameCase(R, 'accusative')} ${C.res[1]}`; out.block = `Сейчас: ${R.name} стоит у огня и ждёт. Решите, что с ${fem(R, 'ним', 'ней')} делать.`; return out; }
   out.rows = C.V.map(v => { const m = S._a.get(v.id), w = mutWhyNot(S, C, v), l = mutKnow(v), away = C.home > S.tick || C.st !== 'road' || C.step === 'sign' || !!C.talk; return { id: v.id, name: m.name, tail: mutTail(S, v), word: mutLvl(S, C, v, l), tone: l == null ? '' : l > 0 ? 'good' : l < 0 ? 'bad' : '', firm: Math.abs(l || 0) === 2, hint: mutHint(S, C, v), act: w ? null : { k: 'cmd', cmd: 'mut', arg: v.id, label: `Зайти вечером к ${nameCase(m, 'dative')}` }, no: w && !away ? w : '' }; });
   if (!no && !C.faced) push({ k: 'cmd', cmd: 'mut', arg: C.R, label: `Поговорить с ${nameCase(R, 'instrumental')} прямо`, tip: 'Займёт вечер. Второго такого разговора не будет' });
   return out;
@@ -29813,12 +29815,18 @@ function mutBase(S, a, C) {
 const mutAsk = { ex: 'seat', young: 'seat', full: 'low', take: 'low', hunger: 'low', feud: 'sorry' };
 
 /* 1. The first word of it */
+// two people and whose side they are on; the same side is said once
+function mutTold(S, C, k) {
+  const [v, w] = k, n = v && personOf(S, v.id).name, R = personOf(S, C.R) || { name: '?' };
+  if (!w || v.lvl !== w.lvl) return k.map(q => `${personOf(S, q.id).name} ${mutLvl(S, C, q, q.lvl)}`).join(', а ');
+  const m = personOf(S, w.id).name; return v.lvl === 0 ? `Ни ${n}, ни ${m} ещё не решили` : `И ${n}, и ${m} ${v.lvl === 2 ? 'твёрдо за вас' : v.lvl === 1 ? 'за вас, но могут передумать' : v.lvl === -1 ? `склоняются к ${nameCase(R, 'dative')}` : `твёрдо за ${nameCase(R, 'accusative')}`}`;
+}
 sceneAdd({
   key: 'mut.sign', over: true, follow: true, now: true, days: 8, who: 'W',
   when(S, a) {
     const C = mutLive(S); if (!C || C.st !== 'road' || C.step !== 'sign' || C.W == null || !S._a.has(C.W)) { if (C && C.step === 'sign') C.step = 'go'; return null; }
     const been = C.V.filter(v => v.by.length && v.id !== C.ear).map(v => v.id), k = C.V.filter(v => v.id !== C.W && v.id !== C.ear).sort((x, y) => Math.abs(y.lvl) - Math.abs(x.lvl) || x.id - y.id).slice(0, 2);
-    return { ...mutBase(S, a, C), W: C.W, been: been.length ? mutNames(S, been, 'genitive') : '', nb: been.length, two: k.map(v => v.id), told: k.map(v => `${personOf(S, v.id).name} ${mutLvl(S, C, v, v.lvl)}`).join(', а '), again: C.nth > 1 ? 1 : 0 };
+    return { ...mutBase(S, a, C), W: C.W, been: been.length ? mutNames(S, been, 'genitive') : '', nb: been.length, two: k.map(v => v.id), told: mutTold(S, C, k), again: C.nth > 1 ? 1 : 0 };
   },
   roles: { hero: 'hero', W: (S, c) => c.W, R: (S, c) => c.R }, near: ['W'], far: ['R'], need: mutNeed,
   title: (S, c) => c.again ? '{W} говорит тихо: «Опять. Теперь {R} собирает людей против вас»' : '{W} говорит тихо: «{R} собирает людей. Против вас»',
@@ -29980,7 +29988,7 @@ mutTalk('far', {
     { id: 'a', label: 'Остаться на весь вечер и слушать', then: 'Ничего не просить. Может быть, этого хватит.',
       roll: { or: ['хватит', 'не хватит'], p: (S, c) => c.p, win: [['sway', 'V', 1, 'far'], ['trust', 'V', 'hero', 0.2]], lose: [['trust', 'V', 'hero', 0.12]],
         winSay: '{V} рассказывает про крышу, про колодец, про брата. О сходе — ни слова. Прощаясь, говорит: «Приду. Встану где надо»', loseSay: '{V} рассказывает долго, а под конец спрашивает: «Так вы зачем приходили?»' } },
-    { id: 'b', label: 'Спросить, что {V?он|она} видит: кто теперь с {R.ins}', then: 'Тихие люди замечают больше других. О двоих узнаете точно.', need: (S, c) => c.know.length > 0, do: [['mut', 'eyes'], ['trust', 'V', 'hero', 0.06]],
+    { id: 'b', label: 'Спросить, что {V?он|она} видит: кто теперь с {R.ins}', then: (S, c) => `Тихие люди замечают больше других. ${c.know.length > 1 ? 'О двоих' : 'Об одном человеке'} узнаете точно.`, need: (S, c) => c.know.length > 0, do: [['mut', 'eyes'], ['trust', 'V', 'hero', 0.06]],
       say: '«Я у окна сижу, мне видно, — говорит {V}. — {=told}»' },
     { id: 'c', label: 'Прийти утром и помочь с дровами', then: 'Полдня работы, и следующий свободный вечер будет на 2 дня позже. Зато {R} такого не перебьёт.', do: [['sway', 'V', 1, 'farHelp'], ['mut', 'firm'], ['mut', 'late'], ['tire', 'hero', 0.1], ['trust', 'V', 'hero', 0.15]],
       say: '{hero} {you?колет|колете}, {V} складывает. К полудню поленница выше забора, а поговорить так и не успели' },
@@ -30123,7 +30131,7 @@ sceneAdd({
     { id: 'c', label: 'Посадить {R.acc} рядом с собой', then: (S, c) => c.mine ? 'Соперник станет помощником. Но это место вы обещали {=mine}.' : 'Соперник станет помощником. Те, кто стоял за вас, спросят, зачем они стояли.', do: (S, c) => [['mut', 'beside'], ['mend', 'R', 'hero', '{hero?посадил|посадила|посадили} меня рядом'], ['trustAll', '=his', 'hero', 0.2], ['trustAll', '=yes', 'hero', -0.1], ...(c.mine ? [['mut', 'seatBroke']] : [])],
       say: '{R} ищет, в чём здесь подвох, не находит и садится осторожно, на самый край' },
     { id: 'd', label: 'Велеть {R.dat} уйти из деревни', then: (S, c) => c.kin ? 'Спорить станет не с кем. Но здесь остаётся {R?его|её} родня, и она запомнит.' : 'Спорить станет не с кем. А работать в деревне станет на одного человека меньше.', do: [['mut', 'exile'], ['trustAll', '=his', 'hero', -0.25]],
-      say: '{R} собирает узел при всех, не торопясь. У последнего дома оборачивается и смотрит не на {hero.acc}, а на тех, кто остался' }
+      say: '{R} вяжет вещи в узел при всех, не торопясь. У последнего дома оборачивается и смотрит не на {hero.acc}, а на тех, кто остался' }
   ],
   def: 'a'
 });
@@ -31510,16 +31518,16 @@ sceneAdd({
   key: 'swan.murrain', who: 'ow', near: ['ow'], follow: true,
   when(S, a) {
     const w = swanOf(S, 'murrain'); if (!swanHere(S, a, w) || !S._a.has(w.ow) || !herdOf(S._a.get(w.ow))) return null;
-    return { t0: w.t, ow: w.ow, herds: w.herds, mine: fmtM(herdOf(a)), adults: swanAdults(S, a), ev: w.ev };
+    return { t0: w.t, ow: w.ow, herds: w.herds, mine: Math.round(herdOf(a)), chief: S._g.get(a.group).leader === a.id ? 1 : 0, adults: swanAdults(S, a), ev: w.ev };
   },
   roles: { hero: 'hero', ow: (S, c) => c.ow },
   need: swanStill,
   title: 'У {ow.gen} падает скот',
-  why: (S, c) => ['коровы не встают, у одной пена изо рта', `в деревне ${c.herds} ${pl(c.herds, 'голова', 'головы', 'голов')} скота${+c.mine ? `, ваших — ${c.mine}` : ''}`, 'мор по стаду идёт быстро, если его не остановить'],
+  why: (S, c) => ['коровы не встают, у одной пена изо рта', `в деревне ${c.herds} ${pl(c.herds, 'голова', 'головы', 'голов')} скота${c.mine ? `, ваших — ${c.mine}` : ''}`, 'мор по стаду идёт быстро, если его не остановить'],
   opts: [
-    { id: 'a', label: 'Идти к старосте: забить и сжечь больных', then: '{ow} лишится стада, зато мор дальше не пойдёт. Спасибо {ow?он|она} вам не скажет.',
-      do: [['trust', 'ow', 'hero', -0.12], ['bond', 'ow', 'hero', 'rival', '{hero?выдал|выдала} старосте мой скот', 0.4], ['trustAll', '=adults', 'hero', 0.03], ['rep', 'hero', 0.04], ['swan', 'cull']],
-      say: '{hero} {hero?идёт|идёт|идёте} к старосте: больной скот {ow.gen} забивают и жгут' },
+    { id: 'a', label: (S, c) => c.chief ? 'Велеть забить и сжечь больных' : 'Идти к старосте: забить и сжечь больных', then: '{ow} лишится стада, зато мор дальше не пойдёт. Спасибо {ow?он|она} вам не скажет.',
+      do: [['trust', 'ow', 'hero', -0.12], ['bond', 'ow', 'hero', 'rival', 'из-за {hero.gen} забили мой скот', 0.4], ['trustAll', '=adults', 'hero', 0.03], ['rep', 'hero', 0.04], ['swan', 'cull']],
+      say: (S, c) => c.chief ? '{hero} {hero?велит|велит|велите} не ждать: больной скот {ow.gen} забивают и жгут' : '{hero} {hero?идёт|идёт|идёте} к старосте: больной скот {ow.gen} забивают и жгут' },
     { id: 'b', label: 'Лечить скот вместе с {ow.ins}', then: 'Травы, дым и бессонные ночи. Может, выходите. Может, нет.',
       roll: { p: 0.35,
         win: [['trust', 'ow', 'hero', 0.15], ['bond', 'ow', 'hero', 'friend', '{hero?выхаживал|выхаживала} со мной стадо', 0.5], ['swan', 'cured']], winSay: '{hero} и {ow} неделю не {you?спят|спите} у стада — и скот встаёт',

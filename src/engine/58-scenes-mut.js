@@ -13,12 +13,18 @@ function mutBase(S, a, C) {
 const mutAsk = { ex: 'seat', young: 'seat', full: 'low', take: 'low', hunger: 'low', feud: 'sorry' };
 
 /* 1. The first word of it */
+// two people and whose side they are on; the same side is said once
+function mutTold(S, C, k) {
+  const [v, w] = k, n = v && personOf(S, v.id).name, R = personOf(S, C.R) || { name: '?' };
+  if (!w || v.lvl !== w.lvl) return k.map(q => `${personOf(S, q.id).name} ${mutLvl(S, C, q, q.lvl)}`).join(', а ');
+  const m = personOf(S, w.id).name; return v.lvl === 0 ? `Ни ${n}, ни ${m} ещё не решили` : `И ${n}, и ${m} ${v.lvl === 2 ? 'твёрдо за вас' : v.lvl === 1 ? 'за вас, но могут передумать' : v.lvl === -1 ? `склоняются к ${nameCase(R, 'dative')}` : `твёрдо за ${nameCase(R, 'accusative')}`}`;
+}
 sceneAdd({
   key: 'mut.sign', over: true, follow: true, now: true, days: 8, who: 'W',
   when(S, a) {
     const C = mutLive(S); if (!C || C.st !== 'road' || C.step !== 'sign' || C.W == null || !S._a.has(C.W)) { if (C && C.step === 'sign') C.step = 'go'; return null; }
     const been = C.V.filter(v => v.by.length && v.id !== C.ear).map(v => v.id), k = C.V.filter(v => v.id !== C.W && v.id !== C.ear).sort((x, y) => Math.abs(y.lvl) - Math.abs(x.lvl) || x.id - y.id).slice(0, 2);
-    return { ...mutBase(S, a, C), W: C.W, been: been.length ? mutNames(S, been, 'genitive') : '', nb: been.length, two: k.map(v => v.id), told: k.map(v => `${personOf(S, v.id).name} ${mutLvl(S, C, v, v.lvl)}`).join(', а '), again: C.nth > 1 ? 1 : 0 };
+    return { ...mutBase(S, a, C), W: C.W, been: been.length ? mutNames(S, been, 'genitive') : '', nb: been.length, two: k.map(v => v.id), told: mutTold(S, C, k), again: C.nth > 1 ? 1 : 0 };
   },
   roles: { hero: 'hero', W: (S, c) => c.W, R: (S, c) => c.R }, near: ['W'], far: ['R'], need: mutNeed,
   title: (S, c) => c.again ? '{W} говорит тихо: «Опять. Теперь {R} собирает людей против вас»' : '{W} говорит тихо: «{R} собирает людей. Против вас»',
@@ -180,7 +186,7 @@ mutTalk('far', {
     { id: 'a', label: 'Остаться на весь вечер и слушать', then: 'Ничего не просить. Может быть, этого хватит.',
       roll: { or: ['хватит', 'не хватит'], p: (S, c) => c.p, win: [['sway', 'V', 1, 'far'], ['trust', 'V', 'hero', 0.2]], lose: [['trust', 'V', 'hero', 0.12]],
         winSay: '{V} рассказывает про крышу, про колодец, про брата. О сходе — ни слова. Прощаясь, говорит: «Приду. Встану где надо»', loseSay: '{V} рассказывает долго, а под конец спрашивает: «Так вы зачем приходили?»' } },
-    { id: 'b', label: 'Спросить, что {V?он|она} видит: кто теперь с {R.ins}', then: 'Тихие люди замечают больше других. О двоих узнаете точно.', need: (S, c) => c.know.length > 0, do: [['mut', 'eyes'], ['trust', 'V', 'hero', 0.06]],
+    { id: 'b', label: 'Спросить, что {V?он|она} видит: кто теперь с {R.ins}', then: (S, c) => `Тихие люди замечают больше других. ${c.know.length > 1 ? 'О двоих' : 'Об одном человеке'} узнаете точно.`, need: (S, c) => c.know.length > 0, do: [['mut', 'eyes'], ['trust', 'V', 'hero', 0.06]],
       say: '«Я у окна сижу, мне видно, — говорит {V}. — {=told}»' },
     { id: 'c', label: 'Прийти утром и помочь с дровами', then: 'Полдня работы, и следующий свободный вечер будет на 2 дня позже. Зато {R} такого не перебьёт.', do: [['sway', 'V', 1, 'farHelp'], ['mut', 'firm'], ['mut', 'late'], ['tire', 'hero', 0.1], ['trust', 'V', 'hero', 0.15]],
       say: '{hero} {you?колет|колете}, {V} складывает. К полудню поленница выше забора, а поговорить так и не успели' },
@@ -323,7 +329,7 @@ sceneAdd({
     { id: 'c', label: 'Посадить {R.acc} рядом с собой', then: (S, c) => c.mine ? 'Соперник станет помощником. Но это место вы обещали {=mine}.' : 'Соперник станет помощником. Те, кто стоял за вас, спросят, зачем они стояли.', do: (S, c) => [['mut', 'beside'], ['mend', 'R', 'hero', '{hero?посадил|посадила|посадили} меня рядом'], ['trustAll', '=his', 'hero', 0.2], ['trustAll', '=yes', 'hero', -0.1], ...(c.mine ? [['mut', 'seatBroke']] : [])],
       say: '{R} ищет, в чём здесь подвох, не находит и садится осторожно, на самый край' },
     { id: 'd', label: 'Велеть {R.dat} уйти из деревни', then: (S, c) => c.kin ? 'Спорить станет не с кем. Но здесь остаётся {R?его|её} родня, и она запомнит.' : 'Спорить станет не с кем. А работать в деревне станет на одного человека меньше.', do: [['mut', 'exile'], ['trustAll', '=his', 'hero', -0.25]],
-      say: '{R} собирает узел при всех, не торопясь. У последнего дома оборачивается и смотрит не на {hero.acc}, а на тех, кто остался' }
+      say: '{R} вяжет вещи в узел при всех, не торопясь. У последнего дома оборачивается и смотрит не на {hero.acc}, а на тех, кто остался' }
   ],
   def: 'a'
 });
