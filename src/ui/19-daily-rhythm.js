@@ -328,6 +328,7 @@ function dailyStop(id, plan, a, now = 0) {
 
 function collectDailyKids(W0, now) {
   const out = [];
+  if (SEA.on && SEA.set && SEA.set.kids) return SEA.set.kids; // a scene that has children of its own (49-sea-yonder)
   if (!W0 || !hasDailyView() || (!dayWatch && effectiveMode !== 'days')) return out;
   const keys = dailyKidKeys && dailyKidKeys.length ? dailyKidKeys : (typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(W0) : []);
   if (!keys.length) return out;

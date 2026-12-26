@@ -3,7 +3,7 @@
 // the mast; then she lies in the water under a rolled sail. The same boat carries him over the sea and lies at the other
 // shore while he is there. Clinker planks, a curl on the stem, a striped sail: own geometry, a handful of draw calls.
 const SEAB = { g: null, at: 0, cache: null };
-const seaBoatAt = W0 => (W0.sea && (W0.sea.guest ? W0.sea.at : W0.sea.boat)) || null; // where she lies: nothing grows there
+const seaBoatsAt = W0 => (W0.sea ? [W0.sea.guest ? W0.sea.at : W0.sea.boat, W0.sea.sail && W0.sea.sail.at].filter(Boolean) : []); // where she lies, where others land: nothing grows there
 const SEAB_HALF = 8.6, SEAB_STRAKES = 6;
 // places on board, in the boat's own frame: [forward, aside, height, seated]; the first is the helmsman
 const SEAB_SEAT = [[-5.6, 0, 0.95, 0], [-2.7, 1, 1, 1], [-2.7, -1, 1, 1], [2.4, 1, 1, 1], [2.4, -1, 1, 1], [5, 0.5, 1, 1], [-4.2, -0.9, 0.95, 1]], SEAB_K = 0.86;
