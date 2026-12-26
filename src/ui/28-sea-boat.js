@@ -3,7 +3,8 @@
 // the mast; then she lies in the water under a rolled sail. The same boat carries him over the sea and lies at the other
 // shore while he is there. Clinker planks, a curl on the stem, a striped sail: own geometry, a handful of draw calls.
 const SEAB = { g: null, at: 0, cache: null };
-const seaBoatsAt = W0 => (W0.sea ? [W0.sea.guest ? W0.sea.at : W0.sea.boat, W0.sea.sail && W0.sea.sail.at].filter(Boolean) : []); // where she lies, where others land: nothing grows there
+const seaTwo = P => { const n = Math.hypot(P.dx, P.dy) || 1; return [-1, 1].map(sd => ({ x: P.x - P.dy / n * sd * 12, y: P.y + P.dx / n * sd * 12, dx: P.dx, dy: P.dy })); }; // the berths of two boats that came at once
+const seaBoatsAt = W0 => (W0.sea ? [W0.sea.guest ? W0.sea.at : W0.sea.boat, ...(!W0.sea.sail ? [] : W0.sea.sail.with ? [W0.sea.sail.at, ...seaTwo(W0.sea.sail.at)] : [W0.sea.sail.at])].filter(Boolean) : []); // where she lies, where others land: nothing grows there
 const SEAB_HALF = 8.6, SEAB_STRAKES = 6;
 // places on board, in the boat's own frame: [forward, aside, height, seated]; the first is the helmsman
 const SEAB_SEAT = [[-5.6, 0, 0.95, 0], [-2.7, 1, 1, 1], [-2.7, -1, 1, 1], [2.4, 1, 1, 1], [2.4, -1, 1, 1], [5, 0.5, 1, 1], [-4.2, -0.9, 0.95, 1]], SEAB_K = 0.86;
@@ -29,10 +30,14 @@ function seaBoatMake(T) {
   // the hull: strake after strake from the keel up, so that it can be shown half built
   const P = [], K = [], c = new T.Color(), tone = [0x6d4c30, 0x7c5938, 0x71502f, 0x83603c, 0x76532f, 0xa3512f], n = 30, quad = (a, b, d, e, col) => { c.set(col); for (const p of [a, b, d, b, e, d]) { P.push(p.x, p.y, p.z); K.push(c.r, c.g, c.b); } };
   for (let k = 0; k < SEAB_STRAKES; k++) for (const side of [1, -1]) for (let i = 0; i < n; i++) {
-    const u0 = i / n * 2 - 1, u1 = (i + 1) / n * 2 - 1, lap = 0.09, at = (u, s, out) => { const p = seabEdge(u, s), w = seabHalf(u) > 0.05 ? out : 0; return { x: p.x, y: p.y, z: (p.z + w) * side }; }, a = at(u0, k / SEAB_STRAKES, lap), b = at(u1, k / SEAB_STRAKES, lap), d = at(u0, (k + 1) / SEAB_STRAKES, 0), e = at(u1, (k + 1) / SEAB_STRAKES, 0);
+    const u0 = i / n * 2 - 1, u1 = (i + 1) / n * 2 - 1, lap = 0.09, at = (u, s, out) => { const p = seabEdge(u, s), w = seabHalf(u) > 0.05 ? out : 0; return { x: p.x, y: p.y, z: (p.z + w) * side }; }, low = Math.max(0, k / SEAB_STRAKES - 0.04), a = at(u0, low, lap), b = at(u1, low, lap), d = at(u0, (k + 1) / SEAB_STRAKES, 0), e = at(u1, (k + 1) / SEAB_STRAKES, 0);
     if (side > 0) quad(a, b, d, e, tone[k]); else quad(b, a, e, d, tone[k]);
   }
   const hg = new T.BufferGeometry(); hg.setAttribute('position', new T.Float32BufferAttribute(P, 3)); hg.setAttribute('color', new T.Float32BufferAttribute(K, 3)); hg.computeVertexNormals(); put('hull', new T.Mesh(hg, mat)); M.hull.castShadow = M.hull.receiveShadow = true; M.hull.userData.row = P.length / 3 / SEAB_STRAKES;
+  { // a side that has been on fire: the upper strakes are coal from the mast to the bow, ragged at the edges
+    const Q = [], C = [], t = new T.Color(), put3 = (p, z, o) => Q.push(p.x, p.y, (p.z + 0.22) * z); for (const z of [1, -1]) for (let k = 2; k < SEAB_STRAKES; k++) for (let i = 0; i < 16; i++) { const from = -0.2 - k * 0.055, u0 = from + i * 0.062, u1 = u0 + 0.062; if ((i < 2 || i > 13) && (i + k) % 2 || k === 2 && i % 5 === 0) continue; const a = seabEdge(u0, k / SEAB_STRAKES), b = seabEdge(u1, k / SEAB_STRAKES), d = seabEdge(u0, (k + 1) / SEAB_STRAKES), e = seabEdge(u1, (k + 1) / SEAB_STRAKES); t.set([0x5a3a1e, 0x6a4626, 0x4a2e18][(i * 5 + k * 3) % 7 % 3]); for (const p of z > 0 ? [a, b, d, b, e, d] : [b, a, e, a, d, e]) { put3(p, z); C.push(t.r, t.g, t.b); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(Q, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); put('char', new T.Mesh(g, mat));
+  }
   { // keel, stem and stern: they rise into a curl
     const b = seabMelt(T), curl = sg => { const pts = [[sg * 7.2, -0.35, 0], [sg * 8.1, 0.25, 0], [sg * 8.7, 1.5, 0], [sg * 9.1, 3.1, 0], [sg * 9.3, 4.5, 0]], tip = sg > 0 ? 1 : 0.75; for (let i = 0; i <= 7; i++) { const w = i * 0.62; pts.push([sg * (9.3 - tip * (1 - Math.cos(w)) * (0.62 - i * 0.045)), 4.5 + tip * Math.sin(w) * (0.72 - i * 0.05), 0]); } return pts; };
     b.box(0, -0.98, 0, 14.6, 0.34, 0.34, dark); b.line(curl(1), 0.21, 0x7a4a2a, 0.12); b.line(curl(-1), 0.2, 0x7a4a2a, 0.12); put('keel', b.mesh(mat));
@@ -116,7 +121,7 @@ function seaBoatDress(G, P, now) {
   G.visible = !far; if (far) return;
   M.keel.visible = p > 0.1; M.ribs.visible = p > 0.3; { const k = p >= 0.75 ? SEAB_STRAKES : Math.max(0, Math.floor((p - 0.33) / 0.42 * SEAB_STRAKES)); M.hull.visible = k > 0; M.hull.geometry.setDrawRange(0, k * M.hull.userData.row); }
   M.fit.visible = p > 0.76; M.mast.visible = p > 0.88 && !P.nomast; M.furl.visible = done && !P.sail && !P.nomast; M.sail.visible = done && !!P.sail && !P.nomast; if (M.sail.visible) M.sail.scale.x = (P.slack ? 0.25 : 1) * (1 + Math.sin(t * 2.1) * 0.06);
-  M.load.visible = done && !!P.load; M.stocks.visible = !done; M.logs.visible = !done; M.wake.visible = done && !!P.go && SEAW.k < 0.1; if (M.wake.visible) { M.wake.position.y = (WATER_Y + 0.12 - G.position.y) / SEAB_K; M.wake.material.opacity = 0.55 + Math.sin(t * 3) * 0.08; }
+  M.char.visible = done && !!P.burnt; M.load.visible = done && !!P.load; M.stocks.visible = !done; M.logs.visible = !done; M.wake.visible = done && !!P.go && SEAW.k < 0.1; if (M.wake.visible) { M.wake.position.y = (WATER_Y + 0.12 - G.position.y) / SEAB_K; M.wake.material.opacity = 0.55 + Math.sin(t * 3) * 0.08; }
   for (const k of ['oarR', 'oarL']) { M[k].visible = done && !!P.row; if (P.row) { M[k].rotation.y = Math.sin(t * 1.9) * 0.22 * (k === 'oarR' ? 1 : -1); M[k].rotation.x = Math.cos(t * 1.9) * 0.1 * (k === 'oarR' ? 1 : -1); } }
 }
 // where a person on board is now: the place, the height of the deck, which way he looks
