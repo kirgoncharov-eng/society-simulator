@@ -57,6 +57,7 @@ function heroDay(S) {
   }
   findDay(S); // КМ11.3: a place is known once the hero has been there
   builtDay(S); // КМ11.4: what he ruled, and the villages as he saw them this year
+  hgrDay(S); // «Голодная зима» (58-hungry): the bowl of the day, and who comes to the chief
   mutDay(S); // «Против вас» (58-mut): the rival's evenings and the day of the gathering
   elderDay(S); // «Старший на острове» (58-elder): walks to other chiefs, the rival's moves, the gathering
   unionDay(S); // КМ12.1: the treaty's shares, the store, who leaves

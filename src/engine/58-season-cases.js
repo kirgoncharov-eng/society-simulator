@@ -384,6 +384,7 @@ const sexW0 = (a, m, f) => (a.sex === 'f' ? f : m);
 
 // a case during the season: drawn from what can happen to this hero now
 function seasonCase(S, a, g, T) {
+  if (hgrHard(S)) return; // the hungry winter has its own thieves and its own beggars (58-scenes-hungry)
   if (tableOn(S)) return; // while the winter against the chief (or the evenings, or the nine days) goes on no question is put to him: it would be lost unheard (59-day-intents)
   if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP) return;
   const dry = !T.cases && S.tick - T.t >= CASE_DRY; // half a season and nothing told: it does not wait for luck any more

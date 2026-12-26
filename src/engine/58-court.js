@@ -79,7 +79,7 @@ function disputesMonth(S) {
     if (!g.home || g.dead || g.members.length < 5) continue;
     for (const kind in COURT_KINDS) {
       if (rnd(S) > DISPUTE_P[kind] * (kind === 'dolg' && S.season === 0 ? 1.5 : 1)) continue;
-      const sides = courtSides(S, g, kind); if (!sides) continue;
+      const sides = g.thin ? null : courtSides(S, g, kind); if (!sides) continue; // 58-hungry: nobody goes to law over a boundary in the hungry winter
       courtCase(S, g, kind, sides[0], sides[1]);
     }
   }
@@ -185,7 +185,7 @@ function askCourt(S, a, g, kind, A, B, cu, again) {
   const K = COURT_KINDS[kind], party = a === A || a === B, lean = courtLean(S, g, kind, a, A, B);
   const def = cu || (lean >= 0.5 ? K.a : K.b);
   const side = (m, o) => m === a ? 'в свою пользу' : `в пользу ${nameCase(m, 'genitive')}`;
-  const tie = m => m === a ? '' : kin(a, m) ? ` ${m.name} вам родня.` : (m.trust[a.id] || 0) > 0.3 ? ` ${m.name} вам верит.` : (m.trust[a.id] || 0) < -0.2 ? ` ${m.name} вас недолюбливает.` : '';
+  const tie = m => m === a ? '' : homeWord(a, m) ? ` ${m.name} — ${homeWord(a, m)}.` : kin(a, m) ? ` ${m.name} вам родня.` : (m.trust[a.id] || 0) > 0.3 ? ` ${m.name} вам верит.` : (m.trust[a.id] || 0) < -0.2 ? ` ${m.name} вас недолюбливает.` : '';
   const gives = m => m === a ? 'Вы отдадите' : `${m.name} отдаст`, to = m => m === a ? 'вам' : nameCase(m, 'dative'); // he may be a side himself: then it is said to him
   const cost = o => { const w = o === K.a ? A : B, l = o === K.a ? B : A; return kind === 'mezha' || (kind === 'potrava' && o === 'herder') ? `${gives(l)} ${to(w)} ${qty(K.cost, 'food')}, если у ${l === a ? 'вас' : fem(l, 'него', 'неё')} есть.` : kind === 'dolg' ? (o === 'repay' ? `${gives(B)} ${to(A)} что есть, до 4 мер.` : A === a ? 'Вы подождёте до урожая.' : `${A.name} подождёт до урожая.`) : kind === 'potrava' ? `${l === a ? 'Вы не получите' : `${l.name} не получит`} ничего и ${l === a ? 'сами будете' : fem(l, 'сам будет', 'сама будет')} ставить изгородь.` : `Следующая свободная изба — ${w === a ? 'ваша' : nameCase(w, 'dative')}.`; };
   const cw = o => cu ? (cu === o ? ' Так велит обычай.' : ` Против обычая: ${party ? 'деревня увидит, что вы ломаете его себе в пользу; нарушенный дважды обычай забудут' : 'проигравший обидится на вас, а не на обычай'}.`) : '';

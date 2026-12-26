@@ -16,7 +16,7 @@ function cemeteryOf(S, g) {
 function weddingFeast(S, f, m, wev) {
   const gm = S._g.get(m.group), gf = S._g.get(f.group), g = gm && gm.home ? gm : gf && gf.home ? gf : null;
   if (!g) return;
-  const cost = Math.min(g.treasury * 0.04, 2 + 0.15 * g.members.length); g.treasury -= cost;
+  const cost = g.thin ? 0 : Math.min(g.treasury * 0.04, 2 + 0.15 * g.members.length); g.treasury -= cost;
   const side = p => S.agents.filter(o => o !== f && o !== m && o.group === g.id && kin(o, p));
   const fk = side(f), mk = side(m);
   for (const a of fk.slice(0, 6)) for (const b of mk.slice(0, 6)) { bump(a, b, 0.04); bump(b, a, 0.04); }
@@ -52,7 +52,7 @@ function funeral(S, a, why) {
 // the harvest festival at the end of autumn, on the village's own day (monthDays): a village with stores feasts together; a rich leader who hosts gains renown
 function harvestFeast(S, g) {
   {
-    if (!g.home || g.dead || g.members.length < 5) return;
+    if (!g.home || g.dead || g.members.length < 5 || g.thin) return;
     const n = g.members.length, L = S._a.get(g.leader); if (!L) return;
     const host = L.wealth > 20 + n * 0.3;
     if (!host && g.treasury < n * 3) return;
