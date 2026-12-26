@@ -210,7 +210,7 @@ function buildClearingCheck(W0) {
   // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, inter-village roads, springs, or fields!
   const circles = [];
   const hutAt = typeof loneHut === 'function' ? loneHut(W0) : null; if (hutAt) circles.push({ x: hutAt.x, z: hutAt.y, r: 11 }); // the hero without a village lives here (58-alone)
-  const ship = seaBoatAt(W0); if (ship) for (const k of [-6, 6]) circles.push({ x: ship.x + ship.dx * k, z: ship.y + ship.dy * k, r: 9 }); // no bush grows through the boat (58-sea)
+  for (const ship of seaBoatsAt(W0)) for (const k of [-6, 6]) circles.push({ x: ship.x + ship.dx * k, z: ship.y + ship.dy * k, r: 9 }); // no bush grows through the boat (58-sea)
   for (const g of W0.groups || []) {
     if (!g.home) continue;
     circles.push({ x: g.home.x, z: g.home.y, r: 11.5 });
@@ -1604,7 +1604,7 @@ function rebuildStatic(W0, now) {
     V3.hearths = villageHearths3D(W0);
   }
   const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
-  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}|${seaBoatAt(W0) ? 1 : 0}`;
+  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}|${seaBoatsAt(W0).length}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk;
     const clearGap = buildClearingCheck(W0);
@@ -2202,8 +2202,8 @@ function updateAtmosphere3D(W0, now) {
   // Subtle watercolor distance mist: crisp at noon, misty at dawn & rain!
   V3.scene.fog.near = (880 - morningK * 460 - eveningK * 340) * (1 - rain) + rain * 360 - storm * 100;
   V3.scene.fog.far = (3200 - morningK * 1050) * (1 - rain) + rain * 1850 - storm * 400;
-  if (SEA.on && SEA.thick) { const k = SEA.thick; V3.scene.fog.near = 6 / k; V3.scene.fog.far = 46 + 60 / k; V3.scene.fog.color.lerp(new THREE.Color(0xc9d2cf), 0.7 * k); } // «За морем»: a fog on the water
   { const high = Math.max(0, V3.cam.position.distanceTo(V3.ctl.target) - 420); V3.scene.fog.far = Math.min(5900, V3.scene.fog.far + high * 1.35); V3.scene.fog.near = Math.min(V3.scene.fog.far - 1400, V3.scene.fog.near + high * 1.15); } // the whole island is seen clearly from above
+  if (SEA.on && SEA.thick) { const k = SEA.thick; V3.scene.fog.near = 8 / k; V3.scene.fog.far = 46 + 56 / k; V3.scene.fog.color.lerp(new THREE.Color(0xc9d2cf), 0.7 * k); } // «За морем»: a fog on the water
   if (SEA.on && SEA.mist) { V3.scene.fog.near = SEA.mist[0]; V3.scene.fog.far = SEA.mist[1]; V3.scene.fog.color.lerp(new THREE.Color(0xb4c0c2), SEA.mist[2]); } // «За морем»: a raid comes in a morning fog
 
   // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!

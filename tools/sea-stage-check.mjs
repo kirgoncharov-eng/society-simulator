@@ -1,26 +1,27 @@
-// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone|sails|sailsphone]   (минута-две; нужен playwright)
+// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone|far|farphone|sails|sailsphone|sailsfar]   (минута-две; нужен playwright)
 // mac:   the notice over the boat → who goes → the way over the sea → the other island, its places → the way back → the days of
 //        home go on. A save made on the other shore opens there again. No page errors, no step where nothing can be pressed.
 // phone: the same from the shore of the other island: nothing leaves the screen, everything can be pressed.
+// far:   the same way to the strangers' shore, chosen on the chart (49-sea-yonder): all of its places; farphone: from its sand.
 // sails: чужие лодки у нашего берега (49-sea-sails): the way in, the talk, the second talk, the way out, the campaign goes on; a
 //        fire that waits aside in a crowded year opens from the notice over the shore.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const need = createRequire(import.meta.url), SIM = need('../dist/sim.cjs'), { chromium } = need('playwright');
-const DEV = { mac: { viewport: { width: 900, height: 600 }, trips: 1 }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, visit: 1 }, sails: { viewport: { width: 900, height: 600 }, kinds: ['first', 'raid', 'peace', 'fire'] }, sailsphone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, kinds: ['trade', 'guest', 'raid'] } }, only = process.argv[2]; // TRACE=1 prints every step
+const DEV = { mac: { viewport: { width: 900, height: 600 }, trips: 1 }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, visit: 1 }, sails: { viewport: { width: 900, height: 600 }, kinds: ['first', 'raid', 'peace', 'fire'] }, far: { viewport: { width: 900, height: 600 }, far: 1 }, farphone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, visit: 1, far: 1 }, sailsfar: { viewport: { width: 900, height: 600 }, kinds: ['drift', 'seek'] }, sailsphone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, kinds: ['trade', 'guest', 'raid'] } }, only = process.argv[2]; // TRACE=1 prints every step
 let n = 0; const send = (S, kind, args) => { const id = `n${++n}`; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
 const quiet = S => { for (const x of SIM.heroAsks(S).asks) send(S, 'answer', { ask: x.id, opt: x.def, keep: true }); };
 const order = (S, args) => { const id = send(S, 'sea', { by: S.hero.id, ...args }); SIM.step(S); return S.intentResults[id].result; };
 // a hero with a boat, grain and people who would go
-function world(visit) {
+function world(visit, far) {
   for (let seed = 5000; seed < 7000; seed += 77) {
     const S = SIM.newWorld(seed, {}); while (S.tick < 360 * 2 + 200) SIM.step(S);
     const h = S.agents.filter(a => a.group && S._g.get(a.group).home && a.age >= 20 && a.age < 36 && S._g.get(a.group).leader !== a.id).sort((p, q) => S._g.get(q.group).members.length - S._g.get(p.group).members.length || p.id - q.id)[0]; if (!h) continue;
-    SIM.setHero(S, h.id); send(S, 'decide', { on: true }); SIM.step(S); order(S, { op: 'open' }); for (let d = 0; d < 10; d++) { quiet(S); SIM.step(S); } SIM.seaStage(S, 'ready');
+    SIM.setHero(S, h.id); send(S, 'decide', { on: true }); SIM.step(S); order(S, { op: 'open' }); for (let d = 0; d < 10; d++) { quiet(S); SIM.step(S); } if (far) { quiet(S); SIM.step(S); SIM.farStage(S, 'known'); } SIM.seaStage(S, 'ready');
     const a = S._a.get(S.hero.id); for (let d = 0; d < 300 && (SIM.seaView(S).wait || /зимой|шторм|ногах|закончите|вы /.test(SIM.seaView(S).no)); d++) { quiet(S); SIM.step(S); } if (!S.hero || S.hero.dead) continue; quiet(S); SIM.step(S); if (SIM.heroAsks(S).asks.length) continue;
     a.wealth = Math.max(a.wealth, 30); const go = SIM.seaMates(S, a).filter(m => m.ok); if (go.length < 2) continue; if (!visit) return S;
-    for (const m of go.slice(0, 2)) order(S, { op: 'crew', id: m.id }); if (!order(S, { op: 'sail', v: 9 }).ok) continue; for (let d = 0; d < 16 && S.sea.st !== 'landing' && S.hero && !S.hero.dead; d++) { quiet(S); SIM.step(S); } if (S.sea.st !== 'landing') continue; return SIM.seaCross(S);
+    for (const m of go.slice(0, 2)) order(S, { op: 'crew', id: m.id }); if (!order(S, { op: 'sail', v: 9, to: far ? 2 : 1 }).ok) continue; for (let d = 0; d < 16 && S.sea.st !== 'landing' && S.hero && !S.hero.dead; d++) { quiet(S); SIM.step(S); } if (S.sea.st !== 'landing') continue; return SIM.seaCross(S);
   }
   throw new Error('нет острова, с которого можно уплыть');
 }
@@ -30,7 +31,7 @@ async function sails(name, { kinds, ...opt }) {
   const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = [], told = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000); const W = world(0);
   await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
   for (const k of kinds) {
-    const S = SIM.restore(SIM.serialize(W)), fire = k === 'fire', g = S._g.get(S._a.get(S.hero.id).group); g.treasury = Math.max(g.treasury, 40); if (fire) { S.sea.st = 'calm'; S.sea.boat = null; S.sea.isles[0].known = 0; S.hero.halts = [S.tick - 9, S.tick - 8, S.tick - 7]; } const sc = fire ? SIM.seaStage(S, 'fire') : SIM.sailStage(S, k); assert.ok(sc, `${name}: лодка «${k}» не пришла`);
+    const S = SIM.restore(SIM.serialize(W)), fire = k === 'fire', g = S._g.get(S._a.get(S.hero.id).group); g.treasury = Math.max(g.treasury, 40); if (fire) { S.sea.st = 'calm'; S.sea.boat = null; S.sea.isles[0].known = 0; S.hero.halts = [S.tick - 9, S.tick - 8, S.tick - 7]; } const sc = fire ? SIM.seaStage(S, 'fire') : k === 'drift' ? SIM.farStage(S, 'cast') : k === 'seek' ? (SIM.farStage(S, 'known'), SIM.sailStage(S, k)) : SIM.sailStage(S, k); assert.ok(sc, `${name}: лодка «${k}» не пришла`);
     if (fire) assert.ok(S.hero.asks.find(x => x.id === sc.ask).side, `${name}: огонь остановил время в полный год`);
     await page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, SIM.serialize(S));
     if (fire) { await page.waitForSelector('[data-sea="open"]'); assert.ok(!await page.evaluate(() => window.__labSea().on), `${name}: огонь сам занял экран`); await page.evaluate(() => document.querySelector('[data-sea="open"]').click()); }
@@ -48,10 +49,10 @@ async function sails(name, { kinds, ...opt }) {
   }
   await page.close(); console.log(`${name}: ${((Date.now() - T0) / 1000).toFixed(0)} с — ${told.join(', ')}`);
 }
-async function run(name, { visit, ...opt }) {
+async function run(name, { visit, far, ...opt }) {
   const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000);
   await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
-  const load = w => page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, w), W = world(visit), home = visit ? W.sea.home.seed : W.seed; await load(SIM.serialize(W));
+  const load = w => page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, w), W = world(visit, far), home = visit ? W.sea.home.seed : W.seed; await load(SIM.serialize(W));
   if (!visit) { await page.waitForSelector('[data-sea="open"]'); await page.evaluate(() => document.querySelector('[data-sea="open"]').click()); }
   await page.waitForFunction(() => window.__labSea().on);
   const seen = [], kinds = new Set(); let last = '', turn = 0, saved = 0, hubs = 0;
@@ -67,14 +68,15 @@ async function run(name, { visit, ...opt }) {
       const is = () => page.evaluate(() => { const S = window.__lab(); return [S.seed, S.tick, S.sea.left, S.hero.id]; }), was = await is(); await page.evaluate(async () => { const st = window.__labStore(); await st.saveSlot('sea-check'); st.restoreRecord(await st.loadSlot('sea-check')); });
       await page.waitForFunction(() => window.__labSea().on && window.__labSea().step === 'hub' && !document.body.classList.contains('stage-dark')); assert.deepEqual(await is(), was, `${name}: сохранение в гостях открылось не там`);
     }
-    turn++; const did = await page.evaluate(([st, k, stay]) => {
+    turn++; const did = await page.evaluate(([st, k, stay, far]) => {
       const q = x => [...document.querySelectorAll(x)], press = e => { if (!e) return 0; e.click(); return 1; };
       if (st === 'ask') { const L = q('#focus [data-ask-opt]'); return press(L[k % L.length]); } if (st === 'end') return press(q('#focus [data-sea-next]')[0]);
-      if (st === 'hub') { const L = q('#sea .sea-places button'); return press(L.length && stay ? L[k % L.length] : q('#sea [data-sea-act="home"]')[0]); } // two visits are enough: all of them are in sea-check
-      for (let i = 0; i < 4; i++) { const e = document.querySelector('#sea .sea-men>.sea-man:not(.on)'); if (e) e.click(); } return press(document.querySelector('#sea [data-sea-act="sail"]:not([disabled])'));
-    }, [s.step, turn, s.step === 'hub' && hubs++ < 2]); assert.ok(did, `${name}/${seen.at(-1)}: нажать нечего`);
+      if (st === 'hub') { const L = q('#sea .sea-places button'); return press(L.length && stay ? L[far ? 0 : k % L.length] : q('#sea [data-sea-act="home"]')[0]); } // two visits are enough: all of them are in sea-check
+      if (far) document.querySelector('#sea [data-sea-act="to:2"]').click(); for (let i = 0; i < 4; i++) { const e = document.querySelector('#sea .sea-men>.sea-man:not(.on)'); if (e) e.click(); } return press(document.querySelector('#sea [data-sea-act="sail"]:not([disabled])'));
+    }, [s.step, turn, s.step === 'hub' && hubs++ < (far && !visit ? 9 : 2), !!far]); assert.ok(did, `${name}/${seen.at(-1)}: нажать нечего`);
   }
   assert.ok(kinds.has('ask') && kinds.has('end') && kinds.has('hub'), `${name}: пропущены шаги: ${seen}`); assert.ok(seen.includes('ask:sea.home'), `${name}: дома никто не встретил: ${seen}`);
+  if (far) { assert.ok(seen.includes('ask:isle.sand') && seen.includes('ask:isle.part'), `${name}: приплыл не туда: ${seen}`); if (!visit) for (const k of ['hearth', 'hall']) assert.ok(seen.includes(`ask:isle.${k}`), `${name}: не зашёл в ${k}: ${seen}`); }
   // the days of home go on
   const t = await page.evaluate(() => window.__lab().tick); await page.waitForFunction(t => { const b = document.querySelector('#focus:not([hidden]) [data-ask-opt], [data-wn=later]'); if (b) b.click(); return window.__lab().tick > t; }, t, { polling: 400 }); assert.deepEqual(errs, [], name); await page.close();
   console.log(`${name}: ${seen.length} шагов, ${((Date.now() - T0) / 1000).toFixed(0)} с — ${seen.filter(q => q.startsWith('ask')).map(q => q.slice(4)).join(', ')}`);

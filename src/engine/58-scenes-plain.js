@@ -370,7 +370,8 @@ function sceneGives(S, sc, o, a) {
   const g = { now: plainEffects(S, sc, read(o.do)), odds: '', win: [], lose: [] };
   if (o.roll) {
     const veil = PLAIN_VEIL.has(`${sc.key}:${o.id}`), p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1);
-    g.odds = veil ? 'как повезёт' : plainOdds(p, o.roll.or && o.roll.or.map(t => sceneText(S, sc, t))); if (o.roll.or) [g.yes, g.no] = o.roll.or.map(t => sceneText(S, sc, t)); g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
+    const hide = (SCENES[sc.key] || {}).veil, dark = hide ? hide(S, sc.c, o) : ''; if (hide && !dark && (p === 1 || p === 0)) { g.now.push(...plainEffects(S, sc, read(p ? o.roll.win : o.roll.lose))); return g; } // he knows what is asked of him: no fork is left
+    g.odds = dark || (veil ? 'как повезёт' : '') || plainOdds(p, o.roll.or && o.roll.or.map(t => sceneText(S, sc, t))); if (o.roll.or) [g.yes, g.no] = o.roll.or.map(t => sceneText(S, sc, t)); g.win = plainEffects(S, sc, read(o.roll.win)); g.lose = plainEffects(S, sc, read(o.roll.lose));
   }
   return g.now.length || g.odds ? g : null;
 }

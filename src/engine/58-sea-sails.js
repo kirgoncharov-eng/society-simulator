@@ -12,7 +12,7 @@ const SAIL_FIRST = 560;   // the fire has been seen, and he has not sailed: they
 const SAIL_FULL = 5;      // so many times has the clock stopped for him within a year: only those who come to rob do not wait for a better day
 const SAIL_HELP = 100;    // days he has to bring what he promised
 const sailOf = S => (S.sea && !S.sea.guest && S.sea.sail) || null;
-const sailId = (I, id) => (id < 0 ? -id : -(id + (I.id - 1) * 100000)); // a person of that island here, and one of ours there
+const sailId = (I, id) => (id < 0 ? -id - (I.id - 1) * 100000 : -(id + (I.id - 1) * 100000)); // a person of that island here, and one of ours there
 const sailTold = (S, k) => (S.sea.told2 || {})[k] ?? -1e9;
 const sailFood = (S, g) => Math.round(isleFood(S, g) * 10) / 10;
 
@@ -29,9 +29,11 @@ const sailMen = (W, g, not = []) => g.members.map(id => W._a.get(id)).filter(m =
 /* --- why a boat would come today: each reason says who sails --- */
 const SAILS = {
   // he has seen their fire and has not come: they come
-  first: { w: 9, can(S, a, g, I, W, G) { if (I.met || !I.known || S.tick - I.known < SAIL_FIRST || S.sea.st === 'build') return null; const y = I.kin && W._a.get(I.kin.y), lead = y && !unfree(y) && y.group ? y : sailMen(W, G).sort((p, q) => q.ambition - p.ambition || p.id - q.id)[0]; if (!lead) return null; return { ids: [lead, ...sailMen(W, G, [lead.id]).filter(m => !sailSmall(W, m)).sort((p, q) => q.energy - p.energy || p.id - q.id).slice(0, 3)] }; } },
+  first: { w: 9, can(S, a, g, I, W, G) { if (I.met || I.far || !I.known || S.tick - I.known < SAIL_FIRST || S.sea.st === 'build') return null; const y = I.kin && W._a.get(I.kin.y), lead = y && !unfree(y) && y.group ? y : sailMen(W, G).sort((p, q) => q.ambition - p.ambition || p.id - q.id)[0]; if (!lead) return null; return { ids: [lead, ...sailMen(W, G, [lead.id]).filter(m => !sailSmall(W, m)).sort((p, q) => q.energy - p.energy || p.id - q.id).slice(0, 3)] }; } },
   // «огонь на мысу — значит, есть что менять»
   trade: { w: 5, can(S, a, g, I, W, G) { if (!I.pact || S.tick - Math.max(sailTold(S, 'trade'), I.last || -1e9) < 330 + 140 * Math.min(4, (S.sea.came || {}).trade || 0)) return null; const D = isleSpare(W, G)[0]; if (!D) return null; const m = sailMen(W, G).sort((p, q) => ((q.xp || {}).trade || 0) + q.coop * 0.2 - ((p.xp || {}).trade || 0) - p.coop * 0.2 || p.id - q.id); if (!m.length) return null; const n = Math.max(2, Math.min(8, Math.floor(D.spare))); return { ids: m.slice(0, 3), deal: { k: D.k, n, v: Math.max(3, Math.round(n * SEA_GOODS[D.k][2] * (I.pact === 'guest' ? 0.8 : 1))) } }; } },
+  // strangers: they look for the one whom the sea took from them (58-tongue)
+  seek: { w: 12, far: 1, can(S, a, g, I, W, G) { const C = I.cast, q = farHost(S, I); if (!q || C.sought || awayOf(S, q) || S.tick - C.t < (I.told ? 260 : 620)) return null; const y = farNear(W, C, G); if (!y || y.m.age > 66) return null; return { ids: [y.m, ...sailMen(W, G, [y.id]).filter(m => !sailSmall(W, m)).slice(0, 2)] }; } },
   // hunger there: a family asks to be let in
   hungry: { w: 7, can(S, a, g, I, W, G) { if (!I.met || I.rel < -0.3 || !isleHungry(W, G) || S.tick - sailTold(S, 'hungry') < 700) return null; const ms = sailMen(W, G).filter(m => !sailSmall(W, m) && m.wealth < 3), p = ms.find(m => m.spouse && ms.some(q => q.id === m.spouse)) || ms[0]; if (!p) return null; const q = p.spouse && ms.find(m => m.id === p.spouse), k = ms.find(m => m !== p && m !== q && m.age < 30); const ids = [p, q, k].filter(Boolean); return ids.length > 1 ? { ids } : null; } },
   // he gave a word there and did not come
@@ -54,18 +56,18 @@ function sailDay(S, a) {
   for (const I of Z.isles) if (I.need && S.tick > I.need.until) { I.need = null; I.rel = clamp((I.rel || 0) - 0.3, -1, 1); I.broke = S.tick; } // his word was not kept: they waited
   if (S.tick % 4 || seaAsk(S) || S.tick - (Z.sailT ?? -1e9) < SAIL_GAP || seasonOf(S.tick, S.climate) === 0 || S.weather && /storm|fog/.test(S.weather.kind)) return;
   const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL, list = [];
-  for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (hard && !SAILS[k].hungry || full && k !== 'raid') continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
+  for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (I.far ? k !== 'seek' && k !== 'raid' && !farTalks(S, I) : SAILS[k].far) continue; if (hard && !SAILS[k].hungry || full && k !== 'raid') continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
   if (!list.length || dramaRoll(S, `sail:when:${S.tick >> 2}`) > 0.16) return;
   const [k, I, c] = dramaPick(S, `sail:who:${S.tick}`, list); sailIn(S, a, k, I, c);
 }
 // a boat has come: its people step ashore, and the first of them speaks
 function sailIn(S, a, k, I, c) {
   const Z = S.sea, g = S._g.get(a.group), P = seaShore(S, g.home, 460, Z.boat); if (!P) return null;
-  const ids = c.ids.map(m => m.id), G = isleHome(isleAt(S, I), I), name = G.name, bodies = isleTouch(S, I, W => ids.map(id => { const m = W._a.get(id); m.sea = W.tick; return guestBody(W, m, S, q => sailId(I, q)); }));
+  const ids = c.ids.map(m => m.id), G = isleHome(isleAt(S, I), I), name = G.name, bodies = isleTouch(S, I, W => ids.map(id => { const m = W._a.get(id); m.sea = W.tick; return guestBody(W, m, S, q => sailId(I, q)); })); if (k === 'drift') bodies[0].name = fem(bodies[0], 'Чужак', 'Чужачка'); // nobody knows his name yet
   S.guests = bodies; bodies.forEach((m, i) => { m.x = P.x - P.dx * (7 + (i >> 1) * 4) + (i % 2 ? 4 : -4) * Math.abs(P.dy) * (i ? 1 : 0); m.y = P.y - P.dy * (7 + (i >> 1) * 4) + (i % 2 ? 4 : -4) * Math.abs(P.dx) * (i ? 1 : 0); }); index(S);
-  I.name = I.name || name; if (!I.g) I.g = G.id; I.met = 1; I.known = I.known || S.tick; if (I.kin && c.ids.some(m => m.id === I.kin.y)) I.kin.seen = S.tick; Z.sail = { k, isle: I.id, t: S.tick, at: P, ids: bodies.map(m => m.id), name, boats: k === 'raid' ? 2 : 1, give: 0, busy: S.tick, stay: [], dead: [], ...(c.deal && { deal: c.deal }), ...(c.v && { v: c.v }) }; Z.sailT = S.tick; (Z.told2 ||= {})[k] = S.tick; (Z.came ||= {})[k] = ((Z.came || {})[k] || 0) + 1;
+  const lost = k === 'drift'; if (!lost) { I.name = I.name || name; I.met = 1; I.known = I.known || S.tick; } else I.cast = c.cast; if (!I.g) I.g = G.id; if (k === 'seek') I.cast.sought = S.tick; if (I.kin && c.ids.some(m => m.id === I.kin.y)) I.kin.seen = S.tick; Z.sail = { k, isle: I.id, t: S.tick, at: P, ids: bodies.map(m => m.id), name, boats: k === 'raid' ? 2 : k === 'drift' ? 0 : 1, give: 0, busy: S.tick, stay: [], dead: [], ...(c.deal && { deal: c.deal }), ...(c.v && { v: c.v }) }; Z.sailT = S.tick; (Z.told2 ||= {})[k] = S.tick; (Z.came ||= {})[k] = ((Z.came || {})[k] || 0) + 1;
   const def = SCENES[`sail.${k}`], C = def.make(S, {}, a), sc = C && sceneOpen(S, def, C, a); if (!sc) { sailGone(S); return null; }
-  log(S, 'arc', k === 'raid' ? `На рассвете к берегу идут чужие лодки` : `К берегу пристаёт лодка из-за моря: «${name}»`, P.x, P.y, g.hue, { who: [a.id], gs: [g.id] }); return sc;
+  log(S, 'arc', lost ? `Море выносит на берег человека: ни слова на здешнем языке` : k === 'raid' ? `На рассвете к берегу идут чужие лодки` : `К берегу пристаёт лодка из-за моря: «${name}»`, P.x, P.y, g.hue, { who: [a.id], gs: [g.id] }); return sc;
 }
 // they sail: what was done to them here is done on their island
 function sailGone(S) {
@@ -74,17 +76,19 @@ function sailGone(S) {
     const G = isleHome(W, I); if (G && V.give) G.treasury = Math.max(0, G.treasury + V.give); if (G && V.took) G[V.took[0]] = Math.max(0, (G[V.took[0]] || 0) - V.took[1]);
     for (const id of V.ids) {
       const m = W._a.get(sailId(I, id)), q = here.find(p => p.id === id); if (!m) continue; delete m.sea;
+      if (V.k === 'drift') { taleAside(W, `море:${m.id}`, () => removeAgent(W, m, 'lostAtSea')); continue; } // there he is mourned
       if (V.stay.includes(id)) { taleAside(W, `уплыть:${m.id}`, () => removeAgent(W, m, 'emigr')); continue; } if (V.dead.includes(id)) { taleAside(W, `погиб:${m.id}`, () => removeAgent(W, m, 'lostAtSea')); continue; }
       if (q) { m.energy = clamp(q.energy, 0.1, 1); for (const k in q.trust) if (+k > 0 && S._a.has(+k)) m.trust[sailId(I, +k)] = q.trust[k]; for (const k in q.bonds) if (+k > 0) (m.bonds ||= {})[sailId(I, +k)] = q.bonds[k]; bio(W, m, 'met', V.k === 'raid' ? 'Ходит за море в набег' : 'Плавает за море и возвращается'); }
     }
   });
+  if (I && V.qback) { isleTouch(S, I, W => farBack(W, I, V.qback)); I.cast.end = S.tick; }
   Z.sail = null; Z.sailT = S.tick; delete S.guests; index(S);
 }
 // one of them stays to live here
 function sailStay(S, a, id, bride, sc) {
   const Z = S.sea, V = Z.sail, I = isleOf(S, V.isle), q = (S.guests || []).find(m => m.id === id); if (!q || V.stay.includes(id)) return null; V.stay.push(id);
   const p = { ...q, id: sailId(I, id), trust: Object.fromEntries(Object.entries(q.trust).filter(([k]) => +k > 0)), kin: I.kin && I.kin.y === sailId(I, id) ? 1 : 0, bio: q.bio.map(b => b.slice()) }; delete p.guest;
-  const m = seaPerson(S, p, a, I); S.guests = S.guests.filter(o => o !== q); index(S); if (sc) for (const r in sc.cast) if (sc.cast[r] === id) sc.cast[r] = m.id; if (p.kin && I.kin) I.kin.came = S.tick;
+  if (V.k === 'drift') p.name = I.cast.name; const m = seaPerson(S, p, a, I, V.k === 'drift' ? { text: 'Море выносит на берег на доске. Ни слова на здешнем языке' } : {}); if (V.k === 'drift') I.cast.here = m.id; S.guests = S.guests.filter(o => o !== q); index(S); if (sc) for (const r in sc.cast) if (sc.cast[r] === id) sc.cast[r] = m.id; if (p.kin && I.kin) I.kin.came = S.tick;
   if (bride && !a.spouse && !m.spouse && a.sex !== m.sex) { const [f, h] = a.sex === 'f' ? [a, m] : [m, a]; taleAside(S, `свадьба:${m.id}`, () => marry(S, f, h)); } return m;
 }
 
@@ -133,7 +137,8 @@ function sailGives(S, sc, e, add) {
   return true;
 }
 // for the checks: a boat of this kind, today
-function sailStage(S, k, I = S.sea.isles[0]) {
+function sailStage(S, k, I = k === 'seek' ? farOf(S) : S.sea.isles[0]) {
+  if (k === 'seek') { if (!I || !I.cast) return null; I.told = 1; I.cast.sought = 0; I.cast.t = Math.min(I.cast.t, S.tick - 261); }
   const a = S._a.get(S.hero.id), g = S._g.get(a.group), W = isleAt(S, I), G = isleHome(W, I); if (S.sea.sail) sailGone(S); S.sea.told2 = {}; S.sea.sailT = -1e9; I.last = I.last || 0;
   if (k !== 'first') I.met = 1; if (k === 'trade') { I.pact = I.pact || 'trade'; I.last = 0; if (!isleSpare(W, G).length) isleTouch(S, I, w => { isleHome(w, I).cloth = 12 + isleHome(w, I).members.length; }); } if (k === 'comb') { const w = W.agents.find(m => m.sex !== a.sex && m.age >= 18 && m.age < 40 && !m.spouse && m.group && !unfree(m) && !awayOf(W, m)); if (!w) return null; I.promise = { id: w.id, name: w.name, sex: w.sex, t: S.tick - 500 }; }
   if (k === 'hungry' || k === 'call') isleTouch(S, I, w => { const h = isleHome(w, I); h.treasury = 0; for (const id of h.members) { const m = w._a.get(id); if (m) m.wealth = Math.min(m.wealth, 1.2); } }); if (k === 'call' || k === 'gift') { I.pact = 'guest'; I.need = null; I.rel = Math.max(I.rel, 0.4); } if (k === 'hungry') I.rel = Math.max(I.rel, 0);

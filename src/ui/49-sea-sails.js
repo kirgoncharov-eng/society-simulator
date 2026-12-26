@@ -1,10 +1,10 @@
 /* ---------- «За морем»: чужие паруса у нашего берега (правила — 58-sea-sails, экран моря — 49-sea) ---------- */
 // They come to us: the way in, the talk on the sand, a raid in the fog, the way back. Their boats are drawn by 28-sea-boat;
 // the guests are S.guests, bodies of another island, so they stand here as any villager does.
-const SAIL_HOUR = { first: 15.2, trade: 11, hungry: 17.6, comb: 18.2, call: 12.4, gift: 13.6, guest: 14.4, peace: 10.6 };
+const SAIL_HOUR = { first: 15.2, trade: 11, hungry: 17.6, comb: 18.2, call: 12.4, gift: 13.6, guest: 14.4, peace: 10.6, seek: 13.2 };
 const SAIL_CAP = {
   first: 'К вашему берегу идёт чужой парус', trade: 'Лодка пришла в срок. Это уже само по себе новость', hungry: 'Лодка идёт медленно. На вёслах сидят те, кто смог', comb: 'В лодке кто-то стоит во весь рост', call: 'Знакомый парус. Но в лодке слишком тихо',
-  gift: 'Лодка сидит в воде по самые борта', guest: 'Вам машут ещё с воды', peace: 'На весле белая тряпка. Гребут медленно и у всех на виду', raid: 'Туман. Вёсла. Огней не жгут'
+  gift: 'Лодка сидит в воде по самые борта', guest: 'Вам машут ещё с воды', peace: 'На весле белая тряпка. Гребут медленно и у всех на виду', raid: 'Туман. Вёсла. Огней не жгут', seek: 'Чужая лодка идёт вдоль берега, и с неё кого-то зовут'
 };
 const sailMist = (a, b, k) => (innerHeight > innerWidth ? [a * 2.6, b * 2.3, k] : [a, b, k]); // a tall screen is seen from farther off
 const sailNow = () => (S && S.sea && !S.sea.guest && S.sea.sail) || null;
@@ -52,13 +52,14 @@ function sailSet(key, x, s) {
     }
   }
   s.low = seaPhone() ? { x: 0, y: 0.6, z: 0.8 } : { x: 0, y: 0.4, z: 0.92 }; s.near = 34; s.yaw = [0.7, -0.7, 1.1, -1.1].map((q, i) => { const y = seaUp({ x: -B.u.x, y: -B.u.y }) + q; return [y, stageBlock(g, B.at(-7, 0), y, s.low) + i * 0.2]; }).sort((p, q) => p[1] - q[1])[0][0];
-  if (k === 'raid') return sailRaidSet(s, V, B, x); const hero = B.at(-13.8, 0), cap = k === 'captive', soft = /gift|guest|trade/.test(k);
+  if (k === 'raid') return sailRaidSet(s, V, B, x); if (k === 'drift') return seaDriftSet(s, x, V, B); const hero = B.at(-13.8, 0), cap = k === 'captive', soft = /gift|guest|trade/.test(k);
   s.goals.set(me, { ...hero, look: B.at(0, 0) }); s.goals.set(lead, { ...B.at(-9.2, 0), look: hero, pose: cap ? 'sit' : '' }); if (!cap) s.start.set(lead, B.at(0.6, 1));
   guests.filter(id => id !== lead).forEach((id, i) => s.goals.set(id, { ...B.at(-6.6 - (i % 2) * 1.5, (i % 2 ? 1 : -1) * (3.2 + (i >> 1) * 2.8)), look: hero, pose: k === 'hungry' && i % 2 === 0 ? 'sit' : '' }));
   cast.filter(id => ours(id) && id !== lead).slice(0, 2).forEach((id, i) => { s.goals.set(id, { ...B.at(-12.8, i ? -3.8 : 3.8), look: B.at(-9.2, 0) }); s.start.set(id, B.at(-22, i ? -5 : 5)); });
   seaFolk(s, [me, ...cast]).slice(0, cap ? 9 : 12).forEach((id, i, L) => { const a = (i + 0.5) / L.length * 2 - 1; s.goals.set(id, { ...B.at(cap ? -12.5 - (1 - Math.abs(a)) * 4.4 : -12.6 - (i % 3) * 2.2 - (1 - Math.abs(a)) * 3.4, (a < 0 ? -1 : 1) * (cap ? 3 : 5.6) + a * (cap ? 6 : 8)), look: B.at(-9.2, 0), arm: (k === 'first' || k === 'peace' || cap) && i % 2 === 0, pose: soft && i % 4 === 1 ? 'cheer' : '' }); });
-  s.pts = [B.at(3, -4), B.at(3, 4), B.at(-15, 0)]; if (k === 'first' && s.h < 17) s.h = 15.6;
+  s.pts = [B.at(3, -4), B.at(3, 4), B.at(-15, 0)]; if (k === 'first' && s.h < 17) s.h = 15.6; const sought = k === 'seek' && cast.find(ours); if (sought) { s.goals.delete(sought); s.start.delete(sought); s.cast = s.cast.filter(id => id !== sought); } // he is in the field and does not hear yet
   s.after = opt => {
+    if (sought && opt !== 'c' && S._a.has(sought)) { s.goals.set(sought, { ...B.at(-10.6, 1.5), look: B.at(-9, 0), pose: 'cheer' }); s.start.set(sought, B.at(-26, 4)); WTN.fig.set(sought, B.at(-26, 4)); s.goals.set(lead, { ...B.at(-9, 0), look: B.at(-10.6, 1.5) }); s.cast = [lead, sought, ...s.cast.filter(id => id !== lead)].filter(id => s.goals.has(id)).slice(0, 3); }
     const stay = V.stay.length; if (k === 'first' && opt === 'a') s.goals.set(me, { ...B.at(-9.2, 2), look: B.at(-9.2, 0), pose: 'cheer' }); if (k === 'comb' && opt === 'a') { s.goals.set(me, { ...B.at(-6.4, 1.1), look: B.at(-20, 0), pose: 'cheer' }); s.goals.set(lead, { ...B.at(-6.4, -1.1), look: B.at(-20, 0) }); for (const [id, q] of s.goals) if (id !== me && id !== lead) q.pose = 'cheer'; }
     if (k === 'hungry' && opt === 'a' || stay > 1) guests.forEach((id, i) => s.goals.set(id, { ...B.at(-11 - i * 1.4, 2.6 + i * 2), look: B.at(-24, 0) })); if (k === 'first' || k === 'peace') for (const [, q] of s.goals) if (opt !== 'c' && opt !== 'd') q.arm = false;
   }; return s;
