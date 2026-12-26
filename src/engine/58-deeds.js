@@ -20,10 +20,13 @@ function deedCtx(S) {
 function deedWant(S, c, m) {
   const { a, g, G, F, R } = c, same = !!g && m.group === g.id;
   const gx = G && G.list.find(x => x.id === m.id), fx = F && F.list.find(x => x.id === m.id && x.need);
+  if (R && !R.quiet && R.ch === m.id && R.meet != null) return { k: 'power', text: `Хочет занять ваше место: ${R.meet ? `сход через ${R.meet} ${pl(R.meet, 'день', 'дня', 'дней')}` : 'сход сегодня'}` };
+  const mv = R && !R.quiet && R.meet != null && mutV(S.hero.mut, m.id); // «Против вас»: whose side he is on, as far as the hero knows (58-mut)
+  if (mv) return { k: 'rival', text: `На сходе: ${mutLvl(S, S.hero.mut, mv, mutKnow(mv))}` };
   if (R && !R.quiet && R.ch === m.id) return { k: 'power', text: `Метит на место главы: за ${fem(m, 'ним', 'ней')} ${R.n} из ${R.of}, для переворота нужно ${R.needN}` };
   if (fx) return { k: 'need', text: fx.need.text };
   if (gx && gx.side === 'waver') return { k: 'waver', text: `Колеблется, за кого встать на сходе: ${gx.sway}` };
-  const ry = R && !R.quiet && R.you && (R.yards || []).find(y => y.id === m.id);
+  const ry = R && !R.quiet && R.you && R.meet == null && (R.yards || []).find(y => y.id === m.id);
   if (ry) return { k: 'rival', text: `Склоняется к ${nameCase(S._a.get(R.ch) || m, 'dative')}${ry.why.length ? `: ${ry.why.join(', ')}` : ''}` };
   for (const x of m.goals || []) if (!x.end && x.ev && knowsEv(S, x.ev)) return { k: 'goal', text: x.txt };
   if (same && g.leader === m.id && m !== a) {

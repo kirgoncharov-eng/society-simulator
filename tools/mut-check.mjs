@@ -29,6 +29,7 @@ function live(S, me, style, at) {
   while (days++ < 80 && !(SIM.mutOf(S) || C).end) {
     for (const v of S.hero.mut.V) if (v.mask) { v0[v.id] ??= v.by.length; assert.equal(v.by.length, v0[v.id], `${at}: обещано «сюда больше не придёт», а соперник пришёл`); }
     const w = SIM.serialize(S), A = SIM.heroAsks(S).asks, aim = SIM.heroAim(S); SIM.heroScenes(S); SIM.mutSides(S); for (const id of SIM.mutCircle(S)) SIM.mutWord(S, id); assert.equal(SIM.serialize(S), w, `${at}: чтение изменило мир`);
+    const D0 = S.hero.mut, P = SIM.heroRival(S); assert.ok(!P || P.quiet || P.ch !== R || P.meet === Math.max(0, D0.at - S.tick), `${at}: панель соперника считает голоса по-своему`);
     assert.equal(aim.key, 'mut', `${at}: «Моё дело» не о том`); for (const t of [aim.goal, aim.block, ...(aim.rows || []).flatMap(r => [r.name, r.tail || '-', r.word, r.hint, r.no || '-', r.act ? r.act.label : '-']), ...aim.acts.map(q => q.label)]) assert.ok(t && !BAD.test(t), `${at}: «Моё дело»: «${t}»`);
     for (const x of A) {
       const key = keyOf(S, x); if (x.k === 'scene' && !key.startsWith('mut.')) assert.ok(x.t <= T0 + 1 || x.urgent || !x.now, `${at}: пустяк посреди беды: ${key} «${x.title}»`);

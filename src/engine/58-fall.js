@@ -44,7 +44,7 @@ function askFall(S, L, g, ch, how, ev) {
   H.fall = { g: g.id, gname: g.name, t: S.tick, from, by: ch.id, byName: ch.name, how, ev, take: g.take, orders: (H.orders || []).filter(O => O.g === g.id).map(O => O.n),
     builds: g.builds.filter(b => b.built >= from && b.built <= S.tick && !(b.owner && b.owner.type === 'family')).map(b => b.id) };
   const opts = [['stay', 'Остаться при семье', `Жить в «${g.name}» под рукой ${nameCase(ch, 'genitive')}. Обида утихнет; вернуть власть можно будет только новым сходом.`]];
-  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} — ${kin(L, fr.m) ? 'ваша родня' : bondW(L, fr.m) > 0 ? 'близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
+  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} ${kin(L, fr.m) ? '— ваша родня' : bondW(L, fr.m) > 0 ? '— близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
   if (loyal.length >= FALL_LEAD) opts.push(['lead', `Увести своих (${loyal.length})`, `Поставить свою деревню с теми, кто вам верен. «${g.name}» станет врагом.`]);
   opts.push(['back', 'Готовить возвращение', `Остаться и собирать своих: ${loyal.length ? `${loyal.length} ${pl(loyal.length, 'верный', 'верных', 'верных')} будут ждать вашего слова` : 'верных пока нет'}, а ${ch.name} будет следить за вами.`]);
   ask(S, 'fall', { g2: g.id, who: ch.id, g3: fr ? fr.g.id : null, ev, def: 'stay', title: `Вы больше не глава «${g.name}»: что дальше?`,

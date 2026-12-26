@@ -1608,7 +1608,7 @@ const DAY_SCENE = (() => {
         badge = '⚔';
         cls = 'is-villager is-rival';
         sub = rival.you
-          ? (rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
+          ? (rival.meet != null ? 'Собирает людей против вас' : rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
           : 'Претендент на власть';
       } else if (visit && visit.away) {
         badge = '↗';

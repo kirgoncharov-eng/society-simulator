@@ -16238,10 +16238,13 @@ function deedCtx(S) {
 function deedWant(S, c, m) {
   const { a, g, G, F, R } = c, same = !!g && m.group === g.id;
   const gx = G && G.list.find(x => x.id === m.id), fx = F && F.list.find(x => x.id === m.id && x.need);
+  if (R && !R.quiet && R.ch === m.id && R.meet != null) return { k: 'power', text: `Хочет занять ваше место: ${R.meet ? `сход через ${R.meet} ${pl(R.meet, 'день', 'дня', 'дней')}` : 'сход сегодня'}` };
+  const mv = R && !R.quiet && R.meet != null && mutV(S.hero.mut, m.id); // «Против вас»: whose side he is on, as far as the hero knows (58-mut)
+  if (mv) return { k: 'rival', text: `На сходе: ${mutLvl(S, S.hero.mut, mv, mutKnow(mv))}` };
   if (R && !R.quiet && R.ch === m.id) return { k: 'power', text: `Метит на место главы: за ${fem(m, 'ним', 'ней')} ${R.n} из ${R.of}, для переворота нужно ${R.needN}` };
   if (fx) return { k: 'need', text: fx.need.text };
   if (gx && gx.side === 'waver') return { k: 'waver', text: `Колеблется, за кого встать на сходе: ${gx.sway}` };
-  const ry = R && !R.quiet && R.you && (R.yards || []).find(y => y.id === m.id);
+  const ry = R && !R.quiet && R.you && R.meet == null && (R.yards || []).find(y => y.id === m.id);
   if (ry) return { k: 'rival', text: `Склоняется к ${nameCase(S._a.get(R.ch) || m, 'dative')}${ry.why.length ? `: ${ry.why.join(', ')}` : ''}` };
   for (const x of m.goals || []) if (!x.end && x.ev && knowsEv(S, x.ev)) return { k: 'goal', text: x.txt };
   if (same && g.leader === m.id && m !== a) {
@@ -16746,7 +16749,7 @@ function askFall(S, L, g, ch, how, ev) {
   H.fall = { g: g.id, gname: g.name, t: S.tick, from, by: ch.id, byName: ch.name, how, ev, take: g.take, orders: (H.orders || []).filter(O => O.g === g.id).map(O => O.n),
     builds: g.builds.filter(b => b.built >= from && b.built <= S.tick && !(b.owner && b.owner.type === 'family')).map(b => b.id) };
   const opts = [['stay', 'Остаться при семье', `Жить в «${g.name}» под рукой ${nameCase(ch, 'genitive')}. Обида утихнет; вернуть власть можно будет только новым сходом.`]];
-  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} — ${kin(L, fr.m) ? 'ваша родня' : bondW(L, fr.m) > 0 ? 'близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
+  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} ${kin(L, fr.m) ? '— ваша родня' : bondW(L, fr.m) > 0 ? '— близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
   if (loyal.length >= FALL_LEAD) opts.push(['lead', `Увести своих (${loyal.length})`, `Поставить свою деревню с теми, кто вам верен. «${g.name}» станет врагом.`]);
   opts.push(['back', 'Готовить возвращение', `Остаться и собирать своих: ${loyal.length ? `${loyal.length} ${pl(loyal.length, 'верный', 'верных', 'верных')} будут ждать вашего слова` : 'верных пока нет'}, а ${ch.name} будет следить за вами.`]);
   ask(S, 'fall', { g2: g.id, who: ch.id, g3: fr ? fr.g.id : null, ev, def: 'stay', title: `Вы больше не глава «${g.name}»: что дальше?`,
