@@ -1189,6 +1189,7 @@ function draw(now) {
   }
   if (typeof drawSceneHighlight2D === 'function') drawSceneHighlight2D(ctx, S, { k, ox, oy, dpr, now });
   if (typeof drawSwan2D === 'function') drawSwan2D(ctx, S, { k, ox, oy, dpr, now });
+  if (typeof drawTales2D === 'function') drawTales2D(ctx, S, { k, ox, oy, dpr, now });
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
   if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });

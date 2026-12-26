@@ -20,6 +20,7 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
+  if (strollFrame(now)) { if (now - lastUi > 700) { lastUi = now; strollDraw(); } requestAnimationFrame(frame); return; } // the hero walks among his people (49-stroll)
   if (stageFrame(now)) { if (now - lastUi > 350) { choiceStale(); lastUi = now; } requestAnimationFrame(frame); return; } // a question is played in the village (49-stage)
   advanceViewClock(Math.min(1000, raw));
   if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {

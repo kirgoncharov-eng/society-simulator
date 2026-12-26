@@ -202,6 +202,7 @@ function advanceViewClock(dt) {
   if (!playing) return;
   const time = clockNow();
   let tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
+  tempo *= quietPace(dt); // 49-pace
   if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
     tempo *= DAY_SCENE.clockScale();
   }
