@@ -48,15 +48,24 @@ function raiseHit(S, r, own) {
   for (const c of fpCells(r)) for (const o of taken.get(c) || []) if (!(o.yard && o.owner === own) && fpOverlap(r, o.r)) return o;
   return null;
 }
-function raiseCheck(S, k, x, y, angle = 0) {
+function raiseCheck(S, k, x, y, angle = 0, common = false) {
+  if (common) return commonCheck(S, k, x, y, angle); // the village's own, by its chief (58-raise-common)
   const V = raiseHero(S), R = RAISE[k], K = BUILD_KINDS[k];
   if (V.why || !R || ![x, y, angle].every(Number.isFinite)) return { ok: false, why: V.why || 'так не построить' };
-  const { a, g, h } = V, [w, d] = K.fp, p = { x, y, angle }, r = fpRect(x, y, w, d, angle, FP_GAP), no = why => ({ ok: false, why });
+  const { a, g, h } = V, p = { x, y, angle }, no = raiseGround(S, g, h, K, p, V.at, RAISE_FAR, h ? 'слишком далеко от вашего двора: не уследите' : 'слишком далеко от деревни');
+  if (no) return { ok: false, why: no };
+  const L = S._a.get(g.leader), far = !h || dist(p, h) > RAISE_YARD;
+  if (far && L && L !== a && !kin(L, a) && (L.trust[a.id] || 0) < -0.12) return { ok: false, why: `${L.name} не даёт вам общей земли: ставьте у своего двора` };
+  return { ok: true, far: far ? 1 : 0, ...raiseNotes(S, a, g, h, k, p) };
+}
+// the ground itself, the same for a man's own building and for the village's: why it will not do, or nothing
+function raiseGround(S, g, h, K, p, at, reachFar, farWhy) {
+  const { x, y, angle } = p, [w, d] = K.fp, r = fpRect(x, y, w, d, angle, FP_GAP), no = why => why;
   if (r.minX < 14 || r.minY < 14 || r.maxX > N * CS - 14 || r.maxY > N * CS - 14) return no('здесь кончается остров');
   const cells = fpCells(r), door = raiseFace(p, d / 2 + 1.5);
   if (cells.some(c => S.ter[c] === 's' || S.ter[c] === 'w') || riverDist(S, x, y) < 15) return no('здесь вода: берег размоет');
   if (cells.some(c => S.ter[c] === 'h')) return no('здесь камень: не вкопаться');
-  if (dist(p, V.at) > RAISE_FAR) return no(h ? 'слишком далеко от вашего двора: не уследите' : 'слишком далеко от деревни');
+  if (dist(p, at) > reachFar) return no(farWhy);
   const hit = raiseHit(S, r, h);
   if (hit) {
     const o = hit.owner;
@@ -74,10 +83,8 @@ function raiseCheck(S, k, x, y, angle = 0) {
   if (g.cemetery && dist(g.cemetery, p) < 17) return no('здесь лежат умершие');
   if (onMonument(S, x, y)) return no('здесь старые камни: их не трогают');
   if (g.fortifications?.some(f => (f.segments || []).some(s => distanceToSegment(p, s.a, s.b) < Math.max(w, d) / 2 + 1.5))) return no('здесь частокол');
-  if (!siteLand(S, door.x, door.y) || !reach(S, V.at.x, V.at.y, door.x, door.y)) return no('сюда не подойти');
-  const L = S._a.get(g.leader), far = !h || dist(p, h) > RAISE_YARD;
-  if (far && L && L !== a && !kin(L, a) && (L.trust[a.id] || 0) < -0.12) return no(`${L.name} не даёт вам общей земли: ставьте у своего двора`);
-  return { ok: true, far: far ? 1 : 0, ...raiseNotes(S, a, g, h, k, p) };
+  if (!siteLand(S, door.x, door.y) || !reach(S, at.x, at.y, door.x, door.y)) return no('сюда не подойти');
+  return '';
 }
 // what this very spot means: said before he builds, and true after
 function raiseNotes(S, a, g, h, k, p) {
@@ -106,11 +113,12 @@ function raiseNotes(S, a, g, h, k, p) {
   return { good, bad, against, glad };
 }
 // a spot he may start from: close behind his own house, then wider
-function raiseSpot(S, k, near) {
+function raiseSpot(S, k, common) {
+  if (common) return commonSpot(S, k);
   const V = raiseHero(S); if (V.why || !RAISE[k]) return null;
   const base = V.at, ang0 = V.h && V.h.angle !== undefined ? V.h.angle : 0;
   let best = null, bv = -1e9;
-  for (let r = near ? 0 : 11; r <= RAISE_FAR - 4; r += 4) {
+  for (let r = 11; r <= RAISE_FAR - 4; r += 4) {
     for (let i = 0; i < 16; i++) {
       const t = ang0 + i * Math.PI / 8, x = Math.round((base.x + Math.cos(t) * r) * 10) / 10, y = Math.round((base.y + Math.sin(t) * r) * 10) / 10;
       // the door looks at the hero's house
@@ -128,6 +136,7 @@ const raiseState = S => S.hero.raise || (S.hero.raise = { n: 0, site: null, use:
 function raiseCmd(S, o) {
   const V = raiseHero(S); if (V.why || V.a.id !== o.by) return { ok: false, why: V.why || 'строит сам герой' };
   const { a, g } = V;
+  if (o.common) return commonCmd(S, a, g, o); // the chief's
   if (o.op === 'start') {
     if (raiseOn(S) && S.hero.raise.site) return { ok: false, why: `сперва достройте: ${RAISE[S.hero.raise.site.kind].nom}` };
     if (V.away) return { ok: false, why: `вы не дома: ${V.away}` };
@@ -272,6 +281,7 @@ function heroRaise(S) {
       days: S.tick - st.started, hire: H.hire || null, noHire: H.noHire || '', hand: st.hand ? (S._a.get(st.hand) || {}).name || null : null,
       call: H.noCall ? null : { n: H.come.length, food: H.food, stay: H.stay.filter(m => m.age < 65).map(m => m.name) }, noCall: H.noCall || '' };
   }
+  out.common = commonView(S, a, g);
   out.mine = raisedIn(g).filter(b => b.owner?.id === a.id).map(b => raiseCard(S, a, g, b));
   return out;
 }

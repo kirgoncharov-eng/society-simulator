@@ -34,8 +34,8 @@ function villageMoment(plan, id, day, minute) {
       plan.workSegments || plan.mapFishing || plan.dayWork || plan.legs || plan.segments ||
       plan.custom || plan.kind === 'carried' || (plan.route && plan.leave == null)) return null;
   const visits = plan.visits || [];
-  const own = visits.find(v => v.kind === 'raise'); // «Строю сам»: his own work is what his day is about
-  if (own) { const at = { minute: Math.min(own.at + 1, own.back) }; routinePosition(plan, at.minute, at); at.doing = 'raise'; at.pose = LIFE_POSE.raise; return at; }
+  const own = visits.find(v => v.kind === 'raise' || v.kind === 'fair' || v.kind === 'crowd'); // «Строю сам»: his own work is what his day is about
+  if (own) { const at = { minute: Math.min(own.at + 1, own.back) }; routinePosition(plan, at.minute, at); at.doing = own.kind; at.pose = 'stand'; return at; }
   const seed = plan.with ?? (plan.kid ? plan.kid.born * 31 + (plan.kid.mother || 0) : id);
   // Don't send everyone home at midnight. Until today's stop, the caller
   // keeps the last observed place or the opening position on a fresh load.
