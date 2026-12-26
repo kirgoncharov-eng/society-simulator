@@ -17,6 +17,8 @@ const buildWordOf = b => (BUILD_KINDS[b.kind] || {}).word || b.kind;
 
 // those of the village who trust the deposed more than the new chief
 function loyalOf(S, g, L, ch) {
+  const V = mutFor(S, g); // the village has just stood up on two sides (58-mut): then it is they
+  if (V) return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m !== ch && !unfree(m) && V.has(m.id));
   return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m !== ch && !unfree(m) && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
 }
 // the village of the one closest to the hero outside his own: a friend, a sworn brother, kin
@@ -42,11 +44,11 @@ function askFall(S, L, g, ch, how, ev) {
   H.fall = { g: g.id, gname: g.name, t: S.tick, from, by: ch.id, byName: ch.name, how, ev, take: g.take, orders: (H.orders || []).filter(O => O.g === g.id).map(O => O.n),
     builds: g.builds.filter(b => b.built >= from && b.built <= S.tick && !(b.owner && b.owner.type === 'family')).map(b => b.id) };
   const opts = [['stay', 'Остаться при семье', `Жить в «${g.name}» под рукой ${nameCase(ch, 'genitive')}. Обида утихнет; вернуть власть можно будет только новым сходом.`]];
-  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} — ${kin(L, fr.m) ? 'ваша родня' : bondW(L, fr.m) > 0 ? 'близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
+  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} ${kin(L, fr.m) ? '— ваша родня' : bondW(L, fr.m) > 0 ? '— близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
   if (loyal.length >= FALL_LEAD) opts.push(['lead', `Увести своих (${loyal.length})`, `Поставить свою деревню с теми, кто вам верен. «${g.name}» станет врагом.`]);
   opts.push(['back', 'Готовить возвращение', `Остаться и собирать своих: ${loyal.length ? `${loyal.length} ${pl(loyal.length, 'верный', 'верных', 'верных')} будут ждать вашего слова` : 'верных пока нет'}, а ${ch.name} будет следить за вами.`]);
   ask(S, 'fall', { g2: g.id, who: ch.id, g3: fr ? fr.g.id : null, ev, def: 'stay', title: `Вы больше не глава «${g.name}»: что дальше?`,
-    why: [how === 'priest' ? `жрец ${ch.name} низложил вас именем веры` : `${ch.name} ${fem(ch, 'поднял', 'подняла')} переворот`, loyal.length ? `верны вам ${loyal.length} из ${Math.max(1, g.members.length - 2)}` : 'верных вам в деревне не осталось', fr ? `в «${fr.g.name}» живёт ${fr.m.name}` : 'идти не к кому'],
+    why: [mutFor(S, g) ? `сход выбрал вождём ${nameCase(ch, 'accusative')}: ${S.hero.mut.res[1]} против ${S.hero.mut.res[0]}` : how === 'priest' ? `жрец ${ch.name} низложил вас именем веры` : `${ch.name} ${fem(ch, 'поднял', 'подняла')} переворот`, loyal.length ? `верны вам ${loyal.length} из ${Math.max(1, g.members.length - 2)}` : 'верных вам в деревне не осталось', fr ? `в «${fr.g.name}» живёт ${fr.m.name}` : 'идти не к кому'],
     opts });
 }
 function fallResolve(S, a, x, opt, said) {

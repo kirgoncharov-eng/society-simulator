@@ -27,6 +27,8 @@ const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.im
 // winter against the chief. The whole circle is one event of the year, with a measure of its own; what falls on him after it
 // (a debt, a raid, a quarrel to judge, a rival who defies him) is counted as any other scene.
 const ROAD = /^elder\.(go|both|bread|feud|fear|pride|doubt|drink|roof|again|meet|turn|tie|won|lost)$/, CIRCLE_TOP = 18;
+// «Против вас» (58-mut) is such an event too: thirty days, once in some years, and every evening of them is the hero's own move
+const storyOf = k => (ROAD.test(k) ? 'сход вождей' : k.startsWith('mut.') ? '«Против вас»' : '');
 const WARM = new Map();
 function warm(seed, years) {
   const k = `${seed}:${years}`;
@@ -57,8 +59,8 @@ function live(seed, years, off) {
       seen.add(xk);
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id);
       if (sc) {
-        const O = ROAD.test(sc.key) && circles[circles.length - 1], own = O && S.tick - O.t < 200;
-        if (own) O.n++; else { if (ROAD.test(sc.key)) circles.push({ t: S.tick, n: 1 }); byYear[Math.min(YEARS - 1, Math.floor((S.tick - t0) / 360))]++; }
+        const story = storyOf(sc.key), O = story && circles.filter(c => c.story === story).pop(), own = O && S.tick - O.t < (story === 'сход вождей' ? 200 : 60);
+        if (own) O.n++; else { if (story) circles.push({ story, t: S.tick, n: 1 }); byYear[Math.min(YEARS - 1, Math.floor((S.tick - t0) / 360))]++; }
         // the rhythm: what the chronicler said the evening before
         if (!off && sc.ambient) {
           if (pace.quietUntil != null && pace.quietUntil > sc.t + 1) bad.push(`${seed}: ${sc.key} в тишине после «${pace.quietWhy}» (день ${sc.t}, тишина до ${pace.quietUntil})`);
@@ -195,7 +197,7 @@ assert.ok(quiet.length && quiet[0] >= 90, `чёрный лебедь не при
 // the game always has the chronicler: the limit is for it; without it (the control) the same lives have fuller years
 const top = rs => Math.max(...rs.map(r => Math.max(...r.byYear)));
 for (const r of ON) assert.ok(Math.max(...r.byYear) <= 8, `${r.seed}: не цирк (${Math.max(...r.byYear)} сцен за год)`);
-for (const r of ON) for (const c of r.circles) assert.ok(c.n <= CIRCLE_TOP, `${r.seed}: сход вождей с дня ${c.t}: ${c.n} вопросов`);
+for (const r of ON) for (const c of r.circles) assert.ok(c.n <= CIRCLE_TOP, `${r.seed}: ${c.story} с дня ${c.t}: ${c.n} вопросов`);
 assert.ok(top(ON) < top(OFF), `летописец держит меру: самый полный год с ним ${top(ON)}, без него ${top(OFF)}`);
 // 4
 const W0 = SIM.newWorld(4242, {}); for (let d = 0; d < 400; d++) SIM.step(W0); assert.equal(W0.chron, undefined, 'мир без героя: летописца нет');

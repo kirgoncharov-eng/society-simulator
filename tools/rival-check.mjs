@@ -4,6 +4,7 @@
 // тем, что предлагает игра. Каждый день читаем SIM.heroRival. Проверяем:
 // — каждый переворот в деревне героя по правилу мира (61-monthly) поднимает тот, кого страница называла претендентом,
 //   и называла заранее; накануне переворота за него больше, чем нужно («ready»);
+//   если герой — вождь, соперник идёт на сход («Против вас»), и страница называет день: место отнимают не раньше;
 // — чтение ничего не меняет: мир, где страница читается каждый день, побайтно как мир, где не читается;
 // — за претендента только те, кто правда к нему склоняется, а число и порог — те же, что у правила;
 // — с --old мир без героя побайтно как в старой сборке.
@@ -56,7 +57,9 @@ function life(seed, chief, read) {
       if (!/^Переворот в/.test(ev.text)) { tot.other++; continue; } // a priest's coup in the name of faith: another rule
       tot.coups++;
       assert.ok(prev && !prev.quiet && prev.ch === by, `сид ${seed}: переворот поднял тот, кого страница назвала накануне (${ev.text})`);
-      assert.equal(prev.level, 'ready', `сид ${seed}: накануне переворота за претендента больше, чем нужно`);
+      // «Против вас» (58-mut): against the hero who is chief he goes to a gathering, and the page names its day
+      if (prev.meet != null) assert.ok(prev.meet <= 1, `сид ${seed}: место отняли за ${prev.meet} дн. до названного дня`);
+      else assert.equal(prev.level, 'ready', `сид ${seed}: накануне переворота за претендента больше, чем нужно`);
       tot.foreseen++; tot.leads.push(S.tick - first.get(by));
     }
     lastEv = S.evId || 0;

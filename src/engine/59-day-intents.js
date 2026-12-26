@@ -128,6 +128,7 @@ const HERO_CMD = {
   near: { args: { by: 'id', id: 'id' }, run: (S, o) => nearCmd(S, o) }, // «Соседи»: he goes where something has happened (58-neighbours)
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
+  mut: { args: { by: 'id', to: 'id' }, run: (S, o) => mutCmd(S, o) }, // «Против вас» (58-mut): an evening at one of them, or at the rival's
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
   call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },

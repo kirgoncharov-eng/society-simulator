@@ -73,16 +73,16 @@ sceneAdd({
   key: 'swan.murrain', who: 'ow', near: ['ow'], follow: true,
   when(S, a) {
     const w = swanOf(S, 'murrain'); if (!swanHere(S, a, w) || !S._a.has(w.ow) || !herdOf(S._a.get(w.ow))) return null;
-    return { t0: w.t, ow: w.ow, herds: w.herds, mine: fmtM(herdOf(a)), adults: swanAdults(S, a), ev: w.ev };
+    return { t0: w.t, ow: w.ow, herds: w.herds, mine: Math.round(herdOf(a)), chief: S._g.get(a.group).leader === a.id ? 1 : 0, adults: swanAdults(S, a), ev: w.ev };
   },
   roles: { hero: 'hero', ow: (S, c) => c.ow },
   need: swanStill,
   title: 'У {ow.gen} падает скот',
-  why: (S, c) => ['коровы не встают, у одной пена изо рта', `в деревне ${c.herds} ${pl(c.herds, 'голова', 'головы', 'голов')} скота${+c.mine ? `, ваших — ${c.mine}` : ''}`, 'мор по стаду идёт быстро, если его не остановить'],
+  why: (S, c) => ['коровы не встают, у одной пена изо рта', `в деревне ${c.herds} ${pl(c.herds, 'голова', 'головы', 'голов')} скота${c.mine ? `, ваших — ${c.mine}` : ''}`, 'мор по стаду идёт быстро, если его не остановить'],
   opts: [
-    { id: 'a', label: 'Идти к старосте: забить и сжечь больных', then: '{ow} лишится стада, зато мор дальше не пойдёт. Спасибо {ow?он|она} вам не скажет.',
-      do: [['trust', 'ow', 'hero', -0.12], ['bond', 'ow', 'hero', 'rival', '{hero?выдал|выдала} старосте мой скот', 0.4], ['trustAll', '=adults', 'hero', 0.03], ['rep', 'hero', 0.04], ['swan', 'cull']],
-      say: '{hero} {hero?идёт|идёт|идёте} к старосте: больной скот {ow.gen} забивают и жгут' },
+    { id: 'a', label: (S, c) => c.chief ? 'Велеть забить и сжечь больных' : 'Идти к старосте: забить и сжечь больных', then: '{ow} лишится стада, зато мор дальше не пойдёт. Спасибо {ow?он|она} вам не скажет.',
+      do: [['trust', 'ow', 'hero', -0.12], ['bond', 'ow', 'hero', 'rival', 'из-за {hero.gen} забили мой скот', 0.4], ['trustAll', '=adults', 'hero', 0.03], ['rep', 'hero', 0.04], ['swan', 'cull']],
+      say: (S, c) => c.chief ? '{hero} {hero?велит|велит|велите} не ждать: больной скот {ow.gen} забивают и жгут' : '{hero} {hero?идёт|идёт|идёте} к старосте: больной скот {ow.gen} забивают и жгут' },
     { id: 'b', label: 'Лечить скот вместе с {ow.ins}', then: 'Травы, дым и бессонные ночи. Может, выходите. Может, нет.',
       roll: { p: 0.35,
         win: [['trust', 'ow', 'hero', 0.15], ['bond', 'ow', 'hero', 'friend', '{hero?выхаживал|выхаживала} со мной стадо', 0.5], ['swan', 'cured']], winSay: '{hero} и {ow} неделю не {you?спят|спите} у стада — и скот встаёт',

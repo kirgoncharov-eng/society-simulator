@@ -31,7 +31,7 @@ function aimActHtml(x, main) {
   return `<button type="button" class="${cls}" data-hero-open>${l}</button>`;
 }
 // a chief on the way to the choice of the elder (58-elder): who, where he stands, what is known, and the road there
-const aimRowHtml = r => `<li class="aim-row${r.tone ? ` is-${r.tone}` : ''}"><p>${personBtn(r.id)}, «${esc(r.place)}»: <b>${esc(r.word)}</b></p>${r.hint ? `<small>${esc(r.hint)}</small>` : ''}${r.act ? aimActHtml(r.act, false) : r.no ? `<small class="aim-no">${esc(r.no[0].toUpperCase() + r.no.slice(1))}</small>` : ''}</li>`;
+const aimRowHtml = r => `<li class="aim-row${r.tone ? ` is-${r.tone}` : ''}"><p>${personBtn(r.id)}${r.place ? `, «${esc(r.place)}»` : ''}${r.tail ? ` (${esc(r.tail)})` : ''}: <b>${esc(r.word)}</b></p>${r.hint ? `<small>${esc(r.hint)}</small>` : ''}${r.act ? aimActHtml(r.act, false) : r.no ? `<small class="aim-no">${esc(r.no[0].toUpperCase() + r.no.slice(1))}</small>` : ''}</li>`;
 // on the map, under the name of a village: whom its chief is for (while the chiefs are choosing the elder)
 const elderMark = (W, g) => (W && W.hero && typeof SIM.elderOn === 'function' && g.home && SIM.elderOn(W) ? SIM.elderWord(W, g.leader) : null);
 // folded by the player, or for the time a window is open on a phone (49-now): there «+» folds that window away

@@ -473,7 +473,7 @@ const CAMP_HUD = (() => {
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-    const rivalAlert = rival && !rival.quiet && rival.you && (((rival.level === 'ready' || rival.level === 'near') && !rival.cool) || rival.split) ? rival : null;
+    const rivalAlert = rival && !rival.quiet && rival.you && rival.meet == null && (((rival.level === 'ready' || rival.level === 'near') && !rival.cool) || rival.split) ? rival : null;
     const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
     const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
     const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;

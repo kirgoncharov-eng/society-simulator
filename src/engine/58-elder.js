@@ -43,7 +43,7 @@ function elderRival(S, g, a, near) {
 }
 function elderCan(S) {
   const a = heroDeciding(S), g = a && a.group && elderG(S, a.group), H = S.hero;
-  if (!g || g.leader !== a.id || elderOn(S)) return null;
+  if (!g || g.leader !== a.id || elderOn(S) || mutOn(S)) return null;
   const near = elderNear(S, g); if (near.length < ELDER_MIN) return null;
   const R = elderRival(S, g, a, near), C = H.elder, D = H.head; let why = '';
   if (D && !D.end && D.who !== 'R') return null; // he is the elder already

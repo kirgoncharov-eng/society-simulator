@@ -139,8 +139,9 @@ function scenesDay(S) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (busy && !def.over || full && def.over === 1) continue;
+    if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
-    if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
+    if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
     const c = def.when(S, a);
@@ -324,6 +325,8 @@ function sceneDo(S, sc, eff) {
     else if (k === 'secret') secretDo(S, sc, e[1]); // ['secret', mode]: what was found out in winter (58-scenes-secret)
     else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
+    else if (k === 'sway') { const C = mutOf(S), id = sceneId(S, sc, e[1]); if (C) mutLean(S, C, mutV(C, id), sceneVal(sc, e[2]), e[3]); } // ['sway', role, d, why]: whose side one of the village is on (58-scenes-mut)
+    else if (k === 'mut') mutDo(S, sc, e[1], e[2]);
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)

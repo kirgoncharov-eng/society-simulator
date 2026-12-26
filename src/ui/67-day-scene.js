@@ -1561,7 +1561,7 @@ const DAY_SCENE = (() => {
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
     const rivalId = rival && !rival.quiet && rival.ch != null ? rival.ch : null;
     const rivalYardById = new Map();
-    if (rival && !rival.quiet && rival.you && Array.isArray(rival.yards)) {
+    if (rival && !rival.quiet && rival.you && rival.meet == null && Array.isArray(rival.yards)) {
       for (const y of rival.yards) if (y) rivalYardById.set(y.id, y);
     }
     const pastCueOf = entry => {
@@ -1608,7 +1608,7 @@ const DAY_SCENE = (() => {
         badge = '⚔';
         cls = 'is-villager is-rival';
         sub = rival.you
-          ? (rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
+          ? (rival.meet != null ? 'Собирает людей против вас' : rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
           : 'Претендент на власть';
       } else if (visit && visit.away) {
         badge = '↗';

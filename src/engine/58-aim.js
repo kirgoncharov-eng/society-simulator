@@ -7,7 +7,7 @@
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
@@ -188,6 +188,7 @@ function aimOf(S, key, a, g) {
     push({ k: 'open', label: 'Что ещё можно сделать' });
     return out;
   }
+  if (key === 'mut') return mutAim(S, a, g, out, push); // «Против вас» (58-mut)
   if (key === 'elder') return elderAim(S, a, g, out, push); // «Старший на острове» (58-elder)
   if (key === 'chief') return chiefAim(S, a, g, out, push); // Дело вождя (58-chief)
   if (key === 'bread') {
@@ -286,6 +287,7 @@ function heroAim(S, pick) {
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it
+  if (mutOn(S) && g.leader === a.id) open.push('mut'); // his own place is at stake: nothing comes before it
   if (elderOn(S)) open.push('elder'); // while the chiefs are choosing, this is what he is busy with
   if (g.leader === a.id) open.push('chief');
   const dry = (g.thirst || !g.wsrc) && g.leader !== a.id, wayOut = dry && aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc).length;
@@ -297,7 +299,7 @@ function heroAim(S, pick) {
   if (!a.spouse && a.age >= WED_AGE && !wedFirst) open.push('spouse');
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
   if (power && !mate) open.push('power');
-  if (R && !R.quiet && R.you && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
+  if (R && !R.quiet && R.you && !mutOn(S) && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (dry && !wayOut) open.push('water');

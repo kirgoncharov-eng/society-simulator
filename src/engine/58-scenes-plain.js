@@ -44,6 +44,22 @@ const SCENE_PLAIN = {
 
   /* the elder of the island */
   'elder.call': 'Старший вождь — главный над всеми деревнями острова: он судит их споры и берёт с каждой долю. {R} хочет стать старшим. Если промолчать, осенью за долей придут и к вам. Можно побороться за это место.',
+  /* somebody at home gathers people against you */
+  'mut.sign': 'Вождя выбирает деревня, и она может выбрать другого. {R} хочет занять ваше место и уже договаривается с людьми. Чтобы остаться вождём, вам нужна половина голосов.',
+  'mut.go': (S, c) => c.first ? 'Кого слушают в деревне, за тем пойдут и другие. Зайдите к человеку домой, и вы узнаете, за кого он и чего хочет. {R} тоже ходит по домам: кого вы пропустите, того может уговорить {R?он|она}.' : 'Один вечер — один разговор. Кого вы пропустите, того может уговорить {R}.',
+  'mut.bread': '{V} живёт впроголодь и видит, что общего зерна много. {V?Ему|Ей} сейчас важнее еда, чем то, кто вождь. Поможете — получите голос.',
+  'mut.share': '{V} считает, что вождь берёт из урожая слишком много. Это можно исправить, объяснить или оставить как есть.',
+  'mut.grudge': '{V} на вас обижен{V?|а}, и {R} этим пользуется. Пока обида цела, голоса не будет.',
+  'mut.quarrel': '{V} и {M} в ссоре, и каждый хочет, чтобы вы были на его стороне. Выберете одного — потеряете другого.',
+  'mut.seat': '{V} хочет быть рядом с властью. Это место у вас одно. Обещание запишут, и его придётся выполнить.',
+  'mut.fear': '{V} боится {R.gen} больше, чем верит вам. Уговоры не помогут, пока страх не пройдёт.',
+  'mut.far': '{V} ни с кем не спорит и ни у кого ничего не просит, поэтому о {V?нём|ней} забыли все. Но голос у {V?него|неё} такой же, как у других.',
+  'mut.why': '{V} не просит ни хлеба, ни места. {V?Он хочет|Она хочет} понять, что вы за человек. Подумайте, какой ответ {V?ему|ей} ближе.',
+  'mut.again': 'Вы здесь уже были. Второй разговор даётся труднее первого, но за это время здесь мог побывать и {R}.',
+  'mut.face': 'Вы пришли к тому, кто хочет занять ваше место. Можно договориться, напугать или прогнать. Второго такого разговора не будет.',
+  'mut.ear': 'Кто-то из тех, кому вы верите, пересказывает ваши разговоры. Это один человек из названных. Приметы ниже могут помочь, но одна из них бывает случайной.',
+  'mut.meet': 'Сейчас каждый встанет на вашу сторону или на сторону {R.gen}. До этого вы можете сделать что-то одно. Половины голосов вам хватит.',
+  'mut.won': 'Деревня оставила вас вождём. Теперь все смотрят, что вы сделаете с тем, кто хотел занять ваше место: от этого зависит, как вам будут верить дальше.',
   'elder.go': (S, c) => !c.first ? 'Кого вы пропустите, с тем поговорит {R}. Дорога и разговор займут дня три, потом около недели вы нужны дома.' : 'Старшего выбирают вожди, и каждого нужно убедить лично. Дорога туда и обратно занимает дня три, потом около недели вы нужны дома, поэтому обойти всех по многу раз не получится. Кого вы пропустите, с тем поговорит {R}.',
   'elder.both': 'Вы пришли просить голос, а соперник уже здесь. {L} послушает обоих. {R} хочет того же, чего и вы: чтобы за {R?него|неё} проголосовали на сходе вождей.',
   'elder.bread': '{L} голосует за всю свою деревню, а деревня живёт впроголодь. {L?Ему|Ей} сейчас важнее еда, чем то, кто будет старшим. Поможете хлебом — получите голос, но хлеб придётся взять у своих.',
@@ -260,7 +276,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
+const PLAIN_READ = new Set(['near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -282,6 +298,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); else if (k === 'store' && A != null && S._a.has(A)) add(`в общий запас +${fmtM(yardNum(Math.min(num(e[2]), Math.max(0, S._a.get(A).wealth))))}`, 'gain'); }
     else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
     else if (k === 'lean' || k === 'elder') elderGives(S, sc, e, add);
+    else if (k === 'sway' || k === 'mut') mutGives(S, sc, e, add);
     else if (k === 'woods') woodsGives(S, sc, e, add);
     else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
     else if (k === 'near') nearGives(S, sc, e, add);

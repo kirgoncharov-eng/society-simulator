@@ -5,7 +5,7 @@
 // So the same card opens there too: the words, then everyone whose mind has changed. It closes by itself, like the
 // stage's, and asks for nothing; an answer given aside (it never stopped time) adds the change to its line in the bar.
 const CAME = { wait: null, open: false, step: false };
-const CAME_PLAIN = /^(season|hands|place)$/; // the season's work and the places on the map show themselves
+const CAME_PLAIN = /^(season|hands|place)$/; // the season's work and the places on the map show themselves; so does the evening he has chosen (mut.go): the door opens
 // how the people of the question stand to the hero now
 function cameLook(ids) {
   const me = S.hero && S._a.get(S.hero.id); if (!me) return null; const P = new Map();
@@ -28,7 +28,7 @@ function cameMoves(was, now) {
   for (const [id, p] of was.P) {
     const q = now.P.get(id); if (!q) { out.push({ id, name: p.name, d: 0, text: 'больше не здесь' }); continue; }
     const d = q.trust - p.trust, turn = q.label !== p.label && !(CAME_FLAT.test(p.label) && CAME_FLAT.test(q.label)); if (Math.abs(d) < 0.03 && !turn) continue;
-    const up = turn && CAME_FOE.test(q.label) !== CAME_FOE.test(p.label) ? !CAME_FOE.test(q.label) : d >= 0;
+    const up = p.rank !== undefined && q.rank !== undefined && p.rank !== q.rank ? q.rank > p.rank : turn && CAME_FOE.test(q.label) !== CAME_FOE.test(p.label) ? !CAME_FOE.test(q.label) : d >= 0;
     const text = turn ? camePhrase(p, q, d) : d > 0 ? 'доверяет вам больше' : 'доверяет вам меньше';
     out.push({ id, name: q.name, d: up ? 1 : -1, turn, text });
   }
@@ -36,6 +36,7 @@ function cameMoves(was, now) {
 }
 // the card of the outcome: on the stage and off it the same
 function cameHtml(label, text, was, now, moves, goal) {
+  const vote = mutVoteHtml(); if (vote) moves = []; // the gathering has spoken: who is for him is said there
   const grain = now && was ? now.wealth - was.wealth : 0, rep = now && was ? now.rep - was.rep : 0;
   const who = m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}${m.turn ? ' turn' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`;
   // first of all: is he closer to what he is after (goalStep, 58-season-own)
@@ -44,10 +45,10 @@ function cameHtml(label, text, was, now, moves, goal) {
     now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '',
     Math.abs(rep) >= 0.025 ? `<li class="${rep > 0 ? 'yes' : 'no'}"><span>${rep > 0 ? 'В деревне вас <b>хвалят</b>' : 'В деревне вас <b>осуждают</b>'}</span></li>` : '',
     ...moves.filter(m => !m.turn).map(who)].join('');
-  return `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-came-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
+  return `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${vote ? vote.html : ''}${chips ? `<ul class="sg-chips"${vote ? ` style="--at:${vote.end + 0.6}s;animation:muRise .6s ease-out var(--at) both"` : ''}>${chips}</ul>` : ''}<button type="button" class="sg-next" data-came-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700) + (vote ? vote.ms : 0)}ms"><b>Дальше</b></button></div>`;
 }
 // the answer goes to the world: remember how things stood
-function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) ? null : { k: x.k, title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
+function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) || x.k === 'scene' && (sceneForAsk(x) || {}).key === 'mut.go' ? null : { k: x.k, title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
 // answered on an open card, the time running: the night passes at once, as on the stage, and the same card says what came of
 // it. false: he holds the time himself or goes back to the council — then the line in the bar tells it when the day comes
 function cameNow() {

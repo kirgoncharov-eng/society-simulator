@@ -257,7 +257,8 @@ function willElope(S, f, m) {
 const willNear = (S, a, L) => !!homeWord(a, L) || bondW(a, L) > 0.3 || a.patron === L.id;
 function willRise(S, g, L, ch, sup, cur, need, gripe) {
   const a = S.hero && S._a.get(S.hero.id); if (!willHero(S, a) || a.group !== g.id || a === ch || unfree(a) || tableOn(S)) return false;
-  if (askOpen(S, 'will', x => x.what === 'rise')) return true;
+  if (askOpen(S, 'will', x => x.what === 'rise') || mutOn(S) && a === L) return true;
+  if (a === L && mutReady(S)) { const k = mutCan(S, ch); if (k) { mutBegin(S, k, 'rise'); return true; } } // «Против вас»: nobody rises against him out of a clear sky (58-mut)
   const you = a === L, of = Math.max(1, cur.length - 1), needN = Math.floor(Math.min(1, need) * of) + 1, turn = Math.max(1, sup.length - needN + 1), R = willSway(S, a, L, ch, sup);
   const p = willAtLeast(R.map(r => r.p), turn), dear = willNear(S, a, L), own = homeWord(a, L), cost = Math.round(R.slice(0, turn).reduce((s, r) => s + WILL_FEED + 2 * r.lean, 0) * 10) / 10, by = R.slice(0, turn).map(r => r.m.name), him = you ? 'вас' : nameCase(L, 'accusative');
   const soft = R.slice(0, 2).map(r => r.m.name).join(' и '), us = you ? 'вас' : own ? own.replace('ваш муж', 'вашего мужа').replace('ваша жена', 'вашей жены').replace('ваш отец', 'вашего отца').replace('ваша мать', 'вашей матери').replace('ваш сын', 'вашего сына').replace('ваша дочь', 'вашей дочери') : nameCase(L, 'genitive');

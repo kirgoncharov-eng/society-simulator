@@ -253,10 +253,11 @@ const CAMP_CARDS = (() => {
     // 0. КМ10.4 Pretender & yard-visiting context right on the person card
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
     if (rival && !rival.quiet && !noRival) {
-      if (rival.ch === a.id) {
+      if (rival.ch === a.id && rival.meet != null) facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Собирает людей против вас:</b> ${rival.meet ? `сход через ${rival.meet} дн.` : 'сход сегодня'}` });
+      else if (rival.ch === a.id) {
         const stTxt = rival.cool ? `но ещё ${rival.wait} деревня никого не выберет` : rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
         facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
-      } else if (rival.you) {
+      } else if (rival.you && rival.meet == null) {
         const ry = (rival.yards || []).find(y => y.id === a.id);
         if (ry) {
           const whyTxt = (ry.why || []).length ? ry.why.join(', ') : 'ропщет на порядки';
