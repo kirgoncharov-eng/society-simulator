@@ -54,9 +54,9 @@ function raiseCommonHtml(V) {
   const row = x => `<button type="button" class="ra-kind${x.ask ? ' is-asked' : ''}" data-raise-kind="${x.k}" data-common${x.no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(x.k)}</span><span><b>${esc(x.word)}</b>${x.ask ? `<i class="ra-ask">Просят: ${esc(x.ask)}</i>` : ''}<small>${esc(x.no ? x.no[0].toUpperCase() + x.no.slice(1) : x.give)}</small>${x.no ? '' : `<em>${esc(x.cost)}</em>${x.votes ? `<em class="${x.pass ? '' : 'is-against'}">${esc(x.votes)}</em>` : ''}`}</span></button>`;
   // first what the village asks for, then by what it is for; what may not be built goes to the end of its part
   const asked = c.kinds.filter(x => x.ask && !x.no), rest = c.kinds.filter(x => !asked.includes(x)), sects = [...new Set(rest.map(x => x.sect))];
-  const list = `${c.mood ? `<p class="ra-note is-against">${esc(c.mood)}</p>` : ''}${asked.length ? `<h4>Чего ждёт деревня</h4><div class="ra-list">${asked.map(row).join('')}</div>` : ''}${sects.map(t => `<h4>${esc(t)}</h4><div class="ra-list">${rest.filter(x => x.sect === t).sort((p, q) => !!p.no - !!q.no).map(row).join('')}</div>`).join('')}`;
+  const list = `${c.mood ? `<p class="ra-note is-against">${esc(c.mood)}</p>` : ''}${asked.length ? `<h4>Чего ждёт деревня</h4><div class="ra-list">${asked.map(row).join('')}</div>` : ''}`, more = `${sects.map(t => `<h4>${esc(t)}</h4><div class="ra-list">${rest.filter(x => x.sect === t).sort((p, q) => !!p.no - !!q.no).map(row).join('')}</div>`).join('')}`;
   const stands = c.stands.length ? `<h4>Уже стоит</h4>${c.stands.map(raiseMineHtml).join('')}` : '';
-  return now + list + stands;
+  return now + list + stands + more;
 }
 const raiseMineHtml = m => `<section class="ra-mine"><button type="button" class="ra-ico" data-raise-look="${m.x},${m.y}" title="Показать на карте">${raiseSvg(m.k)}</button><div><b>${esc(m.word)}</b><small>${esc(m.line)}</small></div></section><div class="ra-acts">${raiseActsHtml(m)}</div>`;
 function raiseSheetHtml(V) {
