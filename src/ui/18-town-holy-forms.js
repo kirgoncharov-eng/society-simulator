@@ -86,7 +86,7 @@ Object.assign(RAISE_FORMS, {
   }
 });
 for (const k of ['holyriver', 'holyhill', 'holywood', 'holyfire', 'holykin', 'namestone', 'games', 'peacestone']) RAISE_WEARS.add(k);
-Object.assign(RAISE_TROD, { holyriver: [[0, 0, 4.6]], holyhill: [[0, 1.6, 4]], holywood: [[0, 2.2, 3.6]], holyfire: [[0, 0, 4.6], [0, 3.4, 2.6]], holykin: [[0, 1.4, 3.4]], otherhouse: [[0, 2.4, 2.6]], namestone: [[0, 1.4, 3.4]], games: [[0, 0, 6.6], [0, 5, 3]], peacestone: [[0, 0.2, 3.6]] });
+Object.assign(RAISE_TROD, { holyriver: [[0, 0, 5]], holyhill: [[0, 1.6, 4]], holywood: [[0, 2.2, 3.6]], holyfire: [[0, 0, 4.6], [0, 3.4, 2.6]], holykin: [[0, 1.4, 3.4]], otherhouse: [[0, 2.4, 2.6]], namestone: [[0, 1.4, 3.4]], games: [[0, 0, 6.6], [0, 5, 3]], peacestone: [[0, 0.2, 3.6]] });
 function raiseHolyBuild3D(kind) {
   return (B, bd, state, { P }) => {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, (bd.footprint?.width || 6) * 0.8, (bd.footprint?.depth || 6) * 0.8, state, P); return; }
