@@ -338,5 +338,5 @@ function winSound(k) {
   else if (k === 'yes') vsKnock(0.5, 0.26, t, 130, 700); else if (k === 'no') vsKnock(-0.5, 0.26, t, 70, 320);
   else if (k === 'owl') vsOwl(-0.4);
   else if (k === 'march') for (let i = 0; i < 10; i++) vsKnock((i % 3) * 0.25 - 0.25, 0.1, t + i * 0.34, 74, 420); // many feet
-  else if (k === 'clash') for (let i = 0; i < 7; i++) vsKnock((i % 4) * 0.4 - 0.6, 0.2 - i * 0.012, t + i * 0.19 + (i % 3) * 0.05, i % 2 ? 210 : 330, i % 2 ? 1500 : 2900); // wood on wood, iron on wood
+  else if (k === 'clash') svClash(); // iron, shields and shouts (65-stage-sound)
 }

@@ -26,11 +26,11 @@ function world(visit, far) {
   }
   throw new Error('нет острова, с которого можно уплыть');
 }
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 // a boat from over the sea, from the first sight of it to the last
 async function sails(name, { kinds, ...opt }) {
   const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = [], told = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000); const W = world(0);
-  await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
+  await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.keyboard.press('Shift'); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
   for (const k of kinds) {
     const S = SIM.restore(SIM.serialize(W)), fire = k === 'fire', g = S._g.get(S._a.get(S.hero.id).group); g.treasury = Math.max(g.treasury, 40); if (fire) { S.sea.st = 'calm'; S.sea.boat = null; S.sea.isles[0].known = 0; S.hero.halts = [S.tick - 9, S.tick - 8, S.tick - 7]; } const sc = fire ? SIM.seaStage(S, 'fire') : k === 'drift' ? SIM.farStage(S, 'cast') : k === 'seek' ? (SIM.farStage(S, 'known'), SIM.sailStage(S, k)) : /three|fair|mid|feud/.test(k) ? SIM.threeStage(S, k, { words: 4 }) : SIM.sailStage(S, k); assert.ok(sc, `${name}: лодка «${k}» не пришла`);
     if (fire) assert.ok(S.hero.asks.find(x => x.id === sc.ask).side, `${name}: огонь остановил время в полный год`);
@@ -52,7 +52,7 @@ async function sails(name, { kinds, ...opt }) {
 }
 async function run(name, { visit, far, ...opt }) {
   const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000);
-  await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
+  await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.keyboard.press('Shift'); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
   const load = w => page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, w), W = world(visit, far), home = visit ? W.sea.home.seed : W.seed; await load(SIM.serialize(W));
   if (!visit) { await page.waitForSelector('[data-sea="open"]'); await page.evaluate(() => document.querySelector('[data-sea="open"]').click()); }
   await page.waitForFunction(() => window.__labSea().on);
@@ -79,8 +79,9 @@ async function run(name, { visit, far, ...opt }) {
   assert.ok(kinds.has('ask') && kinds.has('end') && kinds.has('hub'), `${name}: пропущены шаги: ${seen}`); assert.ok(seen.includes('ask:sea.home'), `${name}: дома никто не встретил: ${seen}`);
   if (far) { assert.ok(seen.includes('ask:isle.sand') && seen.includes('ask:isle.part'), `${name}: приплыл не туда: ${seen}`); if (!visit) for (const k of ['hearth', 'hall']) assert.ok(seen.includes(`ask:isle.${k}`), `${name}: не зашёл в ${k}: ${seen}`); }
   // the days of home go on
-  const t = await page.evaluate(() => window.__lab().tick); await page.waitForFunction(t => { const b = document.querySelector('#focus:not([hidden]) [data-ask-opt], [data-wn=later]'); if (b) b.click(); return window.__lab().tick > t; }, t, { polling: 400 }); assert.deepEqual(errs, [], name); await page.close();
-  console.log(`${name}: ${seen.length} шагов, ${((Date.now() - T0) / 1000).toFixed(0)} с — ${seen.filter(q => q.startsWith('ask')).map(q => q.slice(4)).join(', ')}`);
+  const t = await page.evaluate(() => window.__lab().tick); await page.waitForFunction(t => { const b = document.querySelector('#focus:not([hidden]) [data-ask-opt], [data-wn=later]'); if (b) b.click(); return window.__lab().tick > t; }, t, { polling: 400 }); assert.deepEqual(errs, [], name);
+  const ear = await page.evaluate(() => { const o = {}; for (const e of window.__labSound().log) o[e.k] = (o[e.k] || 0) + 1; return { on: window.__labSound().on, ...o }; }); assert.ok(ear.on, `${name}: звук не включён`); // (the check hurries: what is heard at a man's pace is in sound-check) await page.close();
+  console.log(`${name}: ${seen.length} шагов, слышно ${Object.entries(ear).filter(([k]) => k !== 'on').map(([k, v]) => `${k} ${v}`).join(', ')}; ${((Date.now() - T0) / 1000).toFixed(0)} с — ${seen.filter(q => q.startsWith('ask')).map(q => q.slice(4)).join(', ')}`);
 }
 try { await Promise.all(Object.entries(DEV).filter(([k]) => !only || k === only).map(([k, v]) => (v.kinds ? sails(k, v) : run(k, v)))); } finally { await browser.close(); }
 console.log('sea-stage-check: ok');

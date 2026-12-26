@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { boardClean } from './winter-board.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
+const shots = process.argv[2], browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), T0 = Date.now();
 // a village that has lived three winters, a hero, and his neighbours' quarrel two or three days on (place and hero are those of scene.mjs)
 const DEV = {
   mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 0, id: 55, stage: true },
@@ -26,7 +26,7 @@ const proposal = page => page.evaluate(() => {
 async function run(name, { opt, place, id, stage }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000);
   await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
-  await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
+  await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.keyboard.press('Shift');
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(900); await page.screenshot({ path: `${shots}/${name}-${n++}-${k}.png` }); } };
   await page.waitForSelector('[data-ts=winter]', { state: 'visible' }); if (stage) await page.waitForFunction(() => window.__v3().ready);
   await page.evaluate(i => window.__labWinter.start(i), place); await page.waitForFunction(() => window.__labWinter.stage() === 'who');
