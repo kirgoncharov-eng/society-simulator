@@ -679,7 +679,9 @@ const CAMP_HUD = (() => {
       // dial (a second «Пуск») and «Прожить день» are gone from the main screen: the live day stays in the prologue and in
       // «Утро Рохи и Миро». A pause by the player's hand holds through every card and letter until he presses «Идти».
       const going = playing && !ffOn;
+      const out = typeof SIM.strollCan === 'function' && V3.on && SIM.strollCan(S).ok;
       timeDock.innerHTML = `
+        ${out ? '<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg>Выйти в деревню</button>' : ''}
         <div class="ctd-panel ctd-three">
           <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
           <div class="ctd-acts" role="group" aria-label="Время">

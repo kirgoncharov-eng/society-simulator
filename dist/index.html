@@ -3386,6 +3386,27 @@ body:is(.winter-on,.woo-town) .plate{position:fixed!important;inset:0;width:100v
 .wn.town.st-who .wn-por,.wn.town.st-story .wn-por{width:84px;height:84px}
 .wn.town .wn-tally{position:absolute;left:0;right:0;top:72px;max-width:none;flex-direction:row;justify-content:space-between;padding:0 26px;pointer-events:none}.wn-tally .wn-count{padding:8px 20px 9px;border-radius:16px;background:var(--p2);box-shadow:0 5px 18px rgba(20,14,6,.25)}
 .wn.town .wn-say{position:absolute;left:50%;bottom:24px;translate:-50% 0;width:min(780px,94vw);display:flex;align-items:center;gap:18px;padding:14px 20px;border-radius:18px;background:var(--p2);border-bottom:6px solid var(--m);box-shadow:0 14px 44px rgba(10,8,4,.4)}.wn-say.yes{border-bottom-color:var(--y)!important}.wn-say.no{border-bottom-color:var(--n)!important}.wn-say .wn-por{width:92px;height:92px}.wn-say>div{flex:1}.wn-say p{font:500 19px/1.4 "Source Serif 4",Georgia,serif;margin:4px 0 0;min-height:53px}.wn-say button{flex:none}
+/* «Выйти в деревню» (49-stroll): the village full screen, words over the heads, a card under the talk */
+body.stroll-on :is(.top,.panes,#campHud,.hud-chrome,.cardbox,.focus,#campNow,#campNote,#campAsks,#campAim,#campChances,#campSeasonReport,#campChronVoice,.plate>:not(canvas)){visibility:hidden!important;pointer-events:none!important}
+body.stroll-on .plate{position:fixed!important;inset:0;width:100vw!important;height:100svh!important;z-index:80}body.stroll-on .plate canvas{touch-action:none}
+#stroll{position:fixed;inset:0;z-index:85;pointer-events:none;font:500 15px/1.35 Inter,system-ui,sans-serif;color:#2c2116;--st:#fbf5e6;--stl:rgba(120,92,48,.38);--stg:#2f7049;--stb:#a33f2b;-webkit-user-select:none;user-select:none}#stroll[hidden]{display:none}#stroll button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
+#stroll::after{content:"";position:absolute;inset:0;background:#0b0e15;opacity:0;transition:opacity .4s;z-index:9}body.stroll-veil #stroll::after{opacity:.96}
+.st-over{position:absolute;inset:0;overflow:hidden}.st-over>*{position:absolute;left:0;top:0;will-change:transform}
+.st-say{max-width:270px;padding:8px 13px 9px;border-radius:14px;background:#fffdf6;box-shadow:0 5px 20px rgba(10,8,4,.32);font:600 16.5px/1.3 "Source Serif 4",Georgia,serif;text-align:center}.st-say b{display:block;font:600 11.5px/1.3 Inter,system-ui,sans-serif;color:#8a6526}.st-say span{display:block}
+.st-say::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf6}.st-say.good{box-shadow:0 0 0 2px #7fae8d,0 5px 20px rgba(10,8,4,.32)}.st-say.bad{box-shadow:0 0 0 2px #cf8371,0 5px 20px rgba(10,8,4,.32)}.st-say.far{max-width:210px;padding:5px 10px 6px;font-size:14px;opacity:.93}
+#stroll .st-call{display:flex;align-items:center;gap:6px;min-height:30px;padding:3px 5px 3px 11px;border:1.5px solid #c98f2c;border-radius:99px;background:var(--st);box-shadow:0 3px 12px rgba(10,8,4,.3);font-size:13px}#stroll .st-call b{font-weight:600}.st-call i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#d9a13b;color:#2a1c08;font:800 15px/1 Georgia,serif;font-style:normal;padding-bottom:7px;box-sizing:border-box}.st-call.edge{opacity:.86}
+.st-pop{font:800 26px/1 Inter,sans-serif;text-shadow:0 2px 6px rgba(0,0,0,.5)}.st-pop.good{color:#8fe0a6}.st-pop.bad{color:#ff9d87}
+.st-top{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;display:flex;align-items:center;gap:10px}.st-time{padding:9px 15px;border-radius:11px;background:var(--st);font-weight:600;box-shadow:0 4px 16px rgba(10,8,4,.25)}#stroll .st-home{min-height:42px;padding:0 20px;border:1.5px solid #8f621c;border-radius:11px;background:linear-gradient(180deg,#eccf86,#d9ac4d);font-weight:700;box-shadow:0 4px 16px rgba(10,8,4,.25)}
+.st-low{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;padding:0 12px}.st-hint{margin:0;padding:11px 20px;border-radius:99px;background:var(--st);box-shadow:0 5px 20px rgba(10,8,4,.3)}
+#stroll .st-go{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px 0 20px;border:1.5px solid #8f621c;border-radius:99px;background:var(--st);box-shadow:0 5px 20px rgba(10,8,4,.32);font-size:16px}#stroll kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:6px;background:rgba(120,92,48,.16);font:600 12px Inter,system-ui,sans-serif;color:#6b5128}
+.st-card{width:min(860px,100%);box-sizing:border-box;padding:12px 14px 14px;border-radius:18px;background:var(--st);box-shadow:0 12px 40px rgba(10,8,4,.4);pointer-events:auto;animation:stUp .28s ease-out}@keyframes stUp{from{opacity:0;translate:0 18px}}
+.st-who{display:flex;align-items:center;gap:12px}.st-who>div{flex:1;min-width:0}.st-who strong{display:block;font:700 20px/1.15 "Source Serif 4",Georgia,serif}.st-who small{color:#6f5d42;font-size:13.5px}#stroll i{font-style:normal}#stroll i.good{color:var(--stg);font-weight:600}#stroll i.bad{color:var(--stb);font-weight:600}
+.st-por{width:52px;height:52px;border-radius:50%;overflow:hidden;border:3px solid #b9a37a;background:#f4e9d0;flex:none}.st-por.good{border-color:#4f8f68}.st-por.bad{border-color:#b04532}.st-por svg{width:100%;height:100%;display:block}#stroll .st-x{min-height:42px;padding:0 16px;border:1px solid var(--stl);border-radius:10px;background:transparent;font-weight:600}
+.st-note{margin:10px 2px 0;font-size:15px}.st-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:11px}#stroll .st-act{position:relative;display:grid;align-content:center;gap:2px;min-height:62px;padding:8px 32px 8px 13px;border:1.5px solid var(--stl);border-radius:12px;background:#fffaf0;text-align:left}.st-act b{font-weight:650;line-height:1.2}.st-act small{color:#76654a;font-size:12.5px;line-height:1.25}#stroll .st-act kbd{position:absolute;right:8px;top:8px}#stroll .st-act:hover:not(:disabled){border-color:#b98329;background:#fff4da}#stroll .st-act.is-bad:hover:not(:disabled){border-color:#b04532;background:#fbe9e2}#stroll button:disabled{opacity:.52;cursor:default}#stroll button:focus-visible{outline:3px solid #d9a13b;outline-offset:2px}
+.st-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:#6f5d42}#stroll .st-more button{min-height:36px;padding:0 13px;border:1px solid var(--stl);border-radius:9px;background:transparent;font-weight:600;color:#2c2116}
+@media (hover:none){#stroll kbd{display:none}#stroll .st-act{padding-right:13px}#stroll .st-go{padding-right:20px}}@media (max-width:640px){.st-acts{grid-template-columns:1fr 1fr}.st-say{max-width:220px;font-size:15px}.st-who strong{font-size:18px}#stroll .st-act{min-height:58px;padding:7px 10px}}
+@media (prefers-reduced-motion:reduce){.st-card{animation:none}#stroll::after{transition:none}}
+body:has(.ctd-walk) .camp-aim{bottom:126px}@media (max-width:900px){body:has(.ctd-walk) .camp-aim{bottom:auto}}.camp-time-dock:has(.ctd-walk){display:flex;flex-direction:column;align-items:stretch}.ctd-walk{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin-bottom:8px;padding:0 16px;border:1.5px solid #6f8f4a;border-radius:11px;background:linear-gradient(180deg,#f3f7e4,#d9e6b9);color:#2d4117;font:700 14.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(20,14,6,.18)}.ctd-walk:hover{background:#eef6d6}.ctd-walk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* a question of the campaign played in the village (49-stage): the card stands aside, the words are over the head */
 body.stage-on .top,body.stage-on .panes,body.stage-on #campHud,body.stage-on .hud-chrome,body.stage-on .cardbox,body.stage-on .plate>:not(canvas):not(.focus){visibility:hidden!important;pointer-events:none!important}
 #stage{z-index:85;pointer-events:none}#stage[hidden]{display:none}#stage::after{content:"";position:absolute;inset:0;background:#0a0d14;opacity:0;transition:opacity .5s}body.stage-dark #stage::after{opacity:1}
@@ -34217,6 +34238,302 @@ function heroStones(S) {
   const p = placeById(S, Z.p), known = Z.seen != null || !!(H.found && H.found['p' + Z.p] != null);
   return { place: p ? { id: p.id, name: p.name, x: p.x, y: p.y } : null, known, count: Z.seen, countT: Z.seenT, spade: !!Z.mine, begun: Z.st >= 1, ended: Z.st >= 10, end: Z.end, endT: Z.endT || null };
 }
+/* ---------- «Выйти в деревню»: a word, a hand, a request and a quarrel on the spot ---------- */
+// The hero walks among his people (49-stroll shows it) and deals with whoever he has come up to. Nothing waits for the
+// dawn here: a word is a word. Every act takes minutes of this very day, so the day ends the walk, not a counter.
+// - What a person says is what he has on his mind (58-voice): about hunger, a grave, the chief, a foe. The hero answers
+//   to that, and the answer has its price: to agree about the chief pleases one and may reach the other.
+// - Whether he gives, makes peace or takes offence follows from what he is and how he stands to the hero.
+// - Those who stand near see it: help makes a name, a quarrel splits the onlookers by whom they hold with.
+// The same person can not be won by talk alone: a second talk within two weeks changes nothing.
+// Only the hero's own commands come here; the dice are the drama's (dramaRoll). A world without a hero is unchanged.
+const STROLL_MIN = { talk: 10, reply: 15, help: 90, ask: 10, spat: 10, peace: 25 };
+const STROLL_COOL = { talk: 12, help: 8, ask: 45, peace: 20 };
+const STROLL_END = 1320;  // ten in the evening: everybody is indoors
+const STROLL_KEEP = 60;   // he remembers his last walks with this many people
+const STROLL_SEEN = 8;    // this many onlookers at most
+const STROLL_HELP = { farm: 'Поработать вместе в поле', fish: 'Помочь с сетями', herd: 'Помочь со скотиной', hay: 'Помочь с сеном', wood: 'Порубить лес вместе',
+  water: 'Помочь носить воду', gather: 'Пособирать вместе', build: 'Помочь на стройке', stone: 'Помочь с камнем', craft: 'Помочь в ремесле', trade: 'Помочь с товаром',
+  guard: 'Постоять вместе в дозоре', pray: 'Помочь у святилища', lead: 'Пройти вместе по дворам', home: 'Помочь по двору' };
+
+const strollOf = S => (S.hero.stroll && S.hero.stroll.day === S.tick ? S.hero.stroll : null);
+const strollMet = (S, id) => (S.hero.stroll && S.hero.stroll.met[id]) || {};
+const strollAgo = (S, id, k) => { const t = strollMet(S, id)[k]; return t === undefined ? Infinity : S.tick - t; };
+// may he go out now
+function strollCan(S) {
+  const a = heroDeciding(S); if (!a) return { ok: false, why: 'сначала войдите в жизнь героя' };
+  const g = a.group && S._g.get(a.group), away = awayOf(S, a);
+  if (tableOn(S)) return { ok: false, why: 'сейчас решается судьба зимы' };
+  if (away) return { ok: false, why: `вы сами ${away}` };
+  if (!g || g.dead || g.members.length < 2) return { ok: false, why: 'рядом никого нет' };
+  const T = strollOf(S); if (T && T.min >= STROLL_END - 30) return { ok: false, why: 'сегодня все уже разошлись по домам' };
+  return { ok: true, why: '', from: T ? T.min : 0, end: STROLL_END };
+}
+// can he speak with this person now
+function strollWith(S, a, m) {
+  if (!m || m === a || m.group !== a.group || m.age < 14) return 'с этим человеком сейчас не поговорить';
+  const away = awayOf(S, m); return away ? `${m.name} ${away}` : '';
+}
+const strollFoe = (a, m) => { const b = bondOf(m, a); return !!(b && BOND_W[b[0]] < 0 && b[2] > 0.12) || (m.trust[a.id] || 0) < -0.15; };
+const strollGrown = (a, m) => a.age >= 18 && m.age >= 18;
+
+/* --- how he meets the hero --- */
+function strollHail(S, a, m) {
+  const fa = (x, y) => fem(a, x, y), fm = (x, y) => fem(m, x, y), pick = (l, k = 0) => voicePick(m, S, l, 40 + k), v = m.trust[a.id] || 0, b = bondOf(m, a), n = a.name;
+  const M = strollMet(S, m.id), g = S._g.get(m.group), chief = g && g.leader === a.id;
+  if (M.spat !== undefined && S.tick - M.spat < 60 && (M.peace === undefined || M.peace < M.spat)) return { tone: 'bad', text: pick([`Опять ты? Мне с тобой говорить не о чем.`, `Ещё не всё ${fa('высказал', 'высказала')}?`]) };
+  if (m.spouse === a.id && !(b && BOND_W[b[0]] < 0)) return { tone: 'good', text: pick([`А вот и ты. Устал${fa('', 'а')}, поди?`, 'Побудь со мной, дела подождут.', `Я тебя издалека ${fm('узнал', 'узнала')}.`]) };
+  if (a.mother === m.id || a.father === m.id) return { tone: 'good', text: pick(['Дитя моё, поди сюда, дай погляжу.', `${n}, не забываешь ${fm('отца', 'мать')} — и то радость.`]) };
+  if (m.mother === a.id || m.father === a.id) return { tone: 'good', text: v < -0.1 ? `${fa('Отец', 'Мать')}. Ну, говори.` : pick([`${fa('Отец', 'Матушка')}! Ты ко мне?`, `Здравствуй, ${fa('отец', 'матушка')}.`]) };
+  const past = pastOf(S, a, m)[0];
+  if (past && (past.tone === 'cold' || past.tone === 'due' || past.k === 'help' || past.k === 'favor')) return { tone: past.tone === 'cold' ? 'bad' : past.tone === 'warm' ? 'good' : '', text: past.said };
+  if (M.help !== undefined && S.tick - M.help < 90) return { tone: 'good', text: pick([`А, ${n}! Славно мы тогда потрудились.`, 'Вот кто работы не боится! Здравствуй.']) };
+  if (b && b[0] === 'love' && strollGrown(a, m)) return { tone: 'good', text: pick([`${n}… Я как раз о тебе ${fm('думал', 'думала')}.`, 'Ой. Здравствуй. А я тут… работаю.']) };
+  if (b && b[2] > 0.2 && BOND_W[b[0]] < 0) return { tone: 'bad', text: pick(['Чего тебе?', 'Иди своей дорогой.', `Говори, раз ${fa('пришёл', 'пришла')}. Только коротко.`]) };
+  if (b && b[2] > 0.2 && b[0] !== 'love') return { tone: 'good', text: pick([`${n}! Тебе я всегда рад${fm('', 'а')}.`, `Здорово, ${n}! Постоим, поговорим?`]) };
+  if (chief) return (m.res || 0) > 0.4 ? { tone: 'bad', text: pick(['Явилась власть. Ну, слушаю.', `Вождь пришёл. По делу или поглядеть, как мы живём?`]) } : { tone: v > 0.15 ? 'good' : '', text: pick(['Здравствуй, вождь. Хорошо, что сам ходишь по людям.', 'Доброго дня, вождь.', 'Вождь! А мы тут трудимся.']).replace('сам ходишь', `${fa('сам', 'сама')} ходишь`) };
+  if (v > 0.3) return { tone: 'good', text: pick([`Здравствуй, ${n}!`, `А, ${n}! Как ты?`, `Доброго дня, ${n}. Рад${fm('', 'а')} видеть.`]) };
+  if (v < -0.1) return { tone: 'bad', text: pick(['Чего надо?', `А, это ты.`, 'Некогда мне.']) };
+  return { tone: '', text: pick(['День добрый.', `Здравствуй, ${n}.`, 'Здравствуй. Случилось что?', 'Мир тебе.']) };
+}
+
+/* --- what is on his mind --- */
+// The matters of 58-voice, said to the hero's face: a matter about the hero himself is not told as if he were not there.
+// used: how many times each matter has already been heard on this walk — nine people do not say one thing.
+function strollMind(S, a, m, used) {
+  const f = (x, y) => fem(m, x, y), g = S._g.get(m.group), chief = g && g.leader === a.id, out = [], own = [a.name, ...['genitive', 'dative', 'accusative', 'instrumental', 'prepositional'].map(k => nameCase(a, k))];
+  for (const c of voiceConcerns(S, m)) {
+    if (out.some(x => x.topic === c.topic)) continue;
+    if (c.topic === 'leader' && chief) continue;
+    if (c.topic === 'leader' && /интриги/.test(c.why) && (m.trust[a.id] || 0) < 0.2) continue; // he does not tell a stranger that he plots
+    if (own.some(w => c.text.includes(w))) continue; // of the hero himself he does not speak to him by name; what lies between them opens the meeting (strollHail)
+    out.push(c);
+  }
+  strollSmall(S, a, m, g, out);
+  const b = bondOf(m, a);
+  if (b && b[0] === 'love' && strollGrown(a, m) && m.spouse !== a.id) out.push({ score: 86, topic: 'fond', text: `Ничего у меня не случилось. Просто… хорошо, что ты ${fem(a, 'подошёл', 'подошла')}.`, why: 'вы ей нравитесь'.replace('ей', f('ему', 'ей')) });
+  if (b && (b[0] === 'enemy' || b[0] === 'rival') && b[2] > 0.15) out.push({ score: 88, topic: 'you', text: `Нам с тобой на одной земле тесно. И ты знаешь почему${b[3] ? `: ${b[3]}` : ''}.`, ev: b[5], why: 'вражда с вами' });
+  if (chief) { const w = resWhy(S, m); if (w.length && (m.res || 0) > 0.3) out.push({ score: 78, topic: 'you', text: strollFace(w[0][0]), ev: w[0][1], why: 'недоволен вами'.replace('недоволен', f('недоволен', 'недовольна')) }); }
+  out.sort((x, y) => (y.score - 22 * ((used && used[y.topic]) || 0)) - (x.score - 22 * ((used && used[x.topic]) || 0)));
+  return out;
+}
+// small talk, true all the same: whom he holds with and whom he does not, his children, the craft he is good at, the shore
+// he has left. It comes when the weightier matter has already been heard from the others
+function strollSmall(S, a, m, g, out) {
+  const f = (x, y) => fem(m, x, y), add = (score, topic, l, why) => out.push({ score, topic, text: voicePick(m, S, l, 80 + topic.length), ev: null, why });
+  const r = out.find(x => x.topic === 'roof'); if (r && m.shelter) r.text = voicePick(m, S, [r.text, 'В шалаше сырость, к утру зуб на зуб не попадает.', `Лежу ночью, слушаю ветер и думаю, где поставить избу.`, 'Стены бы. Обычные стены и дверь, чтоб закрывалась.', 'Шалаш — не дом. Детей в таком не заведёшь.'], 31);
+  let top = null, low = null;
+  for (const id of g ? g.members : []) { const o = S._a.get(id), t = o && m.trust[o.id]; if (!o || o === m || o === a || t === undefined || o.age < 16 || kin(o, m)) continue; if (t > 0.22 && (!top || t > top[1])) top = [o, t]; if (t < -0.06 && (!low || t < low[1])) low = [o, t]; }
+  if (low) add(38, 'dislike', [`${low[0].name} мне не по душе. Сам${fem(low[0], '', 'а')} знает за что.`, `С ${nameCase(low[0], 'instrumental')} я бы в лес не ${f('пошёл', 'пошла')}.`, `Ты с ${nameCase(low[0], 'instrumental')} поосторожней.`], `не доверяет ${nameCase(low[0], 'dative')}`);
+  if (top) add(33, 'praise', [`${top[0].name} — вот на ком можно держаться.`, `Если что случится, я к ${nameCase(top[0], 'dative')} пойду. Больше ни к кому.`, `Повезло нам с ${nameCase(top[0], 'instrumental')}. Дельный человек.`], `доверяет ${nameCase(top[0], 'dative')}`);
+  const kids = (S.kids || []).filter(k => k.mo === m.id || k.fa === m.id); if (kids.length) add(35, 'kids', kids.length > 2 ? [`У меня ${kids.length} по лавкам. Тихо бывает, только когда спят.`, 'Каждый вечер пересчитываю: все ли дома.'] : ['Малой мой растёт — глаз да глаз.', 'Вчера сидели вечером, рассказывал ему про море.'.replace('рассказывал', f('рассказывал', 'рассказывала'))], 'растит детей');
+  const best = Object.entries(m.xp || {}).filter(([k, v]) => v > 0.45 && STROLL_CRAFT[k]).sort((p, q) => q[1] - p[1])[0]; if (best) add(31, 'craft', [STROLL_CRAFT[best[0]]], 'знает своё дело');
+  const land = m.born !== 'child' && (S.homelands || []).find(h => h.id === m.homeland), O = land && ORIGINS[land.origin]; if (O && O.memory && O.memory.what) add(S.tick < 720 ? 37 : 28, 'shore', [`Всё вспоминаю ${O.memory.what}. Не отпускает.`, `Глаза закрою — и снова вижу ${O.memory.what}.`], 'помнит старый берег');
+  if (!m.spouse && m.age >= 20 && m.age < 40) add(29, 'alone', [`${f('Один', 'Одна')} я пока. Вечером и слова сказать некому.`, 'Все по парам, а я всё сам по себе.'.replace('сам', f('сам', 'сама'))], f('холост', 'не замужем'));
+}
+const STROLL_CRAFT = { farm: 'Землю я на вкус отличу: где хлеб встанет, а где одна лебеда.', fish: 'Рыбу я чую. Смешно, да? А сети всегда полные.', herd: 'Скотина меня слушает лучше, чем люди.', wood: 'Дерево надо слушать: оно само скажет, куда падать.', build: 'Дай мне топор и три дня — будет тебе угол, в который ветер не войдёт.', stone: 'В каждом камне есть слабое место. Как и в людях.', craft: 'Сделанная вещь меня переживёт. Мне это нравится.', gather: 'В этом лесу я знаю каждую ягодную кочку.', guard: 'Слышу, как ветка хрустнет, за сто шагов.', trade: 'Цена вещи — в глазах того, кто её просит.' };
+// a grudge said into the chief's own face
+function strollFace(w) {
+  const take = /(\d+)% общего урожая/.exec(w);
+  if (take) return `Скажу в глаза: ${VOICE_PART(+take[1])} урожая ты себе берёшь. Терпим, да долго ли?`;
+  if (/своего поля нет/.test(w)) return 'Скажу в глаза: своего поля у меня нет, батрачу на чужом. Разве за этим мы сюда плыли?';
+  if (/дань/.test(w)) return 'Скажу в глаза: дань возим чужим, а сами считаем каждую меру. Ты вождь — тебе и отвечать.';
+  if (/поровну/.test(w) && /по положению/.test(w)) return 'Скажу в глаза: делишь по положению, а надо бы поровну.';
+  if (/по заслугам/.test(w)) return 'Скажу в глаза: делишь поровну, а кто работает, а кто лежит — не смотришь.';
+  return 'Скажу в глаза: не по правде у нас. Терпим, да долго ли?';
+}
+// what the hero can answer to the matter just heard
+function strollReplies(S, a, m, c) {
+  const H = S.hero, g = S._g.get(m.group), L = g && S._a.get(g.leader), out = [], fm = (x, y) => fem(m, x, y);
+  const add = (k, label, sub, ok = true, why = '') => out.push({ k, label, sub, ok, why });
+  const T = c.topic, foe = strollFoeOf(S, m);
+  if (T === 'hunger' || T === 'famine') { if (m.wealth < 2) add('grain', 'Дать меру зерна', 'Месяц еды взрослому', a.wealth >= 2, 'у самих почти пусто'); }
+  else if (T === 'debt' && m.debt >= 0.5 && m.cred !== a.id && S._a.has(m.cred)) add('pay', 'Заплатить меру в счёт долга', '', a.wealth >= 2, 'у самих почти пусто');
+  else if (T === 'cold') add('logs', 'Дать воз своих дров', 'Согреет всю деревню', (H.logs || 0) >= 1, 'своих брёвен нет');
+  else if (T === 'grief') add('sit', 'Посидеть рядом', '');
+  else if (T === 'leader' && L && L !== a && L !== m) { add('agree', `Согласиться: ${L.name} ${fem(L, 'неправ', 'неправа')}`, `Может дойти до ${nameCase(L, 'genitive')}`); add('defend', `Заступиться за ${nameCase(L, 'accusative')}`, `${m.name} ${fm('обидится', 'обидится')}`); }
+  else if (T === 'you') { add('own', 'Признать: твоя правда', 'Обида утихнет, но не сразу'); add('hard', 'Осадить', 'Люди увидят, что вы не гнётесь'); }
+  else if (T === 'enemy' && foe) { add('side', `Поддержать против ${nameCase(foe, 'genitive')}`, `${foe.name} может узнать`); add('calm', 'Уговорить помириться', ''); }
+  else if (T === 'fond') { add('smile', 'Улыбнуться в ответ', ''); add('cool', 'Перевести разговор', ''); }
+  else if (T === 'goal' || T === 'love' || T === 'child' || T === 'marry' || T === 'kids' || T === 'craft') add('glad', 'Порадоваться вместе', '');
+  if (!['you', 'fond', 'leader', 'enemy'].includes(T) || !out.length) { add('hear', 'Выслушать до конца', ''); if (out.length < 3 && T !== 'grief') add('tell', 'Рассказать о своём', 'Вы тоже станете ближе'); }
+  return out;
+}
+function strollFoeOf(S, m) {
+  let best = null; for (const id in m.bonds || {}) { const b = m.bonds[id], o = S._a.get(+id); if (o && o.id !== (S.hero && S.hero.id) && (b[0] === 'enemy' || b[0] === 'rival') && (!best || b[2] > best[1])) best = [o, b[2]]; }
+  return best && best[0];
+}
+
+/* --- what the hero may ask for --- */
+function strollWish(S, a, m) {
+  const H = S.hero, g = S._g.get(a.group), roof = g && g.home && !hasOwnRoof(S, g, heroFamily(S, g, a)[1]);
+  if (a.wealth < 3) return { k: 'grain', label: 'Попросить меру зерна', bar: 0.12 };
+  if (roof && (H.logs || 0) < roofCost(g)) return { k: 'logs', label: 'Попросить привезти воз леса на избу', bar: 0.06 };
+  return { k: 'word', label: 'Попросить замолвить за вас слово', bar: 0.14 };
+}
+function strollWill(S, a, m) { // how willing he is, and the true reason when he is not
+  const W = strollWish(S, a, m), v = m.trust[a.id] || 0, own = kin(a, m) ? 0.3 : 0, sc = v + bondW(m, a) * 0.5 + own + (m.coop - 0.5) * 0.4 - (S._g.get(a.group).leader === a.id ? (m.res || 0) * 0.3 : 0);
+  const no = W.k === 'grain' && m.wealth < 2.5 ? `${fem(m, 'самому', 'самой')} мало` : W.k === 'logs' && m.energy < 0.3 ? `${fem(m, 'устал', 'устала')} до смерти` : W.k === 'word' && !strollHear(S, a, m).length ? 'некому его слушать'.replace('его', fem(m, 'его', 'её')) : '';
+  return { W, sc, no, bad: v < -0.05 ? 'не доверяет вам' : m.coop < 0.4 ? 'не привык помогать даром'.replace('привык', fem(m, 'привык', 'привыкла')) : 'мало вас знает' };
+}
+// those who would listen to his word about the hero
+const strollHear = (S, a, m) => S._g.get(m.group).members.map(id => S._a.get(id)).filter(o => o && o !== a && o !== m && o.age >= 16 && (kin(o, m) || (o.trust[m.id] || 0) > 0.12) && (o.trust[a.id] || 0) < 0.6)
+  .sort((p, q) => (q.trust[m.id] || 0) - (p.trust[m.id] || 0) || p.id - q.id).slice(0, 3);
+
+/* --- the view: one person the hero has come up to --- */
+function strollView(S, id, used) {
+  const a = heroDeciding(S), m = S._a.get(id); if (!a || !m || strollWith(S, a, m)) return null;
+  const foe = strollFoe(a, m), acts = [], add = (op, label, sub, ok = true, why = '') => acts.push({ op, label, sub, ok, why });
+  const P = strollWill(S, a, m), asked = strollAgo(S, m.id, 'ask'), helped = strollAgo(S, m.id, 'help'), made = strollAgo(S, m.id, 'peace');
+  add('talk', 'Поговорить', 'Спросить, что на душе');
+  if (foe) add('peace', 'Помириться', m.coop > 0.55 ? 'Человек отходчивый' : 'Человек упрямый', made >= STROLL_COOL.peace, 'недавно уже пробовали');
+  else add('help', STROLL_HELP[m.job] || STROLL_HELP.home, 'Полтора часа. Все увидят', helped >= STROLL_COOL.help && a.energy >= 0.2, a.energy < 0.2 ? 'сил не осталось' : 'недавно помогали');
+  const likely = P.no || P.sc < P.W.bar - 0.1 ? 'Скорее откажет' : P.sc > P.W.bar + 0.1 ? 'Скорее согласится' : 'Может согласиться, может нет';
+  add('ask', P.W.label, `${likely}${P.no ? `: ${P.no}` : ''}`, asked >= STROLL_COOL.ask, 'недавно уже просили');
+  add('spat', 'Поссориться', strollMet(S, m.id).spat === S.tick ? '' : 'Высказать всё в лицо', strollMet(S, m.id).spat !== S.tick, 'на сегодня хватит');
+  return { id: m.id, name: m.name, age: Math.floor(m.age), foe, hail: strollHail(S, a, m), mind: strollMind(S, a, m, used)[0] || null, acts };
+}
+// how many matters press here, and who has the hardest: whom the hero may want to come up to
+function strollCalls(S) {
+  const a = heroDeciding(S), g = a && S._g.get(a.group), out = []; if (!g) return out; const used = {};
+  const all = g.members.map(id => S._a.get(id)).filter(m => m && !strollWith(S, a, m) && strollMet(S, m.id).talk !== S.tick);
+  const rows = all.map(m => { const c = strollMind(S, a, m, used)[0]; if (c) used[c.topic] = (used[c.topic] || 0) + 0.5; return { m, c }; }).filter(x => x.c && x.c.score > 44);
+  rows.sort((p, q) => q.c.score - p.c.score || p.m.id - q.m.id);
+  for (const { m, c } of rows) { if (out.filter(x => x.topic === c.topic).length) continue; out.push({ id: m.id, topic: c.topic, why: c.why }); if (out.length === 3) break; }
+  return out;
+}
+
+/* --- the deed --- */
+// o: { by, to, op, minute, topic?, k?, near: [ids of those who stand by] }; done at once, on the open day
+function strollCmd(S, o) {
+  const can = strollCan(S), no = why => ({ ok: false, why }); if (!can.ok) return no(can.why);
+  const a = heroDeciding(S), m = o && S._a.get(o.to); if (!o || a.id !== o.by) return no('ходит сам герой');
+  const w = strollWith(S, a, m); if (w) return no(w);
+  if (!Object.hasOwn(STROLL_MIN, o.op) || !Number.isSafeInteger(o.minute) || o.minute < can.from || o.minute >= STROLL_END) return no('момент уже прошёл');
+  const g = S._g.get(a.group), seen = [...new Set(Array.isArray(o.near) ? o.near : [])].map(id => S._a.get(id)).filter(x => x && x !== a && x !== m && x.group === g.id && x.age >= 14).slice(0, STROLL_SEEN);
+  const V = strollView(S, m.id), act = V.acts.find(x => x.op === o.op); if (act && !act.ok) return no(act.why); if (!act && o.op !== 'reply') return no(o.op === 'peace' ? 'вы и так не в ссоре' : 'сперва помиритесь');
+  const before = new Map(S.agents.map(x => [x.id, x.trust[a.id] || 0])), H = S.hero;
+  const r = STROLL_DO[o.op](S, { a, m, g, seen, o }); if (!r.ok) return r;
+  const T = H.stroll && H.stroll.day === S.tick ? H.stroll : (H.stroll = { day: S.tick, min: 0, met: (H.stroll && H.stroll.met) || {} });
+  T.min = Math.min(STROLL_END, o.minute + (r.minutes ?? STROLL_MIN[o.op]));
+  if (o.op !== 'reply') { const M = T.met[m.id] || (T.met[m.id] = {}); M[o.op] = S.tick; }
+  { const ids = Object.keys(T.met), last = id => Math.max(...Object.values(T.met[id])); if (ids.length > STROLL_KEEP) for (const id of ids.sort((x, y) => last(x) - last(y) || x - y).slice(0, ids.length - STROLL_KEEP)) delete T.met[id]; }
+  // who is closer to the hero now and who is further: counted from the world, not from what was meant
+  r.moves = S.agents.map(x => ({ id: x.id, d: (x.trust[a.id] || 0) - (before.get(x.id) || 0) })).filter(x => Math.abs(x.d) > 0.012).map(x => ({ id: x.id, d: Math.round(x.d * 100) / 100 }));
+  r.min = T.min; r.minutes = T.min - o.minute; return r;
+}
+// a kindness counts less with one who already trusts him, and a word too many counts nothing
+const strollWarm = (m, a, d) => bump(m, a, d * (1 - 0.7 * Math.max(0, m.trust[a.id] || 0)));
+const STROLL_DO = {
+  talk(S, { a, m, o }) {
+    const used = {}; if (o.topic) for (const t of String(o.topic).split(',')) used[t] = (used[t] || 0) + 1; // what the hero has heard from others today
+    const c = strollMind(S, a, m, used)[0]; if (!c) return { ok: false, why: `${m.name} молчит` };
+    const fresh = strollAgo(S, m.id, 'talk') >= STROLL_COOL.talk; if (fresh) { strollWarm(m, a, 0.03); bump(a, m, 0.02); }
+    return { ok: true, say: c.text, topic: c.topic, ev: c.ev || null, why: c.why, opts: strollReplies(S, a, m, c), stale: !fresh };
+  },
+  reply(S, { a, m, g, seen, o }) {
+    const c = strollMind(S, a, m).find(x => x.topic === o.topic), x = c && strollReplies(S, a, m, c).find(y => y.k === o.k);
+    if (strollMet(S, m.id).talk !== S.tick) return { ok: false, why: 'разговора ещё не было' };
+    if (!x) return { ok: false, why: 'разговор уже о другом' }; if (!x.ok) return { ok: false, why: x.why };
+    const M = strollMet(S, m.id); if (M.said === S.tick) return { ok: false, why: 'вы уже ответили' };
+    const again = M.said !== undefined && S.tick - M.said < STROLL_COOL.talk; M.said = S.tick; // words wear out, bread does not
+    const r = STROLL_SAY[o.k](S, { a, m, g, seen, c, k: again ? 0 : 1 }); return { ok: true, ...r };
+  },
+  help(S, { a, m, g, seen }) {
+    a.energy = Math.max(0.05, a.energy - 0.06); strollWarm(m, a, 0.1); bump(a, m, 0.05); for (const x of seen) strollWarm(x, a, 0.025);
+    if (m.job === 'wood') g.wood = (g.wood || 0) + 0.2; else if (['farm', 'fish', 'herd', 'gather', 'home'].includes(m.job)) m.wealth += 0.05;
+    return { ok: true, say: strollLine(S, a, m, 'help'), said: `Вы проработали вместе полтора часа.${seen.length ? ` Это видели: ${strollNames(seen)}.` : ''}` };
+  },
+  ask(S, { a, m, g }) {
+    const P = strollWill(S, a, m), W = P.W, yes = !P.no && P.sc + (dramaRoll(S, `stroll:ask:${m.id}`) - 0.5) * 0.2 > W.bar;
+    if (!yes) { const why = P.no || P.bad; bump(a, m, -0.03); return { ok: true, no: true, say: strollLine(S, a, m, P.no ? 'poor' : 'refuse'), said: `${m.name} ${fem(m, 'отказал', 'отказала')}: ${why}.` }; }
+    if (W.k === 'grain') { m.wealth -= 1; a.wealth += 1; bump(a, m, 0.12); return { ok: true, say: strollLine(S, a, m, 'giveGrain'), said: `${m.name} ${fem(m, 'дал', 'дала')} вам меру зерна.` }; }
+    if (W.k === 'logs') { S.hero.logs = (S.hero.logs || 0) + 1; m.energy = Math.max(0.05, m.energy - 0.06); bump(a, m, 0.1); return { ok: true, say: strollLine(S, a, m, 'giveLogs'), said: `${m.name} ${fem(m, 'привёз', 'привезла')} вам воз леса.` }; }
+    const who = strollHear(S, a, m); for (const x of who) strollWarm(x, a, 0.06); bump(a, m, 0.06);
+    return { ok: true, say: strollLine(S, a, m, 'giveWord'), said: `${m.name} ${fem(m, 'замолвил', 'замолвила')} за вас слово. ${who.length > 1 ? 'Послушали' : fem(who[0], 'Послушал', 'Послушала')}: ${strollNames(who)}.` };
+  },
+  spat(S, { a, m, g, seen }) {
+    const L = S._a.get(g.leader), bold = m.coop < 0.45 || m.ambition > 0.6, was = bondOf(m, a), good = was && BOND_W[was[0]] > 0;
+    bump(m, a, kin(a, m) ? -0.14 : -0.22); bump(a, m, -0.15); if (good) was[2] *= 0.6;
+    const pro = [], con = []; for (const x of seen) {
+      if ((x.trust[m.id] || 0) < -0.05 || m === L && (x.res || 0) > 0.35) { pro.push(x); strollWarm(x, a, 0.08); }
+      else if (kin(x, m) || (x.trust[m.id] || 0) > 0.12) { con.push(x); bump(x, a, -0.07); } }
+    let ev = null;
+    if ((m.trust[a.id] || 0) < -0.3 && !(was && BOND_W[was[0]] < 0)) {
+      ev = note(S, 'arc', `${a.name} ссорится с ${nameCase(m, 'instrumental')} на глазах у деревни`, a.x, a.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: `${m.name} и прежде не ${fem(m, 'доверял', 'доверяла')} ${nameCase(a, 'dative')}` }).id;
+      bond(S, m, a, 'rival', `${a.name} ${fem(a, 'срамил', 'срамила')} ${fem(m, 'его', 'её')} при людях`, 0.35, false, ev);
+    }
+    if (bold) a.energy = Math.max(0.05, a.energy - 0.03);
+    return { ok: true, bad: true, say: strollLine(S, a, m, bold ? 'spatBold' : 'spatMeek'), said: [seen.length ? '' : 'Никто этого не слышал.', pro.length ? `За вас: ${strollNames(pro)}.` : '', con.length ? `${fem(m, 'За него', 'За неё')}: ${strollNames(con)}.` : '', seen.length && !pro.length && !con.length ? 'Люди переглянулись и промолчали.' : '', ev ? `${m.name} вам этого не простит.` : ''].filter(Boolean).join(' ') };
+  },
+  peace(S, { a, m, g, seen }) {
+    const b = bondOf(m, a), y = bondOf(a, m), hurt = b && BOND_W[b[0]] < 0 ? b[2] : 0, p = clamp(0.25 + m.coop * 0.6 + (a.rep || 0) * 0.25 - hurt * 0.4 + (kin(a, m) ? 0.2 : 0), 0.08, 0.92);
+    if (dramaRoll(S, `stroll:peace:${m.id}`) >= p) { bump(m, a, 0.02); return { ok: true, no: true, say: strollLine(S, a, m, 'peaceNo'), said: `${m.name} пока не ${fem(m, 'готов', 'готова')} мириться.` }; }
+    if (b && BOND_W[b[0]] < 0) { b[2] *= 0.35; if (b[2] < 0.15) delete m.bonds[a.id]; } if (y && BOND_W[y[0]] < 0) { y[2] *= 0.35; if (y[2] < 0.15) delete a.bonds[m.id]; }
+    m.trust[a.id] = Math.max((m.trust[a.id] || 0) + 0.2, 0.02); a.trust[m.id] = Math.max((a.trust[m.id] || 0) + 0.2, 0.02); for (const x of seen) if (kin(x, m)) strollWarm(x, a, 0.05);
+    note(S, 'arc', `${a.name} и ${m.name} мирятся`, a.x, a.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: `${a.name} ${fem(a, 'пришёл первым', 'пришла первой')}` });
+    return { ok: true, say: strollLine(S, a, m, 'peaceYes'), said: `Вы помирились с ${nameCase(m, 'instrumental')}.` };
+  }
+};
+const strollNames = l => l.slice(0, 4).map(x => x.name).join(', ') + (l.length > 4 ? ` и ещё ${l.length - 4}` : '');
+// the hero's answer to what he has been told. k = 0: he has said as much a few days ago, words alone add nothing
+const STROLL_SAY = {
+  hear(S, { a, m, k }) { strollWarm(m, a, 0.05 * k); return { say: strollLine(S, a, m, k ? 'heard' : 'again'), said: k ? '' : 'Вы об этом уже говорили на днях.' }; },
+  tell(S, { a, m, k }) { strollWarm(m, a, 0.03 * k); bump(a, m, 0.05 * k); return { say: strollLine(S, a, m, k ? 'told' : 'again'), said: k ? '' : 'Вы об этом уже говорили на днях.' }; },
+  glad(S, { a, m, k }) { strollWarm(m, a, 0.07 * k); return { say: strollLine(S, a, m, k ? 'glad' : 'again'), said: '' }; },
+  sit(S, { a, m, k }) { strollWarm(m, a, 0.12 * k); return { minutes: 40, say: strollLine(S, a, m, 'sit'), said: 'Вы посидели молча.' }; },
+  grain(S, { a, m, g }) {
+    a.wealth -= 1; m.wealth += 1; strollWarm(m, a, 0.2); a.rep = clamp((a.rep || 0) + 0.01, -1, 1);
+    const ev = note(S, 'arc', `${a.name} делится зерном с ${nameCase(m, 'instrumental')}`, a.x, a.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: `у ${nameCase(m, 'genitive')} кончался хлеб` }).id;
+    const b = bondOf(m, a); if (!b || b[0] === 'debt') bond(S, m, a, 'debt', `${a.name} ${fem(a, 'поделился', 'поделилась')} хлебом`, 0.3, false, ev);
+    return { say: strollLine(S, a, m, 'grain'), said: `Мера зерна ушла к ${nameCase(m, 'dative')}.` };
+  },
+  pay(S, { a, m }) {
+    const cr = S._a.get(m.cred), v = Math.min(1, m.debt); a.wealth -= v; cr.wealth += v; m.debt -= v; if (m.debt < 0.05) { m.debt = 0; m.cred = null; m.bond = false; } strollWarm(m, a, 0.18);
+    return { say: strollLine(S, a, m, 'grain'), said: m.debt ? `Долг стал меньше на ${fmtM(v)}.` : `${m.name} больше никому не ${fem(m, 'должен', 'должна')}.` };
+  },
+  logs(S, { a, m, g, seen }) { S.hero.logs -= 1; g.wood = (g.wood || 0) + 1; strollWarm(m, a, 0.12); for (const x of seen) strollWarm(x, a, 0.03); return { say: strollLine(S, a, m, 'logs'), said: 'Воз ваших дров ушёл в общую поленницу.' }; },
+  agree(S, { a, m, g, seen, k }) {
+    const L = S._a.get(g.leader), heard = seen.some(x => x === L || kin(x, L) || x.patron === L.id) || dramaRoll(S, `stroll:leak:${m.id}`) < 0.25; strollWarm(m, a, 0.1 * k); bump(a, L, -0.04); if (heard) bump(L, a, -0.12);
+    return { say: strollLine(S, a, m, 'agree'), said: heard ? `${L.name} об этом уже ${fem(L, 'узнал', 'узнала')}.` : 'Никто лишний не слышал.' };
+  },
+  defend(S, { a, m, g, seen }) {
+    const L = S._a.get(g.leader), heard = seen.some(x => x === L || kin(x, L) || x.patron === L.id) || dramaRoll(S, `stroll:leak:${m.id}`) < 0.25; bump(m, a, -0.09); m.res = clamp((m.res || 0) - 0.04, 0, 1); if (heard) strollWarm(L, a, 0.12);
+    return { say: strollLine(S, a, m, 'defend'), said: heard ? `${nameCase(L, 'dative')} передали, что вы ${fem(a, 'заступились', 'заступились')}.` : `${L.name} об этом не узнает.` };
+  },
+  own(S, { a, m, k }) { m.res = clamp((m.res || 0) - 0.1 * k, 0, 1); const b = bondOf(m, a); if (b && BOND_W[b[0]] < 0) b[2] *= 0.9; strollWarm(m, a, 0.1 * k); return { say: strollLine(S, a, m, 'own'), said: k ? '' : 'Одними словами обиду второй раз не снять.' }; },
+  hard(S, { a, m, seen }) { bump(m, a, -0.12); for (const x of seen) if (x.ambition > 0.5 || (x.trust[m.id] || 0) < 0) strollWarm(x, a, 0.04); else if (kin(x, m) || (x.trust[m.id] || 0) > 0.12) bump(x, a, -0.04); return { bad: true, say: strollLine(S, a, m, m.coop < 0.45 ? 'spatBold' : 'spatMeek'), said: seen.length ? '' : 'Никто этого не слышал.' }; },
+  side(S, { a, m, seen, k }) {
+    const o = strollFoeOf(S, m), heard = seen.some(x => x === o || kin(x, o)) || dramaRoll(S, `stroll:leak:${m.id}`) < 0.3; strollWarm(m, a, 0.12 * k); if (heard) bump(o, a, -0.12);
+    return { say: strollLine(S, a, m, 'agree'), said: heard ? `${o.name} об этом уже ${fem(o, 'узнал', 'узнала')}.` : 'Никто лишний не слышал.' };
+  },
+  calm(S, { a, m }) {
+    const o = strollFoeOf(S, m), x = m.bonds[o.id], y = bondOf(o, m), ok = dramaRoll(S, `stroll:calm:${m.id}`) < clamp(0.1 + m.coop * 0.5 + (m.trust[a.id] || 0) * 0.5 - x[2] * 0.2, 0.05, 0.85);
+    if (!ok) { bump(m, a, -0.03); return { no: true, say: strollLine(S, a, m, 'calmNo'), said: `${m.name} мириться с ${nameCase(o, 'instrumental')} не хочет.` }; }
+    x[2] *= 0.55; if (y && BOND_W[y[0]] < 0) y[2] *= 0.55; bump(m, o, 0.1); bump(o, m, 0.1); strollWarm(m, a, 0.04); strollWarm(o, a, 0.06);
+    return { say: strollLine(S, a, m, 'calmYes'), said: `${m.name} и ${o.name} сделали шаг к миру.` };
+  },
+  smile(S, { a, m, k }) { strollWarm(m, a, 0.1 * k); bump(a, m, 0.08 * k); return { say: strollLine(S, a, m, 'smile'), said: '' }; },
+  cool(S, { a, m }) { bump(m, a, -0.05); return { say: strollLine(S, a, m, 'cool'), said: '' }; }
+};
+// his words after the deed; two wordings and more for each, by the person and the month
+function strollLine(S, a, m, k) {
+  const f = (x, y) => fem(m, x, y), h = (x, y) => fem(a, x, y), n = a.name;
+  const L = {
+    help: [`Вдвоём и работа спорится. Спасибо, ${n}.`, `Без тебя бы до темна ${f('провозился', 'провозилась')}.`, `Руки у тебя на месте. Приходи ещё.`],
+    poor: [`Дал${f('', 'а')} бы, да не из чего. Не держи зла.`, 'Не могу, самим бы дотянуть.'], refuse: ['С чего бы это? Мы не так близки.', 'Попроси кого другого.', `Не ${f('готов', 'готова')} я на такое ради тебя.`],
+    giveGrain: ['Бери. Сегодня ты в беде, завтра я.', 'На, отсыпь. Потом сочтёмся.'], giveLogs: ['Привезу. Крыша — первое дело.', 'Ладно, запрягай. Помогу.'], giveWord: ['Скажу своим, что ты человек верный.', 'Замолвлю. Меня послушают.'],
+    spatBold: ['Ещё слово — и пожалеешь!', `Да кто ты ${h('такой', 'такая')}, чтобы меня учить?!`, 'Пошёл прочь с глаз моих!'.replace('Пошёл', h('Пошёл', 'Пошла'))], spatMeek: ['За что ты так со мной?..', `Не ${f('ждал', 'ждала')} я от тебя такого.`, 'Люди же смотрят…'],
+    peaceNo: ['Рано. Не остыло ещё.', 'Слова — ветер. Делом покажи.'], peaceYes: ['Ладно. Кто старое помянет… Давай руку.', `Я и ${f('сам', 'сама')} не ${f('рад', 'рада')} был${f('', 'а')} этой ссоре. Мир.`],
+    heard: [`Спасибо, что ${h('выслушал', 'выслушала')}. Полегчало.`, 'Вот выговоришься — и дышать легче.', `Ты умеешь слушать, ${n}. Это редкость.`], told: ['Вот оно как у тебя. Не знал я.'.replace('знал', f('знал', 'знала')), 'Выходит, и тебе несладко.', 'Приятно, когда человек говорит прямо.'],
+    again: ['Да мы ж об этом говорили на днях.', `Ты уже ${h('спрашивал', 'спрашивала')}. Всё по-старому.`], glad: ['Да уж, хоть что-то хорошее!', `Спасибо на добром слове, ${n}!`], sit: [`Хорошо, что ты ${h('пришёл', 'пришла')}. Одному тут тихо очень.`.replace('Одному', f('Одному', 'Одной'))],
+    grain: [`Век не забуду, ${n}.`, 'Дай тебе бог доброго урожая.'.replace('бог', 'небо'), 'Вот спасибо. А я уж не знал, к кому идти.'.replace('знал', f('знал', 'знала'))], logs: ['Сегодня в избе тепло будет. Спасибо!', 'Вот это по-соседски.'],
+    agree: ['Вот! Хоть один человек видит.', 'Значит, не я один так думаю.'.replace('один', f('один', 'одна'))], defend: ['И ты туда же. Ну-ну.', 'Хорошо тебе говорить, у тебя-то всё ладно.'],
+    own: ['Хм. Не думал, что ты это скажешь.'.replace('думал', f('думал', 'думала')), `Ну… раз ${h('сам признал', 'сама признала')}. Поглядим.`], calmNo: ['Мириться? Никогда.', `Пусть ${strollFoeOf(S, m) ? strollFoeOf(S, m).name : 'он'} первым идёт.`.replace('первым', strollFoeOf(S, m) && strollFoeOf(S, m).sex === 'f' ? 'первой' : 'первым')],
+    calmYes: [`Может, ты и ${h('прав', 'права')}. Устал${f('', 'а')} я от этой злобы.`, 'Ладно. Поговорю.'], smile: ['Ну вот, теперь весь день улыбаться буду.', `Заходи почаще, ${n}.`], cool: ['А… Да. Пойду я, дел много.', 'Ну да. Погода и правда хорошая.']
+  }[k];
+  return voicePick(m, S, L, 60 + k.length);
+}
 /* ---------- Ш8 «Сказы»: a story of several steps that goes on with the hero or without him (docs/ARCHITECTURE_V2.md) ---------- */
 // A scene is a moment; a tale is what a season is remembered by. It grows from a pattern in the world (a store that does not
 // add up, a widow and a creditor, two children of a feud), casts living people who already mean something to each other,
@@ -36651,7 +36968,7 @@ function voiceConcerns(S, a) {
   if (a.wealth < 0) add(season === 0 ? 88 : 80, 'hunger', season === 0 ? 'Живот подводит. До весны бы дотянуть.' : voicePick(a, S, ['Третий день на кореньях да ракушках.', 'Есть нечего. Последнее детям отдаю.']), null, 'голодает');
   else if (g && g.home && g.famY === yr) add(68, 'famine', 'Голодная зима у нас. Кто сыт — тот молчит, кто голоден — тот считает.', null, 'голодная зима в деревне');
   else if (g && g.home && (season === 3 || season === 0) && g.treasury < n * 2) add(lead ? 76 : 56, 'hunger', lead ? `Амбар почти пуст, а ртов ${n}. Придётся просить у соседей или резать скот.` : 'Запаса до весны мало. Считаю каждую меру.', null, 'мало еды до весны');
-  if (g && (g.coldRun || 0) >= 2) add((season === 0 ? 50 : 36) + (lead ? 20 : 0), 'cold', voicePick(a, S, lead ? ['Дров на зиму не хватит. Надо гнать людей в лес, пока снег не лёг.'] : a.job === 'wood' ? ['Рублю с утра до темна, а дров всё одно не хватает.'] : ['Дров не хватает, топим соломой. В избе дым, дети кашляют.', 'Очаг еле тлеет. Спим одетыми.', 'Лес вырубили, за дровами ходим всё дальше.'], 3), null, 'в деревне не хватает дров');
+  if (g && (g.coldRun || 0) >= 2) add((season === 0 ? 50 : 36) + (lead ? 20 : 0), 'cold', voicePick(a, S, lead ? [season === 0 ? 'Дров до весны не хватит. Надо гнать людей в лес, хоть по пояс в снегу.' : 'Дров на зиму не хватит. Надо гнать людей в лес, пока снег не лёг.'] : a.job === 'wood' ? ['Рублю с утра до темна, а дров всё одно не хватает.'] : ['Дров не хватает, топим соломой. В избе дым, дети кашляют.', 'Очаг еле тлеет. Спим одетыми.', 'Лес вырубили, за дровами ходим всё дальше.'], 3), null, 'в деревне не хватает дров');
   // the blood feud
   if (a.feud && !a.feud.done) add(84, 'feud', `За ${a.feud.rel} ${a.feud.v} я не забыл${f ? 'а' : ''}. ${a.feud.personal ? a.feud.Lname : `«${a.feud.gname}»`} ещё ответ${a.feud.personal ? 'ит' : 'ят'}.`, a.feud.ev, 'ждёт мести');
   voiceGrief(S, a, add);
@@ -36673,10 +36990,10 @@ function voiceConcerns(S, a) {
   if (g && L && !lead) {
     const why = resWhy(S, a);
     if ((a.intr || 0) > 2) add(62, 'leader', `Пора бы «${g.name}» другого вождя. Я не ${f ? 'одна' : 'один'} так думаю.`, null, 'плетёт интриги против вождя');
-    else if (why.length && (a.res || 0) > 0.35) add(52, 'leader', voiceGrudge(why[0][0], L, f), why[0][1], 'недоволен' + (f ? 'а' : '') + ' вождём');
+    else if (why.length && (a.res || 0) > 0.35) add(52, 'leader', voiceGrudge(why[0][0], L, f), why[0][1], (f ? 'недовольна' : 'недоволен') + ' вождём');
   }
   if (g && g.lord) { const lord = S._g.get(g.lord); if (lord) add(lead ? 62 : 44, 'tribute', `Каждый год возим дань в «${lord.name}». Сколько можно?`, null, 'деревня платит дань'); }
-  if (lead && g.site) { const K = BUILD_KINDS[g.site.kind]; add(45, 'build', `Достроим ${K ? K.word : 'начатое'} — тогда заживём.`, null, 'деревня строится'); }
+  if (lead && g.site) { const K = BUILD_KINDS[g.site.kind]; add(45, 'build', `Достроим ${K ? K.word.replace(/ня$/, 'ню').replace(/а$/, 'у') : 'начатое'} — тогда заживём.`, null, 'деревня строится'); }
   // the people closest to them
   for (const [id, b] of Object.entries(a.bonds || {})) {
     const o = S._a.get(+id); if (!o) continue;
@@ -41237,7 +41554,7 @@ function restore(str) {
   return S;
 }
 
-return { mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { strollCan, strollView, strollMind, strollCalls, strollCmd, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -41561,6 +41878,12 @@ function backgroundWorlds(read, display) {
             postMessage({ revision: data.revision, reqId: data.reqId, result, dayWork: w0.dayWork ?? null });
             return;
           }
+          if (data.cmd === 'stroll') { // «Выйти в деревню»: a deed done on the open day, at once (58-stroll)
+            const result = SIM.strollCmd(w0, data.command);
+            if (result.ok) prepared = null;
+            postMessage({ revision: data.revision, reqId: data.reqId, result, snapshot: result.ok ? SIM.serialize(w0) : null });
+            return;
+          }
           if (data.cmd === 'snapshot') {
             const prevMin = w0.minute;
             if (Number.isFinite(data.minute)) w0.minute = data.minute;
@@ -41621,6 +41944,9 @@ function backgroundWorlds(read, display) {
             const w0 = read()[0];
             if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId, slot.inherit);
             slot.resolve(data.hero);
+          } else if (slot.kind === 'stroll') {
+            if (data.snapshot && read()[0] === slot.w) strollWorld(SIM.restore(data.snapshot));
+            slot.resolve(data.result);
           } else if (slot.kind === 'snapshot') {
             slot.resolve(data.snapshot);
           }
@@ -41648,8 +41974,22 @@ function backgroundWorlds(read, display) {
     finally { URL.revokeObjectURL(url); }
   }
 
+  // the world after a deed of the walk: the same day, the same minute, the page's own switches
+  function strollWorld(world) {
+    const old = read()[0]; world.params = old.params; world.minute = old.minute; if (old.heroOrders) world.heroOrders = old.heroOrders;
+    localPrepared = null; display([world]);
+  }
   const runner = {
     reset,
+    stroll(command) {
+      const w = read()[0]; if (!w || pending) return Promise.resolve(null);
+      forecastGen++; flushForecast(null);
+      if (worker) return new Promise(resolve => {
+        const reqId = nextReqId++; cmdPending.set(reqId, { kind: 'stroll', resolve, w });
+        worker.postMessage({ revision, cmd: 'stroll', command, reqId });
+      });
+      const result = SIM.strollCmd(w, command); localPrepared = null; return Promise.resolve(result);
+    },
     get busy() { return !!pending; },
     get hasWorker() { return !!worker; },
     queueIntent(command) {
@@ -63675,6 +64015,303 @@ document.addEventListener('click', ev => {
   const a = heroA(); if (!a) return;
   heroOrder('share', { by: a.id, lvl: t.dataset.heroShare }, `доля в общем хлебе — ${SHARE_LABEL[t.dataset.heroShare].toLowerCase()}`);
 });
+/* ---------- «Выйти в деревню»: the player walks among his people (движок — 58-stroll.js, docs/HERO.md) ---------- */
+// One press and the camera is at the hero's shoulder. A tap on the ground — he goes there; on a person — he comes up and
+// they talk, there in the street: the buttons are under them, the words over the head, what came of it over everybody it
+// touched. The village lives its true day meanwhile (the plans of 55-day-life, the clock of the walk is STR.min): people
+// go to work and to the well, and those the hero passes turn their heads and say what they really have on their mind.
+// The calendar stands: one walk is one day. Nothing here moves the world but strollCmd, the player's own deed.
+const STR = { on: false, min: 0, gid: 0, x: 0, y: 0, tx: null, ty: null, run: false, aim: null, with: null, V: null, said: null, reply: null, note: '', moves: null, busy: false, near: null,
+  hold: new Map(), used: {}, says: new Map(), calls: [], hailed: new Set(), yaw: 0, el: 0.5, d: 52, cx: 0, cz: 0, cd: 0, cel: 0.5, keys: new Set(), at: 0, talkAt: 0, still: 0, moved: false, night: 0, work: null, was: null, plans: null, thin: 0, drawn: '' };
+const STR_RATE = 0.6;          // minutes of the village's day in a second: at this pace people walk like people
+const STR_PACE = 8.5, STR_RUN = 15, STR_BY = 5.2, STR_SEE = 11, STR_EAR = 40;
+const STR_LOW = 0.24, STR_HIGH = 1.15, STR_NEAR = 30, STR_FAR = 120;
+const strollReady = () => !!(S && heroOn() && V3.on && V3.ready && !V3.ctxLost && V3.heights) && !STR.on && !STG.on && !WIN.on && !WOO.on && !NINE.on;
+const strollMe = () => S._a.get(S.hero.id);
+const strollYears = n => n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'года' : 'лет';
+const strollEsc = t => esc(String(t || ''));
+
+/* --- out of the door and back --- */
+function strollOpen() {
+  if (!strollReady()) return false;
+  const can = SIM.strollCan(S); if (!can.ok) { if (typeof campNote === 'function') campNote(`<em>Выйти в деревню</em><p>Сейчас не выйти: ${esc(can.why)}.</p>`, 6000); return false; }
+  const a = strollMe(), g = S._g.get(a.group), light = SIM.daylightHours(S.tick);
+  STR.was = { playing, p: V3.cam.position.clone(), t: V3.ctl.target.clone() };
+  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+  if (!$('focus').hidden) { $('focus').hidden = true; }
+  document.body.classList.add('stroll-on', 'drawer-closed');
+  Object.assign(STR, { on: true, gid: g.id, min: Math.max(can.from, Math.round(light.sunrise * 60) + 80, 480), tx: null, ty: null, aim: null, with: null, V: null, said: null, note: '', moves: null, busy: false, near: null, used: {}, talkAt: 0, still: 0, moved: false, work: null, thin: 0, drawn: '', at: 0, last: 0 });
+  STR.hold.clear(); STR.says.clear(); STR.hailed.clear(); STR.keys.clear();
+  const at = strollDoor(a, g); STR.x = at.x; STR.y = at.y;
+  // the first look is from the door towards the village
+  const mid = g.home || strollMiddle(g), dx = STR.x - mid.x, dy = STR.y - mid.y; STR.yaw = Math.hypot(dx, dy) > 6 ? Math.atan2(dx, dy) : 0.4; STR.el = STR.cel = 0.5; STR.d = 52; STR.cd = 95; STR.cx = STR.x; STR.cz = STR.y;
+  V3.ctl.enabled = false; V3.fly = null; if (V3.actors) V3.actors.delete(a.id);
+  STR.calls = SIM.strollCalls(S); if (!hasExactDailyView() && !mainRunner.busy) requestDailyView();
+  strollDraw(); return true;
+}
+function strollDoor(a, g) {
+  const h = V3.houseById && (a.house ? V3.houseById.get(`${g.id}:${a.house}`) : a.shelter ? V3.houseById.get(`sh:${g.id}:${a.shelter}`) : null);
+  if (h) { const d = { x: 0, z: 0, yaw: 0 }; houseDoorPoint3D(h, a.id, d); return { x: d.x + Math.sin(d.yaw) * 3, y: d.z + Math.cos(d.yaw) * 3 }; }
+  const act = V3.actors && V3.actors.get(a.id), p = act ? { x: act.x, y: act.z } : D.get(a.id) || a, o = { x: p.x, z: p.y }; if (gh(o.x, o.z) < WATER_Y + 0.4) { const m = strollMiddle(g); return gh(m.x, m.y) < WATER_Y + 0.4 ? p : m; }
+  pushOutOfObstacles3D(p.x, p.y, 1.5, null, o); return { x: o.x, y: o.z };
+}
+const strollMiddle = g => { const l = g.members.map(id => D.get(id) || S._a.get(id)).filter(Boolean); return { x: l.reduce((n, p) => n + p.x, 0) / l.length, y: l.reduce((n, p) => n + p.y, 0) / l.length }; };
+function strollClose() {
+  if (!STR.on) return;
+  STR.on = false; STR.with = STR.V = STR.aim = null; STR.keys.clear(); if (STR.mark) STR.mark.visible = false; document.body.classList.remove('stroll-on', 'stroll-veil'); $('stroll').hidden = true; $('stroll').innerHTML = ''; STR.says.clear(); townGrow();
+  V3.ctl.enabled = true; NB.look.clear(); if (V3.actors) V3.actors.delete(S.hero.id);
+  const w = STR.was; if (w) { V3.cam.position.copy(w.p); V3.ctl.target.copy(w.t); V3.cam.lookAt(w.t); V3.fly = null; }
+  focusHeroYard({ now: false, force: true }); routineWorld = null; if (w && w.playing) resumeTime(); else syncPlay();
+  if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+}
+
+/* --- a frame of the walk --- */
+function strollFrame(now) {
+  if (!STR.on) return false;
+  if (!S || !heroOn() || !S._a.has(S.hero.id) || !V3.on || V3.ctxLost || STR.gid !== strollMe().group) { strollClose(); return false; }
+  const slow = window.__winterFast, dt = Math.min(slow ? 0.4 : 0.1, Math.max(0.004, (now - (STR.last || now - 16)) / 1000)); STR.last = now;
+  if (!STR.busy) STR.min += dt * STR_RATE; if (STR.min >= SIM.strollCan(S).end) { strollClose(); return false; }
+  if (!mainRunner.busy && (routineWorld !== S || routineTick !== S.tick)) requestDailyView();
+  const light = SIM.daylightHours(S.tick), h = STR.min / 60, me = S.hero.id;
+  STR.night = Math.max(0, Math.min(1, Math.max(light.sunrise - h, h - light.sunset) + 0.5));
+  strollStep(dt); if (slow && STR.drew && now - STR.drew < Math.min(2500, Math.max(400, STR.cost * 4))) return true; // a check in a slow browser needs the walk more than the frames
+  const t0 = performance.now(), keep = [S.minute, S.wars, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], scene = DAY_SCENE.render3D, plans = new Map();
+  try {
+    DAY_SCENE.render3D = (W0, t) => { dayWatch = false; scene(W0, t); dayWatch = true; }; // the marks of the other live day stay away
+    HW.framed = `${S.seed}:${me}`; HW.iso = 0; S.wars = []; S.minute = STR.min; dayWatch = true; effectiveMode = 'scene'; playing = true; follow = false; sel = me; F = []; V3.fly = null;
+    updateDailyView(now); dailyNight = STR.night; strollPlaces(now, plans); strollCamera(now, dt); render3D(now);
+  } finally { [S.minute, S.wars, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; DAY_SCENE.render3D = scene; for (const [id, p] of plans) if (p) dailyRoutes.set(id, p); else dailyRoutes.delete(id); }
+  strollAround(now); strollFloat(now); STR.cost = performance.now() - t0; STR.drew = performance.now(); return true;
+}
+// where the hero and those he holds stand: the rest are where their own day has them
+function strollPlaces(now, plans) {
+  const me = S.hero.id, lend = (id, p) => { if (!plans.has(id)) plans.set(id, dailyRoutes.get(id)); if (p) dailyRoutes.set(id, p); else dailyRoutes.delete(id); };
+  // at work together both do what that person's day has him do; else they stand and talk
+  const W = STR.work && STR.work.doing === 'work' ? STR.work : null, mate = W && dailyRoutes.get(W.id), life = mate && agentLifeState(mate, W.min), at = (id, p, on) => { lend(id, on ? mate : null); D.set(id, { x: p.x, y: p.y, stop: { x: p.x, y: p.y, pose: on ? life.pose : 'stand', doing: on ? 'work' : id === me ? 'walk' : 'home', minute: on ? W.min : undefined } }); };
+  at(me, STR, !!mate); for (const [id, p] of STR.hold) at(id, p, !!mate && W.id === id);
+}
+/* --- he walks --- */
+const strollFree = (x, y) => gh(x, y) >= WATER_Y + 0.35 && x > 6 && x < 994 && y > 6 && y < 994;
+function strollGo(x, y, run) { STR.tx = x; STR.ty = y; STR.run = !!run; STR.still = 0; STR.again = false; STR.route = null; STR.moved = true; }
+// The way round houses, mounds and water: a grid of steps between him and the place, the shortest free one, straightened.
+// No way there — he goes as near as he can.
+const STR_CELL = 2.4;
+const strollShut = (x, y, pad = 1.5) => !strollFree(x, y) || pushOutOfObstacles3D(x, y, pad, null, STR.probe || (STR.probe = { x: 0, z: 0 }));
+function strollClear(ax, ay, bx, by) { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 1.2); for (let i = 1; i <= n; i++) if (strollShut(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 1.46)) return false; return true; }
+function strollRoute(tx, ty) {
+  if (strollClear(STR.x, STR.y, tx, ty)) return [{ x: tx, y: ty }];
+  const m = 45, x0 = Math.min(STR.x, tx) - m, y0 = Math.min(STR.y, ty) - m, w = Math.min(170, Math.ceil((Math.abs(STR.x - tx) + 2 * m) / STR_CELL)), h = Math.min(170, Math.ceil((Math.abs(STR.y - ty) + 2 * m) / STR_CELL));
+  const at = (x, y) => Math.max(0, Math.min(h - 1, Math.round((y - y0) / STR_CELL))) * w + Math.max(0, Math.min(w - 1, Math.round((x - x0) / STR_CELL))), px = c => x0 + (c % w) * STR_CELL, py = c => y0 + Math.floor(c / w) * STR_CELL, far = c => Math.hypot(px(c) - tx, py(c) - ty) / STR_CELL;
+  const cost = new Float32Array(w * h).fill(Infinity), from = new Int32Array(w * h).fill(-1), shut = new Int8Array(w * h), from0 = at(STR.x, STR.y), heap = [[far(from0), from0]]; cost[from0] = 0; shut[from0] = 1; let near = from0, nd = far(from0);
+  const push = e => { let i = heap.push(e) - 1; while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } }, pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let i = 0; for (;;) { let q = i * 2 + 1; if (q >= heap.length) break; if (q + 1 < heap.length && heap[q + 1][0] < heap[q][0]) q++; if (heap[i][0] <= heap[q][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } } return top; };
+  while (heap.length) {
+    const [f, c] = pop(); if (f > cost[c] + far(c) + 1e-3) continue; const d = far(c); if (d < nd) { nd = d; near = c; } if (d < 0.9) break; const cx = c % w, cy = Math.floor(c / w);
+    for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const nx = cx + dx, ny = cy + dy; if (!dx && !dy || nx < 0 || ny < 0 || nx >= w || ny >= h) continue; const n = ny * w + nx; if (!shut[n]) shut[n] = strollShut(px(n), py(n)) ? 2 : 1; if (shut[n] === 2 || dx && dy && (shut[cy * w + nx] === 2 || shut[ny * w + cx] === 2)) continue; const k = cost[c] + (dx && dy ? 1.414 : 1); if (k < cost[n] - 1e-4) { cost[n] = k; from[n] = c; push([k + far(n), n]); } }
+  }
+  const way = []; for (let c = near; c >= 0 && c !== from0; c = from[c]) way.push({ x: px(c), y: py(c) }); way.reverse(); if (nd < 1 && !strollShut(tx, ty)) way.push({ x: tx, y: ty }); if (!way.length) return [];
+  const out = []; let q = { x: STR.x, y: STR.y }; for (let i = 0; i < way.length;) { let j = Math.min(way.length - 1, i + 24); while (j > i && !strollClear(q.x, q.y, way[j].x, way[j].y)) j--; out.push(q = way[j]); i = j + 1; } return out;
+}
+function strollStep(dt) {
+  if (STR.busy || STR.work) return;
+  const K = STR.keys, kx = (K.has('r') ? 1 : 0) - (K.has('l') ? 1 : 0), ky = (K.has('d') ? 1 : 0) - (K.has('u') ? 1 : 0); let mx = 0, my = 0, left = Infinity, pace = STR_PACE;
+  if (kx || ky) { // the arrows go as the player looks
+    if (STR.with) strollLeave(); STR.aim = null; STR.tx = null; STR.moved = true; const n = Math.hypot(kx, ky), c = Math.cos(STR.yaw), s = Math.sin(STR.yaw); mx = (kx * c + ky * s) / n; my = (ky * c - kx * s) / n; pace = K.has('run') ? STR_RUN : STR_PACE * 1.15;
+  } else {
+    if (STR.aim != null) { const p = strollAt(STR.aim); if (!p) { STR.aim = null; STR.tx = null; } else { STR.tx = p.x; STR.ty = p.y; if (Math.hypot(p.x - STR.x, p.y - STR.y) <= STR_BY) { strollMeet(STR.aim); return; } } }
+    if (STR.tx == null) return; const R = STR.route; STR.routeT = (STR.routeT || 0) + dt;
+    if (!R || Math.hypot(R.tx - STR.tx, R.ty - STR.ty) > (STR.aim != null ? 3 : 0.01) && (STR.aim == null || STR.routeT > 0.7)) { STR.route = strollRoute(STR.tx, STR.ty); STR.route.tx = STR.tx; STR.route.ty = STR.ty; STR.routeT = 0; }
+    const way = STR.route; while (way.length && Math.hypot(way[0].x - STR.x, way[0].y - STR.y) < (way.length > 1 ? 1.4 : 0.8)) way.shift(); if (!way.length) { STR.tx = null; STR.route = null; if (STR.aim != null) strollMeetNear(); return; }
+    const dx = way[0].x - STR.x, dy = way[0].y - STR.y, all = Math.hypot(STR.tx - STR.x, STR.ty - STR.y); left = Math.hypot(dx, dy); mx = dx / left; my = dy / left; if (STR.run || all > 45) pace = STR_RUN;
+  }
+  const step = Math.min(left, pace * dt); let nx = STR.x, ny = STR.y, best = -1;
+  // straight ahead, or along the wall and the shore: the nearest free way that still brings him closer
+  for (const q of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
+    const turn = STR.side && Math.sign(q) === -STR.side ? 0.3 : 0, c = Math.cos(q), s = Math.sin(q), x = STR.x + (mx * c - my * s) * step, y = STR.y + (my * c + mx * s) * step, o = { x, z: y }; if (!strollFree(x, y)) continue;
+    pushOutOfObstacles3D(x, y, 1.45, null, o); if (!strollFree(o.x, o.z)) continue; const gone = (o.x - STR.x) * (mx * c - my * s) + (o.z - STR.y) * (my * c + mx * s); if (gone < step * 0.5) continue;
+    const v = Math.cos(q) - turn; if (v > best) { best = v; nx = o.x; ny = o.z; STR.turn = Math.sign(q); if (q === 0) break; }
+  }
+  if (best > -1) STR.side = STR.turn || (STR.sideT > 0 ? STR.side : 0); STR.sideT = STR.turn ? 0.6 : Math.max(0, (STR.sideT || 0) - dt);
+  STR.x = nx; STR.y = ny;
+  // held up by the crowd or a corner: he looks for the way anew, and after that gives up
+  if (left < Infinity && STR.route && STR.route[0]) { const l2 = Math.hypot(STR.route[0].x - STR.x, STR.route[0].y - STR.y); if (l2 < left - step * 0.2) STR.still = 0; else if ((STR.still += dt) > 0.6) { STR.still = 0; if (STR.again) { STR.again = false; STR.tx = null; STR.route = null; if (STR.aim != null) strollMeetNear(); } else { STR.again = true; STR.route = null; } } }
+  strollMark();
+}
+// he could not get right up to him (a fence, a boat): a few steps away is near enough to speak
+function strollMeetNear() { const p = STR.aim != null && strollAt(STR.aim); if (p && Math.hypot(p.x - STR.x, p.y - STR.y) < 16) strollMeet(STR.aim); else STR.aim = null; }
+// he goes up to a person, wherever that person may be going himself
+function strollSeek(id) { const p = strollAt(id); if (!p) return; strollGo(p.x, p.y); STR.aim = id; }
+function strollMark() {
+  if (!STR.mark) { const geo = new THREE.RingGeometry(0.75, 1.1, 28); geo.rotateX(-Math.PI / 2); STR.mark = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xf6e3ae, transparent: true, opacity: 0.8, depthWrite: false })); STR.mark.renderOrder = 5; V3.scene.add(STR.mark); }
+  STR.mark.visible = STR.tx != null && STR.aim == null; if (STR.mark.visible) STR.mark.position.set(STR.tx, Math.max(0, gh(STR.tx, STR.ty)) + 0.22, STR.ty);
+}
+const strollAt = id => { const h = STR.hold.get(id); if (h) return h; const a = V3.actors && V3.actors.get(id); return a && !a.hidden ? { x: a.x, y: a.z } : null; };
+
+/* --- the camera at his shoulder --- */
+function strollCamera(now, dt) {
+  const w = STR.with != null && strollAt(STR.with), act = V3.actors && V3.actors.get(S.hero.id), px = act ? act.x : STR.x, pz = act ? act.z : STR.y, k = q => reduce ? 1 : 1 - Math.exp(-dt * q);
+  // two who talk are seen from the side, above the card; on a long way the eye slowly comes round behind him
+  if (w && STR.turnTo != null) { STR.yaw = lerpAngle3D(STR.yaw, STR.turnTo, k(2.6)); if (Math.abs(angleWrap3D(STR.turnTo - STR.yaw)) < 0.02) STR.turnTo = null; }
+  else if (!w && !STR.keys.size && !strollDrag && STR.tx != null && Math.hypot(STR.tx - STR.x, STR.ty - STR.y) > 22 && act) { const q = angleWrap3D(act.yaw + Math.PI - STR.yaw); if (Math.abs(q) > 0.5) STR.yaw += Math.sign(q) * Math.min(Math.abs(q), dt * 0.45); }
+  const td = w ? Math.min(STR.d, 34) : STR.d, low = w ? td * 0.13 : 0, tx = (w ? (px + w.x) / 2 : px) + Math.sin(STR.yaw) * low, tz = (w ? (pz + w.y) / 2 : pz) + Math.cos(STR.yaw) * low; STR.cx += (tx - STR.cx) * k(5); STR.cz += (tz - STR.cz) * k(5); STR.cd += (td - STR.cd) * k(3);
+  if (Math.hypot(tx - STR.cx, tz - STR.cz) > 90) { STR.cx = tx; STR.cz = tz; }
+  const y = Math.max(0, gh(STR.cx, STR.cz)) + 2.6, sx = Math.sin(STR.yaw), sz = Math.cos(STR.yaw), base = w ? Math.min(STR.el, 0.42) : STR.el;
+  // a roof or a slope between them: the eye rises over it instead of going into the wall
+  let el = base; for (let r = 4; r < STR.cd * Math.cos(el); r += 3) { const x = STR.cx + sx * r, z = STR.cz + sz * r, top = isPointInsideBuilding3D(x, z, 0.8) ? gh(x, z) + 8.5 : gh(x, z) + 1.5; if (top > y + r * Math.tan(el)) el = Math.min(STR_HIGH, Math.atan2(top - y, r)); }
+  STR.cel += (el - STR.cel) * k(3.5); const d = STR.cd, e = STR.cel;
+  V3.cam.position.set(STR.cx + sx * d * Math.cos(e), y + d * Math.sin(e), STR.cz + sz * d * Math.cos(e)); V3.ctl.target.set(STR.cx, y, STR.cz); V3.cam.lookAt(STR.cx, y, STR.cz);
+  if (now - STR.thin > 220) { STR.thin = now; townGrow(); strollThin(w); }
+}
+// the trees between the eye and the people stand aside; they are back a moment later
+function strollThin(w) { const l = [{ x: STR.x, y: STR.y }]; if (w) l.push(w); townThin(l); }
+
+/* --- those around --- */
+function strollAround(now) {
+  if (now - STR.at < 180) return; STR.at = now; NB.look.clear(); const g = S._g.get(STR.gid); let near = null, nd = STR_SEE;
+  for (const [id, act] of V3.actors) {
+    if (id === S.hero.id || act.hidden || now - act.lastSeen > 500) continue; const d = Math.hypot(act.x - STR.x, act.z - STR.y), a = d < STR_SEE + 3 && S._a.get(id); if (!a) continue;
+    const foe = (a.trust[S.hero.id] || 0) < -0.15; NB.look.set(id, { x: STR.x, z: STR.y, away: STR.with === id ? !!STR.sour : foe, until: now + 900 });
+    if (a.group === g.id && a.age >= 14 && d < nd) { nd = d; near = id; }
+  }
+  if (STR.with != null) { const act = V3.actors.get(S.hero.id), p = strollAt(STR.with); if (act && p && !STR.work) NB.look.set(S.hero.id, { x: p.x, z: p.y, until: now + 900 }); }
+  if (STR.near !== near) { STR.near = near; strollDraw(); }
+  // he passes by: a word of greeting, once; from a little further the village is heard talking of its own matters
+  if (STR.with == null && !STR.busy && near != null && !STR.hailed.has(near)) { STR.hailed.add(near); const V = SIM.strollView(S, near, STR.used); if (V) strollSay(near, V.hail.text, { tone: V.hail.tone, ms: 4200 }); }
+  if (STR.with == null && !STR.busy && now > STR.talkAt) {
+    STR.talkAt = now + 4200 + (nbHash(S.tick, Math.floor(STR.min), 7) * 3800 | 0); if ([...STR.says.values()].filter(q => q.until > now).length < 2) {
+      let best = null, bd = STR_EAR; const v = new THREE.Vector3(); for (const [id, act] of V3.actors) { const a = S._a.get(id); if (!a || id === S.hero.id || act.hidden || a.age < 14 || a.group !== g.id || STR.hailed.has(-id) || STR.says.has(id) || now - act.lastSeen > 500) continue; const d = Math.hypot(act.x - STR.x, act.z - STR.y); if (d < STR_SEE || d > bd) continue; v.set(act.x, gh(act.x, act.z) + 4, act.z).project(V3.cam); if (v.z > 1 || Math.abs(v.x) > 0.8 || Math.abs(v.y) > 0.75) continue; bd = d; best = a; }
+      const c = best && SIM.strollMind(S, strollMe(), best, STR.used)[0]; if (c && !/^(you|fond)$/.test(c.topic)) { STR.hailed.add(-best.id); STR.used[c.topic] = (STR.used[c.topic] || 0) + 1; strollSay(best.id, c.text, { ms: 5600, far: true }); }
+    }
+  }
+}
+const strollStands = () => [...V3.actors].filter(([id, act]) => id !== S.hero.id && id !== STR.with && !act.hidden && S._a.has(id) && S._a.get(id).group === STR.gid && Math.hypot(act.x - STR.x, act.z - STR.y) < 26).sort((p, q) => Math.hypot(p[1].x - STR.x, p[1].z - STR.y) - Math.hypot(q[1].x - STR.x, q[1].z - STR.y)).map(x => x[0]).slice(0, 8);
+
+/* --- he has come up to somebody --- */
+function strollMeet(id) {
+  STR.aim = null; STR.tx = null; const p = strollAt(id), V = SIM.strollView(S, id, STR.used); if (!p || !V) { strollHint('Сейчас не до разговоров.'); return; }
+  STR.with = id; STR.V = V; STR.sour = false; STR.said = null; STR.note = ''; STR.moves = null; STR.hold.set(id, { x: p.x, y: p.y }); STR.hailed.add(id); strollSay(id, V.hail.text, { tone: V.hail.tone, ms: 1e9 }); STR.turnTo = strollSide(p); strollDraw();
+}
+// from which side the two are seen best: across the line between them, with no wall before them, turning as little as possible
+function strollSide(p) {
+  const line = Math.atan2(p.x - STR.x, p.y - STR.y), cx = (p.x + STR.x) / 2, cz = (p.y + STR.y) / 2, y = Math.max(0, gh(cx, cz)) + 2.6; let best = STR.yaw, cost = 1e9;
+  for (const q of [1.57, -1.57, 1.1, -1.1, 2.05, -2.05]) { const a = line + q, turn = Math.abs(angleWrap3D(a - STR.yaw)); let w = turn * 0.5 + Math.abs(Math.abs(q) - 1.57); for (let r = 5; r < 32; r += 4) { const x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; if (isPointInsideBuilding3D(x, z, 1)) w += 1.6; if (gh(x, z) > y + r * 0.4) w += 1.2; } if (w < cost) { cost = w; best = a; } }
+  return best;
+}
+function strollLeave() { if (STR.with == null) return; STR.says.delete(STR.with); STR.hold.delete(STR.with); STR.with = null; STR.V = STR.said = null; STR.note = ''; STR.moves = null; STR.calls = SIM.strollCalls(S); strollDraw(); }
+async function strollDo(op, k) {
+  if (STR.busy || STR.with == null) return; const id = STR.with, c = STR.said; STR.busy = true; strollDraw();
+  const r = await mainRunner.stroll({ by: S.hero.id, to: id, op, minute: Math.floor(STR.min), near: strollStands(), ...(op === 'talk' && { topic: Object.entries(STR.used).flatMap(([t, n]) => Array(Math.ceil(n)).fill(t)).slice(0, 40).join(',') }), ...(op === 'reply' && { topic: c.topic, k }) });
+  if (!STR.on || STR.with !== id) { STR.busy = false; return; }
+  if (!r || !r.ok) { STR.busy = false; STR.note = r && r.why ? `${r.why[0].toUpperCase()}${r.why.slice(1)}.` : 'Это сейчас не сделать.'; strollDraw(); return; }
+  if (r.minutes >= 40) { // the work and the sitting are lived through: they are seen at it, then the sun has moved on
+    STR.says.delete(id); strollDraw(); if (op !== 'help') await strollWait(700); if (!STR.on) return; document.body.classList.add('stroll-veil'); await strollWait(430); if (!STR.on) return;
+    const mid = STR.min + r.minutes * 0.5, at = op === 'help' && strollWork(id, mid); STR.min = r.min;
+    if (at) { STR.hold.set(id, { x: at.x, y: at.y }); STR.x = at.hx; STR.y = at.hy; STR.cx = STR.x; STR.cz = STR.y; STR.turnTo = null; if (V3.actors) { V3.actors.delete(id); V3.actors.delete(S.hero.id); } }
+    STR.work = op === 'help' ? { id, min: mid, doing: at ? 'work' : 'home' } : null; document.body.classList.remove('stroll-veil'); await strollWait(op === 'help' ? 3000 : 300); if (!STR.on) return; STR.work = null;
+  } else STR.min = Math.max(STR.min, r.min);
+  STR.busy = false; if (op === 'talk') { STR.used[r.topic] = (STR.used[r.topic] || 0) + 1; STR.said = r; } else STR.said = null;
+  STR.V = SIM.strollView(S, id, STR.used); STR.note = r.said || ''; STR.moves = r.moves; STR.sour = !!r.bad; strollPop(r.moves); strollSay(id, r.say, { tone: r.bad || r.no ? 'bad' : (r.moves.find(m => m.id === id) || {}).d > 0 ? 'good' : '', ms: 1e9 });
+  if (typeof winSound === 'function') winSound(r.bad || r.no ? 'no' : op === 'talk' ? '' : 'yes'); STR.calls = SIM.strollCalls(S); strollDraw();
+}
+// where that person really works today, and a place beside him; null: his work is here, or out at sea
+function strollWork(id, min) {
+  const p = dailyRoutes.get(id); if (!p || p.sea || agentLifeState(p, min).doing !== 'work') return null; const o = { x: 0, y: 0 }; SIM.routinePosition(p, min, o); if (!strollFree(o.x, o.y)) return null;
+  for (let i = 0; i < 12; i++) { const a = i * 0.524 + id, x = o.x + Math.cos(a) * 4.4, y = o.y + Math.sin(a) * 4.4; if (strollFree(x, y) && !isPointInsideBuilding3D(x, y, 1.6)) return { x: o.x, y: o.y, hx: x, hy: y }; } return null;
+}
+const strollWait = ms => new Promise(d => setTimeout(d, window.__winterFast ? 20 : ms));
+// what a deed changed is seen over everyone it touched
+function strollPop(moves) { const now = performance.now(); for (const m of moves || []) { const p = strollAt(m.id); if (p) STR.pops.push({ id: m.id, d: m.d, at: now }); } }
+STR.pops = [];
+function strollSay(id, text, o = {}) { if (!text) return; const now = performance.now(); if (o.ms < 1e8 && STR.says.size > 3) for (const [k, q] of STR.says) if (q.until < 1e8 + now && k !== STR.with) { STR.says.delete(k); break; } STR.says.set(id, { text, tone: o.tone || '', far: !!o.far, until: now + (o.ms || 4000) }); }
+function strollHint(t) { STR.hint = t; STR.hintT = performance.now() + 2600; strollDraw(); }
+
+/* --- what is drawn over the village --- */
+function strollRoot() {
+  let el = $('stroll'); if (!el) { el = document.createElement('section'); el.id = 'stroll'; el.setAttribute('aria-label', 'Прогулка по деревне'); document.body.appendChild(el); } return el;
+}
+const strollHour = () => `${String(Math.floor(STR.min / 60)).padStart(2, '0')}:${String(Math.floor(STR.min / 10) * 10 % 60).padStart(2, '0')}`;
+function strollTie(m) { const r = SCENE_UI.rel ? SCENE_UI.rel(m) : null; return r && r.label ? { t: r.label, tone: r.tone === 'good' || r.tone === 'gold' ? 'good' : r.tone === 'bad' ? 'bad' : '' } : strollTrust(m); }
+function strollTrust(m) { const v = m.trust[S.hero.id] || 0, f = m.sex === 'f'; return v > 0.4 ? { t: 'верит вам', tone: 'good' } : v > 0.12 ? { t: `${f ? 'расположена' : 'расположен'} к вам`, tone: 'good' } : v < -0.3 ? { t: 'не выносит вас', tone: 'bad' } : v < -0.08 ? { t: 'недолюбливает вас', tone: 'bad' } : { t: 'мало вас знает', tone: '' }; }
+function strollExtra(id) { // the great requests of the person card: they are weighed overnight, as always
+  if (typeof SIM.personDeeds !== 'function') return []; const D0 = SIM.personDeeds(S, id); return ((D0 && D0.acts) || []).filter(x => x.ok && x.k === 'cmd' && ['court', 'favor', 'vouch', 'guardian', 'feast'].includes(x.cmd)).slice(0, 2);
+}
+function strollDraw() {
+  if (!STR.on) return; const el = strollRoot(); el.hidden = false; const m = STR.with != null && S._a.get(STR.with), V = STR.V; let low = '';
+  if (m && V) {
+    const tie = strollTie(m), row = (x, i, a) => `<button type="button" class="st-act${x.op === 'spat' || x.k === 'hard' ? ' is-bad' : ''}" ${a}${x.ok && !STR.busy ? '' : ' disabled'}><kbd>${i + 1}</kbd><b>${strollEsc(x.label)}</b>${x.ok ? x.sub ? `<small>${strollEsc(x.sub)}</small>` : '' : `<small>${strollEsc(x.why)}</small>`}</button>`;
+    const acts = STR.said ? STR.said.opts.map((x, i) => row(x, i, `data-st-say="${x.k}"`)).join('') : V.acts.map((x, i) => row(x, i, `data-st="${x.op}"`)).join(''), extra = STR.said ? [] : strollExtra(m.id);
+    const touched = (STR.moves || []).filter(q => q.id !== m.id && S._a.has(q.id)), up = touched.filter(q => q.d > 0), dn = touched.filter(q => q.d < 0), names = l => l.slice(0, 4).map(q => esc(S._a.get(q.id).name)).join(', ') + (l.length > 4 ? ` и ещё ${l.length - 4}` : '');
+    low = `<div class="st-card"><div class="st-who"><span class="st-por ${tie.tone}">${winPort(m.id, 't')}</span><div><strong>${esc(m.name)}</strong><small>${V.age} ${strollYears(V.age)}${tie.t ? ` · <i class="${tie.tone}">${esc(tie.t)}</i>` : ''}</small></div><button type="button" class="st-x" data-st-leave>Пойти дальше</button></div>
+      ${STR.note || up.length || dn.length ? `<p class="st-note">${strollEsc(STR.note)}${up.length ? ` <i class="good">▲ Ближе: ${names(up)}</i>` : ''}${dn.length ? ` <i class="bad">▼ Дальше: ${names(dn)}</i>` : ''}</p>` : ''}
+      <div class="st-acts">${acts}</div>${extra.length ? `<div class="st-more"><span>Решится к утру:</span>${extra.map(x => `<button type="button" data-st-big="${x.cmd}:${x.to ?? ''}" ${STR.sent === `${S.tick}:${x.cmd}:${x.to}` ? 'disabled' : ''}>${esc(x.label)}</button>`).join('')}</div>` : ''}</div>`;
+  } else {
+    const n = STR.near != null && S._a.get(STR.near), hint = performance.now() < (STR.hintT || 0) ? STR.hint : !STR.moved ? 'Нажмите на землю — пойдёте туда. На человека — подойдёте к нему.' : '';
+    low = n ? `<button type="button" class="st-go" data-st-near="${n.id}"><b>Поговорить: ${esc(n.name)}</b><kbd>Е</kbd></button>` : hint ? `<p class="st-hint">${esc(hint)}</p>` : '';
+  }
+  const top = `<div class="st-top"><span class="st-time"></span><button type="button" class="st-home" data-st-home>Домой</button></div>`, key = top + low; if (STR.drawn === key && el.firstChild) return; STR.drawn = key;
+  el.innerHTML = `<div class="st-over" aria-live="polite"></div>${top}<div class="st-low">${low}</div>`; STR.nodes = new Map(); STR.popN = null;
+}
+// the words, the marks over those who have something to say, and what has changed: placed anew every frame
+function strollFloat(now) {
+  const el = $('stroll'), box = el && el.querySelector('.st-over'); if (!box) return; const t = el.querySelector('.st-time'), h = STR.min / 60, light = SIM.daylightHours(S.tick), word = h < light.sunrise + 3 ? 'Утро' : h > light.sunset + 0.4 ? 'Стемнело' : h > light.sunset - 2 ? 'Вечер' : 'День', tt = `${word} · ${strollHour()}`; if (t.textContent !== tt) t.textContent = tt;
+  if (STR.hintT && now > STR.hintT) { STR.hintT = 0; strollDraw(); return; }
+  const want = new Map(), W = innerWidth, H = innerHeight, v = STR.v || (STR.v = new THREE.Vector3()), at = (id, up) => { const p = strollAt(id); if (!p) return null; v.set(p.x, Math.max(-0.4, gh(p.x, p.y)) + up, p.y).project(V3.cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, back: v.z > 1 }; };
+  for (const [id, q] of STR.says) { if (now > q.until) { STR.says.delete(id); continue; } const p = S._a.get(id); if (p) want.set(`s${id}`, { id, cls: `st-say ${q.tone}${q.far ? ' far' : ''}`, html: `${id === STR.with ? '' : `<b>${esc(p.name)}</b>`}<span>${esc(q.text)}</span>`, up: 4.3, say: 1 }); }
+  if (STR.with == null) for (const c of STR.calls) if (!STR.says.has(c.id) && S._a.has(c.id)) want.set(`c${c.id}`, { id: c.id, cls: 'st-call', html: `<b>${esc(S._a.get(c.id).name)}</b><i>…</i>`, up: 4.1, edge: 1 });
+  STR.pops = STR.pops.filter(q => now - q.at < 2600); for (const q of STR.pops) want.set(`p${q.id}`, { id: q.id, cls: `st-pop ${q.d > 0 ? 'good' : 'bad'}`, html: q.d > 0 ? '▲' : '▼', up: 5.4 + (now - q.at) / 900 });
+  for (const [k, n] of STR.nodes) if (!want.has(k)) { n.remove(); STR.nodes.delete(k); }
+  const put = []; for (const [k, w] of want) {
+    let n = STR.nodes.get(k); if (!n) { n = document.createElement(w.edge ? 'button' : 'div'); if (w.edge) { n.type = 'button'; n.dataset.stGo = w.id; } STR.nodes.set(k, n); box.appendChild(n); } if (n.className !== w.cls) n.className = w.cls; if (n._h !== w.html) { n._h = w.html; n.innerHTML = w.html; n._w = n.offsetWidth; n._t = n.offsetHeight; }
+    const p = at(w.id, w.up); if (!p) { n.style.visibility = 'hidden'; continue; } let x = p.back ? W - p.x : p.x, y = p.back ? H : p.y; const hw = n._w / 2 + 8, out = p.back || x < hw || x > W - hw || y < 70 || y > H - 40;
+    if (out && !w.edge && !(w.say && w.id === STR.with)) { n.style.visibility = 'hidden'; continue; } n.classList.toggle('edge', !!(out && w.edge)); x = Math.max(hw, Math.min(W - hw, x)); y = Math.max(74 + n._t, Math.min(H - 210, y)); let top = y - n._t - 6; if (!k.startsWith('p')) for (let i = 0, up = true; i < 6; i++) { const r = put.find(q => Math.abs(q.x - x) < (q.w + n._w) / 2 + 4 && top < q.y + q.h + 4 && top + n._t + 4 > q.y); if (!r) break; if (up && r.y - n._t - 6 < 64) { up = false; } top = up ? r.y - n._t - 6 : r.y + r.h + 6; }
+    if (!k.startsWith('p')) put.push({ x, y: top, w: n._w, h: n._t }); n.style.visibility = ''; n.style.transform = `translate(${(x - n._w / 2).toFixed(1)}px,${top.toFixed(1)}px)`;
+  }
+}
+
+/* --- the hand: a tap goes, a drag turns, two fingers and the wheel come nearer --- */
+function strollPick(ev) {
+  const r = V3.ren.domElement.getBoundingClientRect(); V3.ptr.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); V3.ray.setFromCamera(V3.ptr, V3.cam);
+  // the person whose figure on the screen is nearest to the finger
+  const v = new THREE.Vector3(); let best = null, bd = ev.pointerType === 'touch' ? 40 : 26; for (const [id, act] of V3.actors) { if (id === S.hero.id || act.hidden || performance.now() - act.lastSeen > 500 || !S._a.has(id)) continue; v.set(act.x, gh(act.x, act.z) + 2, act.z).project(V3.cam); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width + r.left - ev.clientX, ((1 - v.y) / 2 * r.height + r.top - ev.clientY) * 0.7); if (d < bd) { bd = d; best = id; } }
+  if (best != null) return { person: best }; const hit = V3.ground && V3.ray.intersectObject(V3.ground)[0]; return hit ? { x: hit.point.x, y: hit.point.z } : null;
+}
+function strollTap(ev) {
+  const p = strollPick(ev); if (!p || STR.busy) return; if (p.person != null) { const o = S._a.get(p.person); if (STR.with === p.person) return; strollLeave(); if (o.group !== STR.gid || o.age < 14) { strollHint(o.age < 14 ? 'Дети заняты своим.' : 'Это чужой человек, не из ваших.'); return; } strollSeek(p.person); return; }
+  strollLeave(); STR.aim = null; let { x, y } = p; const h = pickHouseAt(x, y), obs = h && V3.houseById.get(`${h.gid}:${h.hid}`); if (obs) { const d = { x: 0, z: 0, yaw: 0 }; houseDoorPoint3D(obs, 2, d); x = d.x; y = d.z; }
+  strollGo(x, y, Math.hypot(x - STR.x, y - STR.y) > 45); strollDraw();
+}
+const strollFingers = new Map(); let strollDrag = null;
+const strollOurs = ev => STR.on && (ev.target === (V3.ren && V3.ren.domElement));
+addEventListener('pointerdown', ev => { if (!strollOurs(ev)) return; ev.stopPropagation(); ev.preventDefault(); strollFingers.set(ev.pointerId, [ev.clientX, ev.clientY]); strollDrag = strollFingers.size === 1 ? { x: ev.clientX, y: ev.clientY, far: 0 } : { far: 99, gap: strollGap() }; }, true);
+const strollGap = () => { const [a, b] = [...strollFingers.values()]; return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; };
+addEventListener('pointermove', ev => {
+  if (!STR.on) return; if (!strollFingers.has(ev.pointerId)) { if (strollOurs(ev)) ev.stopPropagation(); return; } ev.stopPropagation(); const was = strollFingers.get(ev.pointerId); strollFingers.set(ev.pointerId, [ev.clientX, ev.clientY]);
+  if (strollFingers.size > 1) { const g = strollGap(); if (strollDrag && strollDrag.gap) STR.d = Math.max(STR_NEAR, Math.min(STR_FAR, STR.d * strollDrag.gap / Math.max(20, g))); strollDrag = { far: 99, gap: g }; return; }
+  if (!strollDrag) return; strollDrag.far = Math.max(strollDrag.far, Math.hypot(ev.clientX - strollDrag.x, ev.clientY - strollDrag.y)); if (strollDrag.far > 7) { STR.yaw -= (ev.clientX - was[0]) * 0.006; STR.el = Math.max(STR_LOW, Math.min(STR_HIGH, STR.el + (ev.clientY - was[1]) * 0.004)); }
+}, true);
+const strollUp = ev => { if (!strollFingers.has(ev.pointerId)) return; strollFingers.delete(ev.pointerId); if (!STR.on) return; ev.stopPropagation(); if (strollDrag && strollDrag.far <= 7 && ev.type === 'pointerup') strollTap(ev); if (!strollFingers.size) strollDrag = null; };
+addEventListener('pointerup', strollUp, true); addEventListener('pointercancel', strollUp, true);
+addEventListener('wheel', ev => { if (!strollOurs(ev)) return; ev.preventDefault(); ev.stopPropagation(); STR.d = Math.max(STR_NEAR, Math.min(STR_FAR, STR.d * Math.exp(Math.max(-60, Math.min(60, ev.deltaY)) * 0.004))); }, { capture: true, passive: false });
+const STR_KEY = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run' };
+addEventListener('keydown', ev => {
+  if (!STR.on || ev.metaKey || ev.ctrlKey || ev.altKey) return; const k = STR_KEY[ev.code]; ev.stopPropagation(); if (k) { STR.keys.add(k); ev.preventDefault(); return; } if (ev.repeat) return;
+  if (ev.code === 'Escape') { if (STR.busy) return; if (STR.with != null) strollLeave(); else strollClose(); return; }
+  if ((ev.code === 'KeyE' || ev.code === 'KeyT') && STR.with == null && STR.near != null) { ev.preventDefault(); strollSeek(STR.near); return; }
+  if (/^Digit[1-4]$/.test(ev.code) && STR.with != null) { const b = $('stroll').querySelectorAll('.st-act')[+ev.code.slice(5) - 1]; if (b && !b.disabled) b.click(); }
+}, true);
+addEventListener('keyup', ev => { const k = STR_KEY[ev.code]; if (k) STR.keys.delete(k); }, true);
+addEventListener('blur', () => STR.keys.clear());
+document.addEventListener('click', ev => {
+  const q = s => ev.target.closest && ev.target.closest(s); if (q('[data-stroll]')) { strollOpen(); return; } if (!STR.on) return; let b;
+  if (q('[data-st-home]')) { if (!STR.busy) strollClose(); } else if (q('[data-st-leave]')) { if (!STR.busy) strollLeave(); }
+  else if ((b = q('[data-st-near]'))) strollSeek(+b.dataset.stNear); else if ((b = q('[data-st-go]'))) { strollSeek(+b.dataset.stGo); strollDraw(); }
+  else if ((b = q('[data-st]'))) strollDo(b.dataset.st); else if ((b = q('[data-st-say]'))) strollDo('reply', b.dataset.stSay);
+  else if ((b = q('[data-st-big]'))) { const [cmd, to] = b.dataset.stBig.split(':'), x = strollExtra(STR.with).find(y => y.cmd === cmd), a = strollMe(); if (!x) return; STR.sent = `${S.tick}:${cmd}:${x.to}`; heroOrder(cmd, { by: a.id, ...(to && { to: +to }) }, x.label.toLowerCase()).then(ok => { STR.note = ok ? 'Сказано. Утром узнаете ответ.' : 'Это сейчас не сделать.'; strollDraw(); }); }
+});
+window.__labStroll = {
+  // tools/stroll-ui-check.mjs: does he get there? The same steps as in the walk, without the frames
+  trip(x, y) { const from = { x: STR.x, y: STR.y }, t = performance.now(); strollGo(x, y); STR.route = strollRoute(x, y); STR.route.tx = x; STR.route.ty = y; const ms = performance.now() - t; let n = 0, wet = false; while (STR.tx != null && n++ < 4000) { strollStep(0.05); if (strollShut(STR.x, STR.y, 1.2)) wet = true; } const left = Math.hypot(STR.x - x, STR.y - y); STR.x = from.x; STR.y = from.y; STR.tx = null; return { left, sec: n * 0.05, ms, wet, d: Math.hypot(from.x - x, from.y - y) }; },
+  door(gid, hid) { const o = V3.houseById.get(`${gid}:${hid}`), d = { x: 0, z: 0, yaw: 0 }; if (!o) return null; houseDoorPoint3D(o, 2, d); return strollShut(d.x, d.z, 1.5) ? null : { x: d.x, y: d.z }; },
+  open: strollOpen, close: strollClose, meet: strollSeek, put: (x, y) => { STR.x = x; STR.y = y; }, go: strollGo, state: () => ({ on: STR.on, min: STR.min, x: STR.x, y: STR.y, with: STR.with, near: STR.near, busy: STR.busy, going: STR.tx != null || STR.aim != null, said: STR.said && STR.said.topic, note: STR.note, moves: STR.moves, calls: STR.calls, says: [...STR.says].map(([id, q]) => [id, q.text]) }) };
 /* ---------- КМ12.1 Договор союза: на странице ---------- */
 // The hero pane, under the chief's orders: the treaty (who is in it, what each put in and got, what each would take back
 // on leaving, what the alliance gives besides) and the allies one could still ask in, with their chief's answer known
@@ -70705,6 +71342,7 @@ function nbBubble(a, text) {
 
 // a few times a second: who near the hero notices him
 function neighboursNotice(now) {
+  if (typeof STR !== 'undefined' && STR.on) return; // the walk looks after it itself (49-stroll)
   if (now - NB.at < 250) return;
   NB.at = now;
   const on = typeof heroOn === 'function' && heroOn() && dayWatch && V3.on && V3.actors;
@@ -74639,6 +75277,7 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
+  if (strollFrame(now)) { if (now - lastUi > 700) { lastUi = now; strollDraw(); } requestAnimationFrame(frame); return; } // the hero walks among his people (49-stroll)
   if (stageFrame(now)) { if (now - lastUi > 350) { choiceStale(); lastUi = now; } requestAnimationFrame(frame); return; } // a question is played in the village (49-stage)
   advanceViewClock(Math.min(1000, raw));
   if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {
@@ -75017,6 +75656,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
         focusHeroYard({ force: true });
       }
     }
+    else if (e.code === 'KeyV' && !e.metaKey && !e.ctrlKey && !e.altKey) { if (typeof strollOpen === 'function') strollOpen(); }
     else if (e.code === 'KeyM' && !e.metaKey && !e.ctrlKey && !e.altKey) toggleHeroView();
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
@@ -76323,7 +76963,9 @@ const CAMP_HUD = (() => {
       // dial (a second «Пуск») and «Прожить день» are gone from the main screen: the live day stays in the prologue and in
       // «Утро Рохи и Миро». A pause by the player's hand holds through every card and letter until he presses «Идти».
       const going = playing && !ffOn;
+      const out = typeof SIM.strollCan === 'function' && V3.on && SIM.strollCan(S).ok;
       timeDock.innerHTML = `
+        ${out ? '<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg>Выйти в деревню</button>' : ''}
         <div class="ctd-panel ctd-three">
           <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
           <div class="ctd-acts" role="group" aria-label="Время">

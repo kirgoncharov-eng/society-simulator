@@ -162,6 +162,12 @@ function backgroundWorlds(read, display) {
             postMessage({ revision: data.revision, reqId: data.reqId, result, dayWork: w0.dayWork ?? null });
             return;
           }
+          if (data.cmd === 'stroll') { // «Выйти в деревню»: a deed done on the open day, at once (58-stroll)
+            const result = SIM.strollCmd(w0, data.command);
+            if (result.ok) prepared = null;
+            postMessage({ revision: data.revision, reqId: data.reqId, result, snapshot: result.ok ? SIM.serialize(w0) : null });
+            return;
+          }
           if (data.cmd === 'snapshot') {
             const prevMin = w0.minute;
             if (Number.isFinite(data.minute)) w0.minute = data.minute;
@@ -222,6 +228,9 @@ function backgroundWorlds(read, display) {
             const w0 = read()[0];
             if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId, slot.inherit);
             slot.resolve(data.hero);
+          } else if (slot.kind === 'stroll') {
+            if (data.snapshot && read()[0] === slot.w) strollWorld(SIM.restore(data.snapshot));
+            slot.resolve(data.result);
           } else if (slot.kind === 'snapshot') {
             slot.resolve(data.snapshot);
           }
@@ -249,8 +258,22 @@ function backgroundWorlds(read, display) {
     finally { URL.revokeObjectURL(url); }
   }
 
+  // the world after a deed of the walk: the same day, the same minute, the page's own switches
+  function strollWorld(world) {
+    const old = read()[0]; world.params = old.params; world.minute = old.minute; if (old.heroOrders) world.heroOrders = old.heroOrders;
+    localPrepared = null; display([world]);
+  }
   const runner = {
     reset,
+    stroll(command) {
+      const w = read()[0]; if (!w || pending) return Promise.resolve(null);
+      forecastGen++; flushForecast(null);
+      if (worker) return new Promise(resolve => {
+        const reqId = nextReqId++; cmdPending.set(reqId, { kind: 'stroll', resolve, w });
+        worker.postMessage({ revision, cmd: 'stroll', command, reqId });
+      });
+      const result = SIM.strollCmd(w, command); localPrepared = null; return Promise.resolve(result);
+    },
     get busy() { return !!pending; },
     get hasWorker() { return !!worker; },
     queueIntent(command) {

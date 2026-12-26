@@ -72,7 +72,7 @@ function voiceConcerns(S, a) {
   if (a.wealth < 0) add(season === 0 ? 88 : 80, 'hunger', season === 0 ? 'Живот подводит. До весны бы дотянуть.' : voicePick(a, S, ['Третий день на кореньях да ракушках.', 'Есть нечего. Последнее детям отдаю.']), null, 'голодает');
   else if (g && g.home && g.famY === yr) add(68, 'famine', 'Голодная зима у нас. Кто сыт — тот молчит, кто голоден — тот считает.', null, 'голодная зима в деревне');
   else if (g && g.home && (season === 3 || season === 0) && g.treasury < n * 2) add(lead ? 76 : 56, 'hunger', lead ? `Амбар почти пуст, а ртов ${n}. Придётся просить у соседей или резать скот.` : 'Запаса до весны мало. Считаю каждую меру.', null, 'мало еды до весны');
-  if (g && (g.coldRun || 0) >= 2) add((season === 0 ? 50 : 36) + (lead ? 20 : 0), 'cold', voicePick(a, S, lead ? ['Дров на зиму не хватит. Надо гнать людей в лес, пока снег не лёг.'] : a.job === 'wood' ? ['Рублю с утра до темна, а дров всё одно не хватает.'] : ['Дров не хватает, топим соломой. В избе дым, дети кашляют.', 'Очаг еле тлеет. Спим одетыми.', 'Лес вырубили, за дровами ходим всё дальше.'], 3), null, 'в деревне не хватает дров');
+  if (g && (g.coldRun || 0) >= 2) add((season === 0 ? 50 : 36) + (lead ? 20 : 0), 'cold', voicePick(a, S, lead ? [season === 0 ? 'Дров до весны не хватит. Надо гнать людей в лес, хоть по пояс в снегу.' : 'Дров на зиму не хватит. Надо гнать людей в лес, пока снег не лёг.'] : a.job === 'wood' ? ['Рублю с утра до темна, а дров всё одно не хватает.'] : ['Дров не хватает, топим соломой. В избе дым, дети кашляют.', 'Очаг еле тлеет. Спим одетыми.', 'Лес вырубили, за дровами ходим всё дальше.'], 3), null, 'в деревне не хватает дров');
   // the blood feud
   if (a.feud && !a.feud.done) add(84, 'feud', `За ${a.feud.rel} ${a.feud.v} я не забыл${f ? 'а' : ''}. ${a.feud.personal ? a.feud.Lname : `«${a.feud.gname}»`} ещё ответ${a.feud.personal ? 'ит' : 'ят'}.`, a.feud.ev, 'ждёт мести');
   voiceGrief(S, a, add);
@@ -94,10 +94,10 @@ function voiceConcerns(S, a) {
   if (g && L && !lead) {
     const why = resWhy(S, a);
     if ((a.intr || 0) > 2) add(62, 'leader', `Пора бы «${g.name}» другого вождя. Я не ${f ? 'одна' : 'один'} так думаю.`, null, 'плетёт интриги против вождя');
-    else if (why.length && (a.res || 0) > 0.35) add(52, 'leader', voiceGrudge(why[0][0], L, f), why[0][1], 'недоволен' + (f ? 'а' : '') + ' вождём');
+    else if (why.length && (a.res || 0) > 0.35) add(52, 'leader', voiceGrudge(why[0][0], L, f), why[0][1], (f ? 'недовольна' : 'недоволен') + ' вождём');
   }
   if (g && g.lord) { const lord = S._g.get(g.lord); if (lord) add(lead ? 62 : 44, 'tribute', `Каждый год возим дань в «${lord.name}». Сколько можно?`, null, 'деревня платит дань'); }
-  if (lead && g.site) { const K = BUILD_KINDS[g.site.kind]; add(45, 'build', `Достроим ${K ? K.word : 'начатое'} — тогда заживём.`, null, 'деревня строится'); }
+  if (lead && g.site) { const K = BUILD_KINDS[g.site.kind]; add(45, 'build', `Достроим ${K ? K.word.replace(/ня$/, 'ню').replace(/а$/, 'у') : 'начатое'} — тогда заживём.`, null, 'деревня строится'); }
   // the people closest to them
   for (const [id, b] of Object.entries(a.bonds || {})) {
     const o = S._a.get(+id); if (!o) continue;
