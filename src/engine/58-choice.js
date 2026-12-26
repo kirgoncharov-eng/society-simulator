@@ -136,7 +136,7 @@ function askFaith(S, a, g, fid) {
 // no free house: whom to ask for a roof
 function askLodge(S, H, O, h, rent) {
   if (!deciding(S, H) || H.house === h.id) return false; // the term ran out where he already lives: the same host renews
-  if (askOpen(S, 'lodge')) return true;
+  if (askOpen(S, 'lodge') || hgrHard(S)) return true; // in the hungry winter he sleeps where he sleeps
   ask(S, 'lodge', {
     title: 'Своей избы пока нет',
     why: [`свободной избы в деревне нет, изба на всех ставится месяцами`, `у ${nameCase(O, 'genitive')} есть место`, trustLine(H, O)].filter(Boolean),
@@ -166,7 +166,7 @@ function askRyadIn(S, d, j) {
   if (!deciding(S, J) || d.cmd || d.heroSay || j.hard.length) return false;
   const asked = askOpen(S, 'ryadIn', x => x.deal === d.id);
   if (d.kind === 'lodge' && !asked) { // review 8: after every storm four neighbours asked the same thing on four mornings
-    if (S.tick - (S.hero.lodgeAsk ?? -1e9) < LODGE_ASK_GAP) return false; // the household answers by itself, as it would without a player
+    if (S.tick - (S.hero.lodgeAsk ?? -1e9) < LODGE_ASK_GAP || hgrHard(S)) return false; // the household answers by itself, as it would without a player
     S.hero.lodgeAsk = S.tick;
   }
   if (!asked) {

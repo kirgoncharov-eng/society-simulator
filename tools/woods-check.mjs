@@ -18,13 +18,13 @@ for (let i = 0; i < N; i++) {
   const seed = 5000 + 7919 * i, S = SIM.newWorld(seed, {}), who = S.agents.filter(a => a.group && a.age >= 18 && a.age < 36 && a.role !== 'leader')[i]; SIM.setHero(S, who.id);
   let n = 0; const send = (kind, args, W = S) => { const id = `w${++n}`; SIM.queueDayIntent(W, { id, day: W.tick, revision: 1, kind, args }); return id; };
   send('decide', { on: true }); SIM.step(S);
-  const t0 = S.tick, seen = new Set(), names = {}, yards = {}, times = [], cases = {}; let turn = i;
+  const t0 = S.tick, seen = new Set(), names = {}, yards = {}, times = [], story = {}, cases = {}; let turn = i;
   while (S.tick < t0 + YEARS * 360 && !S.hero.dead && S.hero.id === who.id) {
     const a = S._a.get(who.id);
     for (const x of SIM.heroAsks(S).asks) {
       if (seen.has(x.id)) continue; seen.add(x.id);
       const sc = x.k === 'scene' && S.scenes.open.find(s => s.ask === x.id), ks = x.opts.map(o => o[0]), key = sc ? sc.key : '';
-      if (sc) { times.push(x.t); assert.ok(times.filter(t => x.t - t < 360).length <= 8, `${seed}: девятый вопрос за год`); }
+      if (sc && !(/^(mut|hungry)\./.test(sc.key) && x.t - (story[sc.key.split('.')[0]] ?? -1e9) < (sc.key.startsWith('mut') ? 60 : 240))) { story[sc.key.split('.')[0]] = x.t; times.push(x.t); assert.ok(times.filter(t => x.t - t < 360).length <= 8, `${seed}: девятый вопрос за год`); } // «Против вас» and «Голодная зима» are one event each, with measures of their own
       if (x.k === 'case' || sc && sc.work) { const k = S.hero.task ? `${S.hero.task.key}:${S.hero.task.t}` : ''; cases[k] = (cases[k] || 0) + 1; assert.ok(cases[k] <= 2, `${seed}: третий случай за одно дело`); }
       let opt = x.k === 'season' ? (ks.includes('hunt') ? 'hunt' : x.def) : x.def;
       if (key === 'feast.boast' && ks.includes('f')) { opt = 'f'; C.vows++; }

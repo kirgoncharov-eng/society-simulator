@@ -226,7 +226,7 @@ function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, m
 }
 const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone', clay: 'digClay', ore: 'digOre', charWood: 'burnCharcoal', hay: 'hay' };
 const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2, clay: 2, ore: 3, charWood: 4, hay: 4 };
-function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
+function load(m, k, v) { if (k === 'food' && m.thin) { if (m.thin === 1) return; v *= m.thin; } /* 58-hungry: the woods are empty and the river is under ice; and after it people are weak */ if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : k === 'charWood' ? craftBuilding(g, 'charcoal') || g.home : k === 'hay' ? hayStore(g) : g.home; }
 function deliver(S) {
   const winter = seasonOf(S.tick, S.climate) === 0;
@@ -236,7 +236,7 @@ function deliver(S) {
     if (!g || !g.home) { a.load = 0; a.haul = false; a.lk = null; continue; }
     const st = a.haul && storeOf(g, a.lk);
     if (st && within(a.x - st.x, a.y - st.y, 16)) {
-      addStock(g, a.lk, a.load);
+      if (a.lk !== 'food' || !g.thin) addStock(g, a.lk, a.load);
       if (a.lk === 'hay') hayDelivered(S, g, a, a.load);
       a.load = 0; a.haul = false; a.lk = null;
     }

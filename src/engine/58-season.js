@@ -131,9 +131,12 @@ const COUNCIL_AGAIN = 360;
 function quietSeason(S, a, g) {
   const H = S.hero, O = seasonOptions(S, a, g), { opts, help, data, chief } = O;
   if (g.leader !== a.id || data.stayDeal != null) return O; // a lodger whose host has work for him has something to choose; a bed alone is nothing to weigh
-  if (!chief || opts.some(p => p[0] === 'roof') || !opts.some(p => p[0] === 'rule')) return O;
-  const C = H.council && S.tick - H.council.t < COUNCIL_AGAIN ? H.council.ids : [];
-  if ((data.priced || []).some(id => !C.includes(id))) return O;
+  if (!chief || !opts.some(p => p[0] === 'rule')) return O;
+  if (!hgrHard(S)) { // in the hungry winter there is one thing to weigh, and it is weighed every day (58-hungry)
+    if (opts.some(p => p[0] === 'roof')) return O;
+    const C = H.council && S.tick - H.council.t < COUNCIL_AGAIN ? H.council.ids : [];
+    if ((data.priced || []).some(id => !C.includes(id))) return O;
+  }
   const x = { ...data, k: 'season', opts, help: help.map(t => t.head), s: seasonOf(S.tick, S.climate) };
   const r = seasonPick(S, a, x, 'rule', (txt, ok) => ({ ok: ok !== false, said: txt }));
   if (!r.ok || !H.task) return O;

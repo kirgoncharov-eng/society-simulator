@@ -47,7 +47,7 @@ function mutFolk(S, g, a, R) {
 }
 function mutCan(S, ch) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), H = S.hero;
-  if (!g || g.dead || !g.home || g.leader !== a.id || mutOn(S) || elderOn(S) || tableOn(S) || a.visit || awayOf(S, a)) return null;
+  if (!g || g.dead || !g.home || g.leader !== a.id || mutOn(S) || hgrOn(S) || elderOn(S) || tableOn(S) || a.visit || awayOf(S, a)) return null;
   if (S.tick < (g.coupCool || 0) || H.mut && S.tick - H.mut.end < (H.mut.heart === 0 ? MUT_SOON : MUT_AGAIN) || S.wars.some(w => w.att === g.id || w.def === g.id) || (g.sick || 0) > 0) return null;
   const R = ch || pretenderOf(S, g.members.map(id => S._a.get(id)).filter(m => m && m !== a && !kin(m, a) && m.age >= 18));
   if (!R || R.ambition <= 0.4 || kin(R, a) || awayOf(S, R)) return null;

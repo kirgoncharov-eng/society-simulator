@@ -177,7 +177,7 @@ function finishRiverFishing(S, a, trip, budget) {
     S.stats.riverFamilyTrips = (S.stats.riverFamilyTrips || 0) + 1;
     if (trip.child.role === 'grandparent') S.stats.riverGrandparentTrips = (S.stats.riverGrandparentTrips || 0) + 1;
   }
-  animalFoodIn(g, amount);
+  if (!g.thin) animalFoodIn(g, amount); // 58-hungry: under the ice of that winter there is nothing for a day's outing
   S.stats.riverTrips = (S.stats.riverTrips || 0) + 1;
   S.stats.riverCatch = (S.stats.riverCatch || 0) + amount;
   S.stats.riverSpotsUsed ||= {};
