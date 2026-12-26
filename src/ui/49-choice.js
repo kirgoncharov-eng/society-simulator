@@ -33,6 +33,7 @@ function resetChoiceUi() {
   if (typeof resetChancesUi === 'function') resetChancesUi();
   if (typeof resetChronicleUi === 'function') resetChronicleUi();
   if (typeof resetBusinessUi === 'function') resetBusinessUi();
+  if (typeof resetTalesUi === 'function') resetTalesUi();
 }
 function choiceWaiting() {
   choiceLost();
@@ -53,7 +54,8 @@ function choiceCard(x) {
   const deadLine = x.urgent && days <= 1
     ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
     : `Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».`;
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+  const taleEy = typeof taleEyebrowHtml === 'function' ? taleEyebrowHtml(x) : '';
+  box.innerHTML = `${taleEy}<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
     ${x.about ? `<p>${esc(x.about)}</p>` : ''}
     ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
@@ -73,6 +75,7 @@ function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 
 // СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
 // when its day has come and something waits for it
 function stopForChoice(id) {
+  if (seaTick()) return true; // the sea holds the time itself (49-sea)
   CHOICE.back = CHOICE.ran = false;
   const w = choiceWaiting();
   let x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
@@ -225,6 +228,7 @@ function choiceAside() {
 }
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
+  if (seaTick()) return;
   choiceStale();
   if (cameTick()) return; // what came of the last answer, before the next question (49-came)
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
@@ -274,6 +278,7 @@ document.addEventListener('click', async ev => {
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) {
     const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (!x) return;
+    if (seaAsideOpen(x)) return; // what the sea asks is seen on the shore (49-sea)
     CHOICE.back = !!t.closest('.cm-council'); CHOICE.ran = !CHOICE.back && playing; // whence the card was opened: there it returns
     choiceCard(x); return;
   }

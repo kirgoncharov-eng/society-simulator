@@ -8,12 +8,25 @@
 // - The end stays: a win is a coup, and what was promised in winter becomes words with a term (S.oaths, kind «spring»);
 //   a loss by a voice may be turned into a village of his own; with fewer than three voices a hard chief drives him out.
 // Nothing here runs without the player's own beginning, so every other world stays byte for byte as it was.
-const WNC_VOICES = [6, 11], WNC_DAYS = 57, WNC_EARLY = 100, WNC_FRIENDS = [2, 4], WNC_GRAIN = 21, WNC_DUE = 90, WNC_FREE = 4, WNC_COOL = 1440, WNC_ONCE = 200, WNC_NUM = { 3: 'трое', 4: 'четверо', 5: 'пятеро', 6: 'шестеро' };
+const WNC_VOICES = [6, 11], WNC_DAYS = 57, WNC_EARLY = 100, WNC_LAST = 10, WNC_FRIENDS = [2, 4], WNC_GRAIN = 21, WNC_DUE = 90, WNC_FREE = 4, WNC_COOL = 1440, WNC_ONCE = 200, WNC_NUM = { 3: 'трое', 4: 'четверо', 5: 'пятеро', 6: 'шестеро' };
 const WNC_LENT = 180; // what was borrowed in winter is given back by the harvest
 const WNC_RIVER = 2880; // for eight years the night by the river is not forgotten
 // days of winter left (0 when it is not winter); days until the next one begins
 function wncLeft(S) { let d = 0; while (d < 200 && seasonOf(S.tick + d, S.climate) === 0) d++; return d; }
 function wncWait(S) { const ok = t => { let d = 0; while (d <= WNC_EARLY && seasonOf(t + d, S.climate) === 0) d++; return d >= WNC_DAYS && d <= WNC_EARLY; }; let n = 0; while (n < 400 && !ok(S.tick + n)) n++; return n; }
+// days till the page may come unasked: three months after the last decision; but the winter's work can be begun for some forty
+// days of a year only, and when the wait would eat them all, in the last ten of them a month is enough
+function wncGap(S, wait) {
+  const w = S.hero.stopW ?? -1e9, gap = Math.max(0, w + STOP_GAP - S.tick); if (!gap) return 0;
+  let end = wait; while (end < wait + WNC_EARLY && wncWait({ tick: S.tick + end, climate: S.climate }) === 0) end++;
+  if (gap < end) return gap; const g = Math.max(0, end - WNC_LAST, w + STOP_GAP / 3 - S.tick); return g < end ? g : gap;
+}
+// the eve of the first winter of a life: chance and the table keep still (a boast at the harvest feast, a fresh track), so that
+// the pause is not spent on them just before the great thing
+function wncEve(S) {
+  if (S.tick - (S.hero.since || 0) > 420 || (S.hero.winters || []).length) return false;
+  const w = wncWait(S); if (!w || w > 75) return false; const c = winterCan(S); return !!(c && c.fit);
+}
 // who has a voice: every grown-up; in a big village the eleven of most weight (and the two families, who are always there)
 function wnVoices(S, g, me, L) {
   const ms = g.members.map(id => wnA(S, id)).filter(m => m && m !== me && m !== L && wnGrown(m)), out = ms.slice();
@@ -65,7 +78,7 @@ function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
   if (!L || L === a || tableOn(S)) return null;
   const vs = wnVoices(S, g, a, L), n = vs.length, big = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m)).length;
-  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: Math.max(0, (S.hero.stopW ?? -1e9) + STOP_GAP - S.tick), why: '' }; // gap: days till the page may come unasked
+  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: 0, why: '' }; x.gap = wncGap(S, x.wait); // gap: days till the page may come unasked
   if (!x.fit) { x.why = `В деревне слишком мало голосов: ${n}. Большой сход собирают там, где их хотя бы ${WNC_VOICES[0]}.`; return x; }
   const free = vs.filter(m => m.spouse !== a.id && m.spouse !== L.id && !kin(m, L) && m.patron !== L.id);
   if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }

@@ -5,6 +5,8 @@
 const VM_LIFE = 5200, VM_MAX = 3;
 const VM = { world: null, tick: -1, was: null, list: [], el: null, n: 0 };
 const VM_ICON = {
+  words: '<path d="M2.2 3.2h11.600v7.400H7.400L4.400 13.400v-2.800H2.200zM5 6h6M5 8.200h4"/>',
+  sea: '<path d="M2 10.2h12l-2 3H4z"/><path d="M8 2v7.2M8 2.6l4.4 5.6H8"/>',
   birth: '<path d="M2.5 8.5h11M4 8.5c0 3 1.8 4.6 4 4.6s4-1.6 4-4.6M3 13.6h10"/><circle cx="8" cy="5.2" r="2"/>',
   death: '<path d="M8 2.2c1.6 2 1.9 3 0 4.4-1.9-1.4-1.6-2.4 0-4.4zM6.3 7.6h3.4v6H6.3zM4.4 13.6h7.2"/>',
   wedding: '<circle cx="6" cy="9" r="3.4"/><circle cx="10" cy="9" r="3.4"/>',
@@ -14,7 +16,7 @@ const VM_ICON = {
   come: '<path d="M2 8h8M7 4.8L10.2 8 7 11.2M13 3v10"/>',
   leave: '<path d="M3 3v10M6 8h8M11 4.8L14 8l-3 3.2"/>'
 };
-const VM_RANK = { death: 0, wedding: 1, birth: 2, leave: 3, come: 4, home: 5, court: 6, feast: 7 };
+const VM_RANK = { death: 0, wedding: 1, birth: 2, leave: 3, come: 4, home: 5, court: 6, feast: 7, words: 8 };
 const VM_HOUSE = { hut: 'Новая землянка', house: 'Новая изба', long: 'Новый длинный дом', hall: 'Новые хоромы' };
 const VM_BUILD = { swing: 'Готовы качели', larder: 'Готов амбар на сваях', granary: 'Готов амбар', well: 'Готов колодец', workshop: 'Готова мастерская', smithy: 'Готова кузня', shrine: 'Готово святилище', bridge: 'Готов мост',
   palisade: 'Готов частокол', pier: 'Готова пристань', kiln: 'Готова гончарная печь', saltern: 'Готова солеварня', bloomery: 'Готов горн', haybarn: 'Готов сенник', mill: 'Готова мельница', bath: 'Готова баня' };
@@ -32,9 +34,9 @@ function vmLook(W0, g) {
     people.set(id, { id, name: a.name, sex: a.sex, age: a.age, spouse: a.spouse, x: h.x, y: h.y });
   }
   const kids = new Map(); for (const k of W0.kids || []) if (k.g === g.id) kids.set(`${k.t}/${k.mo}`, k);
-  const up = b => { const k = normalizeBuildState(b); return k === 'standing' || k === 'worn'; };
+  const up = b => { const k = normalizeBuildState(b); return k === 'standing' || k === 'worn'; }, far = SIM.farOf(W0);
   return { g: g.id, people, kids, homes: new Map([...homes].filter(e => up(e[1]))), builds: new Map((g.builds || []).filter(up).map(b => [b.id ?? `${b.kind}/${Math.round(b.x)}/${Math.round(b.y)}`, b])),
-    ev: W0.evId || 0, tick: W0.tick };
+    words: new Set(far ? Object.keys(far.lang.words) : []), far, ev: W0.evId || 0, tick: W0.tick };
 }
 // what has changed since then, in the words of a neighbour
 function vmChanges(W0, was, now, me) {
@@ -80,6 +82,9 @@ function vmChanges(W0, was, now, me) {
     add('home', o ? (o.id === me ? 'Ваша изба готова' : `${VM_HOUSE[h.kind]}: ${o.name}`) : VM_HOUSE[h.kind], h, o && o.id);
   }
   for (const [id, b] of now.builds) if (!was.builds.has(id) && VM_BUILD[b.kind]) add('home', VM_BUILD[b.kind], b);
+  { // the one whom the sea has brought teaches a word (58-tongue)
+    const L = [...now.words].filter(w => !was.words.has(w)), p = L.length === 1 && now.far && now.far.cast && now.people.get(now.far.cast.here); if (p) add('words', `${p.name} учит вас: «${SIM.farWord(now.far.lang, L[0])}» — ${L[0]}`, p, p.id);
+  }
   for (const e of W0.events || []) {
     if (e.id <= was.ev || e.x == null || !(e.gs || []).includes(now.g)) continue;
     if (e.type === 'case' && (e.who || []).length > 1) {

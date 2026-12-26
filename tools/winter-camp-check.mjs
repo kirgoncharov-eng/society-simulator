@@ -92,6 +92,15 @@ console.log(`зим ${N}, побед ${Math.round(100 * W / N)}%: ${show(rate)}`
 console.log(`концы: ${Object.entries(end).map(([k, n]) => `${k} ${n}`).join(', ')}; обещаний у ${wins} победителей ${words}, исполнено ${kept}; увели своих ${splits}, осели ${homes}; просьб дождались конца зимы ${held}`);
 console.log('отказы: ' + Object.entries(no).sort((p, q) => q[1] - p[1]).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(' | '));
 if (held < 50) fail('просьбы сбоку почти не проверены'); if (N < 100) fail('зим слишком мало для вывода'); if (W / N < 0.35 || W / N > 0.75) fail('думающий игрок побеждает слишком редко или слишком часто');
+{ // unasked, the page waits three months after another decision; but no decision, whenever it came, takes the whole winter away
+  const S = SIM.newWorld(5000, {}); while (S.tick < 400) SIM.step(S); const h = S.agents.find(m => { if (!m.group || m.age < 18 || m.age > 40) return 0; const g = S._g.get(m.group); if (!g.home || g.leader === m.id) return 0; const T = SIM.restore(SIM.serialize(S)); SIM.setHero(T, m.id); T.hero.decide = true; const c = SIM.winterCan(T); return c && c.fit; }); SIM.setHero(S, h.id); S.hero.decide = true;
+  const wait = t => { const was = S.tick; S.tick = t; const c = SIM.winterCan(S); S.tick = was; return c.wait; }, gap = (t, w) => { const was = S.tick; S.tick = t; S.hero.stopW = w; const c = SIM.winterCan(S); S.tick = was; delete S.hero.stopW; return c.gap; }; let from = S.tick; while (!wait(from)) from++; from += wait(from); let to = from; while (!wait(to)) to++;
+  for (let w = from - 100; w < to; w += 3) {
+    let first = 0; for (let t = Math.max(from, w); t < to && !first; t++) if (!gap(t, w)) first = t;
+    if (!first && to - 1 - w >= 30) fail(`решение за ${from - w} дн. до зимы отняло всю зиму`); if (first && first - w < 30) fail(`зима пришла через ${first - w} дн. после решения`); if (first && first - w < 90 && to - first > 10) fail(`зима поторопилась: ${first - w} дн. после решения, а до конца срока ещё ${to - first}`);
+    for (const t of [from - 40, from, from + 9]) if (t >= w && first && gap(t, w) && Math.max(t, t + gap(t, w)) !== first && t + gap(t, w) >= from) fail(`обещан ${t + gap(t, w)}-й день, а зима пришла на ${first}-й`);
+  }
+}
 for (const [k, [n, w]] of Object.entries(kinds)) if (n >= 25 && (w / n < 0.2 || w / n > 0.88)) fail(`${k}: побед ${Math.round(100 * w / n)}%`);
 if (Object.keys(kinds).length < 5) fail('видов зим меньше пяти'); if (homes < splits) fail(`своя деревня не встала: ${splits - homes} из ${splits}`);
 if (bad) { console.log(`winter-camp-check: ошибок ${bad}`); process.exit(1); }

@@ -15,8 +15,8 @@ const FAST = [
   'node tools/aim-check.mjs 1 5',
   'node tools/smoke.mjs 1 15',
   // the short checks of npm test, as they are there
-  'node tools/yard-layout-check.mjs', 'node tools/moments-check.mjs 2 6', 'node tools/neighbours-check.mjs 1 4',
-  'node tools/paint-check.mjs',
+  'node tools/yard-layout-check.mjs', 'node tools/moments-check.mjs 2 6', 'node tools/neighbours-check.mjs 1 4', 'node tools/sea-check.mjs 4 2', 'node tools/sail-check.mjs 1 4', 'node tools/tongue-check.mjs 2', 'node tools/three-check.mjs 1',
+  'node tools/paint-check.mjs', 'node tools/stroll-check.mjs 3',
   'node tools/day-life-check.mjs', 'node tools/village-rhythm-check.mjs', 'node tools/village-air-check.mjs', 'node tools/season-light-check.mjs', 'node tools/know-check.mjs', 'node tools/own-check.mjs',
   'node tools/hands-check.mjs 12', 'node tools/assent-check.mjs 2 20', 'node tools/deeds-check.mjs 2 5',
   'node tools/habit-check.mjs 2 3', 'node tools/union-check.mjs 6 4', 'node tools/voice-check.mjs 15',

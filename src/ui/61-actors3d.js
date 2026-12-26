@@ -1118,6 +1118,7 @@ function updateDeerActors3D(W0, now, dt, lod) {
       const sc = (i === 0 ? 0.96 : 0.88) + (sid % 4) * 0.03, step = fleeing ? 0.85 : moving ? 0.46 : 0;
       act.step = (act.step || 0) + (step - (act.step || 0)) * (1 - Math.exp(-Math.max(dt, 0) * 6));
       // the first of a herd is a stag; a frightened one holds its head high
+      if ((WTN.on || SEA.on || STG.on) && WTN.cam && WTN.cam.d < 80 && Math.hypot(act.x - WTN.cam.x, act.z - WTN.cam.z) < 48) continue; // a scene is being played here: the deer keep away
       putBeast3D(i === 0 ? 'deer' : 'doe', act.x, y + yOff, act.z, sc, act.yaw, deerCol[sid % 3], act.stride, act.step, fleeing ? -0.10 : act.pitch / 0.30, 0, rock, roll);
       dr++;
     }

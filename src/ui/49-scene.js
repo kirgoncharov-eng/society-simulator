@@ -176,11 +176,11 @@ function sceneModalHtml(x, h, rel, o) {
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
     ${o.corners}
     <button type="button" class="cm-x" id="go" aria-label="Решить позже" title="Решить позже">×</button>
-    <div class="cm-title-orn"><h3>${o.title}</h3></div>
+    <div class="cm-title-orn">${typeof taleEyebrowHtml === 'function' ? taleEyebrowHtml(x, sc) : ''}<h3>${o.title}</h3></div>
     ${x.about ? `<p class="sc-about">${esc(x.about)}</p>` : ''}
     ${cast.length ? `<div class="sc-faces">${cast.map(face).join('')}</div>` : ''}
     ${why.length ? `<ul class="sc-notes">${why.map(w => `<li>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</li>`).join('')}</ul>` : ''}
-    ${have ? `<p class="sc-have"><b>У вас:</b> ${esc(o.have)}</p>` : ''}
+    ${have ? `<p class="sc-have">${S.sea && S.sea.guest ? `<b>В лодке:</b> ${esc(measW(S.sea.grain))} зерна` : `<b>У вас:</b> ${esc(o.have)}`}</p>` : ''}
     <div class="cm-ans"><span class="cm-kicker">Что вы сделаете?</span><div class="cm-opt-stack">${opts}</div></div>
     <div class="cm-foot"><span>${o.foot}</span><span class="sc-foot-acts">${g && g.home ? `<button type="button" class="cm-link" data-scene-village="${g.id}">Где это: «${esc(g.name)}»</button>` : ''}${cause ? `<button type="button" class="cm-link" data-ev="${cause.id}" title="${esc(cause.text)}">С чего началось</button>` : ''}<button type="button" class="cm-link" data-cm-close>Решить позже</button></span></div>
   </div>`;

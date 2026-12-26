@@ -161,6 +161,7 @@ function scenesDay(S) {
 // a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
 function sceneNow(S, def, c) {
+  if (typeof def.now === 'function') return !!def.now(S, c); // it stops the clock in a calm year and waits aside in a crowded one
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   if ((def.days || ASK_DAYS.scene) > 8) return false; // what can wait for more than a week waits aside, whatever came the day before
   if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside
@@ -239,7 +240,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   if (o.roll) {
     const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.t}:${opt}`);
     sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
-    eff = eff.concat(r < p ? o.roll.win || [] : o.roll.lose || []);
+    { const e = (r < p ? o.roll.win : o.roll.lose) || []; eff = eff.concat(typeof e === 'function' ? e(S, sc.c, sc, a) : e); } // a fork may depend on what has been said
     text = r < p ? sceneSay(sc, 'say', o.roll.winSay, opt + '+') : sceneSay(sc, 'say', o.roll.loseSay, opt + '-');
   }
   sceneDo(S, sc, eff);
@@ -330,6 +331,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'mut') mutDo(S, sc, e[1], e[2]);
     else if (k === 'hungry') hgrDo(S, sc, e[1], e[2], e[3]); // ['hungry', mode, x, y]: the bread and the strength of the village (58-scenes-hungry)
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
+    else if (k === 'sea') seaDo(S, sc, e[1], e[2], e[3]); // ['sea', mode, x, y]: the boat, the voyage, another shore (58-sea)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)

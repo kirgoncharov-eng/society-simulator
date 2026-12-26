@@ -47,6 +47,7 @@ function nbBubble(a, text) {
 
 // a few times a second: who near the hero notices him
 function neighboursNotice(now) {
+  if (typeof STR !== 'undefined' && STR.on) return; // the walk looks after it itself (49-stroll)
   if (now - NB.at < 250) return;
   NB.at = now;
   const on = typeof heroOn === 'function' && heroOn() && dayWatch && V3.on && V3.actors;

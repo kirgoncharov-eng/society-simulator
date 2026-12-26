@@ -18,7 +18,7 @@ const CAMP_HUD = (() => {
 
   // How a person looks: the card and the figure in the yard (61-people3d) take the same hair, beard, scarf and cloak from here
   function portraitLook(a) {
-    const id = Number.isFinite(a.id) ? a.id : 1;
+    const id = Number.isFinite(a.face) ? a.face : Number.isFinite(a.id) ? Math.abs(a.id) : 1; // «За морем»: a guest is known by the same face
     const h = hash32(id * 2654435761 + (a.sex === 'f' ? 97 : 13));
     const female = a.sex === 'f';
     const age = Math.max(16, Math.floor(a.age || 25));
@@ -496,7 +496,7 @@ const CAMP_HUD = (() => {
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
-      drawerClosed, activeTab, menuOpen, atYard
+      drawerClosed, activeTab, menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
     ].join('|');
 
     if (!force && key === campKey) return;
@@ -680,7 +680,9 @@ const CAMP_HUD = (() => {
       // dial (a second «Пуск») and «Прожить день» are gone from the main screen: the live day stays in the prologue and in
       // «Утро Рохи и Миро». A pause by the player's hand holds through every card and letter until he presses «Идти».
       const going = playing && !ffOn;
+      const out = typeof SIM.strollCan === 'function' && V3.on && SIM.strollCan(S).ok;
       timeDock.innerHTML = `
+        ${out ? `<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg><span>${g && g.home ? 'Выйти в деревню' : 'Выйти к своим'}${strollWaits() ? `<small>Ждут: ${esc(strollWaits())}</small>` : ''}</span></button>` : ''}
         <div class="ctd-panel ctd-three">
           <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
           <div class="ctd-acts" role="group" aria-label="Время">

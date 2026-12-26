@@ -167,6 +167,7 @@ const WORLD_STORE = (() => {
     catch (e) { return { ok: false, error: 'Не удалось загрузить сохранение: несовместимый формат.' }; }
     playing = false;
     clockCredit = 0;
+    if (SEA.on) seaExit();
     S = next;
     if (typeof viewMode !== 'undefined' && rec.viewMode && typeof MODE_DAY_MS !== 'undefined' && Object.hasOwn(MODE_DAY_MS, rec.viewMode)) {
       viewMode = rec.viewMode;

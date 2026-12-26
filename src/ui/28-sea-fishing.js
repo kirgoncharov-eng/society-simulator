@@ -188,6 +188,7 @@ function collectOverseasShips(W0, now) {
 
 /* ---------- 3. 3D Rendering of All 3 Vessel Types (reuses V3.hull & V3.sail with instanceColor, +0 draw calls) ---------- */
 function renderSeaVessels3D(W0, now) {
+  seaBoatDraw(W0, now);
   if (!V3.hull || !V3.sail) return;
   let hb = 0, sl = 0;
   const maxH = V3.hull.instanceMatrix.count, maxS = V3.sail.instanceMatrix.count;

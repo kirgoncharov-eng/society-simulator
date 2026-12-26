@@ -19,7 +19,7 @@ const DEV = {
 };
 async function run(name, { opt, place, id, war, flat }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000);
-  await page.addInitScript(f => { window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
+  await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
   await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(700); await page.screenshot({ path: `${shots}/${name}-${n++}-${k}.png` }); } };
   await page.waitForSelector('[data-ts=winter]', { state: 'visible' }); if (!flat) await page.waitForFunction(() => window.__v3().ready);

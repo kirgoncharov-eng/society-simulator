@@ -15,7 +15,7 @@ const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now(
 const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, play: 'spy', place: 1, a: 48, b: 66 }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, play: 'kind', place: 1, a: 64, b: 60, fork: 0 } };
 async function run(name, { opt, play, place, a, b, fork }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = [], R = die(11 + a); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000);
-  await page.addInitScript(f => { window.__winterFast = f; }, shots ? 'full' : 'rough'); // without pictures the field is drawn small: a check looks at the page
+  await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; }, shots ? 'full' : 'rough'); // without pictures the field is drawn small: a check looks at the page
   const url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)); await page.goto(url);
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(750); await page.screenshot({ path: `${shots}/${name}-${String(n++).padStart(2, '0')}-${k}.png` }); } };
   const click = sel => page.locator(sel).first().click({ timeout: 20000 }); // scrolls to it and tries again if the page has just been drawn anew

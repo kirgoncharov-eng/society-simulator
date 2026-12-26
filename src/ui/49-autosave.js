@@ -10,9 +10,9 @@ function autoOn() {
   if (roofRun) return false; const b = document.body.classList; if (b.contains('title-screen') || b.contains('camp-setup')) return false;
   return !(S.hero.winter && winOpen(S.hero.winter) && !S.hero.winter.camp);
 }
-const autoKey = () => { const W = S.hero.winter; return `${S.seed}:${S.hero.id}:${Math.floor(S.tick / 90)}:${W && winOpen(W) ? `${W.week}${W.ph === 'end' ? 'e' : ''}` : ''}${S.hero.woo && wooOpen(S.hero.woo) ? `w${S.hero.woo.even}${S.hero.woo.ph}` : ''}${S.hero.nine && nineOpen(S.hero.nine) ? `n${S.hero.nine.day}${S.hero.nine.ph}` : ''}`; };
+const autoKey = () => { const W = S.hero.winter; return `${S.sea ? `s${S.sea.st}${S.sea.guest ? S.sea.left : ''}:` : ''}${S.seed}:${S.hero.id}:${Math.floor(S.tick / 90)}:${W && winOpen(W) ? `${W.week}${W.ph === 'end' ? 'e' : ''}` : ''}${S.hero.woo && wooOpen(S.hero.woo) ? `w${S.hero.woo.even}${S.hero.woo.ph}` : ''}${S.hero.nine && nineOpen(S.hero.nine) ? `n${S.hero.nine.day}${S.hero.nine.ph}` : ''}`; };
 async function autoSave() {
-  AUTO.busy = true; const key = autoKey(), id = AUTO_ID + S.seed;
+  AUTO.busy = true; const key = autoKey(), id = AUTO_ID + (S.sea && S.sea.home ? S.sea.home.seed : S.seed); // on another island it is still the save of his own
   try {
     const rec = await WORLD_STORE.saveSlot(id, { auto: 1 }); AUTO.key = key; AUTO.tick = rec.tick; /* the day that is written: the world may have gone on while it was being written */ AUTO.at = performance.now(); AUTO.fails = 0;
     const old = (await WORLD_STORE.listSlots()).filter(s => s.id.startsWith(AUTO_ID) && s.id !== id).slice(AUTO_KEEP - 1); for (const s of old) await WORLD_STORE.deleteSlot(s.id);

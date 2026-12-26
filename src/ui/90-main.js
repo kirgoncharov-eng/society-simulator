@@ -6,7 +6,7 @@ const CLOCK_RUN = { frames: 0, ms: 0 };
 function frame(now) {
   const raw = Math.max(0, now - last), dt = Math.min(100, raw); last = now;
   CLOCK_RUN.frames++; CLOCK_RUN.ms += raw;
-  if (ATL.on || WIN.on || WOO.on || NINE.on) { if (WIN.on) winTownFrame(now); else if (WOO.on) wooTownFrame(now); requestAnimationFrame(frame); return; } // «Одна зима»: the world stands, only its village is shown (49-winter-town)
+  if (ATL.on || WIN.on || WOO.on || NINE.on || SEA.on) { if (SEA.on) seaFrame(now); else if (WIN.on) winTownFrame(now); else if (WOO.on) wooTownFrame(now); requestAnimationFrame(frame); return; } // «Одна зима»: the world stands, only its village is shown (49-winter-town)
   if (EX.on) {
     if (EX.playing && EX.A) {
       EX.acc = Math.min(60, EX.acc + dt * 12 * EX.speed / 1000);
@@ -20,6 +20,7 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
+  if (strollFrame(now)) { if (now - lastUi > 700) { lastUi = now; strollDraw(); } requestAnimationFrame(frame); return; } // the hero walks among his people (49-stroll)
   if (stageFrame(now)) { if (now - lastUi > 350) { choiceStale(); lastUi = now; } requestAnimationFrame(frame); return; } // a question is played in the village (49-stage)
   advanceViewClock(Math.min(1000, raw));
   if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {

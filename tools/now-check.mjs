@@ -27,7 +27,7 @@ const clash = v => {
 };
 const PRESS = q => { const b = document.querySelector(q); if (!b) return `нет кнопки ${q}`; const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!at || !(b === at || b.contains(at))) return `${q} закрыта: ${at && (at.id || at.className)}`; b.click(); return ''; };
 async function run(name, opts, pick) {
-  const ctx = await browser.newContext({ ...opts, offline: true }), p = await ctx.newPage(), errors = [], seen = new Map();
+  const ctx = await browser.newContext({ ...opts, offline: true }), p = await ctx.newPage(), errors = [], seen = new Map(); await p.addInitScript(() => { window.__noSea = 1; }); // the sea has a check of its own (sea-stage-check)
   p.setDefaultTimeout(60000); p.on('pageerror', e => errors.push(String(e)));
   // a button may be covered for the one frame in which the screen is being laid out again; what is still covered in two seconds is covered
   const press = async q => { let why = await p.evaluate(PRESS, q); for (let i = 0; i < 10 && why; i++) { await p.waitForTimeout(200); why = await p.evaluate(PRESS, q); } assert.equal(why, '', `${name}: ${why}`); await p.waitForTimeout(350); };

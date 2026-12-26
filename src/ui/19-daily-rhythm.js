@@ -202,6 +202,7 @@ function advanceViewClock(dt) {
   if (!playing) return;
   const time = clockNow();
   let tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
+  tempo *= quietPace(dt); // 49-pace
   if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
     tempo *= DAY_SCENE.clockScale();
   }
@@ -328,6 +329,7 @@ function dailyStop(id, plan, a, now = 0) {
 
 function collectDailyKids(W0, now) {
   const out = [];
+  if (SEA.on && SEA.set && SEA.set.kids) return SEA.set.kids; // a scene that has children of its own (49-sea-yonder)
   if (!W0 || !hasDailyView() || (!dayWatch && effectiveMode !== 'days')) return out;
   const keys = dailyKidKeys && dailyKidKeys.length ? dailyKidKeys : (typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(W0) : []);
   if (!keys.length) return out;

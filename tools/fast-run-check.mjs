@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch(), T0 = Date.now(), url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)), SEEDS = [118785, 308841, 166299];
 async function life(seed) {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(90000);
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errs = []; await page.addInitScript(() => { window.__noSea = 1; }); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(90000);
   await page.goto(`${url}?seed=${seed}`); await page.waitForFunction(s => window.__labHero && window.__lab() && window.__lab().seed === s, seed); await page.waitForTimeout(800);
   const id = await page.evaluate(() => { const S = window.__lab(), a = S.agents.filter(x => x.age >= 18 && x.age < 27 && !x.spouse && x.group && S._g.get(x.group).leader !== x.id).sort((p, q) => S._g.get(q.group).members.length - S._g.get(p.group).members.length || q.age - p.age || p.id - q.id)[0]; document.body.classList.remove('camp-setup', 'title-screen'); document.body.classList.add('drawer-closed'); document.getElementById('v2d')?.click(); window.__labHero(a.id); return a.id; });
   await page.waitForTimeout(500); await page.evaluate(() => { document.getElementById('focus').hidden = true; });
@@ -30,6 +30,7 @@ async function life(seed) {
     if (q.wed && !out.wed) { out.wed = q.wed; assert.ok(q.t - q.wed <= 2, `мир ${seed}: свадьба на ${q.wed}-й день, а игрок увидел мир только на ${q.t}-й`); }
     if (q.on) { out.winter = q.t; break; } if (q.t > 460) break;
     if (q.focus) out.stops++;
+    await page.evaluate(() => document.querySelector('[data-nd="act:leave:0"], [data-nd=live], [data-wo=live]')?.click()); // the page of another story (a search, a courtship): this player lets it go, and the life goes on
     if (q.open != null && (!out.over || !out.esc) && q.asks.some(x => x.id === q.open && x.k !== 'season')) {
       const over = !out.over && await page.evaluate(async () => { const f = document.getElementById('focus'), e = document.querySelector('.ann[data-event]'); if (!e) return null; e.click(); await new Promise(r => setTimeout(r, 200)); const ev = !f.querySelector('[data-ask-opt]'); document.getElementById('go')?.click(); await new Promise(r => setTimeout(r, 300)); return { ev, open: f.hidden ? null : window.__labChoice.open, opts: f.querySelectorAll('[data-ask-opt]').length }; });
       if (over && over.ev) { out.over = 1; assert.ok(over.open === q.open && over.opts > 1, `мир ${seed}: событие летописи закрыло вопрос на ${q.t}-й день, и он не вернулся: ${JSON.stringify(over)}`); }

@@ -71,7 +71,8 @@ function storyList() {
   const c = storyCtx();
   if (!c) return '<li class="empty">Выберите человека на карте или в списке деревень: здесь будет его история — его события, его семьи, рода и деревни.</li>';
   const items = SIM.storyOf(S, sel, 60);
-  return `<li class="empty">История: ${esc(c.a.name)}${c.a.alive === false || !S._a.has(sel) ? ' (умер' + (c.a.sex === 'f' ? 'ла' : '') + ')' : ''}</li>` +
+  const talesBlock = typeof storyTalesHtml === 'function' ? storyTalesHtml() : '';
+  return `<li class="empty">История: ${esc(c.a.name)}${c.a.alive === false || !S._a.has(sel) ? ' (умер' + (c.a.sex === 'f' ? 'ла' : '') + ')' : ''}</li>` + talesBlock +
     ((typeof annalHtml === 'function' ? (() => { const tags = new Map(items.map(({ ev, why, rel }) => [ev.id, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || ''])); return annalHtml(items.map(x => x.ev), e => tags.get(e.id)); })() : items.map(({ ev, why, rel }) => chronicleEntry(ev, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || '')).join('')) || '<li class="empty">Пока ничего.</li>');
 }
 function chronicleEntry(e, tag) {
@@ -114,7 +115,8 @@ function updateChronicle(force) {
   }
   if (archiveSearch) resetArchiveSearch();
   if (logMine) {
-    if (force || events[0]?.id !== lastEvt || storyCache?.id !== sel) { lastEvt = events[0]?.id; $('log').innerHTML = storyList(); }
+    const tk = typeof talesRenderKey === 'function' ? talesRenderKey() : '';
+    if (force || events[0]?.id !== lastEvt || storyCache?.id !== sel || storyCache?.tk !== tk) { lastEvt = events[0]?.id; $('log').innerHTML = storyList(); if (storyCache) storyCache.tk = tk; }
     return;
   }
   if (force || events[0]?.id !== lastEvt) {

@@ -15,9 +15,10 @@ function nearNotices(W0, list) {
 function nearClear() { for (const m of NEAR.tags) if (m.node) m.node.remove(); NEAR.tags = []; }
 // the notices of this day; each keeps its node while its occasion stands
 function nearTags(W0) {
-  const V = nearSeen(W0); if (!V) { nearClear(); return []; }
-  const want = V.open.map(o => ({ key: `n${o.id}`, k: NEAR_ICON[o.k], o, x: o.x, y: o.y }));
-  if (V.busy) { const p = V.busy.w != null && nearPlace(W0, V.busy); if (p) want.push({ key: `h${V.busy.t}`, k: V.busy.site ? 'home' : 'death', here: V.busy, x: p.x, y: p.y }); }
+  const V = nearSeen(W0), B = seaTag(W0); if (!V && !B) { nearClear(); return []; }
+  const want = (V ? V.open : []).map(o => ({ key: `n${o.id}`, k: NEAR_ICON[o.k], o, x: o.x, y: o.y }));
+  if (B) want.push(B); // «За морем»: the boat on the shore (49-sea)
+  if (V && V.busy) { const p = V.busy.w != null && nearPlace(W0, V.busy); if (p) want.push({ key: `h${V.busy.t}`, k: V.busy.site ? 'home' : 'death', here: V.busy, x: p.x, y: p.y }); }
   for (const m of NEAR.tags) if (!want.some(w => w.key === m.key) && m.node) m.node.remove();
   NEAR.tags = want.map(w => Object.assign(NEAR.tags.find(m => m.key === w.key) || { key: w.key, near: 1, born: performance.now() }, w));
   for (const m of NEAR.tags) nearDraw(W0, m);
@@ -30,10 +31,10 @@ function nearPlace(W0, B) {
 function nearDraw(W0, m) {
   let box = $('villageNear');
   if (!box) { box = document.createElement('section'); box.id = 'villageNear'; box.className = 'vm-box'; box.setAttribute('aria-label', 'Соседи'); $('dayScenePins').before(box); }
-  const o = m.o, sent = o && NEAR.sent === o.id && W0.tick - NEAR.sentT < 2, why = o && NEAR.why === o.id && performance.now() - NEAR.whyT < 4000, last = o && o.left <= 4;
-  const word = m.here ? '' : sent ? 'Идёте…' : why ? o.no : o.no ? 'Не сейчас' : 'Пойти', text = m.here ? `Вы здесь ещё ${dayWord(Math.max(1, m.here.left))}` : o.text, key = `${text}|${word}|${last}`;
+  const o = m.o, sea = m.sea, sent = o && NEAR.sent === o.id && W0.tick - NEAR.sentT < 2, why = o && NEAR.why === o.id && performance.now() - NEAR.whyT < 4000, last = o && o.left <= 4;
+  const word = sea ? sea.word : m.here ? '' : sent ? 'Идёте…' : why ? o.no : o.no ? 'Не сейчас' : 'Пойти', text = sea ? sea.text : m.here ? `Вы здесь ещё ${dayWord(Math.max(1, m.here.left))}` : o.text, key = `${text}|${word}|${last}`;
   if (m.drawn === key && m.node && m.node.isConnected) return;
-  let n = m.node; if (!n || !n.isConnected) { n = m.node = document.createElement(m.here ? 'span' : 'button'); n.className = `vm-tag is-${m.k} ${m.here ? 'is-here' : 'is-near'}`; if (o) { n.type = 'button'; n.dataset.near = o.id; } box.appendChild(n); m.dodge = []; }
+  let n = m.node; if (!n || !n.isConnected) { n = m.node = document.createElement(m.here ? 'span' : 'button'); n.className = `vm-tag is-${m.k} ${m.here ? 'is-here' : 'is-near'}`; if (o) { n.type = 'button'; n.dataset.near = o.id; } if (sea) { n.type = 'button'; n.dataset.sea = 'open'; } box.appendChild(n); m.dodge = []; }
   m.drawn = key; n.classList.toggle('is-last', !!last);
   if (o) { n.setAttribute('aria-disabled', String(!!(o.no || sent))); n.title = o.no || `${o.tie ? `${o.tie[0].toUpperCase()}${o.tie.slice(1)}: там вас ждут. ` : ''}${last ? 'Скоро будет поздно. ' : ''}Что сделать, решите на месте`; }
   n.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${VM_ICON[m.k]}</svg><span>${esc(text)}</span>${word ? `<b>${esc(word)}</b>` : ''}`; m.w = n.offsetWidth;
