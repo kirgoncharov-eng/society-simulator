@@ -15,7 +15,7 @@ const strollYears = n => n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 
 const strollEsc = t => esc(String(t || ''));
 
 /* --- out of the door and back --- */
-function strollOpen() {
+function strollOpen(o = {}) {
   if (!strollReady()) return false;
   const can = SIM.strollCan(S); if (!can.ok) { if (typeof campNote === 'function') campNote(`<em>Выйти в деревню</em><p>Сейчас не выйти: ${esc(can.why)}.</p>`, 6000); return false; }
   const a = strollMe(), g = S._g.get(a.group), light = SIM.daylightHours(S.tick);
@@ -23,7 +23,7 @@ function strollOpen() {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   if (!$('focus').hidden) { $('focus').hidden = true; }
   document.body.classList.add('stroll-on', 'drawer-closed');
-  Object.assign(STR, { on: true, gid: g.id, min: Math.max(can.from, Math.round(light.sunrise * 60) + 80, 480), tx: null, ty: null, aim: null, with: null, V: null, said: null, note: '', moves: null, busy: false, near: null, used: {}, talkAt: 0, still: 0, moved: false, work: null, thin: 0, drawn: '', at: 0, last: 0 });
+  Object.assign(STR, { on: true, shore: !!o.shore, talked: new Set(), gid: g.id, min: Math.max(can.from, Math.round(light.sunrise * 60) + 80, 480), tx: null, ty: null, aim: null, with: null, V: null, said: null, note: '', moves: null, busy: false, near: null, used: {}, talkAt: 0, still: 0, moved: false, work: null, thin: 0, drawn: '', at: 0, last: 0 });
   STR.hold.clear(); STR.says.clear(); STR.hailed.clear(); STR.keys.clear();
   const at = strollDoor(a, g); STR.x = at.x; STR.y = at.y;
   // the first look is from the door towards the village
@@ -191,7 +191,7 @@ async function strollDo(op, k) {
     if (at) { STR.hold.set(id, { x: at.x, y: at.y }); STR.x = at.hx; STR.y = at.hy; STR.cx = STR.x; STR.cz = STR.y; STR.turnTo = null; if (V3.actors) { V3.actors.delete(id); V3.actors.delete(S.hero.id); } }
     STR.work = op === 'help' ? { id, min: mid, doing: at ? 'work' : 'home' } : null; document.body.classList.remove('stroll-veil'); await strollWait(op === 'help' ? 3000 : 300); if (!STR.on) return; STR.work = null;
   } else STR.min = Math.max(STR.min, r.min);
-  STR.busy = false; if (op === 'talk') { STR.used[r.topic] = (STR.used[r.topic] || 0) + 1; STR.said = r; } else STR.said = null;
+  STR.busy = false; if (op === 'talk') { STR.used[r.topic] = (STR.used[r.topic] || 0) + 1; STR.said = r; STR.talked.add(id); } else STR.said = null;
   STR.V = SIM.strollView(S, id, STR.used); STR.note = r.said || ''; STR.moves = r.moves; STR.sour = !!r.bad; strollPop(r.moves); strollSay(id, r.say, { tone: r.bad || r.no ? 'bad' : (r.moves.find(m => m.id === id) || {}).d > 0 ? 'good' : '', ms: 1e9 });
   if (typeof winSound === 'function') winSound(r.bad || r.no ? 'no' : op === 'talk' ? '' : 'yes'); STR.calls = SIM.strollCalls(S); strollDraw();
 }
@@ -211,6 +211,9 @@ function strollHint(t) { STR.hint = t; STR.hintT = performance.now() + 2600; str
 function strollRoot() {
   let el = $('stroll'); if (!el) { el = document.createElement('section'); el.id = 'stroll'; el.setAttribute('aria-label', 'Прогулка по деревне'); document.body.appendChild(el); } return el;
 }
+// the first day: he gets to know those who came in the same boat
+const strollFolk = () => S._g.get(STR.gid).members.filter(id => id !== S.hero.id && S._a.get(id)?.age >= 14).length;
+const strollShoreHint = () => STR.talked.size < 1 ? 'Подойдите к кому-нибудь и заговорите.' : STR.talked.size < 3 ? 'Этих людей вы будете знать всю жизнь. Поговорите ещё с кем-нибудь.' : 'Когда будете готовы, нажмите «В путь»: община пойдёт искать место для деревни.';
 const strollHour = () => `${String(Math.floor(STR.min / 60)).padStart(2, '0')}:${String(Math.floor(STR.min / 10) * 10 % 60).padStart(2, '0')}`;
 function strollTie(m) { const r = SCENE_UI.rel ? SCENE_UI.rel(m) : null; return r && r.label ? { t: r.label, tone: r.tone === 'good' || r.tone === 'gold' ? 'good' : r.tone === 'bad' ? 'bad' : '' } : strollTrust(m); }
 function strollTrust(m) { const v = m.trust[S.hero.id] || 0, f = m.sex === 'f'; return v > 0.4 ? { t: 'верит вам', tone: 'good' } : v > 0.12 ? { t: `${f ? 'расположена' : 'расположен'} к вам`, tone: 'good' } : v < -0.3 ? { t: 'не выносит вас', tone: 'bad' } : v < -0.08 ? { t: 'недолюбливает вас', tone: 'bad' } : { t: 'мало вас знает', tone: '' }; }
@@ -227,10 +230,10 @@ function strollDraw() {
       ${STR.note || up.length || dn.length ? `<p class="st-note">${strollEsc(STR.note)}${up.length ? ` <i class="good">▲ Ближе: ${names(up)}</i>` : ''}${dn.length ? ` <i class="bad">▼ Дальше: ${names(dn)}</i>` : ''}</p>` : ''}
       <div class="st-acts">${acts}</div>${extra.length ? `<div class="st-more"><span>Решится к утру:</span>${extra.map(x => `<button type="button" data-st-big="${x.cmd}:${x.to ?? ''}" ${STR.sent === `${S.tick}:${x.cmd}:${x.to}` ? 'disabled' : ''}>${esc(x.label)}</button>`).join('')}</div>` : ''}</div>`;
   } else {
-    const n = STR.near != null && S._a.get(STR.near), hint = performance.now() < (STR.hintT || 0) ? STR.hint : !STR.moved ? 'Нажмите на землю — пойдёте туда. На человека — подойдёте к нему.' : '';
+    const n = STR.near != null && S._a.get(STR.near), hint = performance.now() < (STR.hintT || 0) ? STR.hint : STR.shore && STR.moved ? strollShoreHint() : !STR.moved ? 'Нажмите на землю — пойдёте туда. На человека — подойдёте к нему.' : '';
     low = n ? `<button type="button" class="st-go" data-st-near="${n.id}"><b>Поговорить: ${esc(n.name)}</b><kbd>Е</kbd></button>` : hint ? `<p class="st-hint">${esc(hint)}</p>` : '';
   }
-  const top = `<div class="st-top"><span class="st-time"></span><button type="button" class="st-home" data-st-home>Домой</button></div>`, key = top + low; if (STR.drawn === key && el.firstChild) return; STR.drawn = key;
+  const folk = STR.shore ? strollFolk() : 0, top = `<div class="st-top">${STR.shore ? `<span class="st-know">Поговорили: <b>${STR.talked.size}</b> из ${folk}</span>` : ''}<span class="st-time"></span><button type="button" class="st-home" data-st-home>${STR.shore ? 'В путь' : 'Домой'}</button></div>`, key = top + low; if (STR.drawn === key && el.firstChild) return; STR.drawn = key;
   el.innerHTML = `<div class="st-over" aria-live="polite"></div>${top}<div class="st-low">${low}</div>`; STR.nodes = new Map(); const card = el.querySelector('.st-card'); STR.cardH = card ? card.offsetHeight + 18 : 0;
 }
 // the words, the marks over those who have something to say, and what has changed: placed anew every frame

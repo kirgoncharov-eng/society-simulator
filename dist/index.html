@@ -3414,7 +3414,7 @@ body.stroll-on .plate{position:fixed!important;inset:0;width:100vw!important;hei
 .st-say::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffdf6}.st-say.good{box-shadow:0 0 0 2px #7fae8d,0 5px 20px rgba(10,8,4,.32)}.st-say.bad{box-shadow:0 0 0 2px #cf8371,0 5px 20px rgba(10,8,4,.32)}.st-say.far{max-width:210px;padding:5px 10px 6px;font-size:14px;opacity:.93}
 #stroll .st-call{display:flex;align-items:center;gap:6px;min-height:30px;padding:3px 5px 3px 11px;border:1.5px solid #c98f2c;border-radius:99px;background:var(--st);box-shadow:0 3px 12px rgba(10,8,4,.3);font-size:13px}#stroll .st-call b{font-weight:600}.st-call i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#d9a13b;color:#2a1c08;font:800 15px/1 Georgia,serif;font-style:normal;padding-bottom:7px;box-sizing:border-box}.st-call.edge{opacity:.86}
 .st-pop{font:800 26px/1 Inter,sans-serif;text-shadow:0 2px 6px rgba(0,0,0,.5)}.st-pop.good{color:#8fe0a6}.st-pop.bad{color:#ff9d87}
-.st-top{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;display:flex;align-items:center;gap:10px}.st-time{padding:9px 15px;border-radius:11px;background:var(--st);font-weight:600;box-shadow:0 4px 16px rgba(10,8,4,.25)}#stroll .st-home{min-height:42px;padding:0 20px;border:1.5px solid #8f621c;border-radius:11px;background:linear-gradient(180deg,#eccf86,#d9ac4d);font-weight:700;box-shadow:0 4px 16px rgba(10,8,4,.25)}
+.st-top{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;display:flex;align-items:center;gap:10px}.st-time,.st-know{padding:9px 15px;border-radius:11px;background:var(--st);font-weight:600;box-shadow:0 4px 16px rgba(10,8,4,.25)}#stroll .st-home{min-height:42px;padding:0 20px;border:1.5px solid #8f621c;border-radius:11px;background:linear-gradient(180deg,#eccf86,#d9ac4d);font-weight:700;box-shadow:0 4px 16px rgba(10,8,4,.25)}
 .st-low{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;padding:0 12px}.st-hint{margin:0;padding:11px 20px;border-radius:99px;background:var(--st);box-shadow:0 5px 20px rgba(10,8,4,.3)}
 #stroll .st-go{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px 0 20px;border:1.5px solid #8f621c;border-radius:99px;background:var(--st);box-shadow:0 5px 20px rgba(10,8,4,.32);font-size:16px}#stroll kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:6px;background:rgba(120,92,48,.16);font:600 12px Inter,system-ui,sans-serif;color:#6b5128}
 .st-card{width:min(860px,100%);box-sizing:border-box;padding:12px 14px 14px;border-radius:18px;background:var(--st);box-shadow:0 12px 40px rgba(10,8,4,.4);pointer-events:auto;animation:stUp .28s ease-out}@keyframes stUp{from{opacity:0;translate:0 18px}}
@@ -3422,9 +3422,9 @@ body.stroll-on .plate{position:fixed!important;inset:0;width:100vw!important;hei
 .st-por{width:52px;height:52px;border-radius:50%;overflow:hidden;border:3px solid #b9a37a;background:#f4e9d0;flex:none}.st-por.good{border-color:#4f8f68}.st-por.bad{border-color:#b04532}.st-por svg{width:100%;height:100%;display:block}#stroll .st-x{min-height:42px;padding:0 16px;border:1px solid var(--stl);border-radius:10px;background:transparent;font-weight:600}
 .st-note{margin:10px 2px 0;font-size:15px}.st-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:11px}#stroll .st-act{position:relative;display:grid;align-content:center;gap:2px;min-height:62px;padding:8px 32px 8px 13px;border:1.5px solid var(--stl);border-radius:12px;background:#fffaf0;text-align:left}.st-act b{font-weight:650;line-height:1.2}.st-act small{color:#76654a;font-size:12.5px;line-height:1.25}#stroll .st-act kbd{position:absolute;right:8px;top:8px}#stroll .st-act:hover:not(:disabled){border-color:#b98329;background:#fff4da}#stroll .st-act.is-bad:hover:not(:disabled){border-color:#b04532;background:#fbe9e2}#stroll button:disabled{opacity:.52;cursor:default}#stroll button:focus-visible{outline:3px solid #d9a13b;outline-offset:2px}
 .st-more{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:#6f5d42}#stroll .st-more button{min-height:36px;padding:0 13px;border:1px solid var(--stl);border-radius:9px;background:transparent;font-weight:600;color:#2c2116}
-@media (hover:none){#stroll kbd{display:none}#stroll .st-act{padding-right:13px}#stroll .st-go{padding-right:20px}}@media (max-width:640px){.st-acts{grid-template-columns:1fr 1fr}.st-say{max-width:220px;font-size:15px}.st-who strong{font-size:18px}#stroll .st-act{min-height:52px;padding:6px 10px;font-size:14px}.st-card{padding:10px}.st-por{width:42px;height:42px}#stroll .st-x{padding:0 11px;font-size:14px}.st-note{font-size:14px;margin-top:7px}}
+@media (hover:none){#stroll kbd{display:none}#stroll .st-act{padding-right:13px}#stroll .st-go{padding-right:20px}}@media (max-width:640px){.st-know{font-size:0}.st-know b{font-size:14px}.st-know b::before{content:"Знакомы: "}.st-acts{grid-template-columns:1fr 1fr}.st-say{max-width:220px;font-size:15px}.st-who strong{font-size:18px}#stroll .st-act{min-height:52px;padding:6px 10px;font-size:14px}.st-card{padding:10px}.st-por{width:42px;height:42px}#stroll .st-x{padding:0 11px;font-size:14px}.st-note{font-size:14px;margin-top:7px}}
 @media (prefers-reduced-motion:reduce){.st-card{animation:none}#stroll::after{transition:none}}
-body:has(.ctd-walk) .camp-aim{bottom:126px}@media (max-width:900px){body:has(.ctd-walk) .camp-aim{bottom:auto}}.camp-time-dock:has(.ctd-walk){display:flex;flex-direction:column;align-items:stretch}.ctd-walk{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin-bottom:8px;padding:0 16px;border:1.5px solid #6f8f4a;border-radius:11px;background:linear-gradient(180deg,#f3f7e4,#d9e6b9);color:#2d4117;font:700 14.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(20,14,6,.18)}.ctd-walk:hover{background:#eef6d6}.ctd-walk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body:has(.ctd-walk) .camp-aim{bottom:126px}@media (max-width:900px){body:has(.ctd-walk) .camp-aim{bottom:auto}}.camp-time-dock:has(.ctd-walk){display:flex;flex-direction:column;align-items:stretch}.ctd-walk{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin-bottom:8px;padding:0 16px;border:1.5px solid #6f8f4a;border-radius:11px;background:linear-gradient(180deg,#f3f7e4,#d9e6b9);color:#2d4117;font:700 14.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(20,14,6,.18)}.ctd-walk small{display:block;font:500 12px/1.2 Inter,system-ui,sans-serif;opacity:.82}.ctd-walk span{text-align:left;line-height:1.15}.ctd-btn.is-quick{letter-spacing:-.2px}.ctd-walk:hover{background:#eef6d6}.ctd-walk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* a question of the campaign played in the village (49-stage): the card stands aside, the words are over the head */
 body.stage-on .top,body.stage-on .panes,body.stage-on #campHud,body.stage-on .hud-chrome,body.stage-on .cardbox,body.stage-on .plate>:not(canvas):not(.focus){visibility:hidden!important;pointer-events:none!important}
 #stage{z-index:85;pointer-events:none}#stage[hidden]{display:none}#stage::after{content:"";position:absolute;inset:0;background:#0a0d14;opacity:0;transition:opacity .5s}body.stage-dark #stage::after{opacity:1}
@@ -35585,12 +35585,14 @@ const STROLL_HELP = { farm: 'Поработать вместе в поле', fis
   water: 'Помочь носить воду', gather: 'Пособирать вместе', build: 'Помочь на стройке', stone: 'Помочь с камнем', craft: 'Помочь в ремесле', trade: 'Помочь с товаром',
   guard: 'Постоять вместе в дозоре', pray: 'Помочь у святилища', lead: 'Пройти вместе по дворам', home: 'Помочь по двору' };
 
+// the hero whom the player leads; on the very first day his choice to decide himself still waits for the dawn
+const strollSelf = S => heroDeciding(S) || (S.hero && !S.hero.dead && (S.dayIntents || []).some(d => d.kind === 'decide' && d.status === 'draft' && d.args.on) ? S._a.get(S.hero.id) || null : null);
 const strollOf = S => (S.hero.stroll && S.hero.stroll.day === S.tick ? S.hero.stroll : null);
 const strollMet = (S, id) => (S.hero.stroll && S.hero.stroll.met[id]) || {};
 const strollAgo = (S, id, k) => { const t = strollMet(S, id)[k]; return t === undefined ? Infinity : S.tick - t; };
 // may he go out now
 function strollCan(S) {
-  const a = heroDeciding(S); if (!a) return { ok: false, why: 'сначала войдите в жизнь героя' };
+  const a = strollSelf(S); if (!a) return { ok: false, why: 'сначала войдите в жизнь героя' };
   const g = a.group && S._g.get(a.group), away = awayOf(S, a);
   if (tableOn(S)) return { ok: false, why: 'сейчас решается судьба зимы' };
   if (away) return { ok: false, why: `вы сами ${away}` };
@@ -35655,7 +35657,13 @@ function strollSmall(S, a, m, g, out) {
   for (const id of g ? g.members : []) { const o = S._a.get(id), t = o && m.trust[o.id]; if (!o || o === m || o === a || t === undefined || o.age < 16 || kin(o, m)) continue; if (t > 0.22 && (!top || t > top[1])) top = [o, t]; if (t < -0.06 && (!low || t < low[1])) low = [o, t]; }
   if (low) add(38, 'dislike', [`${low[0].name} мне не по душе. Сам${fem(low[0], '', 'а')} знает за что.`, `С ${nameCase(low[0], 'instrumental')} я бы в лес не ${f('пошёл', 'пошла')}.`, `Ты с ${nameCase(low[0], 'instrumental')} поосторожней.`], `не доверяет ${nameCase(low[0], 'dative')}`);
   if (top) add(33, 'praise', [`${top[0].name} — вот на ком можно держаться.`, `Если что случится, я к ${nameCase(top[0], 'dative')} пойду. Больше ни к кому.`, `Повезло нам с ${nameCase(top[0], 'instrumental')}. Дельный человек.`], `доверяет ${nameCase(top[0], 'dative')}`);
-  const kids = (S.kids || []).filter(k => k.mo === m.id || k.fa === m.id); if (kids.length) add(35, 'kids', kids.length > 2 ? [`У меня ${kids.length} по лавкам. Тихо бывает, только когда спят.`, 'Каждый вечер пересчитываю: все ли дома.'] : ['Малой мой растёт — глаз да глаз.', 'Вчера сидели вечером, рассказывал ему про море.'.replace('рассказывал', f('рассказывал', 'рассказывала'))], 'растит детей');
+  const kids = (S.kids || []).filter(k => k.mo === m.id || k.fa === m.id); if (kids.length) add(35, 'kids', kids.length > 2 ? [`У меня ${kids.length} по лавкам. Тихо бывает, только когда спят.`, g && !g.home ? 'Каждый вечер пересчитываю: все ли тут.' : 'Каждый вечер пересчитываю: все ли дома.'] : ['Малой мой растёт — глаз да глаз.', 'Вчера сидели вечером, рассказывал ему про море.'.replace('рассказывал', f('рассказывал', 'рассказывала'))], 'растит детей');
+  if (g && !g.home) { // still without a place of their own: what each of them expects of the new land, by what he is
+    const w = out.find(x => x.topic === 'work'); if (w && (!m.job || m.job === 'home')) w.text = voicePick(m, S, ['Тюки мокрые, дети мёрзнут. Скорее бы найти место.', 'Сушу, что вымокло. Всё своё — в двух узлах.'], 33);
+    const l = []; if (m.ambition > 0.6 && g.leader !== m.id) l.push(S._a.has(g.leader) ? `Ведёт нас пока ${S._a.get(g.leader).name}. Поглядим, надолго ли.` : 'Без вождя мы тут пропадём. Присматриваюсь, кто потянет. Может, и я.'); if (m.coop < 0.4) l.push('Кто будет лежать у костра, тому от меня ни крошки. Так всем и скажи.'); if (m.coop > 0.65) l.push('Держаться надо вместе. Поодиночке нас эта зима съест.');
+    if (m.norm > 0.62) l.push('Делить надо поровну, пока все равны. Потом поздно будет.'); if (m.norm < 0.35) l.push('Кто больше тащит, тому и больше. Иначе зачем стараться?'); if (m.age > 42) l.push('Мне бы только увидеть, как тут первый хлеб встанет.'); if (m.age < 24) l.push('Страшно? Мне — нет. Ну, почти.');
+    if (m.skill > 0.65) l.push('Дайте мне место и топор — будет крыша раньше, чем вы испугаетесь.'); if (m.preg) l.push('Мой первым родится на этой земле. Странно, да?'.replace('Мой', 'Дитя моё')); if (!l.length) l.push('Вот и приплыли. Лес, снег и мы. А назад уже некуда.', 'Тихо здесь. Слышишь? Ни собак, ни людей.');
+    add(41, 'hope', l, 'первые дни на острове'); }
   const best = Object.entries(m.xp || {}).filter(([k, v]) => v > 0.45 && STROLL_CRAFT[k]).sort((p, q) => q[1] - p[1])[0]; if (best) add(31, 'craft', [STROLL_CRAFT[best[0]]], 'знает своё дело');
   const land = m.born !== 'child' && (S.homelands || []).find(h => h.id === m.homeland), O = land && ORIGINS[land.origin]; if (O && O.memory && O.memory.what) add(S.tick < 720 ? 37 : 28, 'shore', [`Всё вспоминаю ${O.memory.what}. Не отпускает.`, `Глаза закрою — и снова вижу ${O.memory.what}.`], 'помнит старый берег');
   if (!m.spouse && m.age >= 20 && m.age < 40) add(29, 'alone', [`${f('Один', 'Одна')} я пока. Вечером и слова сказать некому.`, 'Все по парам, а я всё сам по себе.'.replace('сам', f('сам', 'сама'))], f('холост', 'не замужем'));
@@ -35684,7 +35692,7 @@ function strollReplies(S, a, m, c) {
   else if (T === 'you') { add('own', 'Признать: твоя правда', 'Обида утихнет, но не сразу'); add('hard', 'Осадить', 'Люди увидят, что вы не гнётесь'); }
   else if (T === 'enemy' && foe) { add('side', `Поддержать против ${nameCase(foe, 'genitive')}`, `${foe.name} может узнать`); add('calm', 'Уговорить помириться', ''); }
   else if (T === 'fond') { add('smile', 'Улыбнуться в ответ', ''); add('cool', 'Перевести разговор', ''); }
-  else if (T === 'goal' || T === 'love' || T === 'child' || T === 'marry' || T === 'kids' || T === 'craft') add('glad', 'Порадоваться вместе', '');
+  else if (T === 'goal' || T === 'love' || T === 'child' || T === 'marry' || T === 'kids' || T === 'craft' || T === 'hope') add('glad', 'Порадоваться вместе', '');
   if (!['you', 'fond', 'leader', 'enemy'].includes(T) || !out.length) { add('hear', 'Выслушать до конца', ''); if (out.length < 3 && T !== 'grief') add('tell', 'Рассказать о своём', 'Вы тоже станете ближе'); }
   return out;
 }
@@ -35711,12 +35719,12 @@ const strollHear = (S, a, m) => S._g.get(m.group).members.map(id => S._a.get(id)
 
 /* --- the view: one person the hero has come up to --- */
 function strollView(S, id, used) {
-  const a = heroDeciding(S), m = S._a.get(id); if (!a || !m || strollWith(S, a, m)) return null;
+  const a = strollSelf(S), m = S._a.get(id); if (!a || !m || strollWith(S, a, m)) return null;
   const foe = strollFoe(a, m), acts = [], add = (op, label, sub, ok = true, why = '') => acts.push({ op, label, sub, ok, why });
   const P = strollWill(S, a, m), asked = strollAgo(S, m.id, 'ask'), helped = strollAgo(S, m.id, 'help'), made = strollAgo(S, m.id, 'peace');
   add('talk', 'Поговорить', 'Спросить, что на душе');
   if (foe) add('peace', 'Помириться', m.coop > 0.55 ? 'Человек отходчивый' : 'Человек упрямый', made >= STROLL_COOL.peace, 'недавно уже пробовали');
-  else add('help', STROLL_HELP[m.job] || STROLL_HELP.home, 'Полтора часа. Все увидят', helped >= STROLL_COOL.help && a.energy >= 0.2, a.energy < 0.2 ? 'сил не осталось' : 'недавно помогали');
+  else add('help', !S._g.get(m.group).home && (!m.job || m.job === 'home') ? 'Помочь с тюками' : STROLL_HELP[m.job] || STROLL_HELP.home, 'Полтора часа. Все увидят', helped >= STROLL_COOL.help && a.energy >= 0.2, a.energy < 0.2 ? 'сил не осталось' : 'недавно помогали');
   const likely = P.no || P.sc < P.W.bar - 0.1 ? 'Скорее откажет' : P.sc > P.W.bar + 0.1 ? 'Скорее согласится' : 'Может согласиться, может нет';
   add('ask', P.W.label, `${likely}${P.no ? `: ${P.no}` : ''}`, asked >= STROLL_COOL.ask, 'недавно уже просили');
   add('spat', 'Поссориться', strollMet(S, m.id).spat === S.tick ? '' : 'Высказать всё в лицо', strollMet(S, m.id).spat !== S.tick, 'на сегодня хватит');
@@ -35724,7 +35732,7 @@ function strollView(S, id, used) {
 }
 // how many matters press here, and who has the hardest: whom the hero may want to come up to
 function strollCalls(S) {
-  const a = heroDeciding(S), g = a && S._g.get(a.group), out = []; if (!g) return out; const used = {};
+  const a = strollSelf(S), g = a && S._g.get(a.group), out = []; if (!g) return out; const used = {};
   const all = g.members.map(id => S._a.get(id)).filter(m => m && !strollWith(S, a, m) && strollMet(S, m.id).talk !== S.tick);
   const rows = all.map(m => { const c = strollMind(S, a, m, used)[0]; if (c) used[c.topic] = (used[c.topic] || 0) + 0.5; return { m, c }; }).filter(x => x.c && x.c.score > 44);
   rows.sort((p, q) => q.c.score - p.c.score || p.m.id - q.m.id);
@@ -35736,7 +35744,7 @@ function strollCalls(S) {
 // o: { by, to, op, minute, topic?, k?, near: [ids of those who stand by] }; done at once, on the open day
 function strollCmd(S, o) {
   const can = strollCan(S), no = why => ({ ok: false, why }); if (!can.ok) return no(can.why);
-  const a = heroDeciding(S), m = o && S._a.get(o.to); if (!o || a.id !== o.by) return no('ходит сам герой');
+  const a = strollSelf(S), m = o && S._a.get(o.to); if (!o || a.id !== o.by) return no('ходит сам герой');
   const w = strollWith(S, a, m); if (w) return no(w);
   if (!Object.hasOwn(STROLL_MIN, o.op) || !Number.isSafeInteger(o.minute) || o.minute < can.from || o.minute >= STROLL_END) return no('момент уже прошёл');
   const g = S._g.get(a.group), seen = [...new Set(Array.isArray(o.near) ? o.near : [])].map(id => S._a.get(id)).filter(x => x && x !== a && x !== m && x.group === g.id && x.age >= 14).slice(0, STROLL_SEEN);
@@ -50166,6 +50174,7 @@ function advanceViewClock(dt) {
   if (!playing) return;
   const time = clockNow();
   let tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
+  tempo *= quietPace(dt); // 49-pace
   if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
     tempo *= DAY_SCENE.clockScale();
   }
@@ -59855,6 +59864,7 @@ function heroIntro() {
   const boat = land && land.boats.find(b => b.key === a.homeland || b.name === a.homeland) || (land && land.boats[0]);
   const first = a.bio && a.bio[0] && /Приплыва/.test(a.bio[0][2] || '');
   const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
+  const shore = first && S.tick < 2 && typeof strollReady === 'function' && strollReady() && SIM.strollCan(S).ok; // the saga begins among the people, not over a table (49-stroll)
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
@@ -59867,9 +59877,11 @@ function heroIntro() {
       <li><b>Мир не ждёт:</b> соседи живут сами, многое случится без вас. Ваши решения исполняются на рассвете.</li>
     </ul>
     ${cur ? `<p><b>Сейчас — ${esc(cur.title.toLowerCase())}.</b> ${esc(cur.now)}</p>` : ''}
-    <div class="acts"><button class="main" id="go">Начать жить</button></div>`;
+    ${shore ? '<p>Лодка только что ткнулась в берег. Рядом люди, с которыми вам жить.</p>' : ''}
+    <div class="acts">${shore ? '<button class="main" type="button" id="goShore">Сойти на берег</button>' : ''}<button${shore ? '' : ' class="main"'} id="go">Начать жить</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; holdTime(false); resumeTime(); };
+  if (shore) $('goShore').onclick = () => { box.hidden = true; holdTime(false); if (strollOpen({ shore: true })) STR.was.playing = true; else resumeTime(); };
 }
 function heroDeathPending() { return S.hero && S.hero.dead && HERO_UI.deathSeen !== S.hero.since && !S.hero.ended; }
 // разбор 2: the heir screen was put away by a link in it (a cause, a person) and nothing is chosen yet: it comes back
@@ -64464,6 +64476,29 @@ function chiefRightsHtml() {
   const cus = (R.customs || []).map(c => `<li><b>${esc(ordCap(c.label))}</b>${c.by ? ` <small class="note">· ${c.byYou ? 'объявили вы' : `объявил${''} ${esc(c.by)}`}</small>` : ''}${c.broke ? ` <small class="note">· нарушен ${c.broke} раз: ещё раз — и его забудут</small>` : ''}</li>`).join('');
   return `<div class="rel hero-orders"><b>Права главы</b> <small class="note">${R.gov === 'veche' ? 'в деревне вече' : 'вы правите один'}</small><ul class="ho-list">${R.lines.map(l => `<li>${esc(ordCap(l))}</li>`).join('')}</ul>${votes ? `<details class="ho-closed" open><summary>Последние сходы</summary><ul class="ho-list">${votes}</ul></details>` : ''}${cus ? `<details class="ho-closed"><summary>Обычаи деревни (${(R.customs || []).length})</summary><ul class="ho-list">${cus}</ul><small class="note">По обычаю судят и вас: решите против него себе в пользу — деревня запомнит.</small></details>` : ''}</div>`;
 }
+/* ---------- Тихие дни идут быстрее ---------- */
+// Between two events of a life there may be ninety days when nothing asks for the player. A day a second is right while
+// something is happening; when it has been quiet for a week, the days gather pace little by little, up to three a second,
+// and fall back to the even step at once when a letter comes, a question opens, or the player touches anything.
+// Only the show: how many days a second of the page is worth. The world does not know it.
+const PACE = { at: 0, seed: null, key: '', k: 1, who: '', whoT: -99 };
+const PACE_QUIET = 7, PACE_RISE = 16, PACE_TOP = 3;
+function paceStir() { if (S) PACE.at = S.tick; }
+function quietPace(dt) {
+  if (campDayMs !== 1000 || effectiveMode !== 'days' || !S || !heroOn() || CHOICE.ff || directed) { PACE.k = 1; return 1; }
+  const news = NOTES[0], key = [S.seed, S.hero.id, $('focus').hidden, NOTES.length, news ? news.t : '', $('campAsks')?.dataset.ids || '', S.hero.asks ? S.hero.asks.length : 0].join();
+  if (key !== PACE.key || S.tick < PACE.at) { PACE.key = key; paceStir(); }
+  const left = 90 - S.tick % 90, to = Math.max(1, Math.min(PACE_TOP, 1 + (S.tick - PACE.at - PACE_QUIET) / PACE_RISE * (PACE_TOP - 1), 1 + Math.max(0, left - 3) * 0.4)); // it slows before the turn of the season
+  PACE.k = to < PACE.k ? Math.max(to, PACE.k - dt * 0.006) : Math.min(to, PACE.k + dt * 0.001); return PACE.k;
+}
+for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, paceStir, { capture: true, passive: true });
+// the clock says that it hurries; the door says who is waiting
+setInterval(() => { const b = document.querySelector('#campTimeDock [data-camp="go"]'); if (b) { const w = playing && PACE.k > 1.3 ? 'Идти ▸▸' : 'Идти'; if (b.textContent !== w) b.textContent = w; b.classList.toggle('is-quick', w !== 'Идти'); } }, 400);
+function strollWaits() {
+  if (Math.abs(S.tick - PACE.whoT) > 4 || PACE.seed !== S.seed) { PACE.whoT = S.tick; PACE.seed = S.seed; PACE.who = SIM.strollCalls(S).slice(0, 2).map(c => S._a.get(c.id).name).join(', '); }
+  return PACE.who;
+}
+window.__labPace = () => ({ k: PACE.k, quiet: S ? S.tick - PACE.at : 0 });
 /* ---------- КМ9.2 Место выбирает игрок: места стройки на карте (движок — src/engine/58-place.js) ---------- */
 // While the question «where to build?» is open, its places stand on the map as numbered pins (2D and 3D alike); a pin
 // is an answer, like the button in the card. A place chosen and not yet built on keeps a small pin with the building's
@@ -65668,7 +65703,7 @@ const strollYears = n => n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 
 const strollEsc = t => esc(String(t || ''));
 
 /* --- out of the door and back --- */
-function strollOpen() {
+function strollOpen(o = {}) {
   if (!strollReady()) return false;
   const can = SIM.strollCan(S); if (!can.ok) { if (typeof campNote === 'function') campNote(`<em>Выйти в деревню</em><p>Сейчас не выйти: ${esc(can.why)}.</p>`, 6000); return false; }
   const a = strollMe(), g = S._g.get(a.group), light = SIM.daylightHours(S.tick);
@@ -65676,7 +65711,7 @@ function strollOpen() {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   if (!$('focus').hidden) { $('focus').hidden = true; }
   document.body.classList.add('stroll-on', 'drawer-closed');
-  Object.assign(STR, { on: true, gid: g.id, min: Math.max(can.from, Math.round(light.sunrise * 60) + 80, 480), tx: null, ty: null, aim: null, with: null, V: null, said: null, note: '', moves: null, busy: false, near: null, used: {}, talkAt: 0, still: 0, moved: false, work: null, thin: 0, drawn: '', at: 0, last: 0 });
+  Object.assign(STR, { on: true, shore: !!o.shore, talked: new Set(), gid: g.id, min: Math.max(can.from, Math.round(light.sunrise * 60) + 80, 480), tx: null, ty: null, aim: null, with: null, V: null, said: null, note: '', moves: null, busy: false, near: null, used: {}, talkAt: 0, still: 0, moved: false, work: null, thin: 0, drawn: '', at: 0, last: 0 });
   STR.hold.clear(); STR.says.clear(); STR.hailed.clear(); STR.keys.clear();
   const at = strollDoor(a, g); STR.x = at.x; STR.y = at.y;
   // the first look is from the door towards the village
@@ -65844,7 +65879,7 @@ async function strollDo(op, k) {
     if (at) { STR.hold.set(id, { x: at.x, y: at.y }); STR.x = at.hx; STR.y = at.hy; STR.cx = STR.x; STR.cz = STR.y; STR.turnTo = null; if (V3.actors) { V3.actors.delete(id); V3.actors.delete(S.hero.id); } }
     STR.work = op === 'help' ? { id, min: mid, doing: at ? 'work' : 'home' } : null; document.body.classList.remove('stroll-veil'); await strollWait(op === 'help' ? 3000 : 300); if (!STR.on) return; STR.work = null;
   } else STR.min = Math.max(STR.min, r.min);
-  STR.busy = false; if (op === 'talk') { STR.used[r.topic] = (STR.used[r.topic] || 0) + 1; STR.said = r; } else STR.said = null;
+  STR.busy = false; if (op === 'talk') { STR.used[r.topic] = (STR.used[r.topic] || 0) + 1; STR.said = r; STR.talked.add(id); } else STR.said = null;
   STR.V = SIM.strollView(S, id, STR.used); STR.note = r.said || ''; STR.moves = r.moves; STR.sour = !!r.bad; strollPop(r.moves); strollSay(id, r.say, { tone: r.bad || r.no ? 'bad' : (r.moves.find(m => m.id === id) || {}).d > 0 ? 'good' : '', ms: 1e9 });
   if (typeof winSound === 'function') winSound(r.bad || r.no ? 'no' : op === 'talk' ? '' : 'yes'); STR.calls = SIM.strollCalls(S); strollDraw();
 }
@@ -65864,6 +65899,9 @@ function strollHint(t) { STR.hint = t; STR.hintT = performance.now() + 2600; str
 function strollRoot() {
   let el = $('stroll'); if (!el) { el = document.createElement('section'); el.id = 'stroll'; el.setAttribute('aria-label', 'Прогулка по деревне'); document.body.appendChild(el); } return el;
 }
+// the first day: he gets to know those who came in the same boat
+const strollFolk = () => S._g.get(STR.gid).members.filter(id => id !== S.hero.id && S._a.get(id)?.age >= 14).length;
+const strollShoreHint = () => STR.talked.size < 1 ? 'Подойдите к кому-нибудь и заговорите.' : STR.talked.size < 3 ? 'Этих людей вы будете знать всю жизнь. Поговорите ещё с кем-нибудь.' : 'Когда будете готовы, нажмите «В путь»: община пойдёт искать место для деревни.';
 const strollHour = () => `${String(Math.floor(STR.min / 60)).padStart(2, '0')}:${String(Math.floor(STR.min / 10) * 10 % 60).padStart(2, '0')}`;
 function strollTie(m) { const r = SCENE_UI.rel ? SCENE_UI.rel(m) : null; return r && r.label ? { t: r.label, tone: r.tone === 'good' || r.tone === 'gold' ? 'good' : r.tone === 'bad' ? 'bad' : '' } : strollTrust(m); }
 function strollTrust(m) { const v = m.trust[S.hero.id] || 0, f = m.sex === 'f'; return v > 0.4 ? { t: 'верит вам', tone: 'good' } : v > 0.12 ? { t: `${f ? 'расположена' : 'расположен'} к вам`, tone: 'good' } : v < -0.3 ? { t: 'не выносит вас', tone: 'bad' } : v < -0.08 ? { t: 'недолюбливает вас', tone: 'bad' } : { t: 'мало вас знает', tone: '' }; }
@@ -65880,10 +65918,10 @@ function strollDraw() {
       ${STR.note || up.length || dn.length ? `<p class="st-note">${strollEsc(STR.note)}${up.length ? ` <i class="good">▲ Ближе: ${names(up)}</i>` : ''}${dn.length ? ` <i class="bad">▼ Дальше: ${names(dn)}</i>` : ''}</p>` : ''}
       <div class="st-acts">${acts}</div>${extra.length ? `<div class="st-more"><span>Решится к утру:</span>${extra.map(x => `<button type="button" data-st-big="${x.cmd}:${x.to ?? ''}" ${STR.sent === `${S.tick}:${x.cmd}:${x.to}` ? 'disabled' : ''}>${esc(x.label)}</button>`).join('')}</div>` : ''}</div>`;
   } else {
-    const n = STR.near != null && S._a.get(STR.near), hint = performance.now() < (STR.hintT || 0) ? STR.hint : !STR.moved ? 'Нажмите на землю — пойдёте туда. На человека — подойдёте к нему.' : '';
+    const n = STR.near != null && S._a.get(STR.near), hint = performance.now() < (STR.hintT || 0) ? STR.hint : STR.shore && STR.moved ? strollShoreHint() : !STR.moved ? 'Нажмите на землю — пойдёте туда. На человека — подойдёте к нему.' : '';
     low = n ? `<button type="button" class="st-go" data-st-near="${n.id}"><b>Поговорить: ${esc(n.name)}</b><kbd>Е</kbd></button>` : hint ? `<p class="st-hint">${esc(hint)}</p>` : '';
   }
-  const top = `<div class="st-top"><span class="st-time"></span><button type="button" class="st-home" data-st-home>Домой</button></div>`, key = top + low; if (STR.drawn === key && el.firstChild) return; STR.drawn = key;
+  const folk = STR.shore ? strollFolk() : 0, top = `<div class="st-top">${STR.shore ? `<span class="st-know">Поговорили: <b>${STR.talked.size}</b> из ${folk}</span>` : ''}<span class="st-time"></span><button type="button" class="st-home" data-st-home>${STR.shore ? 'В путь' : 'Домой'}</button></div>`, key = top + low; if (STR.drawn === key && el.firstChild) return; STR.drawn = key;
   el.innerHTML = `<div class="st-over" aria-live="polite"></div>${top}<div class="st-low">${low}</div>`; STR.nodes = new Map(); const card = el.querySelector('.st-card'); STR.cardH = card ? card.offsetHeight + 18 : 0;
 }
 // the words, the marks over those who have something to say, and what has changed: placed anew every frame
@@ -67910,6 +67948,7 @@ function init3D() {
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
   // Г2: full Retina DPR up to 2.0 on MacBook & iPad; compact 1.25 cap on phone fallback.
+  V3.ren.debug.checkShaderErrors = false; // asking for the log of a shader makes the page wait for it: a hitch each time a new thing is first seen
   V3.ren.setPixelRatio(window.__winterFast === 'rough' ? 0.4 : Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
   if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
@@ -78425,7 +78464,7 @@ const CAMP_HUD = (() => {
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
-      drawerClosed, activeTab, menuOpen, atYard
+      drawerClosed, activeTab, menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
     ].join('|');
 
     if (!force && key === campKey) return;
@@ -78611,7 +78650,7 @@ const CAMP_HUD = (() => {
       const going = playing && !ffOn;
       const out = typeof SIM.strollCan === 'function' && V3.on && SIM.strollCan(S).ok;
       timeDock.innerHTML = `
-        ${out ? '<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg>Выйти в деревню</button>' : ''}
+        ${out ? `<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg><span>${g && g.home ? 'Выйти в деревню' : 'Выйти к своим'}${strollWaits() ? `<small>Ждут: ${esc(strollWaits())}</small>` : ''}</span></button>` : ''}
         <div class="ctd-panel ctd-three">
           <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
           <div class="ctd-acts" role="group" aria-label="Время">

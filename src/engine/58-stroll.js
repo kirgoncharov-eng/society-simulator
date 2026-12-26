@@ -16,12 +16,14 @@ const STROLL_HELP = { farm: 'Поработать вместе в поле', fis
   water: 'Помочь носить воду', gather: 'Пособирать вместе', build: 'Помочь на стройке', stone: 'Помочь с камнем', craft: 'Помочь в ремесле', trade: 'Помочь с товаром',
   guard: 'Постоять вместе в дозоре', pray: 'Помочь у святилища', lead: 'Пройти вместе по дворам', home: 'Помочь по двору' };
 
+// the hero whom the player leads; on the very first day his choice to decide himself still waits for the dawn
+const strollSelf = S => heroDeciding(S) || (S.hero && !S.hero.dead && (S.dayIntents || []).some(d => d.kind === 'decide' && d.status === 'draft' && d.args.on) ? S._a.get(S.hero.id) || null : null);
 const strollOf = S => (S.hero.stroll && S.hero.stroll.day === S.tick ? S.hero.stroll : null);
 const strollMet = (S, id) => (S.hero.stroll && S.hero.stroll.met[id]) || {};
 const strollAgo = (S, id, k) => { const t = strollMet(S, id)[k]; return t === undefined ? Infinity : S.tick - t; };
 // may he go out now
 function strollCan(S) {
-  const a = heroDeciding(S); if (!a) return { ok: false, why: 'сначала войдите в жизнь героя' };
+  const a = strollSelf(S); if (!a) return { ok: false, why: 'сначала войдите в жизнь героя' };
   const g = a.group && S._g.get(a.group), away = awayOf(S, a);
   if (tableOn(S)) return { ok: false, why: 'сейчас решается судьба зимы' };
   if (away) return { ok: false, why: `вы сами ${away}` };
@@ -86,7 +88,13 @@ function strollSmall(S, a, m, g, out) {
   for (const id of g ? g.members : []) { const o = S._a.get(id), t = o && m.trust[o.id]; if (!o || o === m || o === a || t === undefined || o.age < 16 || kin(o, m)) continue; if (t > 0.22 && (!top || t > top[1])) top = [o, t]; if (t < -0.06 && (!low || t < low[1])) low = [o, t]; }
   if (low) add(38, 'dislike', [`${low[0].name} мне не по душе. Сам${fem(low[0], '', 'а')} знает за что.`, `С ${nameCase(low[0], 'instrumental')} я бы в лес не ${f('пошёл', 'пошла')}.`, `Ты с ${nameCase(low[0], 'instrumental')} поосторожней.`], `не доверяет ${nameCase(low[0], 'dative')}`);
   if (top) add(33, 'praise', [`${top[0].name} — вот на ком можно держаться.`, `Если что случится, я к ${nameCase(top[0], 'dative')} пойду. Больше ни к кому.`, `Повезло нам с ${nameCase(top[0], 'instrumental')}. Дельный человек.`], `доверяет ${nameCase(top[0], 'dative')}`);
-  const kids = (S.kids || []).filter(k => k.mo === m.id || k.fa === m.id); if (kids.length) add(35, 'kids', kids.length > 2 ? [`У меня ${kids.length} по лавкам. Тихо бывает, только когда спят.`, 'Каждый вечер пересчитываю: все ли дома.'] : ['Малой мой растёт — глаз да глаз.', 'Вчера сидели вечером, рассказывал ему про море.'.replace('рассказывал', f('рассказывал', 'рассказывала'))], 'растит детей');
+  const kids = (S.kids || []).filter(k => k.mo === m.id || k.fa === m.id); if (kids.length) add(35, 'kids', kids.length > 2 ? [`У меня ${kids.length} по лавкам. Тихо бывает, только когда спят.`, g && !g.home ? 'Каждый вечер пересчитываю: все ли тут.' : 'Каждый вечер пересчитываю: все ли дома.'] : ['Малой мой растёт — глаз да глаз.', 'Вчера сидели вечером, рассказывал ему про море.'.replace('рассказывал', f('рассказывал', 'рассказывала'))], 'растит детей');
+  if (g && !g.home) { // still without a place of their own: what each of them expects of the new land, by what he is
+    const w = out.find(x => x.topic === 'work'); if (w && (!m.job || m.job === 'home')) w.text = voicePick(m, S, ['Тюки мокрые, дети мёрзнут. Скорее бы найти место.', 'Сушу, что вымокло. Всё своё — в двух узлах.'], 33);
+    const l = []; if (m.ambition > 0.6 && g.leader !== m.id) l.push(S._a.has(g.leader) ? `Ведёт нас пока ${S._a.get(g.leader).name}. Поглядим, надолго ли.` : 'Без вождя мы тут пропадём. Присматриваюсь, кто потянет. Может, и я.'); if (m.coop < 0.4) l.push('Кто будет лежать у костра, тому от меня ни крошки. Так всем и скажи.'); if (m.coop > 0.65) l.push('Держаться надо вместе. Поодиночке нас эта зима съест.');
+    if (m.norm > 0.62) l.push('Делить надо поровну, пока все равны. Потом поздно будет.'); if (m.norm < 0.35) l.push('Кто больше тащит, тому и больше. Иначе зачем стараться?'); if (m.age > 42) l.push('Мне бы только увидеть, как тут первый хлеб встанет.'); if (m.age < 24) l.push('Страшно? Мне — нет. Ну, почти.');
+    if (m.skill > 0.65) l.push('Дайте мне место и топор — будет крыша раньше, чем вы испугаетесь.'); if (m.preg) l.push('Мой первым родится на этой земле. Странно, да?'.replace('Мой', 'Дитя моё')); if (!l.length) l.push('Вот и приплыли. Лес, снег и мы. А назад уже некуда.', 'Тихо здесь. Слышишь? Ни собак, ни людей.');
+    add(41, 'hope', l, 'первые дни на острове'); }
   const best = Object.entries(m.xp || {}).filter(([k, v]) => v > 0.45 && STROLL_CRAFT[k]).sort((p, q) => q[1] - p[1])[0]; if (best) add(31, 'craft', [STROLL_CRAFT[best[0]]], 'знает своё дело');
   const land = m.born !== 'child' && (S.homelands || []).find(h => h.id === m.homeland), O = land && ORIGINS[land.origin]; if (O && O.memory && O.memory.what) add(S.tick < 720 ? 37 : 28, 'shore', [`Всё вспоминаю ${O.memory.what}. Не отпускает.`, `Глаза закрою — и снова вижу ${O.memory.what}.`], 'помнит старый берег');
   if (!m.spouse && m.age >= 20 && m.age < 40) add(29, 'alone', [`${f('Один', 'Одна')} я пока. Вечером и слова сказать некому.`, 'Все по парам, а я всё сам по себе.'.replace('сам', f('сам', 'сама'))], f('холост', 'не замужем'));
@@ -115,7 +123,7 @@ function strollReplies(S, a, m, c) {
   else if (T === 'you') { add('own', 'Признать: твоя правда', 'Обида утихнет, но не сразу'); add('hard', 'Осадить', 'Люди увидят, что вы не гнётесь'); }
   else if (T === 'enemy' && foe) { add('side', `Поддержать против ${nameCase(foe, 'genitive')}`, `${foe.name} может узнать`); add('calm', 'Уговорить помириться', ''); }
   else if (T === 'fond') { add('smile', 'Улыбнуться в ответ', ''); add('cool', 'Перевести разговор', ''); }
-  else if (T === 'goal' || T === 'love' || T === 'child' || T === 'marry' || T === 'kids' || T === 'craft') add('glad', 'Порадоваться вместе', '');
+  else if (T === 'goal' || T === 'love' || T === 'child' || T === 'marry' || T === 'kids' || T === 'craft' || T === 'hope') add('glad', 'Порадоваться вместе', '');
   if (!['you', 'fond', 'leader', 'enemy'].includes(T) || !out.length) { add('hear', 'Выслушать до конца', ''); if (out.length < 3 && T !== 'grief') add('tell', 'Рассказать о своём', 'Вы тоже станете ближе'); }
   return out;
 }
@@ -142,12 +150,12 @@ const strollHear = (S, a, m) => S._g.get(m.group).members.map(id => S._a.get(id)
 
 /* --- the view: one person the hero has come up to --- */
 function strollView(S, id, used) {
-  const a = heroDeciding(S), m = S._a.get(id); if (!a || !m || strollWith(S, a, m)) return null;
+  const a = strollSelf(S), m = S._a.get(id); if (!a || !m || strollWith(S, a, m)) return null;
   const foe = strollFoe(a, m), acts = [], add = (op, label, sub, ok = true, why = '') => acts.push({ op, label, sub, ok, why });
   const P = strollWill(S, a, m), asked = strollAgo(S, m.id, 'ask'), helped = strollAgo(S, m.id, 'help'), made = strollAgo(S, m.id, 'peace');
   add('talk', 'Поговорить', 'Спросить, что на душе');
   if (foe) add('peace', 'Помириться', m.coop > 0.55 ? 'Человек отходчивый' : 'Человек упрямый', made >= STROLL_COOL.peace, 'недавно уже пробовали');
-  else add('help', STROLL_HELP[m.job] || STROLL_HELP.home, 'Полтора часа. Все увидят', helped >= STROLL_COOL.help && a.energy >= 0.2, a.energy < 0.2 ? 'сил не осталось' : 'недавно помогали');
+  else add('help', !S._g.get(m.group).home && (!m.job || m.job === 'home') ? 'Помочь с тюками' : STROLL_HELP[m.job] || STROLL_HELP.home, 'Полтора часа. Все увидят', helped >= STROLL_COOL.help && a.energy >= 0.2, a.energy < 0.2 ? 'сил не осталось' : 'недавно помогали');
   const likely = P.no || P.sc < P.W.bar - 0.1 ? 'Скорее откажет' : P.sc > P.W.bar + 0.1 ? 'Скорее согласится' : 'Может согласиться, может нет';
   add('ask', P.W.label, `${likely}${P.no ? `: ${P.no}` : ''}`, asked >= STROLL_COOL.ask, 'недавно уже просили');
   add('spat', 'Поссориться', strollMet(S, m.id).spat === S.tick ? '' : 'Высказать всё в лицо', strollMet(S, m.id).spat !== S.tick, 'на сегодня хватит');
@@ -155,7 +163,7 @@ function strollView(S, id, used) {
 }
 // how many matters press here, and who has the hardest: whom the hero may want to come up to
 function strollCalls(S) {
-  const a = heroDeciding(S), g = a && S._g.get(a.group), out = []; if (!g) return out; const used = {};
+  const a = strollSelf(S), g = a && S._g.get(a.group), out = []; if (!g) return out; const used = {};
   const all = g.members.map(id => S._a.get(id)).filter(m => m && !strollWith(S, a, m) && strollMet(S, m.id).talk !== S.tick);
   const rows = all.map(m => { const c = strollMind(S, a, m, used)[0]; if (c) used[c.topic] = (used[c.topic] || 0) + 0.5; return { m, c }; }).filter(x => x.c && x.c.score > 44);
   rows.sort((p, q) => q.c.score - p.c.score || p.m.id - q.m.id);
@@ -167,7 +175,7 @@ function strollCalls(S) {
 // o: { by, to, op, minute, topic?, k?, near: [ids of those who stand by] }; done at once, on the open day
 function strollCmd(S, o) {
   const can = strollCan(S), no = why => ({ ok: false, why }); if (!can.ok) return no(can.why);
-  const a = heroDeciding(S), m = o && S._a.get(o.to); if (!o || a.id !== o.by) return no('ходит сам герой');
+  const a = strollSelf(S), m = o && S._a.get(o.to); if (!o || a.id !== o.by) return no('ходит сам герой');
   const w = strollWith(S, a, m); if (w) return no(w);
   if (!Object.hasOwn(STROLL_MIN, o.op) || !Number.isSafeInteger(o.minute) || o.minute < can.from || o.minute >= STROLL_END) return no('момент уже прошёл');
   const g = S._g.get(a.group), seen = [...new Set(Array.isArray(o.near) ? o.near : [])].map(id => S._a.get(id)).filter(x => x && x !== a && x !== m && x.group === g.id && x.age >= 14).slice(0, STROLL_SEEN);

@@ -536,6 +536,7 @@ function heroIntro() {
   const boat = land && land.boats.find(b => b.key === a.homeland || b.name === a.homeland) || (land && land.boats[0]);
   const first = a.bio && a.bio[0] && /Приплыва/.test(a.bio[0][2] || '');
   const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
+  const shore = first && S.tick < 2 && typeof strollReady === 'function' && strollReady() && SIM.strollCan(S).ok; // the saga begins among the people, not over a table (49-stroll)
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
@@ -548,9 +549,11 @@ function heroIntro() {
       <li><b>Мир не ждёт:</b> соседи живут сами, многое случится без вас. Ваши решения исполняются на рассвете.</li>
     </ul>
     ${cur ? `<p><b>Сейчас — ${esc(cur.title.toLowerCase())}.</b> ${esc(cur.now)}</p>` : ''}
-    <div class="acts"><button class="main" id="go">Начать жить</button></div>`;
+    ${shore ? '<p>Лодка только что ткнулась в берег. Рядом люди, с которыми вам жить.</p>' : ''}
+    <div class="acts">${shore ? '<button class="main" type="button" id="goShore">Сойти на берег</button>' : ''}<button${shore ? '' : ' class="main"'} id="go">Начать жить</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; holdTime(false); resumeTime(); };
+  if (shore) $('goShore').onclick = () => { box.hidden = true; holdTime(false); if (strollOpen({ shore: true })) STR.was.playing = true; else resumeTime(); };
 }
 function heroDeathPending() { return S.hero && S.hero.dead && HERO_UI.deathSeen !== S.hero.since && !S.hero.ended; }
 // разбор 2: the heir screen was put away by a link in it (a cause, a person) and nothing is chosen yet: it comes back
