@@ -3394,6 +3394,8 @@ body.stage-film #focus.focus{visibility:hidden!important;pointer-events:none!imp
 body.stage-on .cm-event .cm-scene-wrap,body.stage-on .cm-event [data-cm-ev-map],body.stage-on .sc-modal .sc-faces,body.stage-on .sc-modal [data-scene-village]{display:none}
 .wn .wn-tok.sg-lead:has(.sg-say){width:250px}.sg-say{display:block;position:relative;max-width:250px;margin-bottom:13px;padding:9px 14px;border-radius:14px;background:#fffdf6;color:#2c2116;font:600 16.5px/1.32 "Source Serif 4",Georgia,serif;text-align:center;quotes:none;box-shadow:0 6px 22px rgba(10,8,4,.35);animation:sgSay .45s .35s cubic-bezier(.2,1.4,.4,1) backwards}.sg-say::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fffdf6}@keyframes sgSay{from{opacity:0;transform:scale(.6) translateY(16px)}}
 .sg-end .sg-out{margin:4px 0 8px;font:500 19px/1.42 "Source Serif 4",Georgia,serif;color:#2c241b}.sg-chips{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:7px}.sg-chips li{display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:10px;background:rgba(255,255,255,.55);border-left:4px solid #a08a62;font-size:14.5px;line-height:1.3}.sg-chips li.yes{border-color:#3f7f55}.sg-chips li.no{border-color:#a8452f}.life-names{display:grid;gap:8px;margin:12px 0 4px}.life-names p{margin:0;font-size:15.5px;line-height:1.45}.life-names button{display:grid;gap:2px;text-align:left;padding:9px 14px;min-height:44px}.life-names button small{font-weight:400;opacity:.8;font-size:13px;line-height:1.35}.sg-chips li.turn{font-size:16.5px;padding:10px 12px;background:rgba(255,255,255,.8);border-left-width:6px}.sg-chips li.turn .wn-por{width:52px;height:52px}.sg-chips .wn-por{display:block;width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none}
+.mu-opt{position:relative;padding-left:68px!important;min-height:62px}.mu-opt .wn-por{position:absolute;left:10px;top:9px;width:46px;height:46px;border:3px solid #a08a62;background:#f4e9d0}.mu-opt.is-good .wn-por{border-color:#3f7f55}.mu-opt.is-bad .wn-por{border-color:#a8452f}
+.mu-vote{margin:2px 0 10px}.mu-vote p{margin:0}.mu-head{display:flex;justify-content:space-between;font:600 14px/1.3 Inter,system-ui,sans-serif}.mu-vote .yes{color:#2c6a42}.mu-vote .no{color:#96361f}.mu-base{font-size:13.5px;line-height:1.4;color:#57462f}.mu-vote ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.mu-vote li{display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:11px;background:rgba(255,255,255,.62);border-left:5px solid #3f7f55;margin-right:26px;animation:muRise .5s ease-out var(--at) both}.mu-vote li.no{border-left:0;border-right:5px solid #a8452f;margin:0 0 0 26px}.mu-vote .wn-por{width:46px;height:46px;flex:none}.mu-vote li>span:nth-child(2){flex:1;min-width:0;color:#2c241b;font-size:14.5px;line-height:1.3}.mu-vote q{display:block;font:500 16px/1.32 "Source Serif 4",Georgia,serif}.mu-vote em{font:700 17px/1 Inter,system-ui,sans-serif;font-style:normal;color:#2c241b;white-space:nowrap}.mu-end{font:600 20px/1.3 "Source Serif 4",Georgia,serif;text-align:center;animation:muRise .6s ease-out var(--at) both}@keyframes muRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.mu-vote li,.mu-end{animation:none}}
 .sg-next{position:relative;overflow:hidden;width:100%;min-height:46px;border:1px solid #966820;border-radius:9px;background:#d7ab54;color:#25190a;font:600 17px "Source Serif 4",Georgia,serif;cursor:pointer;animation:sgWait var(--sg,6s) linear both}.sg-next b{position:relative}.sg-next:focus-visible{animation-play-state:paused}@media (hover:hover){.sg-end:hover .sg-next{animation-play-state:paused}}/* a finger leaves «hover» behind: there the card would never close */@keyframes sgWait{from{box-shadow:inset 0 0 0 999px rgba(255,240,200,.55)}to{box-shadow:inset 0 0 0 999px rgba(255,240,200,0)}}
 @media (max-width:1180px){.wn .wn-tok{width:86px}.wn .wn-tok .wn-por{width:48px;height:48px}.wn .wn-tok .wn-hit{top:28px}.wn-head .wn-mini{padding:8px 9px;font-size:13px}.wn-head .wn-bar i{width:7px}.wn-head .wn-dots i{width:7px;height:7px}}
 .wo-track{border:1px solid var(--l);border-radius:14px;background:var(--p2);padding:14px 18px 12px;flex:1 1 210px;max-height:310px;display:flex;flex-direction:column;justify-content:space-between}.wo-track header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.wo-track header strong{font:700 19px "Source Serif 4",Georgia,serif}.wo-track header .wn-st{margin-left:auto;font-size:16px}
@@ -16507,7 +16509,7 @@ function woodlandView(S, g) {
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
@@ -16688,6 +16690,7 @@ function aimOf(S, key, a, g) {
     push({ k: 'open', label: 'Что ещё можно сделать' });
     return out;
   }
+  if (key === 'mut') return mutAim(S, a, g, out, push); // «Против вас» (58-mut)
   if (key === 'elder') return elderAim(S, a, g, out, push); // «Старший на острове» (58-elder)
   if (key === 'chief') return chiefAim(S, a, g, out, push); // Дело вождя (58-chief)
   if (key === 'bread') {
@@ -16786,6 +16789,7 @@ function heroAim(S, pick) {
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it
+  if (mutOn(S) && g.leader === a.id) open.push('mut'); // his own place is at stake: nothing comes before it
   if (elderOn(S)) open.push('elder'); // while the chiefs are choosing, this is what he is busy with
   if (g.leader === a.id) open.push('chief');
   const dry = (g.thirst || !g.wsrc) && g.leader !== a.id, wayOut = dry && aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc).length;
@@ -16797,7 +16801,7 @@ function heroAim(S, pick) {
   if (!a.spouse && a.age >= WED_AGE && !wedFirst) open.push('spouse');
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
   if (power && !mate) open.push('power');
-  if (R && !R.quiet && R.you && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
+  if (R && !R.quiet && R.you && !mutOn(S) && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (dry && !wayOut) open.push('water');
@@ -17835,7 +17839,7 @@ function chiefAim(S, a, g, out, push) {
   // when they grumble, why: the first thing they grumble about is said even with a rival on the card (review 3: for 13
   // years a chief feasted 4 of 9 unhappy people, and the card never said that they grumbled at his share)
   const sore = need.some(x => x.k === 'unrest') || (ruling && unhappy(S, g) >= Math.max(2, (n - 1) * CHIEF_UNREST));
-  const rp = R && !R.quiet && S._a.get(R.ch) || a, rv = R && !R.quiet && R.you && R.n > 0 ? R.cool ? (R.level === 'far' && !R.split ? '' : ` ${R.name} не ${fem(rp, 'смирился', 'смирилась')}: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}. Деревня недавно выбирала, и ещё ${R.wait} нового вождя искать не станет: время переубедить людей есть.${R.split ? ` Но ${fem(rp, 'он', 'она')} может увести своих.` : ''}`)
+  const rp = R && !R.quiet && S._a.get(R.ch) || a, rv = mutOn(S) ? ` ${(personOf(S, S.hero.mut.R) || {}).name} собирает людей против вас: ${mutOf(S).at > S.tick ? `до схода ${mutOf(S).at - S.tick} ${pl(mutOf(S).at - S.tick, 'день', 'дня', 'дней')}` : 'сход сегодня'}.` : R && !R.quiet && R.you && R.n > 0 ? R.cool ? (R.level === 'far' && !R.split ? '' : ` ${R.name} не ${fem(rp, 'смирился', 'смирилась')}: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}. Деревня недавно выбирала, и ещё ${R.wait} нового вождя искать не станет: время переубедить людей есть.${R.split ? ` Но ${fem(rp, 'он', 'она')} может увести своих.` : ''}`)
     : ` ${R.name} метит на ваше место: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}.` : '';
   out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : barnRich(g) ? ` Деревня сыта: в ${g.granary ? 'амбаре' : 'запасе'} ${measN(Math.round(g.treasury))} на ${n} ${eatersW(n)}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
@@ -20272,7 +20276,7 @@ function elderRival(S, g, a, near) {
 }
 function elderCan(S) {
   const a = heroDeciding(S), g = a && a.group && elderG(S, a.group), H = S.hero;
-  if (!g || g.leader !== a.id || elderOn(S)) return null;
+  if (!g || g.leader !== a.id || elderOn(S) || mutOn(S)) return null;
   const near = elderNear(S, g); if (near.length < ELDER_MIN) return null;
   const R = elderRival(S, g, a, near), C = H.elder, D = H.head; let why = '';
   if (D && !D.end && D.who !== 'R') return null; // he is the elder already
@@ -20596,6 +20600,8 @@ const buildWordOf = b => (BUILD_KINDS[b.kind] || {}).word || b.kind;
 
 // those of the village who trust the deposed more than the new chief
 function loyalOf(S, g, L, ch) {
+  const V = mutFor(S, g); // the village has just stood up on two sides (58-mut): then it is they
+  if (V) return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m !== ch && !unfree(m) && V.has(m.id));
   return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m !== ch && !unfree(m) && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
 }
 // the village of the one closest to the hero outside his own: a friend, a sworn brother, kin
@@ -20625,7 +20631,7 @@ function askFall(S, L, g, ch, how, ev) {
   if (loyal.length >= FALL_LEAD) opts.push(['lead', `Увести своих (${loyal.length})`, `Поставить свою деревню с теми, кто вам верен. «${g.name}» станет врагом.`]);
   opts.push(['back', 'Готовить возвращение', `Остаться и собирать своих: ${loyal.length ? `${loyal.length} ${pl(loyal.length, 'верный', 'верных', 'верных')} будут ждать вашего слова` : 'верных пока нет'}, а ${ch.name} будет следить за вами.`]);
   ask(S, 'fall', { g2: g.id, who: ch.id, g3: fr ? fr.g.id : null, ev, def: 'stay', title: `Вы больше не глава «${g.name}»: что дальше?`,
-    why: [how === 'priest' ? `жрец ${ch.name} низложил вас именем веры` : `${ch.name} ${fem(ch, 'поднял', 'подняла')} переворот`, loyal.length ? `верны вам ${loyal.length} из ${Math.max(1, g.members.length - 2)}` : 'верных вам в деревне не осталось', fr ? `в «${fr.g.name}» живёт ${fr.m.name}` : 'идти не к кому'],
+    why: [mutFor(S, g) ? `сход выбрал вождём ${nameCase(ch, 'accusative')}: ${S.hero.mut.res[1]} против ${S.hero.mut.res[0]}` : how === 'priest' ? `жрец ${ch.name} низложил вас именем веры` : `${ch.name} ${fem(ch, 'поднял', 'подняла')} переворот`, loyal.length ? `верны вам ${loyal.length} из ${Math.max(1, g.members.length - 2)}` : 'верных вам в деревне не осталось', fr ? `в «${fr.g.name}» живёт ${fr.m.name}` : 'идти не к кому'],
     opts });
 }
 function fallResolve(S, a, x, opt, said) {
@@ -22313,6 +22319,7 @@ function heroDay(S) {
   }
   findDay(S); // КМ11.3: a place is known once the hero has been there
   builtDay(S); // КМ11.4: what he ruled, and the villages as he saw them this year
+  mutDay(S); // «Против вас» (58-mut): the rival's evenings and the day of the gathering
   elderDay(S); // «Старший на острове» (58-elder): walks to other chiefs, the rival's moves, the gathering
   unionDay(S); // КМ12.1: the treaty's shares, the store, who leaves
 }
@@ -22632,6 +22639,299 @@ function visitView(S, id) {
   if (!a || !o || a === o) return null;
   const m = meetOf(S, a, o), go = o.group && S._g.get(o.group);
   return { ok: m.ok, why: m.why || '', away: m.away || null, self: !!m.self, here: !!m.here, camp: !!(go && !go.home), gname: go ? go.name : null, km: m.km || 0, job: o.job || null };
+}
+/* ---------- «Против вас»: somebody at home gathers people against the hero who is chief ---------- */
+// Played by hand (2026-12-25): a hero who has become chief has a full barn, neighbours who are his friends, and nothing to
+// fear. The world has its coups (61-monthly), but in a village that trusts its chief they hardly ever come, and when one
+// came, it came as one card out of a clear sky. Now the most forceful man of the village (the world's own pretender,
+// pretenderOf) goes from house to house before he speaks at the gathering, and the hero hears of it in time:
+// - the village has a few people others look to (V); behind each stand those who will do as he does. Whose side each of
+//   them is on is not known until the hero has sat at his table, and it is not known again after the rival has been there;
+// - each of them wants one thing, and the world gives the cause: an empty chest, the chief's share, an old wrong, a
+//   quarrel, a place beside him, fear, or only that nobody ever asked him;
+// - the rival goes round as well, and now and then he knows where the hero was the night before: one of those who smile at
+//   the hero carries his words (C.ear). He can be found out;
+// - then all of them stand up, and each says why. Half of the voices is enough for the one who sits in the place.
+// S.hero.mut = { t, at, st: 'road'|'meet'|'end', g, R, W, why, V: [{id, f, lvl, fake, know, want, foe, by, up, dn, seen, firm, ..}],
+//   mine, his, ear, next, home, talk, ... , how: 'won'|'lost'|'peace'|'cast'|'ceded'|'off' }
+// Everything here lives in the hero's own layer: no die of the world is thrown (dramaRoll), and a world without a hero, or
+// with one who is no chief, is as before. The scenes are in 58-scenes-mut.js.
+const MUT_DAYS = 32;            // from the first word of it to the gathering
+const MUT_REST = 3, MUT_TURN = 6; // days at home after a talk; from one free evening to the next
+const MUT_FIRST = 3, MUT_PACE = 6, MUT_PACE2 = 2; // the rival's first evening, and the days between two
+const MUT_MAX = 5, MUT_MIN = 3; // people others look to
+const MUT_RULED = 360;          // nobody rises against one who has only just begun
+const MUT_CALM = 600;           // the first two years of a life in the game are quiet ones (stops-check): a village that rises then does it in one card, as before (58-will)
+const MUT_AGAIN = 1260, MUT_SOON = 420; // and not again for some years; sooner, if he was let be and has not laid it down
+const mutReady = S => S.tick - (S.hero.since || 0) >= MUT_CALM;
+const mutOf = S => (S.hero && !S.hero.dead && S.hero.mut) || null;
+const mutOn = S => { const C = mutOf(S); return !!C && C.st !== 'end'; };
+const mutRoll = (S, C, k) => dramaRoll(S, `mut:${C.t}:${k}`);
+const mutV = (C, id) => C.V.find(v => v.id === id) || null;
+const mutN = v => 1 + v.f.length;
+const mutVotes = n => `${n} ${pl(n, 'голос', 'голоса', 'голосов')}`;
+// where he stands, in words; null — the hero does not know
+function mutLvl(S, C, v, l) {
+  const R = personOf(S, C.R) || { name: '?' }, m = personOf(S, v.id) || {};
+  return l == null ? 'неизвестно, за кого' : l === 2 ? 'твёрдо за вас' : l === 1 ? 'за вас, но может передумать' : l === 0 ? `ещё не ${fem(m, 'решил', 'решила')}` : l === -1 ? `склоняется к ${nameCase(R, 'dative')}` : `твёрдо за ${nameCase(R, 'accusative')}`;
+}
+const mutKnow = v => (v.know ? v.know.l : null);
+const mutSee = (S, v) => { v.know = { l: v.fake ?? v.lvl, t: S.tick }; }; // what the hero is told: the one who carries his words lies
+// others who go where he goes: «и ещё Ист, Мира»
+const mutTail = (S, v) => { const L = v.f.map(id => personOf(S, id)).filter(Boolean).map(p => p.name); return !L.length ? '' : L.length > 2 ? `и ещё ${L.length} ${pl(L.length, 'человек', 'человека', 'человек')}` : `и ещё ${L.join(' и ')}`; };
+
+/* --- whether it can begin: who would rise, and who would be asked --- */
+function mutFolk(S, g, a, R) {
+  const all = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && !unfree(m)), mine = all.filter(m => m === a || kin(m, a) && m !== R), his = all.filter(m => !mine.includes(m) && (m === R || kin(m, R)));
+  const rest = all.filter(m => !mine.includes(m) && !his.includes(m)).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id), top = rest.slice(0, MUT_MAX), V = top.map(m => ({ m, f: [] }));
+  for (const m of rest.slice(MUT_MAX)) { const w = v => (m.trust[v.m.id] || 0) + (kin(m, v.m) ? 1 : 0) + bondW(m, v.m) - v.f.length * 0.25; V.slice().sort((x, y) => w(y) - w(x) || x.m.id - y.m.id)[0].f.push(m); }
+  return { all, mine, his, V };
+}
+function mutCan(S, ch) {
+  const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), H = S.hero;
+  if (!g || g.dead || !g.home || g.leader !== a.id || mutOn(S) || elderOn(S) || tableOn(S) || a.visit || awayOf(S, a)) return null;
+  if (S.tick < (g.coupCool || 0) || H.mut && S.tick - H.mut.end < (H.mut.heart === 0 ? MUT_SOON : MUT_AGAIN) || S.wars.some(w => w.att === g.id || w.def === g.id) || (g.sick || 0) > 0) return null;
+  const R = ch || pretenderOf(S, g.members.map(id => S._a.get(id)).filter(m => m && m !== a && !kin(m, a) && m.age >= 18));
+  if (!R || R.ambition <= 0.4 || kin(R, a) || awayOf(S, R)) return null;
+  const F = mutFolk(S, g, a, R); if (F.V.length < MUT_MIN || F.mine.length * 2 >= F.all.length || F.his.length * 2 >= F.all.length) return null;
+  return { a, g, R, ...F };
+}
+// how much there is against him: nothing of it is made up for the story
+function mutHeat(S, k) {
+  const { a, g, R } = k, cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== a), sup = supportOf(S, a, R, cur), need = Math.min(1, coupNeed(S, g, a, R, cur).need), B = bondOf(R, a);
+  return 0.25 * R.ambition + 0.5 * Math.min(1, sup.length / Math.max(1, cur.length - 1) / need) + 0.8 * Math.max(0, g.take - 0.12) + 0.3 * avg(cur, m => m.res) + (B && BOND_W[B[0]] < 0 ? 0.12 : 0) + (barnRich(g) ? 0.08 : 0) - 0.35 * (avg(cur, m => m.trust[a.id] || 0) - 0.5);
+}
+// why he does it, in his own words and in numbers
+function mutMotive(S, k) {
+  const { a, g, R } = k, B = bondOf(R, a), n = g.members.length, C = S.hero.crown;
+  if (C && C.L === R.id || (R.bio || []).some(b => b[1] === 'deposed')) return 'ex';
+  if (B && BOND_W[B[0]] < 0 && B[3] && B[0] === 'enemy') return 'feud';
+  if (g.treasury < n) return 'hunger';
+  if (g.take > 0.22) return 'take';
+  return barnRich(g) ? 'full' : 'young';
+}
+// what each of them wants, by the world: two of them seldom want the same
+function mutWants(S, C, k, V) {
+  const { a, g, R } = k, used = {}, n = g.members.length, D = C.V;
+  const cand = v => {
+    const m = S._a.get(v.id), B = bondOf(m, a), t = m.trust[a.id] || 0, foe = D.filter(w => w !== v).map(w => [w, bondOf(m, S._a.get(w.id))]).filter(([, b]) => b && BOND_W[b[0]] < 0)[0];
+    return [
+      m.wealth < 3.5 && g.treasury > n * 1.5 ? ['bread', 3.2 - m.wealth * 0.3] : null,
+      B && BOND_W[B[0]] < 0 && B[3] ? ['grudge', 4] : null,
+      foe ? ['quarrel', 2.9, foe[0].id] : null,
+      g.take > 0.14 && (S.hero.share || 'mid') !== 'low' ? ['share', 1.7 + g.take * 2] : null,
+      ['seat', 0.7 + m.ambition * 1.9], ['fear', 1.1 + (1 - m.ambition) * 0.9 + (R.coop < 0.4 ? 0.3 : 0)], ['far', 1.9 + (0.4 - t) * 1.5 - (B ? 1 : 0)], ['why', 1.5]
+    ].filter(Boolean);
+  };
+  for (const v of V) { const c = cand(v).map(x => [x[0], x[1] - (used[x[0]] || 0) * 3 + mutRoll(S, C, `want:${v.id}:${x[0]}`) * 0.9, x[2]]).sort((x, y) => y[1] - x[1])[0]; used[c[0]] = (used[c[0]] || 0) + 1; v.want = c[0]; if (c[2]) v.foe = c[2]; else delete v.foe; }
+}
+const mutCount = C => { const s = f => C.V.filter(f).reduce((n, v) => n + mutN(v), 0), me = C.mine.length, R = C.his.length; return { me: me + s(v => mutKnow(v) > 0), R: R + s(v => mutKnow(v) != null && mutKnow(v) < 0), und: s(v => mutKnow(v) === 0), no: s(v => mutKnow(v) == null), of: me + R + s(() => true), tme: me + s(v => v.lvl > 0), tR: R + s(v => v.lvl < 0) }; };
+function mutBegin(S, k, how) {
+  const { a, g, R } = k, H = S.hero, was = H.mut;
+  const C = H.mut = { t: S.tick, at: S.tick + MUT_DAYS, st: 'road', g: g.id, R: R.id, V: [], mine: k.mine.map(m => m.id), his: k.his.map(m => m.id), n: 0, m: 0, seats: [], sorry: [], nth: was ? (was.nth || 1) + 1 : 1, how0: how || '' };
+  C.why = mutMotive(S, k);
+  const lean = m => leanOf(S, a, R, m);
+  C.V = k.V.map(v => ({ id: v.m.id, f: v.f.map(m => m.id), lvl: 0, s: Math.round(lean(v.m) * 100) / 100, by: [] }));
+  // he has been at it for some weeks: those who lean to him most have heard him already. A chief the village trusts begins
+  // no worse than even, one it is tired of begins behind; nobody has won before the first word is said
+  const L = C.V.slice().sort((x, y) => y.s - x.s || x.id - y.id), ms = avg(L, v => v.s), up = ms < -0.9 ? 0 : -1;
+  for (const v of L) v.lvl = v.s > 0.35 ? -2 : v.s > -0.1 ? -1 : v.s < -0.75 ? 1 : 0;
+  const half = () => mutCount(C).of / 2; let i = 0;
+  while (mutCount(C).tme - mutCount(C).tR > up && i < L.length) { const v = L[i++]; if (v.lvl >= 0) v.lvl = v.lvl > 0 && mutCount(C).tme - mutCount(C).tR - mutN(v) <= up ? 0 : -1; }
+  for (const v of L.slice().reverse()) if (mutCount(C).tR > half() - 1 && v.lvl < 0) v.lvl = 0;
+  if (!C.V.some(v => v.lvl < 0) && L[0]) L[0].lvl = C.his.length + mutN(L[0]) < half() ? -1 : 0;
+  mutWants(S, C, k, C.V);
+  for (const v of C.V) if (v.lvl < 0) v.by.push({ t: S.tick - 9, ...mutWay(S, C, v, R) });
+  // one of them smiles at the hero and carries his words to the rival
+  const E = C.V.filter(v => v.lvl < 0 && v.want !== 'grudge').sort((x, y) => (S._a.get(y.id).trust[a.id] || 0) - (S._a.get(x.id).trust[a.id] || 0) || x.id - y.id)[0];
+  if (E && C.V.length >= 4 && mutRoll(S, C, 'ear') < 0.75) { C.ear = E.id; E.fake = 1; }
+  // the first days two of them come by themselves and say that they are for him; the one who lies is one of the two
+  for (const v of C.V) if (v.id === C.ear || v === L[L.length - 1] && v.lvl >= 0) { if (v.id !== C.ear) v.lvl = 1; v.came = 1; mutSee(S, v); }
+  // who tells the hero: the one who trusts him most and is no kinsman of the rival
+  const W = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && !C.his.includes(m.id) && m.id !== C.ear && (mutV(C, m.id) || { lvl: 1 }).lvl > -1).sort((x, y) => (y.id === a.spouse) - (x.id === a.spouse) || (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id)[0];
+  C.W = W ? W.id : null; C.home = S.tick + 1; C.step = 'sign'; mutPlan(S, C, MUT_FIRST);
+  const ev = note(S, 'plan', `${R.name} собирает в «${g.name}» людей против ${nameCase(a, 'genitive')}`, g.home.x, g.home.y, g.hue, { who: [R.id, a.id], gs: [g.id], why: MUT_WHY[C.why](S, k) }); C.ev = ev && ev.id;
+  bio(S, R, 'plan', `Собирает людей против вождя «${g.name}» ${nameCase(a, 'genitive')}`, C.ev);
+  if (!bondOf(R, a)) bond(S, R, a, 'rival', `${fem(a, 'сидит', 'сидит')} на месте, на котором хочу сидеть я`, 0.4, false, C.ev);
+  return C;
+}
+const mutTake = g => `${Math.round(g.take * 100)} %`;
+const MUT_WHY = {
+  ex: (S, k) => `${fem(k.R, 'был', 'была')} вождём раньше и хочет вернуть место`, feud: (S, k) => `давняя вражда: «${(bondOf(k.R, k.a) || [])[3] || 'счёты'}»`,
+  hunger: (S, k) => `в общем запасе ${measN(yardNum(k.g.treasury))} на ${crownEat(k.g)}`, take: (S, k) => `вождь берёт себе ${mutTake(k.g)} урожая`,
+  full: (S, k) => `в общем запасе ${measN(yardNum(k.g.treasury))}, а решает один человек`, young: (S, k) => `${fem(k.R, 'сам', 'сама')} хочет быть вождём` };
+
+/* --- the rival's evenings --- */
+const MUT_HIT = { bread: 'grain', share: 'low', seat: 'seat', fear: 'threat' };
+function mutPlan(S, C, days) {
+  const w = v => (v.lvl === 0 ? 3 : v.lvl === 1 ? 2.8 : v.lvl === 2 ? 1.3 : v.lvl === -1 ? 1.3 : 0) + (mutN(v) - 1) * 0.5 - v.by.length * 0.6 + mutRoll(S, C, `go:${v.id}:${C.m}`) * 1.6 - (v.id === C.last || v.id === C.ear ? 3 : 0);
+  const v = C.V.filter(x => S._a.has(x.id) && !x.mask).sort((x, y) => w(y) - w(x) || x.id - y.id)[0]; if (!v) { C.next = null; return; } // (he who is thought to be won is not visited)
+  const at = S.tick + (days ?? MUT_PACE + Math.round(mutRoll(S, C, `pace:${C.m}`) * MUT_PACE2)); C.next = at < C.at - 1 ? { id: v.id, at } : null;
+}
+// the one who carries the hero's words has told him where the hero was: he goes there the next evening
+function mutTrail(S, C, v) { if (C.ear == null || C.mute || v.id === C.ear || v.mask || S.tick + 2 >= C.at || mutRoll(S, C, `trail:${C.n}`) > 0.7) return; C.after = v.id; C.next = { id: v.id, at: S.tick + 2 }; }
+// what he says there: bread, a smaller share, the place beside him, a threat — or what is true and unpleasant about the hero
+function mutWay(S, C, v, R) {
+  const had = k => v.by.some(b => b.w === k), h = MUT_HIT[v.want], a = S._a.get(S.hero.id), g = S._g.get(C.g);
+  const can = { grain: R.wealth > 9, low: g.take > 0.12, seat: true, threat: R.coop < 0.75 }, r = mutRoll(S, C, `way:${v.id}:${v.by.length}`);
+  if (h && can[h] && !had(h) && r < 0.55) return h === 'grain' ? { w: 'grain', v: Math.round(clamp(R.wealth * 0.25, 2, 6)) } : { w: h, n: h === 'threat' ? (C.thr = (C.thr ?? -1) + 1) : undefined };
+  const T = [['seat', had('seat') ? 0 : 0.5], ['low', had('low') || !can.low ? 0 : 0.5], ['threat', had('threat') || !can.threat ? 0 : 0.15 + 0.35 * (1 - R.coop)], ['talk', 0.5]], sum = T.reduce((s, x) => s + x[1], 0); let q = mutRoll(S, C, `way2:${v.id}:${v.by.length}`) * sum;
+  for (const x of T) { q -= x[1]; if (q <= 0 && x[1]) return x[0] === 'threat' ? { w: 'threat', n: C.thr = (C.thr ?? -1) + 1 } : { w: x[0] }; }
+  return { w: 'talk' };
+}
+const MUT_THREAT = ['Я запоминаю, кто где стоял', 'Вождь сменится, а жить тебе здесь', 'Крыша у тебя сухая. Жалко будет'];
+const mutTalkOf = (S, C) => { const g = S._g.get(C.g), a = S._a.get(S.hero.id); return (a.oathsBroken || 0) > 0 ? 'Слово вождя у нас теперь ничего не весит' : barnRich(g) ? 'Амбар полный, а ключ у одного' : g.treasury < g.members.length ? 'При хорошем вожде запас к весне не кончается' : 'Один человек решает за всех. Кто его просил?'; };
+function mutHeard(S, C, v, b) {
+  const R = personOf(S, C.R), m = personOf(S, v.id), said = fem(R, 'сказал', 'сказала'), prom = fem(R, 'обещал', 'обещала');
+  return b.w === 'grain' ? `${R.name} ${fem(R, 'принёс', 'принесла')} сюда ${fmtM(b.v)} зерна` : b.w === 'low' ? `${R.name} ${prom}: при ${fem(R, 'нём', 'ней')} вождь будет брать вдвое меньше` : b.w === 'seat' ? `${R.name} ${prom} ${nameCase(m, 'dative')} место рядом с собой`
+    : b.w === 'threat' ? `${R.name} ${said} здесь: «${MUT_THREAT[(b.n || 0) % MUT_THREAT.length]}»` : `${R.name} ${said} здесь: «${mutTalkOf(S, C)}»`;
+}
+const mutLine = (S, text, why, o) => heroLife(S, 'word', text, { you: text, why, ...o }); // a line on the screen, never a stop
+function mutCame(S, C, v) {
+  const R = S._a.get(C.R), m = S._a.get(v.id), g = S._g.get(C.g), b = { t: S.tick, ...mutWay(S, C, v, R) }, was = v.lvl; if (!m || !R) return;
+  v.by.push(b); C.last = v.id; C.m++;
+  if (C.after === v.id) { C.trail = (C.trail || 0) + 1; delete C.after; }
+  if (b.w === 'grain') { const x = Math.min(b.v, R.wealth); R.wealth -= x; m.wealth += x; }
+  const hold = v.firm || v.shield && b.w === 'threat' || was === 2 && mutRoll(S, C, `hold:${v.id}:${v.by.length}`) < 0.5, hit = MUT_HIT[v.want] === b.w && was < 2 && !v.done;
+  if (!hold && !v.mask) { v.lvl = Math.max(-2, was - (hit ? 2 : 1)); if (v.lvl < 0) v.dn = `R.${b.w}`; }
+  const at = `${R.name} вечером ${fem(R, 'заходил', 'заходила')} к ${nameCase(m, 'dative')}`, sure = was >= 1 && v.fake === undefined && v.know && v.know.l > 0;
+  // a friend comes and tells; of the others the hero only sees the light in the window
+  if (sure) { b.known = 1; mutSee(S, v); mutLine(S, v.lvl >= 1 ? `${at}, но ${m.name} ${fem(m, 'остался', 'осталась')} за вас` : `${at}. Теперь ${m.name} ${mutLvl(S, C, v, v.lvl)}`, `${m.name} ${fem(m, 'сам пришёл', 'сама пришла')} и ${fem(m, 'рассказал', 'рассказала')}. ${mutHeard(S, C, v, b)}`, { who: [R.id, m.id], gs: [g.id], x: g.home.x, y: g.home.y }); }
+  else if (v.fake !== undefined) mutLine(S, `${at}`, `${m.name} говорит, что ${nameCase(R, 'accusative')} ${fem(m, 'выставил', 'выставила')} за дверь`, { who: [R.id, m.id], gs: [g.id], x: g.home.x, y: g.home.y });
+  else { v.know = null; mutLine(S, `${at}. О чём говорили, неизвестно`, `Теперь снова непонятно, за кого ${m.name}. Узнать можно, если зайти ${fem(m, 'к нему', 'к ней')} самому`, { who: [R.id, m.id], gs: [g.id], x: g.home.x, y: g.home.y }); }
+}
+// what is said of a person before the hero has been there: it tells whom to visit first
+function mutRumor(S, C, v) {
+  const m = S._a.get(v.id), f = v.foe && personOf(S, v.foe), he = fem(m, 'он', 'она');
+  return { bread: 'Говорят, в доме почти не осталось хлеба', share: 'Говорят, считает, сколько мешков берёт себе вождь', grudge: 'Помнит на вас обиду', quarrel: f ? `В ссоре с ${nameCase(f, 'instrumental')}` : 'С кем-то в ссоре', seat: `Говорят, ${fem(m, 'ему', 'ей')} мало быть просто соседом`, fear: 'Последние дни закрывает ставни засветло', far: `Вы с ${fem(m, 'ним', 'ней')} почти не говорили`, why: `${ucFirst(he)} спрашивает всех, чем один вождь лучше другого` }[v.want] || '';
+}
+function mutHint(S, C, v) {
+  const R = personOf(S, C.R), last = v.by[v.by.length - 1];
+  if (v.out) return `Говорил${fem(personOf(S, v.id) || {}, '', 'а')}, что за вас, а ${fem(personOf(S, v.id) || {}, 'был', 'была')} за ${nameCase(R, 'accusative')}`;
+  if (v.came && v.seen === undefined && !(last && last.known)) { const m = personOf(S, v.id); return `${fem(m, 'Сам пришёл и сказал', 'Сама пришла и сказала')}, что ${fem(m, 'он', 'она')} за вас`; }
+  if (v.mask) return `${ucFirst(nameCase(R, 'dative'))} говорит, что за ${fem(R, 'него', 'неё')}`;
+  return last && last.known ? mutHeard(S, C, v, last) : v.seen === undefined ? mutRumor(S, C, v) : last && last.t > v.seen ? `После вас сюда ${fem(R, 'заходил', 'заходила')} ${R.name}` : 'После вас сюда никто не заходил';
+}
+
+/* --- he was let be, and lives three doors away: what he has in mind shows in half a year --- */
+// Whether he has laid it down hangs on what he is like and on what is between them by then (thrown once); the player sees a
+// line, not a card, and if he has not, the next time comes sooner
+function mutLater(S, C, a, g) {
+  if (C.how !== 'won' && C.how !== 'peace' || C.heart !== undefined || S.tick - C.end < 170) return;
+  const R = S._a.get(C.R); if (!R || R.group !== g.id || C.fate === 'fine') { C.heart = 1; return; }
+  C.heart = mutRoll(S, C, 'heart') < clamp(0.25 + 0.4 * R.coop + 0.5 * (R.trust[a.id] || 0) - 0.2 * R.ambition + (R.patron === a.id ? 0.15 : 0), 0.1, 0.9) ? 1 : 0;
+  if (C.heart) { bump(R, a, 0.2); if (!bondOf(R, a)) bond(S, R, a, 'friend', `${fem(a, 'мог', 'могла')} выгнать меня и не ${fem(a, 'стал', 'стала')}`, 0.5); mutLine(S, `У колодца опять заговорили о новом вожде. ${R.name} ${fem(R, 'сказал', 'сказала')}: «Я это уже проходил${fem(R, '', 'а')}. Хватит»`, `После схода вы оставили ${nameCase(R, 'accusative')} в деревне, и ${fem(R, 'он', 'она')} этого не ${fem(R, 'забыл', 'забыла')}`, { who: [R.id], gs: [g.id], x: g.home.x, y: g.home.y }); }
+  else mutLine(S, `У ${nameCase(R, 'genitive')} опять до ночи горит огонь, и говорят там тихо`, `После схода вы оставили ${nameCase(R, 'accusative')} в деревне. Похоже, ${fem(R, 'он', 'она')} не ${fem(R, 'успокоился', 'успокоилась')}`, { who: [R.id], gs: [g.id], x: g.home.x, y: g.home.y });
+}
+
+/* --- every day --- */
+const mutLeft = (S, C) => { const d = C.at - Math.max(S.tick, C.home); return d < 2 ? 0 : 1 + Math.floor((d - 2) / MUT_TURN); }; // the evening before the gathering is too late to go anywhere
+function mutStop(S, C, how, text, why) { C.st = 'end'; C.end = S.tick; C.how = how; if (text) heroLife(S, 'word', text, { you: text, why, who: [C.R], gs: [C.g] }); }
+function mutDay(S) {
+  const H = S.hero, a = heroDeciding(S); if (!a) return;
+  const g = a.group && S._g.get(a.group), chief = !!g && !g.dead && g.leader === a.id, C = H.mut;
+  if (!C || C.st === 'end') {
+    if (C && chief && g.id === C.g) mutLater(S, C, a, g);
+    if (chief && S.tick % 30 === 17 && mutReady(S) && S.tick - (H.ledT ?? S.tick) >= MUT_RULED) { const k = mutCan(S); if (k && dramaRoll(S, `mut:begin:${S.tick}`) < clamp(0.03 + 0.16 * (mutHeat(S, k) - 0.35), 0.012, 0.12)) mutBegin(S, k); }
+    return;
+  }
+  const R = S._a.get(C.R);
+  if (!chief || g.id !== C.g) { mutStop(S, C, 'off'); return; }
+  if (!R || R.group !== g.id) { const p = personOf(S, C.R) || { name: 'Соперник' }; mutStop(S, C, 'off', R ? `${p.name} больше не живёт в деревне: место вождя у вас никто не оспаривает` : `${fem(p, 'Умер', 'Умерла')} ${p.name}: место вождя у вас больше никто не оспаривает`, 'Люди, которых звали против вас, расходятся по своим делам'); return; }
+  const here = id => { const m = S._a.get(id); return m && m.group === g.id && !unfree(m); };
+  C.mine = C.mine.filter(here); C.his = C.his.filter(here);
+  for (const v of C.V.slice()) { v.f = v.f.filter(here); if (!here(v.id)) { C.V.splice(C.V.indexOf(v), 1); if (C.ear === v.id) C.ear = null; for (const id of v.f) { const w = C.V.slice().sort((x, y) => (S._a.get(id).trust[y.id] || 0) - (S._a.get(id).trust[x.id] || 0) || x.id - y.id)[0]; if (w) w.f.push(id); } } }
+  if (!C.V.length) { mutStop(S, C, 'off', 'Сход не соберётся: спрашивать больше некого', ''); return; }
+  if (C.st !== 'road' || C.step === 'sign' && S.tick - C.t < 12) return;
+  if (C.next && S.tick >= C.next.at) { const v = mutV(C, C.next.id); if (v && !v.mask && !awayOf(S, R)) { if (C.talk !== v.id) { mutCame(S, C, v); mutPlan(S, C); } else C.next.at = S.tick + 2; } else mutPlan(S, C); }
+  if (S.tick >= C.at && !C.talk) { C.st = 'meet'; C.step = 'meet'; }
+}
+
+/* --- the hero's evenings: orders from «Моё дело», the same as on the card --- */
+function mutWhyNot(S, C, v) {
+  const a = S._a.get(S.hero.id), away = awayOf(S, a);
+  if (C.st !== 'road') return 'сход уже собрался'; if (C.step === 'sign') return 'сначала дослушайте того, кто пришёл'; if (away) return `вы сами ${away}`; if (C.talk) return 'вы уже идёте в гости';
+  if (C.at - S.tick < 2) return 'сход уже завтра'; if (S.tick < C.home) return `следующий свободный вечер через ${elderDays(C.home - S.tick)}`;
+  if (v && awayOf(S, S._a.get(v.id))) return `${personOf(S, v.id).name} сейчас ${awayOf(S, S._a.get(v.id))}`;
+  if (v && v.id === C.lastMe) return `вы только что оттуда, дайте ${nameCase(personOf(S, v.id), 'dative')} подумать`;
+  return '';
+}
+function mutCmd(S, o) {
+  const a = S._a.get(o.by), C = mutOf(S); if (!a || !deciding(S, a)) return { ok: false, why: 'по дворам ходит сам герой' };
+  if (!C || C.st !== 'road') return { ok: false, why: 'сейчас это ни к чему' };
+  if (o.to === C.R) { if (C.faced) return { ok: false, why: 'этот разговор уже был' }; const no = mutWhyNot(S, C); if (no) return { ok: false, why: no }; C.talk = C.R; return { ok: true, said: `Вечером вы идёте к ${nameCase(S._a.get(C.R), 'dative')}` }; }
+  const v = mutV(C, o.to); if (!v) return { ok: false, why: 'сейчас туда идти незачем' };
+  const no = mutWhyNot(S, C, v); if (no) return { ok: false, why: no };
+  C.talk = v.id; C.n++; return { ok: true, said: `Вечером вы идёте к ${nameCase(S._a.get(v.id), 'dative')}` };
+}
+
+/* --- they stand up --- */
+function mutVote(S, C) {
+  const a = S._a.get(S.hero.id), R = S._a.get(C.R), T = { me: C.mine.length, R: C.his.length };
+  for (const v of C.V) {
+    const m = S._a.get(v.id); let s;
+    if (v.mask) { s = mutRoll(S, C, `mask:${v.id}`) < 0.75 ? 1 : -1; v.up = 'mask'; if (s < 0) v.dn = 'maskNo'; }
+    else if (v.lvl) s = v.lvl > 0 ? 1 : -1; else { s = mutRoll(S, C, `vote:${v.id}`) < clamp(0.33 + 0.35 * ((m.trust[a.id] || 0) - (m.trust[R.id] || 0)) + 0.03 * Math.min(5, C.n), 0.15, 0.7) ? 1 : -1; v.late = 1; if (s > 0) v.up = 'late'; else v.dn = 'R.late'; }
+    v.side = s; if (s > 0) T.me += mutN(v); else T.R += mutN(v);
+  }
+  C.res = [T.me, T.R]; return T.me >= T.R;
+}
+const MUT_SAY = {
+  bread: 'Дома есть хлеб. Больше мне сказать нечего', breadOwn: 'Мне отдали своё, а не общее', breadWord: 'Мне обещали хлеба. Подожду', breadNo: 'Меня попросили потерпеть. Я долго терпел{?|а}',
+  share: 'Долю убавили. Я считал{?|а}', shareWord: 'Мне объяснили, куда уходит зерно. Сошлось', shareNo: 'Я считаю мешки. Их слишком много', shareAll: 'Долю убавили всем, не только мне',
+  sorry: 'Мы своё обговорили', sorryAll: 'Передо мной извинились при всех. Этого хватит', sorryPaid: 'За старое мне заплатили', grudge: 'Я ничего не забыл{?|а}',
+  quarrel: 'Когда меня обидели, вождь был на моей стороне', quarrelNo: 'Когда меня обидели, вождь был не на моей стороне', peace: 'Нас помирили. До этого никто не пробовал', peaceNo: 'Лучше бы нас не мирили',
+  seat: 'Вдвоём решать легче', seatJob: 'Мне дали дело, и я его делаю', seatNo: 'Мне сказали, что места за это не дают. Вот я и не даю', seat2: 'Мне обещали место. А потом я узнал{?|а}, что не только мне',
+  shield: 'У моего дома ночевали не его люди. А ваши', wit: 'Меня пугали. Теперь я это сказал{?|а}, и мне легче', fear: 'Мне здесь жить', mask: 'Я говорил{?|а} одно, а думал{?|а} другое', maskNo: 'Я уже сам{?|а} не знаю, кому врал{?|а}',
+  far: 'Ко мне зашли и спросили. В первый раз', farHelp: 'Мне никто никогда не помогал с дровами. А вождь помог{h?|ла}', farNo: 'Обо мне вспомнили, когда понадобился голос', why: 'Мне ответили честно', whyNo: 'На простой вопрос мне ответили длинно',
+  again: 'Мы ещё раз поговорили', gift: 'Мне помогли, когда можно было не помогать', ear: 'Я и так всегда был{?|а} на этой стороне', earOut: 'Меня поймали. Что теперь скрывать', late: 'Пусть остаётся как есть. К этому хотя бы привыкли', barn: 'Я видел{?|а} амбар. Всё на месте', first: 'Если уж {S} за, то и я', count: 'Обещали одно, а вышло другое', turn: 'Я сначала думал{?|а} иначе',
+  'R.grain': 'Когда у меня было пусто, хлеб принёс{R?|ла} {R}', 'R.low': 'Пусть вождь берёт меньше', 'R.seat': 'Мне предложили место, а не слова', 'R.threat': 'Мне здесь жить', 'R.talk': 'Пора попробовать другого', 'R.late': 'Не знаю. Пусть будет что-то новое', 'R.start': 'Я говорил{?|а} это и раньше', start: 'Мне нечего менять', start1: 'Пока всё идёт как надо', start2: 'Нового вождя ещё учить надо. А этот уже есть', start3: 'Плохого мне здесь не делали'
+};
+function mutSaid(S, C, v) {
+  const m = personOf(S, v.id), R = personOf(S, C.R), a = personOf(S, S.hero.id), w = v.id === C.ear && v.side < 0 ? 'ear' : v.side > 0 ? v.up || ['start', 'start1', 'start2', 'start3'][C.V.filter(q => !q.up).indexOf(v) % 4] : v.dn || 'R.start', t = MUT_SAY[w] || MUT_SAY[v.side > 0 ? 'start' : 'R.start'];
+  const sexed = (x, who, p, q) => fem(who === 'R' ? R : who === 'h' ? a : m, p, q);
+  return t.replace(/\{(R|h)?\?([^|}]*)\|([^}]*)\}/g, sexed).replace('{R}', R.name).replace('{S}', (personOf(S, C.S) || {}).name || fem(a, 'он', 'она'));
+}
+// who stood where, for the page: the people rise one by one, and the count comes last (49-mut)
+function mutSides(S) {
+  const C = S.hero && S.hero.mut; if (!C || !C.res || S.tick - (C.voted ?? -99) > 12) return null;
+  const a = personOf(S, S.hero.id), R = personOf(S, C.R), row = v => ({ id: v.id, name: (personOf(S, v.id) || {}).name || '?', n: mutN(v), side: v.side, say: mutSaid(S, C, v), ...((v.id === C.ear || v.fake !== undefined) && v.side < 0 && { lied: `Вам ${fem(personOf(S, v.id) || {}, 'говорил', 'говорила')}, что за вас` }) });
+  // first those whose choice was known, then the doubtful ones: the count hangs till the last of them
+  const V = C.V.slice().sort((x, y) => (x.late ? 1 : 0) - (y.late ? 1 : 0) || Math.abs(y.lvl) - Math.abs(x.lvl) || x.id - y.id).map(row);
+  return { t: C.voted, fresh: S.tick - C.voted <= 1 && (C.st !== 'end' || C.how === 'lost'), me: C.res[0], R: C.res[1], win: C.res[0] >= C.res[1], base: [C.mine.length, C.his.length], hero: a.name, him: R.name, himId: C.R, himAcc: nameCase(R, 'accusative'), rows: V };
+}
+function mutWon(S, C) {
+  const a = S._a.get(S.hero.id), R = S._a.get(C.R), g = S._g.get(C.g); g.coupCool = Math.max(g.coupCool || 0, S.tick + 900); a.status = (a.status || 0) + 1.5; a.rep = clamp((a.rep || 0) + 0.05, -1, 1);
+  const ev = log(S, 'state', `Сход в «${g.name}» оставляет вождём ${nameCase(a, 'accusative')}`, g.home.x, g.home.y, g.hue, { who: [a.id, R.id, ...C.V.map(v => v.id)], gs: [g.id], why: `${R.name} ${fem(R, 'просил', 'просила')} выбрать другого; голосов ${C.res[0]} против ${C.res[1]}`, causes: [C.ev].filter(Boolean) });
+  C.evEnd = ev && ev.id; bio(S, a, 'arc', `Удерживает место вождя «${g.name}»: ${C.res[0]} против ${C.res[1]}`, C.evEnd); C.step = 'won';
+}
+function mutLost(S, C) {
+  const a = S._a.get(S.hero.id), R = S._a.get(C.R), g = S._g.get(C.g), cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== a), ids = new Set([...C.his, ...C.V.filter(v => v.side < 0).flatMap(v => [v.id, ...v.f])]);
+  C.st = 'end'; C.end = S.tick; C.how = 'lost'; C.step = 'lost';
+  coup(S, g, a, R, cur.filter(m => ids.has(m.id) && m !== R), cur, `На сходе за ${nameCase(R, 'accusative')} встали ${C.res[1]}, за ${nameCase(a, 'accusative')} ${C.res[0]}.`);
+}
+// those who stood for him at the gathering he lost, while it is fresh (58-fall); null — there was none
+function mutFor(S, g) { const C = S.hero && S.hero.mut; return C && C.how === 'lost' && C.res && C.g === g.id && S.tick - C.end <= 40 ? new Set([...C.mine, ...C.V.filter(v => v.side > 0).flatMap(v => [v.id, ...v.f])]) : null; }
+// a word under a face on the stage while it goes on
+function mutWord(S, id) {
+  const C = mutOf(S); if (!C || C.st === 'end' && !(C.voted !== undefined && S.tick - C.voted < 12)) return null; if (id === C.R) return { label: 'ваш соперник', tone: 'bad' };
+  const v = C.V.find(x => x.id === id); if (!v) return C.his.includes(id) ? { label: `родня ${nameCase(personOf(S, C.R), 'genitive')}`, tone: 'bad' } : null;
+  const R = personOf(S, C.R), l = v.side !== undefined ? v.side * 2 : mutKnow(v);
+  return { label: l == null ? 'неизвестно, за кого' : l > 1 ? 'за вас' : l > 0 ? 'скорее за вас' : l < -1 ? `за ${nameCase(R, 'accusative')}` : l < 0 ? `скорее за ${nameCase(R, 'accusative')}` : 'думает, за кого встать', tone: l == null || !l ? 'neutral' : l > 0 ? 'good' : 'bad', ...(l != null && { rank: l }) };
+}
+// the choice of the evening is a choice of people: whose face stands beside the answer (49-mut)
+function mutGoFace(S, id, k) { const sc = S.scenes && S.scenes.open.find(x => x.id === id && x.key === 'mut.go'), C = mutOf(S); if (!sc || !C) return null; if (k === 'g') return { id: C.R, tone: '' }; const t = sc.c.to['abcde'.indexOf(k)], v = t && mutV(C, t.id), l = v ? mutKnow(v) : null; return v ? { id: v.id, tone: l == null || !l ? '' : l > 0 ? 'good' : 'bad' } : null; }
+const mutCircle = S => { const C = mutOf(S); return C ? [C.R, ...C.V.map(v => v.id)] : []; };
+
+/* --- «Моё дело» --- */
+function mutAim(S, a, g, out, push) {
+  const C = mutOf(S), R = S._a.get(C.R), n = mutCount(C), left = Math.max(0, C.at - S.tick), lf = mutLeft(S, C), no = mutWhyNot(S, C);
+  out.goal = `Остаться вождём: ${R.name} собирает людей против вас`;
+  out.block = `Сейчас: ${C.st === 'meet' ? 'сход собрался' : `до схода ${elderDays(left)}`}. За вас точно ${n.me} из ${n.of}, за ${nameCase(R, 'accusative')} точно ${n.R}${n.und ? `, не ${pl(n.und, 'решил', 'решили', 'решили')} ${n.und}` : ''}${n.no ? `, про ${n.no === 1 ? 'одного' : n.no} неизвестно` : ''}. Если голосов будет поровну, вы останетесь.${C.st === 'road' && C.step !== 'sign' ? lf ? ` ${no && C.home > S.tick ? `Свободный вечер через ${elderDays(C.home - S.tick)}. Потом успеете` : 'Успеете'} зайти к людям ещё ${lf} ${pl(lf, 'раз', 'раза', 'раз')}.` : ' Ходить к людям больше некогда.' : ''}`;
+  out.who = [C.R];
+  out.rows = C.V.map(v => { const m = S._a.get(v.id), w = mutWhyNot(S, C, v), l = mutKnow(v), away = C.home > S.tick || C.st !== 'road' || C.step === 'sign' || !!C.talk; return { id: v.id, name: m.name, tail: mutTail(S, v), word: mutLvl(S, C, v, l), tone: l == null ? '' : l > 0 ? 'good' : l < 0 ? 'bad' : '', firm: Math.abs(l || 0) === 2, hint: mutHint(S, C, v), act: w ? null : { k: 'cmd', cmd: 'mut', arg: v.id, label: `Зайти вечером к ${nameCase(m, 'dative')}` }, no: w && !away ? w : '' }; });
+  if (!no && !C.faced) push({ k: 'cmd', cmd: 'mut', arg: C.R, label: `Поговорить с ${nameCase(R, 'instrumental')} прямо`, tip: 'Займёт вечер. Второго такого разговора не будет' });
+  return out;
 }
 /* ---------- «Соседи»: the life of the village is an occasion to come ----------
    The village lived its life beside the hero: a husband died next door, a house was going up across the lane, two men went
@@ -25123,7 +25423,8 @@ function heroRival(S) {
   const motive = [];
   if (rival) motive.push('открыто метит на место главы');
   if (goalOf(ch, 'power')) motive.push(`${fem(ch, 'задумал', 'задумала')} взять власть`);
-  const out = { you, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
+  const M = you && mutOn(S) ? S.hero.mut : null; // «Против вас»: he has begun, and the voices are counted there (58-mut)
+  const out = { you, meet: M && M.R === ch.id ? Math.max(0, M.at - S.tick) : null, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
     rets, guard: guard > 0, bread, split, motive, yards, grievances: grievances(S, g, L, ch, sup, n), cool: Math.max(0, (g.coupCool || 0) - S.tick) };
   // after a coup or a great gathering the village rises for nobody for some years: whoever has the backers can only wait, or lead them away
   out.wait = out.cool ? yrs(Math.ceil(out.cool / 360)) : '';
@@ -26671,8 +26972,9 @@ function scenesDay(S) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (busy && !def.over || full && def.over === 1) continue;
+    if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
-    if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
+    if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
     const c = def.when(S, a);
@@ -26856,6 +27158,8 @@ function sceneDo(S, sc, eff) {
     else if (k === 'secret') secretDo(S, sc, e[1]); // ['secret', mode]: what was found out in winter (58-scenes-secret)
     else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
+    else if (k === 'sway') { const C = mutOf(S), id = sceneId(S, sc, e[1]); if (C) mutLean(S, C, mutV(C, id), sceneVal(sc, e[2]), e[3]); } // ['sway', role, d, why]: whose side one of the village is on (58-scenes-mut)
+    else if (k === 'mut') mutDo(S, sc, e[1], e[2]);
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
@@ -27351,7 +27655,7 @@ function callCan(S, a, g) {
   if (S.wars.some(w => w.att === g.id || w.def === g.id)) return { ok: false, why: 'пока идёт война, к вам никто не пойдёт' };
   if ((g.sick || 0) > 0) return { ok: false, why: 'пока в деревне болеют, к вам никто не пойдёт' };
   if (seasonOf(S.tick, S.climate) === 0) return { ok: false, why: 'зимой с детьми в дорогу не выходят: звать людей нужно, когда сойдёт снег' };
-  if (tableOn(S) || elderOn(S)) return null;
+  if (tableOn(S) || elderOn(S) || mutOn(S)) return null;
   return callFolk(S, g, a).length ? { ok: true, why: '' } : null;
 }
 const callLabel = g => `Позвать людей: хлеба в ${g.granary ? 'амбаре' : 'запасе'} много, а вас ${g.members.length}`;
@@ -29494,6 +29798,431 @@ sceneAdd({
   ],
   def: 'd', days: 3
 });
+/* ---------- «Против вас»: the evenings, the gathering, and what is done with the one who lost (58-mut) ---------- */
+// ['sway', role, d, why] moves a person by the steps the button names; ['mut', mode, x] — the doors below (mutDo). All of it
+// is the hero's own great trouble (over), the talks follow from his own choice and come the same evening (same).
+const mutNeed = (S, c) => { const C = mutOf(S), a = S._a.get(S.hero.id), g = C && S._g.get(C.g); return !C || C.st === 'end' ? 'это уже позади' : !g || g.leader !== a.id ? 'вы больше не глава' : !S._a.has(C.R) ? 'спорить больше не с кем' : ''; };
+const mutLive = S => { const C = mutOf(S), R = C && C.st !== 'end' && S._a.get(C.R), g = R && S._g.get(C.g); return g && !g.dead && R.group === g.id && g.leader === S.hero.id ? C : null; }; // both of them still here today
+const mutNames = (S, ids, cs) => crownNames(ids.map(id => personOf(S, id)).filter(Boolean).map(p => cs ? nameCase(p, cs) : p.name));
+function mutBase(S, a, C) {
+  const g = S._g.get(C.g), R = S._a.get(C.R), n = mutCount(C), B = bondOf(R, a);
+  const w = C.why, why = w === 'ex' ? '{R} {R?был здесь вождём|была здесь вождём} до вас и хочет вернуть место' : w === 'feud' ? `у {R.gen} с вами старые счёты: ${sceneQuote((B && B[3]) || 'чужое место')}` : w === 'hunger' ? `{R} говорит всем: «При таком вожде мы голодаем». В общем запасе ${measN(yardNum(g.treasury))} на ${crownEat(g)}`
+    : w === 'take' ? `{R} говорит всем: «Вождь берёт себе слишком много». Ваша доля — ${mutTake(g)} урожая` : w === 'full' ? `{R} говорит всем: «Амбар полный, а решает один человек». Там ${measN(yardNum(g.treasury))} на ${crownEat(g)}` : '{R} говорит всем: «Чем я хуже?»';
+  return { R: R.id, g1: g.id, why, left: elderDays(Math.max(0, C.at - S.tick)), me: n.me, rn: n.R, of: n.of, no: n.no, und: n.und, store: g.granary ? 'общем амбаре' : 'общем запасе', barn: measN(yardNum(g.treasury)), eat: crownEat(g), take: mutTake(g), folk: C.V.flatMap(v => [v.id, ...v.f]) };
+}
+const mutAsk = { ex: 'seat', young: 'seat', full: 'low', take: 'low', hunger: 'low', feud: 'sorry' };
+
+/* 1. The first word of it */
+sceneAdd({
+  key: 'mut.sign', over: true, follow: true, now: true, days: 8, who: 'W',
+  when(S, a) {
+    const C = mutLive(S); if (!C || C.st !== 'road' || C.step !== 'sign' || C.W == null || !S._a.has(C.W)) { if (C && C.step === 'sign') C.step = 'go'; return null; }
+    const been = C.V.filter(v => v.by.length && v.id !== C.ear).map(v => v.id), k = C.V.filter(v => v.id !== C.W && v.id !== C.ear).sort((x, y) => Math.abs(y.lvl) - Math.abs(x.lvl) || x.id - y.id).slice(0, 2);
+    return { ...mutBase(S, a, C), W: C.W, been: been.length ? mutNames(S, been, 'genitive') : '', nb: been.length, two: k.map(v => v.id), told: k.map(v => `${personOf(S, v.id).name} ${mutLvl(S, C, v, v.lvl)}`).join(', а '), again: C.nth > 1 ? 1 : 0 };
+  },
+  roles: { hero: 'hero', W: (S, c) => c.W, R: (S, c) => c.R }, near: ['W'], far: ['R'], need: mutNeed,
+  title: (S, c) => c.again ? '{W} говорит тихо: «Опять. Теперь {R} собирает людей против вас»' : '{W} говорит тихо: «{R} собирает людей. Против вас»',
+  why: [(S, c) => c.why, 'через {=left} {R} созовёт сход и попросит выбрать другого вождя', (S, c) => c.nb ? `{R} уже {R?был|была} у ${c.been}` : ''],
+  opts: [
+    { id: 'a', label: 'Расспросить {W.acc}, кто с {R.ins}', then: 'Про двоих узнаете сразу. Про остальных придётся узнавать самим.', need: (S, c) => c.two.length > 0, do: [['mut', 'told']],
+      say: '«Я только про двоих знаю точно, — говорит {W}. — {=told}. Остальные при мне замолкают»' },
+    { id: 'b', label: 'Пойти к {R.dat} прямо сейчас', then: 'Поговорить с {R.ins} можно один раз. Сейчас {R?он|она} вас не ждёт, и договориться будет легче.', do: [['mut', 'burst']],
+      say: '{hero} {you?идёт|идёте} через всю деревню, не надев шапки. У {R.gen} за дверью сразу перестают разговаривать' },
+    { id: 'c', label: 'Собрать сход завтра, пока {R} не готов{R?|а}', then: (S, c) => `Сейчас за вас точно ${c.me} из ${c.of}, про остальных вы не знаете. Кто не решил, решит за одну ночь.`, do: [['mut', 'rush']],
+      say: 'Утром по дворам идут мальчишки: сход сегодня. {R} узнаёт об этом последн{R?им|ей}' },
+    { id: 'd', label: 'Сделать вид, что ничего не знаете', then: '{R} не станет торопиться и начнёт обходить людей позже. Вы успеете первым.', do: [['mut', 'quiet']],
+      say: '{hero} {you?здоровается|здороваетесь} с {R.ins} как всегда. {R} отвечает как всегда. Оба это замечают' }
+  ],
+  def: 'd'
+});
+
+/* 2. Where to go tonight */
+const mutGoOpt = i => ({ id: 'abcde'[i], label: (S, c) => c.to[i] ? c.to[i].l : '', then: (S, c) => c.to[i] ? c.to[i].h : '', need: (S, c) => !!c.to[i], do: [['mut', 'go', i]], say: (S, c) => `Вечером {hero} {you?идёт|идёте} к ${c.to[i].d}` });
+sceneAdd({
+  key: 'mut.go', over: true, follow: true, now: true, days: 8, who: 'R',
+  when(S, a) {
+    const C = mutLive(S); if (!C || C.st !== 'road' || C.step === 'sign' || C.talk || C.at - S.tick < 2 || S.tick < C.home || S.tick < (C.ask ?? 0) || awayOf(S, a)) return null;
+    const c = mutBase(S, a, C), lf = mutLeft(S, C), to = C.V.filter(v => !mutWhyNot(S, C, v) && mutKnow(v) !== 2).map(v => { const m = S._a.get(v.id), t = mutTail(S, v); return { id: v.id, d: nameCase(m, 'dative'), l: `К ${nameCase(m, 'dative')}${t ? ` (${t})` : ''}: ${mutLvl(S, C, v, mutKnow(v))}`, h: `${mutHint(S, C, v)}` }; });
+    if (!to.length && C.faced) return null;
+    const last = C.V.find(v => v.id === C.lastMe);
+    return { ...c, to, first: C.n ? 0 : 1, faced: C.faced ? 1 : 0, idle: C.idle ? 1 : 0, lf: lf > 1 ? `до схода {=left}, свободных вечеров осталось ${lf}` : 'до схода {=left}, это последний свободный вечер', justnow: last ? mutLvl(S, C, last, mutKnow(last)) : '' };
+  },
+  roles: { hero: 'hero', R: (S, c) => c.R }, near: ['R'], need: (S, c) => mutNeed(S, c) || (mutOf(S).st !== 'road' ? 'ходить к людям больше некогда' : mutOf(S).talk ? 'вы уже выбрали, к кому пойти' : ''),
+  title: (S, c) => c.first ? 'К кому вы зайдёте вечером, чтобы остаться вождём?' : 'К кому вы зайдёте этим вечером?',
+  why: [(S, c) => `за вас точно ${c.me} из ${c.of}, за {R.acc} точно ${c.rn}${c.no ? `, про остальных неизвестно` : c.und ? `, не ${pl(c.und, 'решил', 'решили', 'решили')} ${c.und}` : ''}`, (S, c) => c.lf, 'если голосов будет поровну, вождём останетесь вы'],
+  opts: [0, 1, 2, 3, 4].map(mutGoOpt).concat([
+    { id: 'g', label: 'К {R.dat}: поговорить прямо', then: 'Такой разговор будет только один. Можно договориться, а можно всё испортить.', need: (S, c) => !c.faced, do: [['mut', 'face']], say: 'Вечером {hero} {you?идёт|идёте} к {R.dat}. Без гостинцев' },
+    { id: 'h', label: 'Собрать сход завтра, не дожидаясь срока', then: 'Кто не решил, решит сразу. {R} больше никого не успеет уговорить, но и вы тоже.', need: (S, c) => !c.first, do: [['mut', 'rush']], say: 'Утром по дворам идут мальчишки: сход сегодня' },
+    { id: 'i', label: 'Остаться дома', then: 'Спросят снова через 3 дня. {R} дома сидеть не станет.', do: [['mut', 'stay']], say: '{hero} {you?остаётся|остаётесь} дома. У кого-то в деревне допоздна горит огонь' }]),
+  def: 'i'
+});
+
+/* 3. The talks */
+const mutFit = (S, want) => { const C = mutLive(S); if (!C || C.st !== 'road' || C.talk == null) return null; const v = mutV(C, C.talk), m = v && S._a.get(v.id); if (!v || !m) return null; return (want === 'again' ? v.seen !== undefined : v.seen === undefined && v.want === want) ? { C, v, m } : null; };
+const mutSeat2 = (S, C, v) => v.by.some(b => b.w === 'seat') ? C.V.find(w => w !== v && w.by.some(b => b.w === 'seat' && b.known)) : null;
+const MUT_TELL = [
+  { id: 'j', label: 'Сказать, что то же место {R} обещал{R?|а} и {=seat2}', then: 'Это правда, и проверить её легко: живут через двор.', need: (S, c) => !!c.seat2, do: [['sway', 'V', 2, 'seat2'], ['trust', 'V', 'R', -0.3]],
+    say: '{V} долго считает на пальцах, хотя считать тут до двух. «Значит, один из нас дурак, — говорит {V?он|она}. — Я не буду»' }];
+const mutHome = o => ({ ...o, ...(typeof o.do === 'function' ? { do: (S, c, sc, a) => o.do(S, c, sc, a).concat([['mut', 'home']]) } : o.roll ? { roll: { ...o.roll, win: (o.roll.win || []).concat([['mut', 'home']]), lose: (o.roll.lose || []).concat([['mut', 'home']]) } } : { do: (o.do || []).concat([['mut', 'home']]) }) });
+function mutTalk(want, def) {
+  sceneAdd({ key: `mut.${want}`, over: true, follow: true, same: true, now: true, days: 8, who: 'V',
+    when(S, a) {
+      const N = mutFit(S, want); if (!N) return null; const { C, v, m } = N, s2 = mutSeat2(S, C, v), last = v.by[v.by.length - 1], shown = v.fake ?? v.lvl;
+      const c = { ...mutBase(S, a, C), V: v.id, lvl: shown, ll: mutLvl(S, C, v, shown), f: v.f.slice(), ft: v.f.length ? mutNames(S, v.f) : '', heard: last && v.fake === undefined ? mutHeard(S, C, v, last) : '', seat2: s2 ? nameCase(S._a.get(s2.id), 'dative') : '', t: m.trust[a.id] || 0, coop: m.coop, amb: m.ambition };
+      return def.ctx ? def.ctx(S, a, N, c) : c;
+    },
+    roles: { hero: 'hero', V: (S, c) => c.V, R: (S, c) => c.R, ...def.roles }, near: ['V'], need: mutNeed,
+    prep(S, c) { const v = mutV(mutOf(S), c.V); if (v.fake === undefined) for (const b of v.by) b.known = 1; mutSee(S, v); },
+    title: def.title, why: def.why.concat([(S, c) => want !== 'again' ? c.heard : '', (S, c) => `{V} сейчас ${c.ll}${c.f.length ? `. За {V.ins} ${c.f.length > 1 ? 'пойдут' : 'пойдёт'} и ${c.ft}` : ''}`]), opts: def.opts.concat(MUT_TELL).map(mutHome), def: def.def });
+}
+mutTalk('bread', {
+  ctx(S, a, N, c) { const g = S._g.get(N.C.g); c.v = Math.round(clamp(4 + N.v.f.length, 4, Math.max(4, g.treasury * 0.25))); c.vt = fmtM(c.v); c.v2 = c.v + 2; c.v2t = fmtM(c.v2); c.own = 3; c.ownt = fmtM(3); c.have = measN(yardNum(Math.max(0, N.m.wealth))); c.kids = kidsOf(S, N.m); return c; },
+  title: '{V} открывает перед вами ларь, почти пустой, и ничего не говорит',
+  why: [(S, c) => `дома {=have} зерна${c.kids ? `, а детей ${c.kids}` : ''}`, 'в {=store} {=barn} на {=eat}, и решаете там вы'],
+  opts: [
+    { id: 'a', label: 'Дать {V.dat} {=vt} из общего запаса', then: 'До нового хлеба хватит. Соседи спросят, почему только {V.dat}.', need: (S, c) => S._g.get(c.g1).treasury >= c.v + 2, do: [['mut', 'give'], ['sway', 'V', 2, 'bread'], ['trust', 'V', 'hero', 0.1], ['trustAll', '=folk', 'hero', -0.03]],
+      say: 'Мешки несут через всю деревню. {V} идёт рядом и каждому встречному говорит, откуда они' },
+    { id: 'b', label: 'Отдать {=ownt} из своего запаса', then: 'Меньше, зато ваше. Такое {R} обещаниями уже не перебьёт.', need: (S, c, sc, a) => a.wealth >= c.own + 3, do: [['grain', 'hero', 'V', '=own'], ['sway', 'V', 1, 'breadOwn'], ['mut', 'firm'], ['trust', 'V', 'hero', 0.2]],
+      say: '«Это ваше? — спрашивает {V}. — Не общее?» И ставит мешок не в угол, а на стол' },
+    { id: 'c', label: 'Пообещать {=v2t} с нового урожая', then: 'Сейчас вы ничего не отдаёте. Осенью за обещанным придут.', do: [['oathGrain', 'hero', 'V', '=v2', 200], ['sway', 'V', 1, 'breadWord']],
+      say: '{V} повторяет ваши слова вслух, чтобы в доме тоже слышали' },
+    { id: 'd', label: 'Сказать, что сейчас всем трудно', then: 'Но сколько зерна в {=store}, видели все.', do: [['sway', 'V', -1, 'breadNo']],
+      say: '«Всем, — соглашается {V} и закрывает ларь. — Я так и передам»' }
+  ], def: 'd'
+});
+mutTalk('share', {
+  ctx(S, a, N, c) { c.like = N.C.V.filter(w => w !== N.v && w.want === 'share' && !w.done).map(w => w.id); c.low = (S.hero.share || 'mid') === 'low' ? 1 : 0; c.p = clamp(0.42 + 0.3 * c.t + 0.2 * (N.m.coop || 0), 0.2, 0.8); c.p2 = clamp(0.35 + 0.35 * c.t, 0.2, 0.7); return c; },
+  title: '{V} выкладывает на стол камешки: по одному за каждый ваш мешок',
+  why: ['себе вы берёте {=take} урожая', 'в {=store} {=barn} на {=eat}'],
+  opts: [
+    { id: 'a', label: 'Пообещать брать вдвое меньше, начиная с этого дня', then: 'К утру это узнают все, кто считает так же. Ваш запас будет расти медленнее.', need: (S, c) => !c.low, do: [['mut', 'low'], ['sway', 'V', 2, 'share']],
+      say: '{V} сгребает половину камешков обратно в ладонь. «Вот это, — говорит {V?он|она}, — разговор»' },
+    { id: 'b', label: 'Показать, куда уходит ваша доля', then: 'Гости, пиры, стройки. Поймёт — хорошо. Не поймёт — решит, что вы оправдываетесь.',
+      roll: { or: ['поймёт', 'не поймёт'], p: (S, c) => c.p, win: [['sway', 'V', 1, 'shareWord']], lose: [['sway', 'V', -1, 'shareNo']],
+        winSay: '{V} слушает и один за другим убирает камешки: гости, крыша, поминки. На столе остаётся три', loseSay: '«Это всё правильно, — говорит {V}. — Только камешков столько же»' } },
+    { id: 'c', label: 'Спросить, из чего {R} будет кормить гостей, если возьмёт вдвое меньше', then: 'Ничего не стоит. Хуже тоже не станет.',
+      roll: { or: ['задумается', 'отмахнётся'], p: (S, c) => c.p2, win: [['sway', 'V', 1, 'count']], lose: [],
+        winSay: '{V} считает и пересчитывает. «Не сходится, — говорит {V?он|она} наконец. — Либо гости, либо половина»', loseSay: '«Придёт {R}, я и {R?его|её} спрошу», — отвечает {V} и камешков не убирает' } },
+    { id: 'd', label: 'Сказать, что доля останется прежней', then: 'Честно. Голоса это не прибавит.', do: [['sway', 'V', -1, 'shareNo'], ['trust', 'V', 'hero', 0.04]],
+      say: 'Камешки остаются лежать. Закрыв за {hero.ins} дверь, {V} считает их ещё раз' }
+  ], def: 'd'
+});
+mutTalk('grudge', {
+  ctx(S, a, N, c) { const b = bondOf(N.m, a); if (!b || !(BOND_W[b[0]] < 0)) { N.v.want = 'far'; return null; } c.bw = sceneQuote(b[3] || 'обиду'); c.v = 4; c.vt = fmtM(4); c.p = clamp(0.35 + 0.35 * (N.m.coop || 0) + 0.3 * c.t + (b[0] === 'enemy' ? -0.15 : 0), 0.15, 0.8); return c; },
+  title: '{V} впускает вас, но сесть не предлагает',
+  why: ['у {V.gen} на вас обида: {=bw}'],
+  opts: [
+    { id: 'a', label: 'Попросить прощения здесь, без людей', then: 'Простит — обида кончится. Не простит — скажет, что без людей это ничего не стоит.',
+      roll: { or: ['простит', 'не простит'], p: (S, c) => c.p, win: [['mend', 'V', 'hero', '{hero?пришёл|пришла|пришли} и попросил{hero?|а|и} прощения'], ['sway', 'V', 1, 'sorry']], lose: [],
+        winSay: '{V} молчит так долго, что лучина догорает. Потом пододвигает лавку ногой', loseSay: '«Тут легко, — говорит {V}. — Тут никто не слышит»' } },
+    { id: 'b', label: 'Пообещать попросить прощения на сходе, при всех', then: '{V} встанет за вас. Но говорить придётся перед всей деревней, и {R} это услышит.', do: [['mut', 'sorry'], ['sway', 'V', 2, 'sorryAll']],
+      say: '«При всех, — повторяет {V}. — Вот тогда и поговорим». И впервые за вечер смотрит {hero.dat} в глаза' },
+    { id: 'c', label: 'Отдать {=vt} зерна за обиду', then: 'Обида закроется. Но любви за зерно не купишь.', need: (S, c, sc, a) => a.wealth >= c.v + 2, do: [['grain', 'hero', 'V', '=v'], ['mend', 'V', 'hero', 'за старое заплачено'], ['sway', 'V', 1, 'sorryPaid']],
+      say: 'Мешок {V} берёт. «Это за старое, — говорит {V?он|она}. — А за новое посмотрим»' },
+    { id: 'd', label: 'Сказать, что вы были правы', then: 'Вы не извинитесь ни перед кем. И голоса здесь не получите.', do: [['sway', 'V', -1, 'grudge'], ['rep', 'hero', 0.02]],
+      say: '«Ну вот и поговорили», — отвечает {V} и открывает дверь' }
+  ], def: 'd'
+});
+mutTalk('quarrel', {
+  ctx(S, a, N, c) {
+    const w = mutV(N.C, N.v.foe), M = w && S._a.get(w.id), b = M && bondOf(N.m, M); if (!M || !b) { N.v.want = 'far'; return null; }
+    c.M = M.id; c.bw = sceneQuote(b[3] || 'старая ссора'); c.ml = mutLvl(S, N.C, w, mutKnow(w)); c.p = clamp(0.4 + 0.25 * c.t + 0.25 * (M.trust[a.id] || 0) + 0.2 * (a.rep || 0) - (b[0] === 'enemy' ? 0.15 : 0), 0.2, 0.8); return c;
+  },
+  roles: { M: (S, c) => c.M },
+  title: '{V} спрашивает с порога: «Вы со мной или с {M.ins}?»',
+  why: ['{V} не может простить {M.dat}: {=bw}', 'у {M.gen} на сходе тоже есть голос, сейчас: {=ml}'],
+  opts: [
+    { id: 'a', label: 'Встать на сторону {V.gen}', then: '{V} будет за вас. {M} узнает об этом ещё до утра.', do: [['sway', 'V', 2, 'quarrel'], ['sway', 'M', -2, 'quarrelNo'], ['trust', 'M', 'hero', -0.25], ['trust', 'V', 'hero', 0.15]],
+      say: '«Вот и хорошо», — говорит {V} и впервые за вечер предлагает сесть' },
+    { id: 'b', label: 'Позвать {M.acc} сюда и помирить их', then: 'Выйдет — оба станут ближе к вам. Не выйдет — оба отвернутся.',
+      roll: { or: ['помирятся', 'разругаются'], p: (S, c) => c.p, win: [['mend', 'V', 'M', 'нас {hero?помирил|помирила|помирили} {hero}'], ['sway', 'V', 1, 'peace'], ['sway', 'M', 1, 'peace']], lose: [['sway', 'V', -1, 'peaceNo'], ['sway', 'M', -1, 'peaceNo']],
+        winSay: 'Первый час молчат, второй кричат. Потом {V} достаёт кувшин, и {M} двигает к {V?нему|ней} свою кружку', loseSay: 'Через полчаса они вспоминают дедов. {M} уходит, хлопнув дверью, {V} сидит спиной к {hero.dat}' } },
+    { id: 'c', label: 'Сказать, что рассудите их после схода', then: 'Никого не обидите и никого не получите.', do: [['trust', 'V', 'hero', 0.04]],
+      say: '«После схода, — кивает {V}. — Если будете вождём». И смотрит, как {hero} это {you?слышит|слышите}' }
+  ], def: 'c'
+});
+mutTalk('seat', {
+  ctx(S, a, N, c) { const g = S._g.get(N.C.g), o = N.C.seats.map(id => personOf(S, id)).filter(p => p && p.id !== N.v.id)[0]; c.mine = o ? nameCase(o, 'dative') : ''; c.job = [g.fields.length > 3 ? 'делить поля весной' : 'мерить межи', 'считать общий лес', 'встречать гостей и купцов'][Math.floor(mutRoll(S, N.C, `job:${N.v.id}`) * 3)]; c.p = clamp(0.62 - 0.35 * N.m.ambition + 0.3 * c.t, 0.2, 0.8); return c; },
+  title: '{V} садится не напротив вас, а рядом: «Мне отсюда лучше видно»',
+  why: ['{V} хочет решать вместе с вождём, а не узнавать последн{V?им|ей}', (S, c) => c.mine ? 'место рядом с собой вы уже обещали {=mine}' : ''],
+  opts: [
+    { id: 'a', label: 'Пообещать место рядом с собой', then: (S, c) => c.mine ? 'Оно уже обещано {=mine}. Если {R} об этом узнает, на сходе узнают все.' : '{V} станет вашей правой рукой. Место одно, и второму его уже не отдать.', do: [['mut', 'seat'], ['sway', 'V', 2, 'seat']],
+      say: '«Рядом, — повторяет {V}. — Не через год и не «посмотрим». Рядом». {hero} {you?кивает|киваете}' },
+    { id: 'b', label: 'Дать {V.dat} своё дело: {=job}', then: 'Меньше, чем {V} хочет. Зато это можно отдать уже завтра.',
+      roll: { or: ['согласится', 'обидится'], p: (S, c) => c.p, win: [['sway', 'V', 1, 'seatJob']], lose: [['sway', 'V', -1, 'seatNo']],
+        winSay: '{V} сначала молчит, потом спрашивает, с кем, когда и какой верёвкой. Дальше говорят уже о деле', loseSay: '«Верёвку держать я и без вас умею», — отвечает {V} и встаёт' } },
+    { id: 'c', label: 'Сказать, что за голос мест не раздаёте', then: 'Остальные это оценят. {V} — нет.', do: [['sway', 'V', -1, 'seatNo'], ['rep', 'hero', 0.03]],
+      say: '«Понятно, — говорит {V} и пересаживается напротив. — Отсюда тоже видно»' }
+  ], def: 'c'
+});
+mutTalk('fear', {
+  ctx(S, a, N, c) { const g = S._g.get(N.C.g), men = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16 && m.id !== a.spouse && m !== N.m && !N.C.his.includes(m.id) && !(mutV(N.C, m.id) && mutV(N.C, m.id).lvl < 1) && (m.trust[a.id] || 0) > 0.35).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id).slice(0, 2);
+    c.men = men.map(m => m.id); c.mt = mutNames(S, c.men, 'accusative'); c.thr = N.v.by.some(b => b.w === 'threat') ? 1 : 0; c.p = clamp(0.4 + 0.35 * c.t + 0.12 * N.v.lvl, 0.15, 0.8); return c; },
+  title: '{V} сначала закрывает ставни, потом здоровается',
+  why: [(S, c) => c.thr ? '' : '{V} боится: {R} сильнее многих и обид не забывает'],
+  opts: [
+    { id: 'a', label: 'Попросить {=mt} ночевать у {V.gen} до схода', then: 'Бояться станет нечего, и пугать {V.acc} дальше бесполезно. Но ваши люди не выспятся.', need: (S, c) => c.men.length > 1, do: [['mut', 'men'], ['sway', 'V', 2, 'shield']],
+      say: 'Двое приходят с топорами и своим хлебом. Ночью {R} проходит мимо, видит огонь и дальше идёт быстрее' },
+    { id: 'b', label: 'Уговорить {V.acc} рассказать об угрозах на сходе', then: 'Скажет при всех — {R.dat} придётся отвечать. Но может испугаться прямо сейчас.', need: (S, c) => !!c.thr,
+      roll: { or: ['согласится', 'испугается'], p: (S, c) => c.p, win: [['mut', 'wit'], ['sway', 'V', 1, 'wit']], lose: [['sway', 'V', -1, 'fear']],
+        winSay: '«Скажу, — отвечает {V} не сразу. — Только вы встаньте поближе»', loseSay: '«Вы вождь, вас не тронут, — говорит {V} и открывает дверь. — А мне здесь жить»' } },
+    { id: 'c', label: 'Предложить: пусть {R} думает, что {V} за {R?него|неё}', then: '{R} сюда больше не придёт. На сходе {V} {V?должен|должна} встать за вас, но может и испугаться.', do: [['mut', 'mask']],
+      say: '«Соврать {R.dat}? — {V} думает. — В лицо?» И впервые за вечер улыбается' },
+    { id: 'd', label: 'Не уговаривать, просто посидеть', then: 'Голоса это не прибавит. Но вам станут верить больше.', do: [['trust', 'V', 'hero', 0.12]],
+      say: 'Говорят о погоде. Уходя, {hero} {you?слышит|слышите}, как за спиной задвигают засов' }
+  ], def: 'd'
+});
+mutTalk('far', {
+  ctx(S, a, N, c) { c.p = clamp(0.55 + 0.4 * c.t, 0.3, 0.85); c.p2 = clamp(0.25 + 0.5 * c.t, 0.1, 0.7); c.know = N.C.V.filter(w => w !== N.v && w.id !== N.C.ear && mutKnow(w) == null).sort((x, y) => x.id - y.id).slice(0, 2).map(w => w.id); c.told = c.know.map(id => { const w = mutV(N.C, id); return `${personOf(S, id).name} ${mutLvl(S, N.C, w, w.lvl)}`; }).join(', а '); return c; },
+  title: '{V} открывает дверь и удивляется: «Вы ко мне?»',
+  why: ['о делах деревни {V.acc} никто не спрашивает', (S, c) => c.t > 0.45 ? '{V} верит вам, но никогда об этом не говорил{V?|а}' : '{V} верит вам не больше, чем любому другому'],
+  opts: [
+    { id: 'a', label: 'Остаться на весь вечер и слушать', then: 'Ничего не просить. Может быть, этого хватит.',
+      roll: { or: ['хватит', 'не хватит'], p: (S, c) => c.p, win: [['sway', 'V', 1, 'far'], ['trust', 'V', 'hero', 0.2]], lose: [['trust', 'V', 'hero', 0.12]],
+        winSay: '{V} рассказывает про крышу, про колодец, про брата. О сходе — ни слова. Прощаясь, говорит: «Приду. Встану где надо»', loseSay: '{V} рассказывает долго, а под конец спрашивает: «Так вы зачем приходили?»' } },
+    { id: 'b', label: 'Спросить, что {V?он|она} видит: кто теперь с {R.ins}', then: 'Тихие люди замечают больше других. О двоих узнаете точно.', need: (S, c) => c.know.length > 0, do: [['mut', 'eyes'], ['trust', 'V', 'hero', 0.06]],
+      say: '«Я у окна сижу, мне видно, — говорит {V}. — {=told}»' },
+    { id: 'c', label: 'Прийти утром и помочь с дровами', then: 'Полдня работы, и следующий свободный вечер будет на 2 дня позже. Зато {R} такого не перебьёт.', do: [['sway', 'V', 1, 'farHelp'], ['mut', 'firm'], ['mut', 'late'], ['tire', 'hero', 0.1], ['trust', 'V', 'hero', 0.15]],
+      say: '{hero} {you?колет|колете}, {V} складывает. К полудню поленница выше забора, а поговорить так и не успели' },
+    { id: 'd', label: 'Попросить встать за вас', then: 'Прямо и быстро. {V} может решить, что вспомнили о {V?нём|ней} только сейчас.',
+      roll: { or: ['согласится', 'обидится'], p: (S, c) => c.p2, win: [['sway', 'V', 1, 'far']], lose: [['sway', 'V', -1, 'farNo']],
+        winSay: '«Хорошо, что спросили, — говорит {V}. — {R} не спросил{R?|а}, {R?он|она} сразу сказал{R?|а}»', loseSay: '«А, вот зачем», — говорит {V} и больше ничего не говорит' } }
+  ], def: 'a'
+});
+// he asks why the hero wants the place: the answer he is waiting for can be guessed from what is said of him
+const MUT_WHO = [['a', m => m.coop, '{V} последним куском делится с соседями и других меряет тем же'], ['b', m => m.energy, '{V} терпеть не может пустых разговоров и начатого, но брошенного'], ['c', m => 1.05 - m.ambition, '{V} больше всего боится перемен: хуже плохого вождя только новый']];
+mutTalk('why', {
+  ctx(S, a, N, c) { const w = MUT_WHO.slice().sort((x, y) => y[1](N.m) - x[1](N.m))[0]; c.fit = w[0]; c.of1 = w[2]; return c; },
+  title: '{V} спрашивает: «А вам-то зачем быть вождём?»',
+  why: [(S, c) => c.of1, 'спрашивает {V} без злости и ждёт ответа'],
+  opts: [['a', 'Ответить: «Чтобы никто здесь не голодал»', 'Подойдёт тому, кто думает о других.', '«Никто? — переспрашивает {V}. — И {R}?»'], ['b', 'Ответить: «Потому что я довожу дела до конца»', 'Подойдёт тому, кто ценит дело.', '{V} смотрит в сторону амбара, потом на свои руки'], ['c', 'Ответить: «Потому что менять вождя сейчас опаснее»', 'Подойдёт тому, кто боится перемен.', '{V} молчит и слушает, как на улице кто-то проходит мимо']].map(([id, label, then, say]) => ({ id, label, then, do: (S, c) => c.fit === id ? [['sway', 'V', 2, 'why']] : [['sway', 'V', 0, 'whyNo'], ['trust', 'V', 'hero', 0.02]],
+    say: (S, c) => `${say}${/[?»]$/.test(say) ? '' : '.'} ${c.fit === id ? 'Потом кивает: такой ответ {V.acc} устраивает' : '«Ну, может быть», — говорит {V} наконец'}` })).concat([
+    { id: 'd', label: 'Ответить: «Не знаю. Кто-то должен»', then: 'Честно. Одним этого хватает, другим нет.', roll: { or: ['хватит', 'не хватит'], p: 0.45, win: [['sway', 'V', 1, 'why']], lose: [['sway', 'V', -1, 'whyNo']],
+      winSay: '{V} смеётся впервые за вечер. «Вот это я понимаю», — говорит {V?он|она}', loseSay: '«Кто-то, — повторяет {V}. — {R} хотя бы знает, чего хочет»' } }]),
+  def: 'd'
+});
+mutTalk('again', {
+  ctx(S, a, N, c) { const R = S._a.get(c.R), last = N.v.by[N.v.by.length - 1]; c.after = last && last.t >= N.v.seen && N.v.fake === undefined ? mutHeard(S, N.C, N.v, last) : ''; c.p = clamp(0.38 + 0.4 * c.t + (c.after ? 0 : -0.1), 0.15, 0.8); c.gift = 3; c.gt = fmtM(3); c.gave = N.v.gift ? 1 : 0; return c; },
+  title: '{V} уже знает, зачем вы пришли',
+  why: [(S, c) => c.after || 'после вас сюда никто не приходил'],
+  opts: [
+    { id: 'a', label: 'Уговаривать ещё раз', then: 'Дважды одно и то же слушают хуже.', roll: { or: ['подействует', 'надоест'], p: (S, c) => c.p, win: [['sway', 'V', 1, 'again']], lose: [['sway', 'V', -1, 'R.talk']],
+      winSay: '«Ладно, — говорит {V}. — Во второй раз вы хотя бы говорите короче»', loseSay: '«Я слышал{V?|а} это в прошлый раз», — отвечает {V} и начинает мести пол' } },
+    { id: 'b', label: 'Принести {=gt} зерна из своего запаса', then: 'Подарок поможет один раз.', need: (S, c, sc, a) => !c.gave && a.wealth >= c.gift + 3, do: [['grain', 'hero', 'V', '=gift'], ['mut', 'gift'], ['sway', 'V', 1, 'gift']],
+      say: '{V} взвешивает мешок на руке. «Не много и не мало», — говорит {V?он|она}. Похоже, это похвала' },
+    { id: 'c', label: 'Просто узнать, как дела', then: 'Голоса это не прибавит, но верить вам станут больше.', do: [['trust', 'V', 'hero', 0.08]],
+      say: 'Сидят, пока не догорит лучина. О сходе не говорят оба' }
+  ], def: 'c'
+});
+
+/* 4. The rival himself */
+sceneAdd({
+  key: 'mut.face', over: true, follow: true, same: true, now: true, days: 8, who: 'R',
+  when(S, a) {
+    const C = mutLive(S); if (!C || C.st !== 'road' || C.talk !== C.R || C.faced) return null; const R = S._a.get(C.R), c = mutBase(S, a, C), ask = mutAsk[C.why], t = R.trust[a.id] || 0, g = S._g.get(C.g), lead = (c.rn - c.me) / c.of, o = C.seats.map(id => personOf(S, id)).filter(Boolean)[0];
+    c.ask = ask; c.sudden = C.burst ? 1 : 0; c.mine = o ? nameCase(o, 'dative') : ''; c.wantT = { seat: 'сидеть рядом с вами и решать вместе', low: 'чтобы вождь брал себе вдвое меньше и делил хлеб при всех', sorry: 'чтобы вы при всех признали, что были неправы' }[ask];
+    c.yes = { seat: 'Дать место рядом с собой', low: 'Согласиться брать вдвое меньше', sorry: 'Согласиться и попросить прощения при всех' }[ask]; if (ask === 'low' && S.hero.share === 'low') { c.ask = 'seat'; c.wantT = 'сидеть рядом с вами и решать вместе'; c.yes = 'Дать место рядом с собой'; }
+    c.yesT = { seat: c.mine ? `Если согласится, спор кончится сегодня. Но это место вы обещали ${c.mine}.` : 'Если согласится, спор кончится сегодня. Но рядом с вами будет тот, кто метил на ваше место.', low: 'Если согласится, спор кончится сегодня. Ваш запас будет расти медленнее.', sorry: 'Если согласится, спор кончится сегодня. Но начнут говорить, что вы были неправы.' }[c.ask];
+    /* he bargains with the stronger: the more people are known to be for the hero, the sooner he agrees */ c.p = clamp(0.12 + 0.25 * (R.coop || 0) + 0.25 * t + (c.sudden ? 0.14 : 0) - 0.9 * lead - 0.1 * (R.ambition || 0) + (c.ask === 'seat' ? 0.08 : 0), 0.08, 0.85); c.p2 = clamp(0.38 + 0.3 * (a.rep || 0) + (c.sudden ? 0.1 : 0) - 0.3 * lead, 0.15, 0.75); c.p3 = clamp(0.12 + 0.9 * (c.me - c.rn) / c.of + 0.25 * (a.rep || 0) + 0.1 * g.members.filter(id => S._a.get(id).patron === a.id).length, 0.08, 0.82);
+    return c;
+  },
+  roles: { hero: 'hero', R: (S, c) => c.R }, near: ['R'], need: mutNeed,
+  title: (S, c) => c.sudden ? '{R} открывает дверь и понимает, что вы всё знаете' : '{R} не отпирается: «Да, хожу по дворам. И буду ходить»',
+  why: ['если говорить прямо, {R} хочет {=wantT}', (S, c) => c.me > c.rn ? 'за вами сейчас больше людей, и {R} это знает: так договариваться легче' : c.me < c.rn ? 'за вами сейчас меньше людей, и {R} это знает: так договариваться труднее' : 'людей за вами поровну, и {R} это знает', (S, c) => `за вас точно ${c.me} из ${c.of}, за {R.acc} точно ${c.rn}`],
+  opts: [
+    { id: 'a', label: '{=yes}', then: (S, c) => c.yesT, roll: { or: ['согласится', 'не согласится'], p: (S, c) => c.p, win: [['mut', 'peace']], lose: [['mut', 'no']],
+      winSay: '{R} долго ищет, в чём здесь подвох. Потом протягивает руку. Рука холодная', loseSay: '«Поздно, — говорит {R}. — Мне уже обещали больше, чем вы можете дать»' } },
+    { id: 'b', label: 'Сказать, что вы знаете всех, кто с {R.ins}', then: 'Поверит — перестанет доверять своим и на неделю затихнет. Не поверит — станет осторожнее и быстрее.', roll: { or: ['поверит', 'не поверит'], p: (S, c) => c.p2, win: [['mut', 'shake']], lose: [['mut', 'fast']],
+      winSay: '«Кого это всех?» — спрашивает {R} слишком быстро. {hero} {you?улыбается|улыбаетесь} и {you?уходит|уходите}', loseSay: '«Назовите хоть одного», — говорит {R}. Молчание выходит длинное' } },
+    { id: 'c', label: 'Велеть {R.dat} сегодня же уйти из деревни', then: 'Подчинятся — всё кончится сейчас, но бояться вас станут и свои. Не подчинятся — сход будет завтра, и злой.', roll: { or: ['подчинятся', 'не подчинятся'], p: (S, c) => c.p3, win: [['mut', 'cast'], ['trustAll', '=folk', 'hero', -0.15], ['rep', 'hero', -0.05]], lose: [['mut', 'revolt'], ['trustAll', '=folk', 'hero', -0.08]],
+      winSay: '{R} собирается до полудня. Провожать никто не выходит, но занавески шевелятся во всех домах', loseSay: '{R} не двигается с места. За {R.ins} молча встают двое, потом ещё один. «Завтра, — говорит {R}. — При всех»' } },
+    { id: 'd', label: 'Посидеть молча и уйти', then: 'Ничего не изменится. Но {R} будет гадать, зачем вы приходили.', do: [['mut', 'no']],
+      say: '{hero} {you?допивает|допиваете} воду, {you?благодарит|благодарите} и {you?уходит|уходите}. {R} ещё долго стоит в дверях' }
+  ],
+  def: 'd'
+});
+
+/* 5. One of those who smile at you carries your words */
+sceneAdd({
+  key: 'mut.ear', over: true, follow: true, now: true, days: 8, who: 'R',
+  when(S, a) {
+    const C = mutLive(S); if (!C || C.st !== 'road' || C.ear == null || C.earAsked || (C.trail || 0) < 2 || C.talk || C.at - S.tick < 5) return null; const e = mutV(C, C.ear); if (!e || !e.know) return null;
+    const sure = C.V.filter(v => v !== e && mutKnow(v) > 0 && !v.mask).sort((x, y) => mutRoll(S, C, `sus:${x.id}`) - mutRoll(S, C, `sus:${y.id}`) || x.id - y.id).slice(0, 2); if (!sure.length) return null;
+    const L = [e, ...sure].sort((x, y) => x.id - y.id), K = ['видели вечером за домом {R.gen}', '{спрашивал|спрашивала}, к кому вы пойдёте дальше', 'теперь {сам|сама} здоровается с {R.ins} перв{ым|ой}'], good = ['весь вечер {был|была} дома, у {него|неё} были гости', 'с {R.ins} не разговаривает с лета', 'никого ни о чём не {спрашивал|спрашивала}'];
+    // one clue about each: the one about him points at him most of the time, the ones about the others seldom do
+    const clue = (v, i) => { const m = personOf(S, v.id), bad = mutRoll(S, C, `clue:${v.id}`) < (v === e ? 0.85 : 0.3); return `${bad && /^видели/.test(K[(i + C.t) % 3]) ? nameCase(m, 'accusative') : m.name} ${(bad ? K : good)[(i + C.t) % 3].replace(/\{([^|}]*)\|([^}]*)\}/g, (x, p, q) => fem(m, p, q))}`; };
+    const c = mutBase(S, a, C); return { ...c, A: L[0].id, B: L[1].id, D: L[2] ? L[2].id : null, c1: clue(L[0], 0), c2: clue(L[1], 1), c3: L[2] ? clue(L[2], 2) : '', names: mutNames(S, L.map(v => v.id)), ear: C.ear };
+  },
+  roles: { hero: 'hero', R: (S, c) => c.R, A: (S, c) => c.A, B: (S, c) => c.B }, near: ['A', 'B'], far: ['R'], prep: (S, c, sc) => { mutOf(S).earAsked = 1; if (c.D != null) sc.cast.D = c.D; }, need: mutNeed,
+  title: '{R} знает то, что вы говорили только своим',
+  why: ['дважды подряд {R} приходил{R?|а} туда, где накануне были вы', 'знали об этом {=names}', (S, c) => c.c1, (S, c) => c.c2, (S, c) => c.c3],
+  opts: [
+    { id: 'a', label: 'Сказать одно{A?му|й} {A.dat}, что завтра пойдёте на дальний конец', then: 'Если {R} придёт туда, значит, рассказал{A?|а} {A}. Если нет, вы обидите {A.acc} зря.', do: (S, c) => c.A === c.ear ? [['mut', 'caught', 'A']] : [['mut', 'wrong', 'A'], ['sway', 'A', -1, 'R.talk'], ['trust', 'A', 'hero', -0.15]], say: (S, c) => mutTrap(c, 'A') },
+    { id: 'b', label: 'Сказать одно{B?му|й} {B.dat}, что завтра пойдёте на дальний конец', then: 'Если {R} придёт туда, значит, рассказал{B?|а} {B}. Если нет, вы обидите {B.acc} зря.', do: (S, c) => c.B === c.ear ? [['mut', 'caught', 'B']] : [['mut', 'wrong', 'B'], ['sway', 'B', -1, 'R.talk'], ['trust', 'B', 'hero', -0.15]], say: (S, c) => mutTrap(c, 'B') },
+    { id: 'c', label: 'Сказать одно{D?му|й} {D.dat}, что завтра пойдёте на дальний конец', then: 'Если {R} придёт туда, значит, рассказал{D?|а} {D}. Если нет, вы обидите {D.acc} зря.', need: (S, c) => c.D != null && S._a.has(c.D), do: (S, c) => c.D === c.ear ? [['mut', 'caught', 'D']] : [['mut', 'wrong', 'D'], ['sway', 'D', -1, 'R.talk'], ['trust', 'D', 'hero', -0.15]], say: (S, c) => mutTrap(c, 'D') },
+    { id: 'd', label: 'Никому больше не говорить, куда вы идёте', then: '{R} перестанет ходить за вами. Но кто рассказывал, вы не узнаете.', do: [['mut', 'hush']],
+      say: '«Куда вы вечером?» — спрашивают {hero.acc} трижды за день. {hero} {you?отвечает|отвечаете}: «По делам»' }
+  ],
+  def: 'd'
+});
+const mutTrap = (c, r) => c[r] === c.ear ? `{R} приходит на дальний конец и стоит там до темноты. Теперь ясно, от кого {R?он|она} это услышал{R?|а}` : `На дальний конец никто не приходит. А {${r}} к вечеру узнаёт, что {${r}?его|её} проверяли`;
+
+/* 6. The gathering: one word before they stand up */
+sceneAdd({
+  key: 'mut.meet', over: true, follow: true, now: true, days: 8, who: 'R',
+  when(S, a) {
+    const C = mutLive(S); if (!C || C.st !== 'meet' || C.step !== 'meet') return null; const g = S._g.get(C.g), R0 = S._a.get(C.R), c = mutBase(S, a, C), by = f => C.V.filter(f).sort((x, y) => mutN(y) - mutN(x) || x.id - y.id);
+    const F = by(v => mutKnow(v) === 2 && v.id !== C.ear && !v.mask)[0], T = by(v => v.by.some(b => b.w === 'seat' && b.known)), W = by(v => v.wit)[0], E = C.caught != null ? mutV(C, C.caught) : null, D = C.seats.filter(id => mutV(C, id));
+    c.rich = g.treasury >= g.members.length * 3 ? 1 : 0; c.p1 = clamp((S.hero.share === 'low' ? 0.68 : g.take < 0.2 ? 0.5 : 0.36) + 0.2 * (a.rep || 0), 0.2, 0.85);
+    c.lean = C.V.some(v => { const l = mutKnow(v); return !v.mask && (l == null || l === -1); }) ? 1 : 0; c.p4 = clamp(0.42 + 0.25 * (a.rep || 0) + 0.2 * (0.5 - (R0.skill ?? 0.5)) - (C.why === 'hunger' || C.why === 'take' ? 0.08 : 0), 0.25, 0.65);
+    if (F) { c.F = F.id; c.p2 = clamp(0.45 + 0.35 * (S._a.get(F.id).rep || 0) + 0.06 * (S._a.get(F.id).status || 0), 0.35, 0.8); }
+    if (T.length > 1) { c.A = T[0].id; c.B = T[1].id; c.p3 = 0.7; } if (W) c.W = W.id; if (E) c.E = E.id;
+    c.sorry = C.sorry.filter(id => S._a.has(id)); c.st = c.sorry.length ? mutNames(S, c.sorry, 'instrumental') : ''; c.two = D.length > 1 ? 1 : 0;
+    c.sees = C.V.map(v => `${personOf(S, v.id).name}${v.f.length ? ` ${mutTail(S, v)}` : ''}: ${mutLvl(S, C, v, mutKnow(v))}`); c.may = C.V.some(v => !v.off && !v.mask && (mutKnow(v) == null || mutKnow(v) === 0)) ? 1 : 0; // somebody has not decided, as far as he knows
+    return c;
+  },
+  roles: { hero: 'hero', R: (S, c) => c.R }, near: ['R'], prep: (S, c, sc) => { for (const r of ['F', 'A', 'B', 'W', 'E']) if (c[r] != null && S._a.has(c[r])) sc.cast[r] = c[r]; }, need: mutNeed,
+  title: 'Сход. {R} уже сказал{R?|а} своё, теперь ждут вас',
+  why: [(S, c) => c.sees[0] || '', (S, c) => c.sees[1] || '', (S, c) => c.sees[2] || '', (S, c) => c.sees[3] || '', (S, c) => c.sees[4] || '', (S, c) => c.sorry.length ? `вы обещали попросить прощения при всех: сделаете это сразу` : '', (S, c) => `голосов всего ${c.of}, вам нужна половина`],
+  opts: [
+    { id: 'a', label: 'Открыть амбар и дать всем пересчитать хлеб', then: (S, c) => S.hero.share === 'low' ? 'Берёте вы теперь меньше, и это видно. Кто не решил, может поверить.' : 'Там полно. Но и сколько берёте вы, тоже посчитают.', need: (S, c) => !!c.rich && !!c.may, roll: { or: ['поверят', 'не поверят'], p: (S, c) => c.p1, win: [['mut', 'zero', 'barn'], ['mut', 'vote']], lose: [['mut', 'unzero', 'shareNo'], ['mut', 'vote']],
+      winSay: 'Считают вслух, всей деревней, и сбиваются дважды. Мешков больше, чем думали. Возвращаются к огню другими', loseSay: 'Считают вслух. Мешков много. «И всё это — у одного», — говорит кто-то сзади, и дальше считают молча' } },
+    { id: 'b', label: 'Попросить {F.acc} встать {F?первым|первой}', then: 'Если {F.acc} уважают, за {F?ним|ней} пойдут те, кто ещё не решил. Если нет, спросят, почему вождь прячется за чужой спиной.', need: (S, c) => c.F != null && S._a.has(c.F) && !!c.may, roll: { or: ['пойдут', 'не пойдут'], p: (S, c) => c.p2, win: [['mut', 'first'], ['mut', 'zero', 'first'], ['mut', 'vote']], lose: [['mut', 'unzero', 'R.late'], ['mut', 'vote']],
+      winSay: '{F} встаёт и просто переходит на вашу сторону огня. Ничего не говорит. Этого хватает', loseSay: '{F} встаёт. «А {hero?сам|сама|сами} вы что скажете?» — спрашивают {hero.acc} из темноты' } },
+    { id: 'c', label: 'Спросить {A.acc} и {B.acc}, что им обещал{R?|а} {R}', then: 'Обещано им одно и то же место. Если скажут вслух, {R.dat} придётся объяснять.', need: (S, c) => c.A != null && c.B != null && S._a.has(c.A) && S._a.has(c.B), roll: { or: ['скажут', 'промолчат'], p: (S, c) => c.p3, win: [['mut', 'seats'], ['mut', 'vote']], lose: [['mut', 'unzero', 'R.late'], ['mut', 'vote']],
+      winSay: '«Место рядом», — говорит {A}. «Мне тоже», — говорит {B}. Становится так тихо, что слышно огонь', loseSay: '{A} и {B} смотрят друг на друга и молчат. {R} разводит руками' } },
+    { id: 'd', label: 'Дать слово {W.dat}: пусть расскажет, чем {W?его|её} пугали', then: 'Угрозы при всех звучат иначе, чем в тёмном доме.', need: (S, c) => c.W != null && S._a.has(c.W), do: [['mut', 'zero', 'turn'], ['mut', 'scold'], ['mut', 'vote']],
+      say: '{W} говорит тихо и только два слова. {R} смеётся, но смеётся {R?один|одна}' },
+    { id: 'e', label: 'Рассказать, как {R} подсылал{R?|а} к вам {E.acc}', then: 'Подслушивать соседей не любит никто. {E} вам этого не простит.', need: (S, c) => c.E != null && S._a.has(c.E), do: [['mut', 'zero', 'turn'], ['trust', 'E', 'hero', -0.3], ['mut', 'vote']],
+      say: '{E} смотрит в землю, и этого достаточно. Те, кто стоял рядом с {E.ins}, отходят на шаг' },
+    { id: 'h', label: 'Спросить {R.acc} при всех, что {R?он|она} сделает лучше', then: 'Не найдёт ответа — кто-то из тех, кто за {R?него|неё}, передумает. Найдёт — передумает кто-то из ваших.', need: (S, c) => !!c.lean, roll: { or: ['не найдёт ответа', 'найдёт ответ'], p: (S, c) => c.p4, win: [['mut', 'pull'], ['mut', 'vote']], lose: [['mut', 'slip'], ['mut', 'vote']],
+      winSay: '«Лучше», — говорит {R}. Все ждут. «Всё лучше», — добавляет {R?он|она}, и кто-то у огня громко вздыхает', loseSay: '{R} загибает пальцы: крыша, колодец, хлеб к весне. Пальцев хватает, и слушают {R?его|её} хорошо' } },
+    { id: 'f', label: 'Сказать, что сделано за это время, и сесть', then: 'Коротко и без игры. Кто не решил, решит сам.', do: [['mut', 'vote']],
+      say: '{hero} {you?говорит|говорите} коротко: сколько хлеба, сколько крыш, кто родился. И {you?садится|садитесь}. Встают по одному' },
+    { id: 'g', label: 'Уступить место {R.dat} без голосования', then: 'Вождём станет {R}. Никто никого не прогонит, и вражды не будет.', do: [['mut', 'cede']],
+      say: '{hero} {you?снимает|снимаете} пояс вождя и {you?кладёт|кладёте} его перед {R.ins}. {R} не сразу решается взять' }
+  ],
+  def: 'f'
+});
+
+/* 7. The place is kept: what is done with him */
+sceneAdd({
+  key: 'mut.won', over: true, follow: true, same: true, now: true, days: 8, who: 'R',
+  when(S, a) {
+    const C = mutLive(S); if (!C || C.step !== 'won') return null; const g = S._g.get(C.g), R = S._a.get(C.R), c = mutBase(S, a, C), o = C.seats.map(id => personOf(S, id)).filter(Boolean)[0];
+    c.r0 = C.res[0]; c.r1 = C.res[1]; c.fine = Math.floor(Math.min(12, Math.max(0, R.wealth * 0.4))); c.finet = fmtM(c.fine); c.mine = o ? nameCase(o, 'dative') : ''; c.yes = C.V.filter(v => v.side > 0).flatMap(v => [v.id, ...v.f]); c.his = C.his.filter(id => id !== C.R).concat(C.V.filter(v => v.side < 0).flatMap(v => [v.id, ...v.f])); c.kin = C.his.length - 1; return c;
+  },
+  roles: { hero: 'hero', R: (S, c) => c.R }, near: ['R'], need: mutNeed,
+  title: (S, c) => c.r0 === c.r1 ? `Голосов поровну, ${c.r0} и ${c.r1}: вождём остаётесь вы` : `Вы остаётесь вождём: за вас ${c.r0}, за {R.acc} ${c.r1}`,
+  why: ['{R} стоит у огня и ждёт, что вы скажете', (S, c) => c.his.length ? `за {R.acc} встали: ${mutNames(S, c.his.slice(0, 5))}${c.his.length > 5 ? ' и другие' : ''}` : 'за {R.acc} не встал никто'],
+  opts: [
+    { id: 'a', label: 'Простить при всех', then: 'Те, кто был за {R.acc}, выдохнут. А {R} останется жить рядом, и что у {R?него|неё} на уме, вы не узнаете.', do: [['mut', 'spare'], ['trustAll', '=his', 'hero', 0.15], ['rep', 'hero', 0.04]],
+      say: '«Иди домой», — {you?говорит|говорите} {hero}. {R} стоит ещё немного, будто не расслышал{R?|а}, потом идёт' },
+    { id: 'b', label: 'Взять с {R.gen} {=finet} зерна в общий запас', then: 'Наказание справедливое, и все его видели. {R} останется вашим врагом.', need: (S, c) => c.fine >= 2, do: [['store', 'R', '=fine'], ['mut', 'fine'], ['trustAll', '=yes', 'hero', 0.06], ['bond', 'R', 'hero', 'enemy', 'при всех {hero?забрал|забрала|забрали} мой хлеб', 0.8]],
+      say: '{R} носит мешки {R?сам|сама}. Никто не помогает и никто не смеётся' },
+    { id: 'c', label: 'Посадить {R.acc} рядом с собой', then: (S, c) => c.mine ? 'Соперник станет помощником. Но это место вы обещали {=mine}.' : 'Соперник станет помощником. Те, кто стоял за вас, спросят, зачем они стояли.', do: (S, c) => [['mut', 'beside'], ['mend', 'R', 'hero', '{hero?посадил|посадила|посадили} меня рядом'], ['trustAll', '=his', 'hero', 0.2], ['trustAll', '=yes', 'hero', -0.1], ...(c.mine ? [['mut', 'seatBroke']] : [])],
+      say: '{R} ищет, в чём здесь подвох, не находит и садится осторожно, на самый край' },
+    { id: 'd', label: 'Велеть {R.dat} уйти из деревни', then: (S, c) => c.kin ? 'Спорить станет не с кем. Но здесь остаётся {R?его|её} родня, и она запомнит.' : 'Спорить станет не с кем. А работать в деревне станет на одного человека меньше.', do: [['mut', 'exile'], ['trustAll', '=his', 'hero', -0.25]],
+      say: '{R} собирает узел при всех, не торопясь. У последнего дома оборачивается и смотрит не на {hero.acc}, а на тех, кто остался' }
+  ],
+  def: 'a'
+});
+
+/* --- the doors --- */
+function mutLean(S, C, v, d, why) {
+  if (!v) return; const R = v.fake !== undefined, was = v.lvl;
+  if (R && d > 0) { v.fake = clamp(v.fake + d, 1, 2); if (d >= 2 && mutRoll(S, C, `turn:${v.id}`) < 0.4) { delete v.fake; C.ear = null; v.lvl = 1; v.up = why; mutLine(S, `${personOf(S, v.id).name} ${fem(personOf(S, v.id), 'признаётся', 'признаётся')}: ${fem(personOf(S, v.id), 'пересказывал', 'пересказывала')} ваши разговоры ${nameCase(personOf(S, C.R), 'dative')}`, 'Больше этого не будет', { who: [v.id] }); } v.done = 1; mutSee(S, v); return; }
+  if (R) mutOut(S, C, v); // he has been on the other side all along, and now it is seen
+  v.lvl = clamp(v.lvl + d, -2, 2); if (d > 0) { v.up = why; v.done = 1; } else if (d < 0) v.dn = why; else if (why) v.dn = why; if (was < 0 && v.lvl >= 0 && !v.up) v.up = 'turn';
+  if (v.know) mutSee(S, v);
+}
+const mutOut = (S, C, v) => { delete v.fake; v.out = 1; if (C.ear === v.id) C.ear = null; const m = personOf(S, v.id), R = personOf(S, C.R); mutLine(S, `${m.name} всё это время ${fem(m, 'был', 'была')} за ${nameCase(R, 'accusative')}`, `Вам ${fem(m, 'он говорил', 'она говорила')} другое, а ваши разговоры ${fem(m, 'пересказывал', 'пересказывала')} ${nameCase(R, 'dative')}`, { who: [m.id, R.id] }); };
+function mutDo(S, sc, mode, x) {
+  const H = S.hero, a = S._a.get(H.id), C = H.mut, c = sc.c, g = C && S._g.get(C.g); if (!C || !g) return;
+  const R = S._a.get(C.R), here = () => mutV(C, c.V), role = r => mutV(C, sc.cast[r]), rest = d => { C.home = S.tick + d; }, seatWord = id => { if (!(S.oaths || []).some(o => o.k === 'spring' && o.st === 'open' && o.to === id && o.what.w === 'seat')) oathGive(S, { k: 'spring', by: a.id, to: id, what: { w: 'seat', g: g.id }, due: C.at + 90 }); };
+  const low = () => { shareCmd(S, { by: a.id, lvl: 'low' }); for (const v of C.V) if (v.want === 'share' && !v.done && v.id !== c.V) mutLean(S, C, v, 1, 'shareAll'); };
+  const gather = d => { C.at = S.tick + d; C.next = null; C.st = 'meet'; C.step = 'meet'; };
+  const over = (how) => { C.st = 'end'; C.end = S.tick; C.how = how; C.step = how; };
+  switch (mode) {
+    case 'told': C.step = 'go'; for (const id of c.two) { const v = mutV(C, id); if (v) mutSee(S, v); } break;
+    case 'burst': C.step = 'go'; C.burst = 1; C.talk = C.R; break;
+    case 'quiet': C.step = 'go'; if (C.next) C.next.at += 4; break;
+    case 'rush': gather(1); break;
+    case 'go': { const t = c.to[x], v = t && mutV(C, t.id); if (v && !mutWhyNot(S, C, v)) { C.talk = v.id; C.n++; } break; }
+    case 'face': C.talk = C.R; break;
+    case 'stay': C.idle = 1; C.ask = S.tick + 3; break;
+    // a talk is over
+    case 'home': { const v = here(); if (v) { v.seen = S.tick; C.lastMe = v.id; mutTrail(S, C, v); } C.talk = null; C.idle = 0; rest(MUT_REST + (C.lateBy || 0)); delete C.lateBy; break; }
+    case 'give': { const m = S._a.get(c.V), v = Math.min(c.v, g.treasury); g.treasury -= v; g.grain = Math.max(0, (g.grain || 0) - v); m.wealth += v; break; }
+    case 'firm': here().firm = 1; break;
+    case 'gift': here().gift = 1; break;
+    case 'low': low(); break;
+    case 'sorry': if (!C.sorry.includes(c.V)) C.sorry.push(c.V); break;
+    case 'seat': if (!C.seats.includes(c.V)) C.seats.push(c.V); seatWord(c.V); break;
+    case 'men': here().shield = 1; for (const id of c.men) { const m = S._a.get(id); if (m) m.energy = Math.max(0.1, (m.energy || 0.5) - 0.12); } break;
+    case 'wit': here().wit = 1; break;
+    case 'mask': { const v = here(); if (v.fake === undefined) { v.mask = 1; v.lvl = Math.max(v.lvl, 1); } mutSee(S, v); break; }
+    case 'eyes': for (const id of c.know) { const v = mutV(C, id); if (v) mutSee(S, v); } break;
+    case 'late': C.lateBy = 2; break;
+    // the rival
+    case 'peace': if (c.ask === 'low') low(); else if (c.ask === 'sorry') { a.rep = clamp((a.rep || 0) - 0.04, -1, 1); } else { mutSeatGive(S, a, R, g); mutSeatBroke(S, C, a, R.id); }
+      { const b = bondOf(R, a); if (b && BOND_W[b[0]] < 0) delete R.bonds[a.id]; } bump(R, a, 0.3); C.faced = 1; C.talk = null; g.coupCool = Math.max(g.coupCool || 0, S.tick + 540); over('peace');
+      mutLine(S, `${R.name} больше не собирает людей против вас`, `Вы договорились: ${c.ask === 'seat' ? `${fem(R, 'он', 'она')} теперь решает рядом с вами` : c.ask === 'low' ? 'вождь будет брать себе вдвое меньше' : 'вы признали, что были неправы'}`, { who: [R.id], gs: [g.id] }); break;
+    case 'no': C.faced = 1; C.talk = null; rest(MUT_REST); break;
+    case 'shake': { C.faced = 1; C.talk = null; rest(MUT_REST); if (C.next) C.next.at += 6; const v = C.V.filter(w => w.lvl === -1 && w.id !== C.ear).sort((p, q) => (S._a.get(q.id).trust[a.id] || 0) - (S._a.get(p.id).trust[a.id] || 0) || p.id - q.id)[0]; if (v) { v.lvl = 0; if (v.know) mutSee(S, v); } break; }
+    case 'fast': C.faced = 1; C.talk = null; rest(MUT_REST); if (C.next) C.next.at = Math.max(S.tick + 1, C.next.at - 3); break;
+    case 'cast': C.faced = 1; C.talk = null; powerExile(S, R, g, a, C.ev); g.coupCool = Math.max(g.coupCool || 0, S.tick + 540); over('cast'); break;
+    case 'revolt': C.faced = 1; C.talk = null; for (const v of C.V) if (!v.lvl) mutLean(S, C, v, -1, 'R.talk'); bump(R, a, -0.3); gather(1); break;
+    // the one who carried his words
+    case 'caught': { const v = role(x); C.caught = v.id; mutOut(S, C, v); v.dn = 'earOut'; mutSee(S, v); C.trail = 0; rest(MUT_REST - 1); const z = C.V.filter(w => w.lvl === 0).sort((p, q) => p.id - q.id)[0]; if (z) mutLean(S, C, z, 1, 'turn'); break; }
+    case 'wrong': C.trail = 0; rest(MUT_REST - 1); break;
+    case 'hush': C.mute = 1; break;
+    // the gathering
+    case 'first': C.S = c.F; break;
+    case 'zero': for (const v of C.V) if (!v.lvl && !v.mask) { v.lvl = 1; v.up = x; } break;
+    case 'unzero': for (const v of C.V) if (!v.lvl && !v.mask) { v.lvl = -1; v.dn = x; } break;
+    case 'seats': for (const r of ['A', 'B']) { const v = role(r); if (v) { v.lvl = 1; v.up = 'seat2'; if (C.ear === v.id) { C.ear = null; delete v.fake; } } } for (const v of C.V) if (!v.lvl) { v.lvl = 1; v.up = 'count'; } break;
+    // of those who only lean to one side the least sure changes his mind
+    case 'pull': { const v = C.V.filter(w => w.lvl === -1).sort((p, q) => (S._a.get(q.id).trust[a.id] || 0) - (S._a.get(p.id).trust[a.id] || 0) || p.id - q.id)[0] || C.V.filter(w => !w.lvl && !w.mask).sort((p, q) => p.id - q.id)[0]; if (v) { v.lvl = 1; v.up = 'count'; if (C.ear === v.id) { C.ear = null; delete v.fake; } } break; }
+    case 'slip': { const v = C.V.filter(w => w.lvl === 1 && !w.mask && !w.firm).sort((p, q) => (S._a.get(p.id).trust[a.id] || 0) - (S._a.get(q.id).trust[a.id] || 0) || p.id - q.id)[0]; if (v) { v.lvl = -1; v.dn = 'R.late'; } break; }
+    case 'scold': { const v = C.V.filter(w => w.lvl === -1 && w.id !== C.ear).sort((p, q) => p.id - q.id)[0]; if (v) { v.lvl = 1; v.up = 'turn'; } break; }
+    case 'vote': mutSpoil(S, C, a, R); C.voted = S.tick; if (mutVote(S, C)) mutWon(S, C); else mutLost(S, C); break;
+    case 'cede': C.voted = undefined; mutCede(S, C, a, R, g); break;
+    // what is done with him
+    case 'spare': bump(R, a, 0.25); C.fate = 'spare'; over('won'); break;
+    case 'fine': bump(R, a, -0.3); C.fate = 'fine'; over('won'); break;
+    case 'beside': mutSeatGive(S, a, R, g); C.fate = 'beside'; over('won'); break;
+    case 'seatBroke': mutSeatBroke(S, C, a, R.id); break;
+    case 'exile': powerExile(S, R, g, a, C.evEnd); C.fate = 'exile'; over('won'); break;
+  }
+}
+function mutSeatGive(S, a, m, g) { m.patron = a.id; m.lastPatron = a.id; m.retG = g.id; m.status = (m.status || 0) + 1; bio(S, m, 'retainer', `Садится по правую руку ${nameCase(a, 'genitive')}, вождя «${g.name}»`); }
+// the place beside him goes to another than the one it was promised to
+function mutSeatBroke(S, C, a, not) { for (const id of C.seats) if (id !== not) { const o = (S.oaths || []).find(q => q.k === 'spring' && q.st === 'open' && q.to === id && q.what.w === 'seat'), m = S._a.get(id); if (o) oathEnd(S, o, 'broken', 'место рядом с вождём отдано другому'); if (m) bump(m, a, -0.25); } C.seats = []; }
+// before they stand up: the word of apology is said, and a place promised to two is found out
+function mutSpoil(S, C, a, R) {
+  if (C.sorry.length) { a.rep = clamp((a.rep || 0) - 0.03, -1, 1); for (const id of C.sorry) { const m = S._a.get(id), b = m && bondOf(m, a); if (b && BOND_W[b[0]] < 0) { delete m.bonds[a.id]; bio(S, m, 'reconcile', `${a.name} ${fem(a, 'попросил', 'попросила')} прощения при всей деревне`); } if (m) bump(m, a, 0.15); } }
+  const D = C.seats.map(id => mutV(C, id)).filter(Boolean); if (D.length > 1 && mutRoll(S, C, 'two') < 0.7) for (const v of D) { v.lvl = -1; v.dn = 'seat2'; delete v.mask; }
+}
+// he gives the place himself: no feud, and the new chief owes him
+function mutCede(S, C, a, R, g) {
+  C.st = 'end'; C.end = S.tick; C.how = 'ceded';
+  willCede(S, g, a, R, a, true);
+}
+
+/* --- what an answer promises, on the button (58-scenes-plain) --- */
+function mutGives(S, sc, e, add) {
+  const C = S.hero.mut, c = sc.c, m = e[1], nm = id => (personOf(S, id) || { name: '?' }).name, R = personOf(S, c.R); if (!C || !R) return;
+  if (e[0] === 'sway') { const v = mutV(C, sceneId(S, sc, e[1])); if (!v) return; const l0 = mutKnow(v), base = l0 ?? null; if (!e[2]) return; if (base == null) { add(`${nm(v.id)} станет ${e[2] > 0 ? 'ближе к вам' : `ближе к ${nameCase(R, 'dative')}`}`, e[2] > 0 ? 'good' : 'bad'); return; } const l = clamp(base + e[2], -2, 2); add(l === base ? `${nm(v.id)} и так ${mutLvl(S, C, v, l)}` : `${nm(v.id)}: ${mutLvl(S, C, v, l)}`, l === base ? '' : e[2] > 0 ? 'good' : 'bad'); return; }
+  if (m === 'give') add(`из общего запаса −${fmtM(c.v)}`, 'pay'); else if (m === 'firm') add(`${R.name} уже не переубедит`, 'good'); else if (m === 'low') { add('ваша доля урожая станет вдвое меньше', 'pay'); if (c.like && c.like.length) add(`${mutNames(S, c.like)} тоже ${c.like.length > 1 ? 'станут' : 'станет'} ближе к вам`, 'good'); }
+  else if (m === 'told' || m === 'eyes') add(`узнаете про ${mutNames(S, m === 'told' ? c.two : c.know, 'accusative')}`, 'good'); else if (m === 'burst') add('разговор будет сейчас', ''); else if (m === 'rush') add('сход будет завтра', ''); else if (m === 'quiet') add(`${R.name} задержится на 4 дня`, 'good');
+  else if (m === 'sorry') add('придётся извиниться перед всеми', 'pay'); else if (m === 'seat') add('вы дадите обещание', 'word'); else if (m === 'men') add(`${mutNames(S, c.men)} устанут`, 'pay'); else if (m === 'wit') add(`${nm(c.V)} расскажет об угрозах на сходе`, 'good'); else if (m === 'mask') add(`${nm(c.V)}: за вас, но тайно`, 'good');
+  else if (m === 'peace') { add('людей против вас больше не собирают', 'good'); add(c.ask === 'seat' ? `${R.name} будет решать вместе с вами` : c.ask === 'low' ? 'ваша доля урожая станет вдвое меньше' : 'вы признаете, что были неправы', 'pay'); }
+  else if (m === 'no') { if (sc.roll !== undefined || true) add('всё останется как есть', ''); } else if (m === 'shake') { add(`${R.name} на неделю затихнет`, 'good'); } else if (m === 'fast') add(`${R.name} поторопится`, 'bad'); else if (m === 'cast' || m === 'exile') add(`${R.name} уйдёт из деревни`, m === 'cast' ? 'good' : 'pay'); else if (m === 'revolt') { add('сход будет завтра', 'bad'); add(`кто не решил, встанет за ${nameCase(R, 'accusative')}`, 'bad'); }
+  else if (m === 'hush') add(`${R.name} перестанет узнавать, где вы были`, 'good');
+  else if (m === 'zero') add('кто не решил, встанет за вас', 'good'); else if (m === 'unzero') add(`кто не решил, встанет за ${nameCase(R, 'accusative')}`, 'bad'); else if (m === 'seats') add(`${nm(c.A)} и ${nm(c.B)} встанут за вас`, 'good'); else if (m === 'pull') add(`кто-то отойдёт от ${nameCase(R, 'genitive')} к вам`, 'good'); else if (m === 'slip') add(`кто-то из ваших отойдёт к ${nameCase(R, 'dative')}`, 'bad'); else if (m === 'scold') add(`кто-то отойдёт от ${nameCase(R, 'genitive')}`, 'good');
+  else if (m === 'cede') { add(`вождём станет ${R.name}`, 'bad'); add('вражды не будет', 'good'); } else if (m === 'spare') add(`${R.name} останется в деревне`, ''); else if (m === 'fine') add(`в общий запас +${fmtM(c.fine)}`, 'gain'); else if (m === 'beside') add(`${R.name} будет решать вместе с вами`, 'good'); else if (m === 'seatBroke') add(`${ucFirst(c.mine)} вы слова не сдержите`, 'bad');
+}
 /* ---------- «Соседи»: the scenes (58-neighbours holds the occasions and the memory) ---------- */
 // The three he goes to himself: near.grief, near.build, near.court (`when` never begins them, nearCmd does); and those that
 // come back to him over the years: near.sit, near.bread, near.hands, near.judge — and near.reproach, when he did not come.
@@ -29781,6 +30510,22 @@ const SCENE_PLAIN = {
 
   /* the elder of the island */
   'elder.call': 'Старший вождь — главный над всеми деревнями острова: он судит их споры и берёт с каждой долю. {R} хочет стать старшим. Если промолчать, осенью за долей придут и к вам. Можно побороться за это место.',
+  /* somebody at home gathers people against you */
+  'mut.sign': 'Вождя выбирает деревня, и она может выбрать другого. {R} хочет занять ваше место и уже договаривается с людьми. Чтобы остаться вождём, вам нужна половина голосов.',
+  'mut.go': (S, c) => c.first ? 'Кого слушают в деревне, за тем пойдут и другие. Зайдите к человеку домой, и вы узнаете, за кого он и чего хочет. {R} тоже ходит по домам: кого вы пропустите, того может уговорить {R?он|она}.' : 'Один вечер — один разговор. Кого вы пропустите, того может уговорить {R}.',
+  'mut.bread': '{V} живёт впроголодь и видит, что общего зерна много. {V?Ему|Ей} сейчас важнее еда, чем то, кто вождь. Поможете — получите голос.',
+  'mut.share': '{V} считает, что вождь берёт из урожая слишком много. Это можно исправить, объяснить или оставить как есть.',
+  'mut.grudge': '{V} на вас обижен{V?|а}, и {R} этим пользуется. Пока обида цела, голоса не будет.',
+  'mut.quarrel': '{V} и {M} в ссоре, и каждый хочет, чтобы вы были на его стороне. Выберете одного — потеряете другого.',
+  'mut.seat': '{V} хочет быть рядом с властью. Это место у вас одно. Обещание запишут, и его придётся выполнить.',
+  'mut.fear': '{V} боится {R.gen} больше, чем верит вам. Уговоры не помогут, пока страх не пройдёт.',
+  'mut.far': '{V} ни с кем не спорит и ни у кого ничего не просит, поэтому о {V?нём|ней} забыли все. Но голос у {V?него|неё} такой же, как у других.',
+  'mut.why': '{V} не просит ни хлеба, ни места. {V?Он хочет|Она хочет} понять, что вы за человек. Подумайте, какой ответ {V?ему|ей} ближе.',
+  'mut.again': 'Вы здесь уже были. Второй разговор даётся труднее первого, но за это время здесь мог побывать и {R}.',
+  'mut.face': 'Вы пришли к тому, кто хочет занять ваше место. Можно договориться, напугать или прогнать. Второго такого разговора не будет.',
+  'mut.ear': 'Кто-то из тех, кому вы верите, пересказывает ваши разговоры. Это один человек из названных. Приметы ниже могут помочь, но одна из них бывает случайной.',
+  'mut.meet': 'Сейчас каждый встанет на вашу сторону или на сторону {R.gen}. До этого вы можете сделать что-то одно. Половины голосов вам хватит.',
+  'mut.won': 'Деревня оставила вас вождём. Теперь все смотрят, что вы сделаете с тем, кто хотел занять ваше место: от этого зависит, как вам будут верить дальше.',
   'elder.go': (S, c) => !c.first ? 'Кого вы пропустите, с тем поговорит {R}. Дорога и разговор займут дня три, потом около недели вы нужны дома.' : 'Старшего выбирают вожди, и каждого нужно убедить лично. Дорога туда и обратно занимает дня три, потом около недели вы нужны дома, поэтому обойти всех по многу раз не получится. Кого вы пропустите, с тем поговорит {R}.',
   'elder.both': 'Вы пришли просить голос, а соперник уже здесь. {L} послушает обоих. {R} хочет того же, чего и вы: чтобы за {R?него|неё} проголосовали на сходе вождей.',
   'elder.bread': '{L} голосует за всю свою деревню, а деревня живёт впроголодь. {L?Ему|Ей} сейчас важнее еда, чем то, кто будет старшим. Поможете хлебом — получите голос, но хлеб придётся взять у своих.',
@@ -29997,7 +30742,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
+const PLAIN_READ = new Set(['near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -30019,6 +30764,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); else if (k === 'store' && A != null && S._a.has(A)) add(`в общий запас +${fmtM(yardNum(Math.min(num(e[2]), Math.max(0, S._a.get(A).wealth))))}`, 'gain'); }
     else if (k === 'crown') { const c = sc.c; if (e[1] === 'leave') add(c.n >= CROWN_BAND ? `${pl(c.n, 'уйдёт', 'уйдут', 'уйдут')} ${crownN(c.n)} и ${S._a.get(sc.cast.L).name}` : `${S._a.get(sc.cast.L).name} уйдёт из деревни`, 'pay'); else if (e[1] === 'half' || e[1] === 'aid') add(`из общего запаса −${fmtM(e[1] === 'half' ? c.half : c.v)}`, 'pay'); else if (e[1] === 'back') add(`${pl(c.bn, 'вернётся', 'вернутся', 'вернутся')} ${crownN(c.bn)}`, 'gain'); }
     else if (k === 'lean' || k === 'elder') elderGives(S, sc, e, add);
+    else if (k === 'sway' || k === 'mut') mutGives(S, sc, e, add);
     else if (k === 'woods') woodsGives(S, sc, e, add);
     else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
     else if (k === 'near') nearGives(S, sc, e, add);
@@ -36230,7 +36976,8 @@ function willElope(S, f, m) {
 const willNear = (S, a, L) => !!homeWord(a, L) || bondW(a, L) > 0.3 || a.patron === L.id;
 function willRise(S, g, L, ch, sup, cur, need, gripe) {
   const a = S.hero && S._a.get(S.hero.id); if (!willHero(S, a) || a.group !== g.id || a === ch || unfree(a) || tableOn(S)) return false;
-  if (askOpen(S, 'will', x => x.what === 'rise')) return true;
+  if (askOpen(S, 'will', x => x.what === 'rise') || mutOn(S) && a === L) return true;
+  if (a === L && mutReady(S)) { const k = mutCan(S, ch); if (k) { mutBegin(S, k, 'rise'); return true; } } // «Против вас»: nobody rises against him out of a clear sky (58-mut)
   const you = a === L, of = Math.max(1, cur.length - 1), needN = Math.floor(Math.min(1, need) * of) + 1, turn = Math.max(1, sup.length - needN + 1), R = willSway(S, a, L, ch, sup);
   const p = willAtLeast(R.map(r => r.p), turn), dear = willNear(S, a, L), own = homeWord(a, L), cost = Math.round(R.slice(0, turn).reduce((s, r) => s + WILL_FEED + 2 * r.lean, 0) * 10) / 10, by = R.slice(0, turn).map(r => r.m.name), him = you ? 'вас' : nameCase(L, 'accusative');
   const soft = R.slice(0, 2).map(r => r.m.name).join(' и '), us = you ? 'вас' : own ? own.replace('ваш муж', 'вашего мужа').replace('ваша жена', 'вашей жены').replace('ваш отец', 'вашего отца').replace('ваша мать', 'вашей матери').replace('ваш сын', 'вашего сына').replace('ваша дочь', 'вашей дочери') : nameCase(L, 'genitive');
@@ -37965,7 +38712,7 @@ function wooSides(S, a, b, k, asked) {
 // may he go courting to this one? null: it cannot be at all
 function wooCan(S, id) {
   const a = heroDeciding(S), b = S._a.get(id), g = a && a.group && S._g.get(a.group);
-  if (!a || !b || !g || a.spouse || a.age < 18 || b.age < 18 || tableOn(S) || elderOn(S)) return null; // one big thing at a time
+  if (!a || !b || !g || a.spouse || a.age < 18 || b.age < 18 || tableOn(S) || elderOn(S) || mutOn(S)) return null; // one big thing at a time
   const x = { ok: false, id, name: b.name, sex: b.sex, age: Math.floor(b.age), why: '' }, C = b.group && courtChoices(S, a.id, 99).find(c => c.id === id);
   if (!C) return null;
   const T = wooCast(S, a, b), gb = S._g.get(b.group), hh = gb && gb !== g ? S.hostility[key(gb.id, g.id)] || 0 : 0; if (!T || !T.f) return null;
@@ -38884,6 +39631,7 @@ const HERO_CMD = {
   near: { args: { by: 'id', id: 'id' }, run: (S, o) => nearCmd(S, o) }, // «Соседи»: he goes where something has happened (58-neighbours)
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
+  mut: { args: { by: 'id', to: 'id' }, run: (S, o) => mutCmd(S, o) }, // «Против вас» (58-mut): an evening at one of them, or at the rival's
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
   call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
@@ -40478,7 +41226,7 @@ function restore(str) {
   return S;
 }
 
-return { heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -57203,7 +57951,7 @@ function heroTwoStep(cmd, label, ask) {
   // the question and its price are written under «Да: …», not only in a hover title: an iPad has no hover
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>${ask ? `<span class="sure-ask">${esc(ask)}</span>` : ''}` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { elder: 'позвать вождей', call: 'позвать людей', visit: 'сходить в гости', fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', seek: 'идти искать людей', settle: 'поставить свою деревню', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
+const OWN_LABEL = { elder: 'позвать вождей', mut: 'зайти вечером', call: 'позвать людей', visit: 'сходить в гости', fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', seek: 'идти искать людей', settle: 'поставить свою деревню', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
 // who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
 function pickWhy(kind, a, m) {
@@ -57921,7 +58669,7 @@ function aimActHtml(x, main) {
   return `<button type="button" class="${cls}" data-hero-open>${l}</button>`;
 }
 // a chief on the way to the choice of the elder (58-elder): who, where he stands, what is known, and the road there
-const aimRowHtml = r => `<li class="aim-row${r.tone ? ` is-${r.tone}` : ''}"><p>${personBtn(r.id)}, «${esc(r.place)}»: <b>${esc(r.word)}</b></p>${r.hint ? `<small>${esc(r.hint)}</small>` : ''}${r.act ? aimActHtml(r.act, false) : r.no ? `<small class="aim-no">${esc(r.no[0].toUpperCase() + r.no.slice(1))}</small>` : ''}</li>`;
+const aimRowHtml = r => `<li class="aim-row${r.tone ? ` is-${r.tone}` : ''}"><p>${personBtn(r.id)}${r.place ? `, «${esc(r.place)}»` : ''}${r.tail ? ` (${esc(r.tail)})` : ''}: <b>${esc(r.word)}</b></p>${r.hint ? `<small>${esc(r.hint)}</small>` : ''}${r.act ? aimActHtml(r.act, false) : r.no ? `<small class="aim-no">${esc(r.no[0].toUpperCase() + r.no.slice(1))}</small>` : ''}</li>`;
 // on the map, under the name of a village: whom its chief is for (while the chiefs are choosing the elder)
 const elderMark = (W, g) => (W && W.hero && typeof SIM.elderOn === 'function' && g.home && SIM.elderOn(W) ? SIM.elderWord(W, g.leader) : null);
 // folded by the player, or for the time a window is open on a phone (49-now): there «+» folds that window away
@@ -58439,7 +59187,7 @@ document.addEventListener('click', async e => {
 // So the same card opens there too: the words, then everyone whose mind has changed. It closes by itself, like the
 // stage's, and asks for nothing; an answer given aside (it never stopped time) adds the change to its line in the bar.
 const CAME = { wait: null, open: false, step: false };
-const CAME_PLAIN = /^(season|hands|place)$/; // the season's work and the places on the map show themselves
+const CAME_PLAIN = /^(season|hands|place)$/; // the season's work and the places on the map show themselves; so does the evening he has chosen (mut.go): the door opens
 // how the people of the question stand to the hero now
 function cameLook(ids) {
   const me = S.hero && S._a.get(S.hero.id); if (!me) return null; const P = new Map();
@@ -58462,7 +59210,7 @@ function cameMoves(was, now) {
   for (const [id, p] of was.P) {
     const q = now.P.get(id); if (!q) { out.push({ id, name: p.name, d: 0, text: 'больше не здесь' }); continue; }
     const d = q.trust - p.trust, turn = q.label !== p.label && !(CAME_FLAT.test(p.label) && CAME_FLAT.test(q.label)); if (Math.abs(d) < 0.03 && !turn) continue;
-    const up = turn && CAME_FOE.test(q.label) !== CAME_FOE.test(p.label) ? !CAME_FOE.test(q.label) : d >= 0;
+    const up = p.rank !== undefined && q.rank !== undefined && p.rank !== q.rank ? q.rank > p.rank : turn && CAME_FOE.test(q.label) !== CAME_FOE.test(p.label) ? !CAME_FOE.test(q.label) : d >= 0;
     const text = turn ? camePhrase(p, q, d) : d > 0 ? 'доверяет вам больше' : 'доверяет вам меньше';
     out.push({ id, name: q.name, d: up ? 1 : -1, turn, text });
   }
@@ -58470,6 +59218,7 @@ function cameMoves(was, now) {
 }
 // the card of the outcome: on the stage and off it the same
 function cameHtml(label, text, was, now, moves, goal) {
+  const vote = mutVoteHtml(); if (vote) moves = []; // the gathering has spoken: who is for him is said there
   const grain = now && was ? now.wealth - was.wealth : 0, rep = now && was ? now.rep - was.rep : 0;
   const who = m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}${m.turn ? ' turn' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`;
   // first of all: is he closer to what he is after (goalStep, 58-season-own)
@@ -58478,10 +59227,10 @@ function cameHtml(label, text, was, now, moves, goal) {
     now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '',
     Math.abs(rep) >= 0.025 ? `<li class="${rep > 0 ? 'yes' : 'no'}"><span>${rep > 0 ? 'В деревне вас <b>хвалят</b>' : 'В деревне вас <b>осуждают</b>'}</span></li>` : '',
     ...moves.filter(m => !m.turn).map(who)].join('');
-  return `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-came-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
+  return `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${vote ? vote.html : ''}${chips ? `<ul class="sg-chips"${vote ? ` style="--at:${vote.end + 0.6}s;animation:muRise .6s ease-out var(--at) both"` : ''}>${chips}</ul>` : ''}<button type="button" class="sg-next" data-came-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700) + (vote ? vote.ms : 0)}ms"><b>Дальше</b></button></div>`;
 }
 // the answer goes to the world: remember how things stood
-function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) ? null : { k: x.k, title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
+function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) || x.k === 'scene' && (sceneForAsk(x) || {}).key === 'mut.go' ? null : { k: x.k, title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
 // answered on an open card, the time running: the night passes at once, as on the stage, and the same card says what came of
 // it. false: he holds the time himself or goes back to the council — then the line in the bar tells it when the day comes
 function cameNow() {
@@ -59395,6 +60144,8 @@ function heroRivalHtml(a) {
   const R = typeof SIM.heroRival === 'function' && SIM.heroRival(S);
   if (!R) return '';
   if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
+  // «Против вас» (58-mut): the voices are counted in «Моё дело»; a second count here would only confuse
+  if (R.meet != null) return `<p class="note hero-rival-quiet"><b>${personBtn(R.ch)} собирает людей против вас.</b> ${R.meet ? `Сход через ${R.meet} дн.` : 'Сход сегодня.'} Кто за кого — в «Моём деле».</p>`;
   const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
   const yard = y => `<li class="hr-yard">${personBtn(y.id)}${y.thin ? ' <span class="hr-thin">едва склоняется</span>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
   const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
@@ -59414,7 +60165,7 @@ function heroRivalHtml(a) {
 // a letter when the pretender comes closer (the level rises): time does not stop
 function rivalTick() {
   const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-  const lvl = R && !R.quiet && !R.cool ? R.level : null, key = lvl ? `${R.ch}:${lvl}` : '';
+  const lvl = R && !R.quiet && !R.cool && R.meet == null ? R.level : null, key = lvl ? `${R.ch}:${lvl}` : '';
   const rank = { far: 0, near: 1, ready: 2 };
   if (key !== CHOICE.rival) {
     const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
@@ -60814,6 +61565,33 @@ window.__labLife = {
   due: (lo, hi) => { const a = S && S.agents.find(o => o.preg && o.preg.due - S.tick > lo && o.preg.due - S.tick < hi && o.group && S._g.get(o.group).home); return a ? a.id : null; },
   story: () => heroOn() ? SIM.storyOf(S, S.hero.id, 30).map(x => x.ev.text) : []
 };
+/* ---------- «Против вас»: whom to visit tonight, and how they stood up at the gathering (58-mut, docs/HERO.md) ---------- */
+// Two things here are seen, not read: the choice of the evening is a choice of people, so each answer has a face and the
+// colour of the side he is on; and the count at the gathering is not a number but people rising one by one, each with his
+// reason, the score beside him — the last one decides. Everything else is the usual card of a question.
+const MUTV = { shown: '', from: 0, rows: [] };
+const MUT_STEP = 1.7; // seconds between two who rise
+const mutPort = id => { const p = S._a.get(id); return p ? `<span class="wn-por">${typeof winPort === 'function' ? winPort(id, 'm') : ''}</span>` : ''; };
+// a face beside the answer: {class, html}; null — an ordinary answer
+function mutOptFace(sc, k) {
+  if (!sc || sc.key !== 'mut.go' || typeof SIM.mutGoFace !== 'function') return null;
+  const f = SIM.mutGoFace(S, sc.id, k); return f && S._a.has(f.id) ? { cls: ` mu-opt${f.tone ? ` is-${f.tone}` : ''}`, html: mutPort(f.id) } : null;
+}
+// the gathering: shown once, on the card of what came of the answer
+function mutVoteHtml() {
+  const T = typeof SIM.mutSides === 'function' ? SIM.mutSides(S) : null; if (!T || !T.fresh) return null;
+  const key = `${S.seed}:${T.t}`; if (MUTV.shown === key) return null; MUTV.shown = key;
+  let me = T.base[0], him = T.base[1]; const step = MUT_STEP, row = (r, i) => { if (r.side > 0) me += r.n; else him += r.n; return `<li class="${r.side > 0 ? 'yes' : 'no'}" style="--at:${(1.2 + i * step).toFixed(1)}s">${mutPort(r.id)}<span><b>${esc(r.name)}</b>${r.n > 1 ? ` <small>и ещё ${r.n - 1}</small>` : ''}<q>${esc(r.say)}</q>${r.lied ? `<small class="no">${esc(r.lied)}</small>` : ''}</span><em>${me} : ${him}</em></li>`; };
+  const rows = T.rows.map(row).join(''), end = 1.2 + T.rows.length * step;
+  MUTV.from = performance.now(); MUTV.rows = T.rows.map((r, i) => ({ ...r, at: (1.2 + i * step) * 1000 }));
+  for (const r of MUTV.rows) setTimeout(() => { if (STG.on && STG.phase === 'end') stageDraw(); }, r.at + 60); // by the fire they rise at the same time as on the card
+  return { end, ms: Math.round((end + 6) * 1000), html: `<div class="mu-vote" aria-live="polite"><p class="mu-head"><span class="yes">За вас</span><span class="no">За ${esc(T.himAcc)}</span></p><p class="mu-base">Вы и ваша родня: ${T.base[0]}. ${esc(T.him)} и родня: ${T.base[1]}. Остальные встают по одному.</p><ol>${rows}</ol><p class="mu-end ${T.win ? 'yes' : 'no'}" style="--at:${end.toFixed(1)}s"><b>${T.me} : ${T.R}</b> ${T.me === T.R ? 'Поровну. Вы остаётесь вождём' : T.win ? 'Вы остаётесь вождём' : `Вождём теперь ${esc(T.him)}`}</p></div>` };
+}
+// by the fire: who has not risen yet keeps the word he had, and the one who has just risen says his reason aloud
+const mutRisen = () => MUTV.rows.filter(r => performance.now() - MUTV.from >= r.at);
+const mutVoting = () => STG.on && STG.phase === 'end' && STG.set && STG.set.key === 'mut.meet' && MUTV.rows.length > 0;
+const mutSeated = id => mutVoting() && MUTV.rows.some(r => r.id === id) && !mutRisen().some(r => r.id === id);
+const mutSaying = () => (mutVoting() ? mutRisen().pop() || { id: null, say: '' } : null);
 /* ---------- «Девять дней»: the table of the search (docs/NINE_DAYS.md) ---------- */
 // Somebody has harmed the hero in the night. On the left: what is meant for tonight, the three marks and the four people
 // with the same three features, so that the eye can lay one upon the other. On the right: what may be done today, or what
@@ -62115,14 +62893,14 @@ function sceneGivesHtml(g) {
 }
 function sceneModalHtml(x, h, rel, o) {
   SCENE_UI.rel = rel; // the stage asks the same (49-stage)
-  const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast.filter(c => !c.far) : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => !h || c.id !== h.id);
+  const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast.filter(c => !c.far) : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => (!h || c.id !== h.id) && !(sc && sc.key === 'mut.go')); // there every answer has a face of its own
   const face = c => {
     const p = S._a && S._a.get(c.id); if (!p) return '';
     const r = rel(p), port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: `sm_${x.id}_${c.id}`, mood: r.mood }) : '';
     return `<button type="button" class="sc-face" data-person="${p.id}" title="Открыть карточку: ${esc(p.name)}"><span class="sc-face-port">${port}</span><span class="sc-face-txt"><b>${esc(p.name)}</b><small>${esc(o.role(p))}</small><i class="ci-rel tone-${r.tone}">${esc(r.label)}</i></span></button>`;
   };
-  const have = o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)), why = (x.why || []).filter(w => w && !(have && /^ваш запас — [\d,]+ мер[аы]?$/.test(w))), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
-      <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`).join('');
+  const have = o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)), why = (x.why || []).filter(w => w && !(have && /^ваш запас — [\d,]+ мер[аы]?$/.test(w))), opts = x.opts.map(([k, label, then, gives]) => { const f = mutOptFace(sc, k); return `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}${f ? f.cls : ''}" data-ask-opt="${x.id}:${k}">${f ? f.html : ''}
+      <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`; }).join('');
   const cause = x.ev && sceneCanKnowEv(x.ev) ? visibleEvent(x.ev) : null;
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
     ${o.corners}
@@ -62691,10 +63469,10 @@ document.addEventListener('click', ev => { if (ev.target.closest && ev.target.cl
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
 const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
-const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last)|woods\.(track|again|guests|snares|hut|storm))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken)|elder\.(meet|turn|tie|won|lost)|will\.(rise|cast|crown|brawl|faith))/;
-const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), far = new Set(sc ? sc.cast.filter(c => c.far).map(c => c.id) : []), all = sc && STG_ROUND.test(sc.key), ids = all ? SIM.elderCircle(S) : sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && !far.has(id) && id !== S.hero.id && S._a.has(id)).slice(0, all ? 6 : 5); };
-const STG_NEAR = /^near\.(grief|build|court)$/; // «Соседи»: the hero has come to them — the scene is at their door, or by the frame of the new house
-const STG_ROUND = /^elder\.(meet|turn|tie|won|lost)$/; // the gathering of the chiefs: all of them sit round the fire
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last)|woods\.(track|again|guests|snares|hut|storm))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken)|mut\.(meet|won)|elder\.(meet|turn|tie|won|lost)|will\.(rise|cast|crown|brawl|faith))/;
+const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), far = new Set(sc ? sc.cast.filter(c => c.far).map(c => c.id) : []), all = sc && STG_ROUND.test(sc.key), ids = all ? (/^mut/.test(sc.key) ? SIM.mutCircle(S) : SIM.elderCircle(S)) : sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && !far.has(id) && id !== S.hero.id && S._a.has(id)).slice(0, all ? 6 : 5); };
+const STG_NEAR = /^(near\.(grief|build|court)|mut\.(bread|share|grudge|quarrel|seat|fear|far|why|again|face))$/; // «Соседи»: the hero has come to them — the scene is at their door, or by the frame of the new house
+const STG_ROUND = /^(elder\.(meet|turn|tie|won|lost)|mut\.(meet|won))$/; // the gathering of the chiefs, or of his own village against him: all of them sit round the fire
 // a talk in another village: the hero has walked there, and the host stands at his own door (58-elder)
 const stageAway = (x, a) => { const sc = x && x.k === 'scene' ? sceneForAsk(x) : null; return sc && /^elder\./.test(sc.key) && sc.g != null && a && sc.g !== a.group && a.visit && a.visit.g === sc.g ? sc.g : null; };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
@@ -62706,7 +63484,7 @@ function stageFor() {
   if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
   const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead || x.k === 'brink' || x.k === 'will' && x.what === 'affair') return null; if (x.war) return x; // the river, the sea and the field of battle are not at his door (58-danger)
-  const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id && !stageAway(x, a))) return null;
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.key === 'mut.go' || sc.g != null && sc.g !== g.id && !stageAway(x, a))) return null;
   return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
 // a moment of the hero's own family (49-life) is no question, but it is seen the same way: a wedding by the fire with the
@@ -62724,7 +63502,7 @@ function stageSet(x) {
   if (x.war || STG_WAR.test(x.k)) return warSet(x);
   const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what === 'bye' && x.how === 'cast' ? 'cast' : x.what}` : x.k, me = S.hero.id, away = stageAway(x, S._a.get(me)), g = S._g.get(away || S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x), calls = STG_NEAR.test(key), host = (away || calls) && cast.length ? cast[0] : me, guests = host === me ? cast : [me, ...cast.slice(1)];
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
-  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) || key === 'will.bye' ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : key === 'near.grief' ? light.sunset - 0.6 : key === 'near.build' ? 11.5 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
+  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) || key === 'will.bye' ? light.sunrise + 0.4 : crowd || /вечер/.test(T) || /^mut\./.test(key) ? light.sunset - 0.05 : key === 'near.grief' ? light.sunset - 0.6 : key === 'near.build' ? 11.5 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
   const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = townClear(g, x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
   let yaw = 0, fire = null, from;
   if (crowd) {
@@ -62784,7 +63562,7 @@ function stageClose(keep) {
   winTownReset(); routineWorld = null;
 }
 /* --- how people stand to the hero, before and after --- */
-const stageRel = p => { const e = STG.x && STG.x.k === 'scene' && STG.set && /^elder\./.test(STG.set.key) ? SIM.elderWord(S, p.id) : null; if (e) return { ...e, keep: 1 }; const r = SCENE_UI.rel ? SCENE_UI.rel(p) : null; return r ? { label: r.label, tone: r.tone } : { label: '', tone: 'neutral' }; };
+const stageRel = p => { const e = STG.x && STG.x.k === 'scene' && STG.set && /^elder\./.test(STG.set.key) ? SIM.elderWord(S, p.id) : STG.x && STG.x.k === 'scene' && STG.set && /^mut\./.test(STG.set.key) ? (mutSeated(p.id) && STG.was && STG.was.P.get(p.id)) || SIM.mutWord(S, p.id) : null; if (e) return { ...e, keep: 1 }; const r = SCENE_UI.rel ? SCENE_UI.rel(p) : null; return r ? { label: r.label, tone: r.tone } : { label: '', tone: 'neutral' }; };
 const stageLook = () => cameLook(STG.set.cast); // the counting and the card of the outcome are 49-came's: they serve where there is no stage too
 /* --- drawing: portraits, the words over the head --- */
 // a quotation is said aloud; the name of a village stands in the same marks and is not
@@ -62794,7 +63572,7 @@ function stageWords(text) {
 function stageRoot() { let el = $('stage'); if (!el) { el = document.createElement('section'); el.id = 'stage'; el.className = 'wn town'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); } return el; }
 function stageDraw() {
   const el = stageRoot(), x = STG.x, me = S.hero && S._a.get(S.hero.id); if (!me) return;
-  const hits = new Map((STG.end ? STG.end.moves : []).map(m => [m.id, m.d])), words = stageWords(STG.end ? STG.end.text : x.title), lead = STG.set.cast[0];
+  const said = mutSaying(), hits = new Map((STG.end && !said ? STG.end.moves : []).map(m => [m.id, m.d])), words = said ? said.say : stageWords(STG.end ? STG.end.text : x.title), lead = said ? said.id : STG.set.cast[0];
   const tok = (p, rel, cls) => `<div class="wn-tok ${cls} ${rel.tone === 'good' || rel.tone === 'gold' ? 'yes' : rel.tone === 'bad' ? 'no' : ''}" data-tok="${p.id}">${p.id === lead && words ? `<q class="sg-say">${esc(words)}</q>` : ''}<span class="wn-por">${winPort(p.id, 's')}</span>${hits.get(p.id) ? `<span class="wn-hit ${hits.get(p.id) > 0 ? 'yes' : 'no'}">${hits.get(p.id) > 0 ? '▲' : '▼'}</span>` : ''}<strong>${esc(cls === 'wn-me' ? 'Вы' : p.name)}</strong>${rel.label ? `<small>${esc(rel.keep ? rel.label : rel.label.toLowerCase())}</small>` : ''}</div>`;
   el.hidden = false; el.className = `wn town${STG.set.h > 20 ? ' night' : ''}`;
   el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, x && x.label ? { label: x.war && x.war.led && x.war.led.includes(id) && !(STG.film && STG.film.done) ? '' : x.label.get(id) || '', tone: x.war && x.war.led && x.war.led.includes(id) ? 'bad' : '' } : stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${STG.set.goals.has(me.id) ? tok(me, { label: '', tone: '' }, 'wn-me') : ''}${(STG.set.tags || []).filter(q => STG.set.goals.has(q[0])).map(([id, text]) => `<div class="wn-tok sg-tag" data-tok="${id}"><strong>${esc(text)}</strong></div>`).join('')}</div>${STG.set.beats && !(STG.film && STG.film.done) ? '<div class="sg-cap"><b></b><button type="button" data-stage-skip>Пропустить</button></div>' : ''}`;
@@ -71787,7 +72565,7 @@ const DAY_SCENE = (() => {
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
     const rivalId = rival && !rival.quiet && rival.ch != null ? rival.ch : null;
     const rivalYardById = new Map();
-    if (rival && !rival.quiet && rival.you && Array.isArray(rival.yards)) {
+    if (rival && !rival.quiet && rival.you && rival.meet == null && Array.isArray(rival.yards)) {
       for (const y of rival.yards) if (y) rivalYardById.set(y.id, y);
     }
     const pastCueOf = entry => {
@@ -75328,7 +76106,7 @@ const CAMP_HUD = (() => {
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-    const rivalAlert = rival && !rival.quiet && rival.you && (((rival.level === 'ready' || rival.level === 'near') && !rival.cool) || rival.split) ? rival : null;
+    const rivalAlert = rival && !rival.quiet && rival.you && rival.meet == null && (((rival.level === 'ready' || rival.level === 'near') && !rival.cool) || rival.split) ? rival : null;
     const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
     const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
     const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;
@@ -76166,10 +76944,11 @@ const CAMP_CARDS = (() => {
     // 0. КМ10.4 Pretender & yard-visiting context right on the person card
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
     if (rival && !rival.quiet && !noRival) {
-      if (rival.ch === a.id) {
+      if (rival.ch === a.id && rival.meet != null) facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Собирает людей против вас:</b> ${rival.meet ? `сход через ${rival.meet} дн.` : 'сход сегодня'}` });
+      else if (rival.ch === a.id) {
         const stTxt = rival.cool ? `но ещё ${rival.wait} деревня никого не выберет` : rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
         facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
-      } else if (rival.you) {
+      } else if (rival.you && rival.meet == null) {
         const ry = (rival.yards || []).find(y => y.id === a.id);
         if (ry) {
           const whyTxt = (ry.why || []).length ? ry.why.join(', ') : 'ропщет на порядки';

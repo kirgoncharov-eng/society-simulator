@@ -164,14 +164,14 @@ function sceneGivesHtml(g) {
 }
 function sceneModalHtml(x, h, rel, o) {
   SCENE_UI.rel = rel; // the stage asks the same (49-stage)
-  const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast.filter(c => !c.far) : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => !h || c.id !== h.id);
+  const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast.filter(c => !c.far) : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => (!h || c.id !== h.id) && !(sc && sc.key === 'mut.go')); // there every answer has a face of its own
   const face = c => {
     const p = S._a && S._a.get(c.id); if (!p) return '';
     const r = rel(p), port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: `sm_${x.id}_${c.id}`, mood: r.mood }) : '';
     return `<button type="button" class="sc-face" data-person="${p.id}" title="Открыть карточку: ${esc(p.name)}"><span class="sc-face-port">${port}</span><span class="sc-face-txt"><b>${esc(p.name)}</b><small>${esc(o.role(p))}</small><i class="ci-rel tone-${r.tone}">${esc(r.label)}</i></span></button>`;
   };
-  const have = o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)), why = (x.why || []).filter(w => w && !(have && /^ваш запас — [\d,]+ мер[аы]?$/.test(w))), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
-      <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`).join('');
+  const have = o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)), why = (x.why || []).filter(w => w && !(have && /^ваш запас — [\d,]+ мер[аы]?$/.test(w))), opts = x.opts.map(([k, label, then, gives]) => { const f = mutOptFace(sc, k); return `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}${f ? f.cls : ''}" data-ask-opt="${x.id}:${k}">${f ? f.html : ''}
+      <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`; }).join('');
   const cause = x.ev && sceneCanKnowEv(x.ev) ? visibleEvent(x.ev) : null;
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
     ${o.corners}

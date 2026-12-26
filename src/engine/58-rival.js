@@ -51,7 +51,8 @@ function heroRival(S) {
   const motive = [];
   if (rival) motive.push('открыто метит на место главы');
   if (goalOf(ch, 'power')) motive.push(`${fem(ch, 'задумал', 'задумала')} взять власть`);
-  const out = { you, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
+  const M = you && mutOn(S) ? S.hero.mut : null; // «Против вас»: he has begun, and the voices are counted there (58-mut)
+  const out = { you, meet: M && M.R === ch.id ? Math.max(0, M.at - S.tick) : null, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
     rets, guard: guard > 0, bread, split, motive, yards, grievances: grievances(S, g, L, ch, sup, n), cool: Math.max(0, (g.coupCool || 0) - S.tick) };
   // after a coup or a great gathering the village rises for nobody for some years: whoever has the backers can only wait, or lead them away
   out.wait = out.cool ? yrs(Math.ceil(out.cool / 360)) : '';

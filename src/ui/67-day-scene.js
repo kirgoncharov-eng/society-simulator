@@ -1561,7 +1561,7 @@ const DAY_SCENE = (() => {
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
     const rivalId = rival && !rival.quiet && rival.ch != null ? rival.ch : null;
     const rivalYardById = new Map();
-    if (rival && !rival.quiet && rival.you && Array.isArray(rival.yards)) {
+    if (rival && !rival.quiet && rival.you && rival.meet == null && Array.isArray(rival.yards)) {
       for (const y of rival.yards) if (y) rivalYardById.set(y.id, y);
     }
     const pastCueOf = entry => {

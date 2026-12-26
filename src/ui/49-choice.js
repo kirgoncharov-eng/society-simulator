@@ -369,6 +369,8 @@ function heroRivalHtml(a) {
   const R = typeof SIM.heroRival === 'function' && SIM.heroRival(S);
   if (!R) return '';
   if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
+  // «Против вас» (58-mut): the voices are counted in «Моё дело»; a second count here would only confuse
+  if (R.meet != null) return `<p class="note hero-rival-quiet"><b>${personBtn(R.ch)} собирает людей против вас.</b> ${R.meet ? `Сход через ${R.meet} дн.` : 'Сход сегодня.'} Кто за кого — в «Моём деле».</p>`;
   const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
   const yard = y => `<li class="hr-yard">${personBtn(y.id)}${y.thin ? ' <span class="hr-thin">едва склоняется</span>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
   const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
@@ -388,7 +390,7 @@ function heroRivalHtml(a) {
 // a letter when the pretender comes closer (the level rises): time does not stop
 function rivalTick() {
   const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-  const lvl = R && !R.quiet && !R.cool ? R.level : null, key = lvl ? `${R.ch}:${lvl}` : '';
+  const lvl = R && !R.quiet && !R.cool && R.meet == null ? R.level : null, key = lvl ? `${R.ch}:${lvl}` : '';
   const rank = { far: 0, near: 1, ready: 2 };
   if (key !== CHOICE.rival) {
     const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
