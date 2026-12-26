@@ -19,7 +19,7 @@ const HGR_EAT = 0.033, HGR_EAT_KID = 0.025;
 const HGR_WEAR = 0.026, HGR_NONE = 0.028, HGR_BACK = 0.018; // what a day without half the bowl, without any bowl, and with a full one does to one's strength
 const HGR_LIE = 2.3, HGR_DIE = 3, HGR_TURNS = 7;
 const HGR_MODE = {
-  full: { t: 'досыта', b: 'Досыта', r: 1, k: 1 }, kids: { t: 'детям досыта, взрослым половину', b: 'Детям больше', r: 0.5, k: 1 }, half: { t: 'половина миски всем', b: 'Половина', r: 0.5, k: 0.5 }, third: { t: 'треть миски всем', b: 'Треть', r: 0.33, k: 0.33 }
+  full: { t: 'досыта', e: 'досыта', b: 'Досыта', r: 1, k: 1 }, kids: { t: 'детям досыта, взрослым половину', e: 'дети досыта, взрослые по полмиски', b: 'Детям больше', r: 0.5, k: 1 }, half: { t: 'половина миски всем', e: 'по полмиски', b: 'Половина', r: 0.5, k: 0.5 }, third: { t: 'треть миски всем', e: 'по трети миски', b: 'Треть', r: 0.33, k: 0.33 }
 };
 const hgrOf = S => (S.hero && !S.hero.dead && S.hero.hungry) || null;
 const hgrOn = S => { const C = hgrOf(S); return !!C && C.st !== 'end'; };
@@ -30,7 +30,7 @@ const hgrDays = n => `${n} ${pl(n, 'день', 'дня', 'дней')}`;
 
 /* --- mouths: grown ones and children, each with a name --- */
 const hgrKidKey = k => `k${k.mo0 ?? k.mo}:${k.t}`;
-const hgrKidName = (S, k) => { const p = S._a.get(k.mo) || S._a.get(k.fa), y = Math.floor((S.tick - k.t) / 360), w = k.name || (k.sex === 'f' ? 'дочь' : 'сын'); return { n: k.name || `${w} ${p ? nameCase(p, 'genitive') : ''}`.trim(), y, f: k.sex === 'f' }; };
+const hgrKidName = (S, k) => { const p = S._a.get(k.mo) || S._a.get(k.fa), y = Math.floor((S.tick - k.t) / 360), w = k.name || (k.sex === 'f' ? p ? 'дочь' : 'девочка-сирота' : p ? 'сын' : 'мальчик-сирота'); return { n: k.name || `${w} ${p ? nameCase(p, 'genitive') : ''}`.trim(), y, f: k.sex === 'f' }; };
 // one is lean and lasts, another melts in a month: thrown once for each, from the winter itself
 const hgrBone = (C, k) => { if (!C) return 1; let x = 2166136261 ^ C.t; for (const ch of String(k)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); x ^= x >>> 15; return 0.6 + 0.9 * ((x >>> 0) % 1000) / 1000; };
 function hgrEaters(S, g) {
@@ -105,7 +105,7 @@ function hgrOpen(S, C, a, g) {
   g.treasury = Math.max(0, g.treasury) * k; g.grain = Math.min(g.treasury, Math.max(0, g.grain || 0)); for (const id of g.members) { const m = S._a.get(id); if (m) m.wealth = Math.max(0, m.wealth) * k; }
   C.now = Math.round(total * 10) / 10; C.seed = Math.max(3, Math.round(total * 0.14)); g.thin = 1;
   const near = S.groups.filter(q => q !== g && q.home && !q.dead).sort((p, q) => p.treasury / Math.max(1, p.members.length) - q.treasury / Math.max(1, q.members.length) || p.id - q.id);
-  near.forEach((q, i) => { const f = i < 2 && q.treasury / Math.max(1, q.members.length) < 12 ? 0.18 : 0.3 + 0.25 * hgrRoll(S, C, `near:${q.id}`); q.treasury = Math.max(0, q.treasury) * f; q.grain = Math.min(q.treasury, Math.max(0, q.grain || 0)); for (const id of q.members) { const m = S._a.get(id); if (m && m.wealth > 1) m.wealth = Math.max(1, m.wealth * f); } });
+  near.forEach((q, i) => { const f = i < 2 && q.treasury / Math.max(1, q.members.length) < 12 ? 0.18 : 0.3 + 0.25 * hgrRoll(S, C, `near:${q.id}`); const own = q.members.reduce((s, id) => s + Math.max(0, (S._a.get(id) || { wealth: 0 }).wealth), 0) * f, full = (q.members.length * HGR_EAT + S.kids.filter(k => k.g === q.id).length * HGR_EAT_KID) * (C.warm - S.tick); q.treasury = Math.min(Math.max(0, q.treasury) * f, Math.max(q.members.length, full * (0.95 + 0.6 * hgrRoll(S, C, `full:${q.id}`)) - own)); /* nobody on the island comes to this winter with bread for two */ q.grain = Math.min(q.treasury, Math.max(0, q.grain || 0)); for (const id of q.members) { const m = S._a.get(id); if (m && m.wealth > 1) m.wealth = Math.max(1, m.wealth * f); } });
   for (const o of S.oaths || []) if (o.st === 'open' && o.due != null && o.due < C.warm + 60 && (o.k === 'grain' || o.k === 'vow' && o.what.do === 'grain')) oathDelay(S, o, 360); // in such a year nobody asks a debt back
   for (const m of S.agents) if (!m.group && m.wealth > 4) m.wealth = 4 + (m.wealth - 4) * 0.2; // and who is on the road carries no barn with him
   C.st = 'open'; C.step = 'open'; C.own = 1;
@@ -126,13 +126,16 @@ function hgrFree(S, C) {
   if (g && C.seed) { g.treasury += C.seed; C.seed = 0; }
 }
 function hgrStop(S, C, how) { hgrFree(S, C); C.st = 'end'; C.end = S.tick; C.how = how; C.turn = null; }
+const hgrAte = (C, g) => (C.own ? 'у каждого был только свой хлеб' : g.treasury <= 0.05 ? 'общий хлеб кончился' : `ели ${HGR_MODE[C.mode].e}`);
 function hgrBury(S, C, g, e) {
   const w = hgrWho(S, e), n = { name: w.name, y: w.y, f: w.f ? 1 : 0, kid: e.kid, t: S.tick, id: e.p ? e.p.id : null };
-  C.dead.push(n); delete C.body[e.k]; C.mourn = S.tick;
-  const near = e.p ? g.members.filter(id => { const m = S._a.get(id); return m && m !== e.p && kin(m, e.p); }) : [e.q.mo, e.q.fa].filter(id => S._a.has(id));
+  const D = C.deny && C.deny[e.k]; delete C.body[e.k]; C.mourn = S.tick; if (!C.done.grave && !C.turn) C.at = Math.min(C.at, S.tick + 2); // his own people come to the chief before anybody else
+  const near = e.p ? g.members.filter(id => { const m = S._a.get(id); return m && m !== e.p && (m.id === e.p.spouse || kin(m, e.p)); }).sort((x, y) => (y === e.p.spouse) - (x === e.p.spouse)) : [e.q.mo, e.q.fa].filter(id => S._a.has(id));
+  Object.assign(n, { near: near.slice(), acc: e.p || e.q.name ? hgrCase(S, e, 'accusative') : '', ...(D && { why: D }) }); C.dead.push(n);
+  const told = S.hero.lifeId; // his own dead are named by his own page: not twice
   if (e.p) removeAgent(S, e.p, 'burnout'); else { const k = e.q, mo = S._a.get(k.mo), fa = S._a.get(k.fa); S.kids = S.kids.filter(x => x !== k); kidDeath(S, k, mo, fa, (S.tick - k.t) / 360, g, true); }
   const a = S._a.get(S.hero.id); for (const id of g.members) { const m = S._a.get(id); if (m && m !== a) bump(m, a, near.includes(id) ? -0.18 : -0.05); }
-  hgrLine(S, C, `${w.f ? 'Умерла' : 'Умер'} ${w.name}, ${yrs(Math.max(1, w.y))}. В деревне теперь на одну миску меньше`, w.y < 1 ? '' : `Сил не осталось: ели ${HGR_MODE[C.mode].t}`, near);
+  if (S.hero.lifeId === told) hgrLine(S, C, `${w.f ? 'Умерла' : 'Умер'} ${w.name}, ${yrs(Math.max(1, w.y))}. В деревне теперь на одну миску меньше`, w.y < 1 ? '' : `Сил не осталось: ${hgrAte(C, g)}`, near);
 }
 function hgrDay(S) {
   const H = S.hero, a = heroDeciding(S); if (!a) return; const C = H.hungry, g = a.group && S._g.get(a.group);
@@ -203,8 +206,8 @@ const hgrFate = A => A.ok ? A.die || A.lie ? `до тепла ${hgrFall(A.die, A
 function hgrAim(S, a, g, out, push) {
   const C = hgrOf(S), V = hgrView(S); out.goal = C.st === 'spring' ? 'Голодная зима позади' : 'Довести деревню до тепла';
   if (!V) { out.block = C.st === 'rain' ? `Сейчас: хлеб гниёт на корню. Через ${hgrDays(Math.max(1, C.open - S.tick))} откроете амбар и узнаете, сколько уцелело.` : 'Сейчас: лёд сошёл, рыба идёт сама. Скажите людям, что дальше.'; return out; }
-  out.title = V.ok ? V.die ? 'Хлеба хватит, а сил — нет' : 'Хлеба хватит до тепла' : `Хлеба на ${hgrDays(V.days)}, тепло через ${hgrDays(V.left)}`;
-  out.block = `Сейчас: в ${C.own ? 'домах и амбаре' : 'амбаре'} ${measN(V.food)} на ${hgrHeads(V.n)}. Если ничего не менять, ${hgrFate(V)}${V.ok || !(V.die0 + V.lie0) ? '' : `, и ещё раньше ${hgrFall(V.die0, V.lie0)}`}.${V.stash ? ` У вас под полом ещё ${measN(yardNum(V.stash))}.` : ''}`;
+  out.title = V.food <= 0.05 && V.left ? `Хлеба больше нет, тепло через ${hgrDays(V.left)}` : V.ok ? V.die ? 'Хлеба хватит, а сил — нет' : 'Хлеба хватит до тепла' : `Хлеба на ${hgrDays(V.days)}, тепло через ${hgrDays(V.left)}`;
+  out.block = V.food <= 0.05 ? `Сейчас: амбар пуст, едоков ${V.n}. Если ничего не менять, до тепла ${hgrFall(V.die, V.lie) || 'дотянут все'}.${V.stash ? ` У вас под полом ещё ${measN(yardNum(V.stash))}.` : ''}` : `Сейчас: в ${C.own ? 'домах и амбаре' : 'амбаре'} ${measN(V.food)} на ${hgrHeads(V.n)}. Если ничего не менять, ${hgrFate(V)}${V.ok || !(V.die0 + V.lie0) ? '' : `, и ещё раньше ${hgrFall(V.die0, V.lie0)}`}.${V.stash ? ` У вас под полом ещё ${measN(yardNum(V.stash))}.` : ''}`;
   out.rows = V.weak.filter(w => w.id != null && w.b >= 1.2).slice(0, 5).map(w => ({ id: w.id, name: w.name, tail: yrs(Math.max(1, w.y)), word: w.word, tone: w.tone === 'warn' ? '' : w.tone, hint: w.doom ? 'Если ничего не менять, до тепла не доживёт' : '', act: null, no: '', kid: w.kid, f: w.b }));
   // the page draws it as a bar with four bowls (49-hungry); the acts are the same orders in words
   const wait = C.bowlT != null && S.tick - C.bowlT < 6 ? 6 - (S.tick - C.bowlT) : 0; out.bread = { days: V.days, left: V.left, ok: V.ok ? 1 : 0, die: V.die, own: V.own, wait, modes: C.st === 'on' && C.pool ? Object.keys(HGR_MODE).map(k => { const A = hgrAhead(S, C, k); return { k, label: HGR_MODE[k].b, on: k === C.mode ? 1 : 0, days: A.days, ok: A.ok ? 1 : 0, bad: !A.ok || A.die ? 1 : 0, end: A.ok ? A.die ? `${pl(A.die, 'умрёт', 'умрут', 'умрут')} ${A.die}` : A.lie ? `${pl(A.lie, 'сляжет', 'слягут', 'слягут')} ${A.lie}` : 'дотянут все' : `на ${hgrDays(A.days)}`, tip: `${ucFirst(HGR_MODE[k].t)}: ${A.ok ? 'хлеба хватит до тепла' : `хлеба на ${hgrDays(A.days)}`}, ${hgrFate(A)}` }; }) : [] };

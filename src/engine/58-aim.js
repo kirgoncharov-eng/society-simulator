@@ -260,6 +260,7 @@ function heroAimAlone(S, a) {
   doors.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes before one that does not
   if (V && !G && left <= 0) deed.push({ k: 'cmd', cmd: 'settle', label: 'Поставить свою деревню', tip: 'Вы станете вождём. Первый год трудный: ни домов, ни поля' });
   else if (V && !G && !a.robber && !V.look) deed.push({ k: 'cmd', cmd: 'seek', label: 'Идти искать людей', tip: 'Уйдёте туда, где видели чужой дым. Это отнимет силы' });
+  if (deed.length) doors.length = Math.min(2, doors.length); // three buttons and no more: the two likeliest doors and what he can do himself
   const acts = a.wealth < 1 && yes.length ? [...doors, ...deed] : [...deed, ...doors]; // a hungry one thinks of bread first
   const note = [yes.length ? `Примут в ${aimList(yes)}.` : '', no.length ? `Откажут в ${no.join('; в ')}.` : ''].filter(Boolean).join(' ') || null;
   const need = left === 1 ? 'одного' : left === 2 ? 'двоих' : 'троих', who = V && V.names.length ? `С вами ${left > 0 ? 'уже ' : ''}${aimList(V.names)}` : 'С вами пока никого';

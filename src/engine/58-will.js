@@ -203,6 +203,7 @@ function willLast(S, g, best, dry) {
 /* --- his own word becomes the village's law (44-institutions, 55-customs, 61-monthly) --- */
 function willLaw(S, g, A, sub, d = {}) {
   if (!willHero(S, A)) return false;
+  if (hgrHard(S) || mutOn(S)) return true; // rules, reforms and customs wait: it will be raised again when bread and his place are safe
   const L = S._a.get(g.leader), you = L === A, names = l => l.slice(0, 3).map(m => m.name).join(', ');
   const no = ['no', 'Оставить как есть', 'Ничего не изменится. Через год-другой об этом заговорят снова.'];
   let o = null;

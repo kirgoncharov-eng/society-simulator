@@ -38,10 +38,10 @@ function live(S, style, at) {
       if (look || A.length) { const F = MODES.map(m => SIM.hgrAhead(S, C, m)); for (let i = 1; i < 4; i++) assert.ok(F[i].days >= F[i - 1].days, `${at}: ${MODES[i]} — ${F[i].days} дней, а ${MODES[i - 1]} — ${F[i - 1].days}`); }
       assert.ok(V && V.days === SIM.hgrAhead(S, C).days, `${at}: панель считает по-своему`);
     }
-    const st = C.st, F0 = g.treasury, D0 = st === 'on' ? SIM.hgrAhead(S, C) : null, folk = `${g.members.length}:${S.kids.filter(k => k.g === g.id).length}:${C.guests}:${C.dead.length}`, B0 = { ...C.body }, M0 = new Map(g.members.map(id => [id, S._a.get(id).wealth])); let act = null, mode = C.mode;
+    const st = C.st, F0 = g.treasury, D0 = st === 'on' ? SIM.hgrAhead(S, C) : null, folk = `${g.members.length}:${S.kids.filter(k => k.g === g.id).length}:${C.guests}:${C.dead.length}`, B0 = { ...C.body }, M0 = new Map(g.members.map(id => [id, S._a.get(id).wealth])); let act = null, pact = 0, mode = C.mode;
     for (const x of A) {
       const sc = sceneOf(S, x), key = sc ? sc.key : x.k, mine = key.startsWith('hungry.'); if (said.has(x.id)) continue;
-      if (!mine) { if (x.k === 'scene' && st !== 'rain') assert.ok(x.t <= C.open + 1, `${at}: посреди голода пришли с другим: ${key} «${x.title}»`); said.add(x.id); answer(S, x, x.def); continue; }
+      if (!mine) { if (st !== 'rain') assert.ok(!['season', 'lodge'].includes(x.k) && !/на постой/.test(x.title) && !(x.k === 'will' && x.what === 'law') || x.t <= C.open + 1, `${at}: посреди голода пришли с пустяком: ${x.k} «${x.title}»`); if (x.k === 'scene' && st !== 'rain') assert.ok(x.t <= C.open + 1, `${at}: посреди голода пришли с другим: ${key} «${x.title}»`); said.add(x.id); answer(S, x, x.def); if (x.k === 'war' || x.k === 'threat') pact = 1; /* a peace is paid for in grain: that is said on its own card */ continue; }
       if (act) continue; said.add(x.id); n++; seen[key] = (seen[key] || 0) + 1; whole(S, x, `${at} ${key}`);
       const opt = style === 'think' ? think(S, x, key, C) : style === 'full' ? (key === 'hungry.bowl' ? 'a' : key === 'hungry.scrape' ? 'e' : x.def) : x.opts[hash(`${at}:${x.id}`) % x.opts.length][0]; assert.ok(x.opts.some(o => o[0] === opt), `${at} ${key}: нет ответа ${opt}`);
       act = { x, key, opt, o: x.opts.find(q => q[0] === opt), id: answer(S, x, opt), sc: x.scene }; opts.add(`${key}:${opt}`);
@@ -58,7 +58,7 @@ function live(S, style, at) {
     }
     if (st === 'on' && C.st === 'on') {
       const up = g.treasury - F0, got = gained(sure), out = spent(sure), come = g.members.filter(id => !bag.has(id)), gone = [...M0].reduce((q, [id, v]) => q + (g.members.includes(id) ? 0 : v), 0); come.forEach(id => bag.add(id)); // the dead leave what was in their house
-      const pooled = act && /pool|one|own/.test(act.key); if (!pooled) assert.ok(up <= got + 0.6 + come.length * 3.2 + gone, `${at}, день ${S.tick}: в запасе прибыло ${up.toFixed(1)}, а сказано ${got}${act ? ` (${act.key}:${act.opt})` : ''}`);
+      const pooled = act && /pool|one|own/.test(act.key); if (!pooled && !pact) assert.ok(up <= got + 0.6 + come.length * 3.2 + gone, `${at}, день ${S.tick}: в запасе прибыло ${up.toFixed(1)}, а сказано ${got}${act ? ` (${act.key}:${act.opt})` : ''}`);
       if (got && !pooled) assert.ok(up >= got * 0.9 - out - 1.6 - g.members.length * 0.08, `${at} ${act.key}:${act.opt}: обещано ${got}, прибыло ${up.toFixed(1)}`);
       if (!act && C.pool && mode === C.mode && folk === `${g.members.length}:${S.kids.filter(k => k.g === g.id).length}:${C.guests}:${C.dead.length}` && !D0.die) { const D1 = SIM.hgrAhead(S, C), d = D0.days - D1.days; assert.ok(d >= 0 && d <= 2 || Math.abs(up) < 1e-6 || !come.length && up > 0, `${at}, день ${S.tick}: ничего не менялось, а хлеба было на ${D0.days} дней, стало на ${D1.days}`); }
     }
