@@ -152,7 +152,7 @@ function pilgrimages(S) {
     let n = 0;
     for (const g of S.groups) {
       if (g.dead || !g.home || g.faith !== p.sacred || Math.hypot(g.home.x - p.x, g.home.y - p.y) > PILGRIM_REACH) continue;
-      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
+      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim && !a.sea).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
       for (const a of go) { a.pilgrim = { x: p.x + (a.id % 7) - 3, y: p.y + (a.id % 5) - 2, t0: S.tick, back: false, place: p.id }; (S.pilgrims || (S.pilgrims = [])).push(a.id); n++; }
       if (go.length) { const fk = g.id + ':' + p.id; (S.pilgrimFlow ||= {})[fk] = (S.pilgrimFlow[fk] || 0) + 1; } // Л6: the way pilgrims walk
     }

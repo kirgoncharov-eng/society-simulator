@@ -104,7 +104,7 @@ function planSeaFishing(S, light, plans) {
     for (const id of g.members) {
       const a = S._a.get(id);
       if (!a || a.job !== 'fish' || a.role === 'leader' || a.captive || a.energy < 0.25 ||
-          a.haul || a.car || a.war || a.relocation || a.escape || a.pilgrim || a.visit || a.scout ||
+          a.haul || a.car || a.war || a.relocation || a.escape || a.pilgrim || a.visit || a.scout || a.sea ||
           (a.rite && S.tick < a.rite.until)) continue;
       const home = riverFisherHome(g, a), route = walkingRoute(S, a, home.x, home.y, base.x, base.y);
       if (route && !route.crossings.length) sailors.push({ a, route });

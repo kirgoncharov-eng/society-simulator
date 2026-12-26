@@ -18,7 +18,7 @@ const CAMP_HUD = (() => {
 
   // How a person looks: the card and the figure in the yard (61-people3d) take the same hair, beard, scarf and cloak from here
   function portraitLook(a) {
-    const id = Number.isFinite(a.id) ? a.id : 1;
+    const id = Number.isFinite(a.face) ? a.face : Number.isFinite(a.id) ? Math.abs(a.id) : 1; // «За морем»: a guest is known by the same face
     const h = hash32(id * 2654435761 + (a.sex === 'f' ? 97 : 13));
     const female = a.sex === 'f';
     const age = Math.max(16, Math.floor(a.age || 25));

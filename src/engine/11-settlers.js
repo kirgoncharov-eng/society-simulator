@@ -57,7 +57,8 @@ function firstBoats(S, setup) {
   const nh = setup && [1, 2, 3].includes(+setup.homelands) ? +setup.homelands : rnd(S) < 0.4 ? 1 : rnd(S) < 0.7 ? 2 : 3;
   // different homelands come for different reasons (unless the setup fixes the story)
   const homes = [], used = new Set();
-  for (let i = 0; i < nh; i++) { let o = pick(); for (let t = 0; t < 6 && used.has(o) && !(setup && ORIGINS[setup.settlers]); t++) o = pick(); used.add(o); homes.push(makeHomeland(S, o)); }
+  if (setup && setup.kinland) { S.homelands = [{ id: 1, cult: null, ...setup.kinland }]; homes.push(S.homelands[0]); used.add(setup.kinland.origin); } // 58-sea: boats of a homeland that is already known
+  else for (let i = 0; i < nh; i++) { let o = pick(); for (let t = 0; t < 6 && used.has(o) && !(setup && ORIGINS[setup.settlers]); t++) o = pick(); used.add(o); homes.push(makeHomeland(S, o)); }
   S.setupUsed = { settlers: setup && setup.settlers || 'auto', homelands: nh };
   const boats = []; for (let k = 0; k < 5; k++) boats.push(homes[k % nh]);
   return boats;

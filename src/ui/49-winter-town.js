@@ -12,7 +12,7 @@ const winTownOn = () => WIN.on && !WIN.flat && WIN.stage !== 'fail' && !!(S && V
 function winTownReset() { if (WTN.extra && V3.actors) for (const id of WTN.extra.keys()) V3.actors.delete(id); WTN.extra = null; WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; WTN.up = 0; townGrow(); D = new Map(); dailyRoutes = new Map(); }
 
 /* --- where everyone is --- */
-const winGroup = () => { const id = !S ? 0 : WOO.on && WOT.g ? WOT.g : STG.on ? STG.g : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
+const winGroup = () => { const id = !S ? 0 : SEA.on ? SEA.g : WOO.on && WOT.g ? WOT.g : STG.on ? STG.g : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
 // the camera of the campaign is lent too, and goes back where the player had left it
 function winTownCam(on) {
   if (!V3.cam || !V3.ctl) return;
@@ -98,7 +98,7 @@ function winHour(v) {
 // c: what is looked at, from how far; for the scenes of the campaign (49-stage) also from which side and how low
 const winEye = (c, cam) => {
   const y = Math.max(0, gh(c.x, c.z)), t = c.low || WTN_TILT, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0), x = c.x + c.d * (t.x * k + t.z * s), z = c.z + c.d * (t.z * k - t.x * s);
-  cam.position.set(x, Math.max(y + c.d * t.y, gh(x, z) + (c.low ? 5 : 14)), z); cam.lookAt(c.x, y + (c.low ? 3 : 0), c.z); return y + (c.low ? 3 : 0);
+  cam.position.set(x, Math.max(y + c.d * t.y, gh(x, z) + (c.low ? 5 : 14)), z); const up = c.lift ?? (c.low ? 3 : 0); cam.lookAt(c.x, y + up, c.z); return y + up;
 };
 function winFree(el = winRoot()) { // the part of the screen that no panel covers
   const box = s => el.querySelector(s)?.getBoundingClientRect(), side = box('.wn-side'), top = box('.wn-top'), head = box('.wn-head'), low = box('.wn-say');
@@ -136,7 +136,7 @@ function townWalk(dt) {
     const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, (to.pace || Math.max(WTN_PACE, d * 0.8)) * dt); f.walk = d > 0.6;
     if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; const act = V3.actors && V3.actors.get(id); if (act && d > 0.5) { act.x = f.x; act.z = f.y; } } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
     f.in = !!to.in && !f.walk || !!to.gone;
-    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk', arm: to.arm, load: to.load } });
+    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk', arm: to.arm, load: to.load, up: to.up } });
     const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
   }
   for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
@@ -157,7 +157,7 @@ function townLend(now, { g, h, light, sky, fire, glow, who }) {
     dailyNight = Math.max(0, Math.min(1, Math.max(light.sunrise - h, h - light.sunset) + 0.5));
     const y = winEye(WTN.cam, V3.cam); V3.ctl.target.set(WTN.cam.x, y, WTN.cam.z);
     winGlow(g, dailyNight, now, fire || glow);
-    if (WTN.cam.low) { // a banner or a pole before the eye hides nobody: what is nearer than the people is cut away, the ground at the foot of the screen stays
+    if (WTN.cam.low && !(SEA.on && SEA.pose)) { // a banner or a pole before the eye hides nobody: what is nearer than the people is cut away, the ground at the foot of the screen stays
       const p = V3.cam.position, v = V3.cam.getWorldDirection(new THREE.Vector3()), half = V3.cam.fov * Math.PI / 360, down = Math.asin(-v.y) + half, foot = (p.y - y) / Math.sin(Math.max(0.2, down)) * Math.cos(half);
       const near1 = Math.min(...(who || []).map(q => (q.x - p.x) * v.x + (y - p.y) * v.y + (q.y - p.z) * v.z)) - 7; V3.cam.near = Math.max(near, WTN.cam.d * 0.42, Math.min(near1, foot * 0.92)); V3.cam.updateProjectionMatrix(); townThin(who || []);
     }
@@ -185,9 +185,10 @@ const townWoods = () => [V3.trees, V3.trunks, V3.bushes, V3.g6?.birchTrunks, V3.
 function townThin(who) {
   const p = V3.cam.position, n = who.length; if (!n) return; const c = who.reduce((q, w) => ({ x: q.x + w.x / n, y: q.y + w.y / n }), { x: 0, y: 0 }), d = Math.hypot(p.x - c.x, p.z - c.y) || 1, ux = (p.x - c.x) / d, uy = (p.z - c.y) / d;
   const front = Math.max(...who.map(w => (w.x - c.x) * ux + (w.y - c.y) * uy)) + 2.5, half = Math.max(...who.map(w => Math.abs((w.y - c.y) * ux - (w.x - c.x) * uy))) + 9;
+  const stand = SEA.on && SEA.set ? [...SEA.set.goals.values()] : []; // on a wild shore nobody stands inside a bush
   for (const m of townWoods()) {
     const A = m.instanceMatrix.array; let hit = false;
-    for (let i = 0; i < m.count; i++) { const k = i * 16; if (!A[k + 5] && !A[k]) continue; const x = A[k + 12] - c.x, y = A[k + 14] - c.y, a = x * ux + y * uy; if (a < front || a > d + 14 || Math.abs(y * ux - x * uy) > half) continue; (WTN.cut || (WTN.cut = [])).push([m, k, A.slice(k, k + 12)]); A.fill(0, k, k + 12); hit = true; }
+    for (let i = 0; i < m.count; i++) { const k = i * 16; if (!A[k + 5] && !A[k]) continue; const x = A[k + 12] - c.x, y = A[k + 14] - c.y, a = x * ux + y * uy; if (!stand.some(q => Math.abs(q.x - A[k + 12]) < 3.6 && Math.abs(q.y - A[k + 14]) < 3.6)) if (a < front || a > d + 14 || Math.abs(y * ux - x * uy) > half) continue; (WTN.cut || (WTN.cut = [])).push([m, k, A.slice(k, k + 12)]); A.fill(0, k, k + 12); hit = true; }
     if (hit) m.instanceMatrix.needsUpdate = true;
   }
 }
@@ -259,7 +260,7 @@ function winScore(v) {
   const n = f => v.people.filter(f).length, no = n(p => p.side < 0), yes = v.for;
   return `<div class="wn-score" role="img" aria-label="За вождя ${no}, за вас ${yes}, нужно ${v.need}"><b class="no">За вождя ${no}</b><span>${v.people.slice().sort((p, q) => p.side - q.side || p.id - q.id).map(p => `<i class="${WIN_SIDE(p.side)} s${Math.abs(p.side)}"></i>`).join('')}</span><b class="yes">За вас ${yes} <em>из ${v.need} нужных</em></b></div>`;
 }
-const winAt = (id, up = WTN.up || 5.4) => { const f = WTN.fig.get(id); if (!f) return null; const act = V3.actors && V3.actors.get(id), x = act && !f.in ? act.x : f.x, z = act && !f.in ? act.z : f.y; return winPx(x, Math.max(-0.5, gh(x, z)) + up, z); };
+const winAt = (id, up = WTN.up || 5.4) => { const f = WTN.fig.get(id); if (!f) return null; const act = V3.actors && V3.actors.get(id), x = act && !f.in ? act.x : f.x, z = act && !f.in ? act.z : f.y; const to = WTN.goals.get(id); return winPx(x, (to && to.up !== undefined ? to.up : Math.max(-0.5, gh(x, z))) + (to && to.head || up), z); };
 const winPx = (x, y, z) => { const v = (WTN.v || (WTN.v = new THREE.Vector3())).set(x, y, z).project(V3.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
 function winPath(a, b) { // a trail on the snow from one place to another
   const out = []; for (let i = 0; i <= 14; i++) { const k = i / 14, x = a.x + (b.x - a.x) * k + Math.sin(k * Math.PI) * (b.y - a.y) * 0.12, z = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * (b.x - a.x) * 0.12, p = winPx(x, Math.max(-0.5, gh(x, z)) + 0.8, z); out.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`); }

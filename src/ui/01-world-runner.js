@@ -22,7 +22,7 @@ function watchedEvent(event, watch) {
 }
 
 function stepPlayback(world, days, watch, committed, deadline = Infinity) {
-  const opening = watch ? SIM.serialize(world) : null;
+  const opening = watch ? SIM.serializeDay(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
     const tick = world.tick, askId = world.hero?.askId || 0, evId = world.evId || 0, lifeId = world.hero?.lifeId || 0;
@@ -50,6 +50,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
     let life = !!world.hero && (world.hero.lifeId || 0) !== lifeId;
     for (let i = evId + 1; !life && world.hero && i <= (world.evId || 0); i++) { const e = SIM.eventById(world, i); life = !!e && !e.secret && (['marriage', 'case', 'coup', 'exile', 'battle', 'ransom'].includes(e.type) && !!e.who?.includes(world.hero.id) || ['battle', 'ransom'].includes(e.type) && !!e.gs?.includes(world._a.get(world.hero.id)?.group)); }
     if (ask || life) return { world, flashes, ask: ask?.id, life };
+    if (world.sea && (world.sea.st === 'landing' || world.sea.st === 'leaving')) return { world, flashes, sea: world.sea.st }; // a boat touches a shore: the page changes worlds here (49-sea)
     if (performance.now() >= deadline) break;
   }
   flashes.sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b) || a.id - b.id);
@@ -59,7 +60,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
 function backgroundWorlds(read, display) {
   let worker, pending, afterStep = [], localPrepared = null, revision = 0, forecastGen = 0, nextReqId = 1;
   let forecastWaiters = [];
-  const cmdPending = new Map();
+  const cmdPending = new Map(), known = new Set();
 
   function flushForecast(val) {
     const list = forecastWaiters;
@@ -81,7 +82,8 @@ function backgroundWorlds(read, display) {
     for (const [id, c] of cmdPending) if (c.command && c.w === read()[0]) { again.push(c); cmdPending.delete(id); }
     clearCmds();
     revision++;
-    if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
+    // «За морем»: the texts of other islands go only when the other side has not got them (58-sea)
+    if (worker) { known.clear(); worker.postMessage({ revision, snapshots: read().map(w => SIM.serializeDay(w)), isles: SIM.isleTexts(read()[0], known) }); }
     for (const c of again) c.resolve(runner.queueIntent({ ...c.command, day: read()[0].tick }));
     for (const f of afterStep.splice(0)) f(true); // another world drops the order; the same world takes it again
   }
@@ -112,13 +114,14 @@ function backgroundWorlds(read, display) {
 
   if (typeof Worker !== 'undefined') {
     const code = `
-      let worlds, prepared;
+      let worlds, prepared; const known = new Set();
       ${stepWorlds.toString()}
       ${timedDuringDay.toString()}
       ${watchedEvent.toString()}
       ${stepPlayback.toString()}
       onmessage = ({ data }) => {
         if (data.snapshots) {
+          SIM.isleKeep(data.isles); known.clear(); for (const k in data.isles || {}) known.add(k);
           worlds = data.snapshots.map(SIM.restore);
           prepared = null;
           return;
@@ -196,7 +199,7 @@ function backgroundWorlds(read, display) {
           stepWorlds(worlds, days);
         }
         prepared = null;
-        postMessage({ revision: data.revision, snapshots: worlds.map(SIM.serialize),
+        postMessage({ revision: data.revision, snapshots: worlds.map(w => SIM.serializeDay(w)), isles: SIM.isleTexts(worlds[0], known),
           event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life });
       };
     `;
@@ -233,7 +236,7 @@ function backgroundWorlds(read, display) {
           return;
         }
         if (!pending) return;
-        const old = read();
+        const old = read(); SIM.isleKeep(data.isles); for (const k in data.isles || {}) known.add(k);
         const worlds = data.snapshots.map((snapshot, i) => {
           const world = SIM.restore(snapshot);
           world.params = old[i].params;

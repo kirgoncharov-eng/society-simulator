@@ -59,7 +59,7 @@ function tradeMonth(S) {
     if (qy > best.sy) { qy = best.sy; V = qy * py; qx = V / px; }
     if (qx < 0.5 || qy < 0.3) continue;
     const L = S._a.get(A.leader);
-    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m !== L && m.age >= 18);
+    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !m.sea && !unfree(m) && m !== L && m.age >= 18);
     if (!cands.length) continue;
     cands.sort((a, b) => ((b.xp.trade || 0) - (a.xp.trade || 0)) || (b.coop + b.ambition - a.coop - a.ambition));
     const m = cands[0];
