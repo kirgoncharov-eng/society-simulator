@@ -392,7 +392,7 @@ function seaDo(S, sc, mode, x, y) {
   else if (mode === 'pact') (Z.sail ? isleOf(S, Z.sail.isle) : Z).pact = x;
   else if (mode === 'kept') Z.need = null;
   else if (farDo(S, sc, a, mode, x)) return;
-  else if (Z.sail && sailDo(S, sc, a, mode, x, y)) return;
+  else if (Z.sail && (threeDo(S, sc, a, mode, x, y) || sailDo(S, sc, a, mode, x, y))) return;
   else if (mode === 'promise') Z.promise = !x ? null : { id: P(x).id, name: P(x).name, sex: P(x).sex, t: S.tick };
   else if (mode === 'woo') { Z.woo = x; if (P('w')) Z.wooId = P('w').id; }
   else if (mode === 'left') Z.left = Math.max(0, Z.left - x);
@@ -406,7 +406,7 @@ const SEA_CRAFT = { build: ['плотник', 'как здесь ставят с
 function seaGives(S, sc, e, add) {
   const Z = S.sea, [, m, x, y] = e, v = q => sceneVal(sc, q), hold = Z && (Z.guest ? Z.grain : Z.trip ? Z.trip.grain : 0);
   if (m === 'pay') { const n = Math.min(hold, v(x)); if (n > 0) add(`−${fmtM(n)} зерна из лодки`, 'pay'); }
-  else if (farGives(S, sc, e, add) || sailGives(S, sc, e, add)) return;
+  else if (farGives(S, sc, e, add) || threeGives(S, sc, e, add) || sailGives(S, sc, e, add)) return;
   else if (m === 'throw') add(x > 0.6 ? 'груз пропадёт почти весь' : 'часть груза пропадёт', 'pay');
   else if (m === 'slow') add(`в море на ${x} ${pl(x, 'день', 'дня', 'дней')} дольше`, 'pay');
   else if (m === 'rel') add(`${S.sea.guest ? 'здесь' : 'на том берегу'} ${x > 0 ? 'к вам станут теплее' : 'вас запомнят недобро'}`, x > 0 ? 'good' : 'bad');
@@ -436,7 +436,7 @@ function seaView(S) {
   const I = seaAim(S), K = Z.isles[0], B = Z.boat, away = seaAway(S), p = B ? B.p / B.need : 0, g1 = a.group && S._g.get(a.group), spot = B || K.known || K.key ? B || seaShore(S, g1 && g1.home ? g1.home : a) : null;
   const g0 = a.group && S._g.get(a.group), pace = B && Z.st === 'build' ? ([a, ...Z.crew.map(id => S._a.get(id))].filter(m => seaFree(S, m)).reduce((s, m) => s + seaHand(m), 0) + (g0 ? Math.min(1.2, g0.members.length * 0.03) : 0)) * (seasonOf(S.tick, S.climate) === 0 ? 0.4 : 1) : 0;
   return { st: Z.st, away, known: K.known || 0, kin: K.kin ? { ...seaKinWords(S, K), x: K.kin.x, dead: K.kin.seen || K.kin.dead && K.met ? K.kin.dead || 0 : 0, seen: K.kin.seen || 0 } : null, isle: seaIsle(S, I), isles: Z.isles.filter(q => q === K || q.key && (q.known || q.met)).map(q => seaIsle(S, q)),
-    sail: Z.sail ? { k: Z.sail.k, isle: Z.sail.isle, at: Z.sail.at, ids: Z.sail.ids.slice(), stay: Z.sail.stay.slice(), dead: Z.sail.dead.slice(), boats: Z.sail.boats, name: Z.sail.name, won: Z.sail.won || 0, robbed: Z.sail.robbed || 0, fell: Z.sail.fell || [], cap: Z.sail.cap || 0 } : null,
+    sail: Z.sail ? { k: Z.sail.k, isle: Z.sail.isle, at: Z.sail.at, ids: Z.sail.ids.slice(), stay: Z.sail.stay.slice(), dead: Z.sail.dead.slice(), boats: Z.sail.boats, name: Z.sail.name, won: Z.sail.won || 0, robbed: Z.sail.robbed || 0, fell: Z.sail.fell || [], cap: Z.sail.cap || 0, with: Z.sail.with ? { isle: Z.sail.with.isle, name: Z.sail.with.name, ids: Z.sail.with.ids.slice() } : null } : null, three: threeView(S),
     spot: spot ? { x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy } : null,
     boat: B ? { x: B.x, y: B.y, dx: B.dx, dy: B.dy, water: B.water, p, step: SEA_STEP.find(q => p < q[0])[1], left: pace > 0 ? Math.ceil((B.need - B.p) / pace) : 0, done: p >= 1 } : null, crew: Z.crew.slice(), seats: SEA_CREW, hold: Math.floor(clamp(a.wealth - 1, 0, SEA_HOLD)), wait: Math.max(0, Z.wait - S.tick), no: B ? seaNo(S, a) : '', trip: Z.trip ? { isle: Z.trip.isle, d: Z.trip.d, days: Z.trip.days, crew: Z.trip.crew.slice(), grain: Z.trip.grain, goods: Z.trip.goods, folk: Z.trip.folk.map(q => q.name) } : null, after: Z.after || null, ask: !!seaAsk(S) };
 }

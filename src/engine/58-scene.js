@@ -240,7 +240,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   if (o.roll) {
     const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.t}:${opt}`);
     sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
-    eff = eff.concat(r < p ? o.roll.win || [] : o.roll.lose || []);
+    { const e = (r < p ? o.roll.win : o.roll.lose) || []; eff = eff.concat(typeof e === 'function' ? e(S, sc.c, sc, a) : e); } // a fork may depend on what has been said
     text = r < p ? sceneSay(sc, 'say', o.roll.winSay, opt + '+') : sceneSay(sc, 'say', o.roll.loseSay, opt + '-');
   }
   sceneDo(S, sc, eff);

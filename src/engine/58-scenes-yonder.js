@@ -22,7 +22,7 @@ const FAR_SAY = {
   seek: { raw: '[море|Море]. [живой|Живой]? [мёртвый|Мёртвый]?', full: C => (C.sex === 'f' ? 'Море её взяло. Она жива? Нет?' : 'Море его взяло. Он жив? Нет?'), sign: 'на стене висит пояс с тем самым узором, под поясом горит плошка' },
   part: { raw: '[друг|Друг]. [лодка|Лодка], [огонь|огонь]', full: () => 'Приплывайте. Мы зажжём для вас огонь', sign: '' }
 };
-const farSpeak = (S, tol, k) => { const q = FAR_SAY[k], L = farLang(S), C = S.sea.cast || (farOf(S) || {}).cast || {}; clear = farClear(L, q.raw); return { ask: k, line: farHear(L, q.raw), tr: tol && !clear ? q.full(C) : '', sure: tol || clear ? 1 : 0, sign: q.sign }; };
+const farSpeak = (S, tol, k) => { const q = FAR_SAY[k], L = farLang(S), C = S.sea.cast || (farOf(S) || {}).cast || {}, clear = farClear(L, q.raw); return { ask: k, line: farHear(L, q.raw), tr: tol && !clear ? q.full(C) : '', sure: tol || clear ? 1 : 0, sign: q.sign }; };
 const farWordsOf = k => [...new Set([...FAR_SAY[k].raw.matchAll(/\[([^|\]]+)\|/g)].map(m => m[1]))].join(' '), farIs = (...k) => (S, c) => (k.includes(c.ask) ? 1 : 0), farOr = ['{l} просит как раз этого', '{l} просит не этого'];
 const farBase = S => { const Z = S.sea, q = farTol(S), L = Z.lang, C = Z.cast || {}; return { ...isleBase0(S), q: q || 0, inb: q < 0 ? 1 : 0, tol: q ? 1 : 0, kn: farKnown(L), talk: q || farKnown(L) >= FAR_TALK ? 1 : 0, visits: Z.visits, qn: C.name || '', st: C.st || '', qf: C.sex === 'f' ? 'а' : '' }; };
 const farAdd = def => isleAdd({ veil: (S, c, o) => (c.sure || o.luck ? '' : 'верно ли вы поняли'), ...def, make: def.make || ((S, c) => ({ ...farBase(S), ...c })) }), farQ = { q: (S, c) => c.q || c.l };

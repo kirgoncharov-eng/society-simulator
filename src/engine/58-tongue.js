@@ -46,7 +46,7 @@ function farNext(L, n) { return FAR_BOOK.filter(w => !L.words[w]).slice(0, n); }
 function farLearn(L, words, t = 1) { const got = (typeof words === 'number' ? farNext(L, words) : words.split(' ')).filter(w => FAR_BOOK.includes(w) && !L.words[w]); for (const w of got) L.words[w] = t || 1; return got; }
 const farPairs = (L, list) => list.map(w => `${farWord(L, w)} — это ${w}`).join(', ');
 // the tongue of the place he stands in, or of the island they came from
-const farLang = S => { const Z = S.sea; if (Z.guest) return Z.lang || null; const I = Z.sail ? isleOf(S, Z.sail.isle) : farOf(S); return (I && I.lang) || null; };
+const farLang = S => { const Z = S.sea; if (Z.guest) return Z.lang || null; const I = Z.sail && !Z.sail.with ? isleOf(S, Z.sail.isle) : farOf(S); return (I && I.lang) || null; };
 // every word of that tongue as it sounds, with ours where he knows it: for the page
 const farBook = S => { const L = S.sea && (farLang(S) || (farOf(S) || {}).lang); return L ? FAR_BOOK.map(w => [farWord(L, w), L.words[w] ? w : '']) : []; };
 // can one talk with that island: enough words, or one of theirs who lives beside him

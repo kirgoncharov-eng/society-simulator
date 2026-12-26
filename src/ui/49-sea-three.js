@@ -1,0 +1,54 @@
+/* ---------- «За морем»: две чужие лодки у нашего берега, и вы между ними (правила — 58-three, лодки — 49-sea-sails) ---------- */
+// The first island keeps to the left hand of one who looks at the sea, the strangers to the right; the hero stands between.
+// Whoever is warm to whom is seen by where they stand: the closer the two shores, the more their people are mixed.
+const THREE_HOUR = { three: 12.8, word: 13.6, back: 14.4, mid: 10.8, lie: 17 };
+function threeSet(k, x, s, V, B) {
+  const g = S._g.get(s.g), me = S.hero.id, sc = S.scenes.open.find(o => o.ask === x.id), c = sc ? sc.c : {}, here = id => S.guests.some(m => m.id === id), A = V.ids.filter(here), M = V.with.ids.filter(here), w = c.w, m = c.m, T = S.sea.three, warm = T.rel, ours = seaFolk(s, [me, c.q, c.l]), put = (id, out, side, look, o) => { if (S._a.has(id) || s.extra.has(id)) s.goals.set(id, { ...B.at(out, side), look, ...o }); };
+  const view = (at, list) => { s.yaw = list.map((q, i) => { const y = seaUp({ x: -B.u.x, y: -B.u.y }) + q; return [y, stageBlock(g, at, y, s.low) + i * 0.2]; }).sort((p, q) => p[1] - q[1])[0][0]; }, hero = B.at(-12, 0);
+  s.low = seaPhone() ? { x: 0, y: 0.62, z: 0.78 } : { x: 0, y: 0.42, z: 0.91 }; s.near = seaPhone() ? 24 : 36; s.h = THREE_HOUR[k] || 12; s.lead = k === 'back' ? m : w; s.cast = [...new Set([s.lead, k === 'back' ? w : m, c.host || k === 'word' || k === 'back' ? c.q : 0])].filter(id => id && (S._a.has(id) || s.extra.has(id)));
+  if (k === 'fire') return threeFire(s, { g, me, c, A, M, B, ours, put });
+  if (k === 'fair') return threeFair(s, { g, me, c, A, M, B, ours, put, V, view });
+  if (k === 'lie') { // aside from the rest, where nobody hears
+    const a = B.at(-19, 9.4), b = B.at(-19, 6.4); s.goals.set(me, { ...a, look: b }); s.goals.set(w, { ...b, look: a }); s.cast = [w, c.host ? c.q : 0].filter(Boolean); if (c.host) put(c.q, -16.4, 12.4, b); M.concat(A).filter(id => id !== w && id !== c.q).forEach((id, i) => put(id, -6 - (i % 2) * 2, -9 + i * 2.6, B.at(-7, 0))); ours.slice(0, 8).forEach((id, i) => put(id, -10 - (i % 3) * 1.8, -10 + i * 2.4, B.at(-6, -6 + i * 2)));
+    s.pts = [B.at(-19, 15), B.at(-19, 1)]; s.near = 27; view(a, [0.5, -0.5, 1, -1]); s.after = opt => { if (opt === 'c' && c.host && s.goals.has(c.q)) s.goals.get(c.q).look = a; }; return s;
+  }
+  const apart = k === 'mid', near = apart ? 9.4 : k === 'three' ? 4.4 : 2.7, armed = k === 'three' || warm < -0.05; s.goals.set(me, { ...hero, look: k === 'word' ? B.at(-9.8, -near) : B.at(0, 0) }); s.start.set(me, B.at(-21, 0));
+  put(w, k === 'word' ? -10.4 : -9, -near + (k === 'word' ? 0.7 : 0), k === 'three' ? B.at(-9, near) : hero, { arm: k === 'three' }); put(m, -9, near, k === 'three' ? B.at(-9, -near) : hero, { arm: k === 'three' });
+  const crew = (L, sd) => L.filter(id => id !== w && id !== m && id !== c.q).forEach((id, i) => put(id, -5.6 - (i % 2) * 1.9, sd * (near + 2.6 + i * 2.2), k === 'three' ? B.at(-8, -sd * 5) : hero, { arm: armed && i % 2 === 0 })); crew(A, -1); crew(M, 1);
+  if (c.q) { if (c.q > 0) s.start.set(c.q, B.at(-24, 4)); put(c.q, -12.6, 3.4, B.at(-9, near)); } if (c.l && c.l !== w) { put(c.l, -14, -3.2, B.at(-9, 0)); if (k === 'three') s.start.set(c.l, B.at(-26, -4)); }
+  ours.slice(0, 12).forEach((id, i, L) => { const a = (i + 0.5) / L.length * 2 - 1; put(id, -17 + Math.abs(a) * 4.4 - (i % 2) * 1.8, a * 15, B.at(-9, a * 3), { arm: k === 'three' && i % 3 === 0 }); if (k === 'three') s.start.set(id, B.at(-30 - i, a * 18)); });
+  s.pts = seaPhone() ? [B.at(-8, -near - 1.5), B.at(-8, near + 1.5)] : apart ? [B.at(-4, -14), B.at(-4, 14)] : k === 'three' ? [B.at(2, -14), B.at(2, 14), B.at(-15, 0)] : [B.at(2, -11), B.at(2, 11), B.at(-14, 0)]; view(B.at(-10, 0), [0.35, -0.35, 0.75, -0.75]);
+  s.after = opt => {
+    const good = S.sea.three && S.sea.three.rel > 0; for (const [, q] of s.goals) if (good || k !== 'three') q.arm = armed && !good; if (k === 'back') s.lead = w; if (k === 'word') s.mum = 1;
+    if (k === 'three' && opt === 'b') { s.fire = B.at(-11, 0); [...s.goals].forEach(([id, q], i) => { if (id < 0) { const a = i * 1.7, p = B.at(-11 + Math.cos(a) * 4.6, Math.sin(a) * 5.4); s.goals.set(id, { ...p, look: s.fire, pose: 'sit' }); } }); s.goals.set(me, { ...B.at(-14.6, 0), look: s.fire }); }
+    if (k === 'three' && opt === 'c') { crew([w, ...A], -4.2); crew([m, ...M], 4.2); put(w, -12, -14, B.at(-20, -14)); put(m, -12, 14, B.at(-20, 14)); s.pts = [B.at(-10, -16), B.at(-10, 16)]; WTN.fit = ''; }
+    if (k === 'word' && opt === 'd' && c.q) { put(c.q, -10.6, 0.4, B.at(-9, near)); put(me, -13.4, -1.4, B.at(-9, 0)); }
+    if (k === 'back' && good && opt === 'c' || k === 'mid' && opt === 'c') { put(w, -9, -1, B.at(-9, 1), { pose: 'cheer' }); put(m, -9, 1, B.at(-9, -1), { pose: 'cheer' }); [...A, ...M].forEach((id, i) => { if (i % 2 && s.goals.has(id) && id !== w && id !== m) s.goals.get(id).pose = 'cheer'; }); }
+  }; return s;
+}
+// the last night: one fire; friends sit in a mixed ring, the others keep to their own half of it
+function threeFire(s, { me, c, A, M, B, ours, put, g }) {
+  const F = B.at(-15, 0), T = S.sea.three, mixed = T.rel > 0.12, guests = mixed ? A.flatMap((id, i) => [id, M[i]]).concat(M.slice(A.length)).filter(Boolean) : [...A, ...M.slice().reverse()], ring = []; s.h = s.light.sunset + 0.9; s.fire = F; s.low = STG_LOW; s.near = 36; s.cast = [c.w, c.m, c.host || c.q < 0 ? c.q : 0].filter(Boolean);
+  s.yaw = [0.4, -0.4, 1, -1, 1.7, -1.7].map((q, i) => { const y = seaUp({ x: -B.u.x, y: -B.u.y }) + q; return [y, stageBlock(g, F, y) + i * 0.15]; }).sort((p, q) => p[1] - q[1])[0][0]; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), at = (px, pz) => ({ x: F.x + px * cs + pz * sn, y: F.y - px * sn + pz * cs });
+  s.goals.set(me, { ...at(0.4, 5.4), look: F }); guests.filter(id => id !== c.q).forEach((id, i, L) => { const a = (205 + 130 * (i + 0.5) / L.length * (mixed ? 1 : 1.12) + (mixed ? 0 : i < A.length ? -26 : 20)) * Math.PI / 180, q = at(Math.cos(a) * 6.6, Math.sin(a) * 5.4); s.goals.set(id, { ...q, look: F, pose: id === c.w || id === c.m ? '' : 'sit' }); }); if (c.q) s.goals.set(c.q, { ...at(3.4, 4.6), look: F });
+  ours.slice(0, 13).forEach((id, i, L) => { const a = (160 + 220 * (i + 0.5) / L.length) * Math.PI / 180, r = 9.6 + (i % 2) * 2; ring.push(id); s.goals.set(id, { ...at(Math.cos(a) * r, Math.sin(a) * r * 0.85), look: F }); }); s.pts = seaPhone() ? [at(-6, 0), at(6, 0), at(0, 5)] : [at(-9, -1), at(9, -1), at(0, 6)]; if (seaPhone()) s.near = 26;
+  s.after = opt => { const st = S.sea.three && S.sea.three.st, glad = st === 'fair' || opt === 'd' && mixed; if (st === 'fair') { s.goals.set(me, { ...at(0, 3.4), look: F, pose: 'cheer' }); s.goals.set(c.w, { ...at(-1.8, 3.2), look: at(0, 3.4), pose: 'cheer' }); s.goals.set(c.m, { ...at(1.8, 3.2), look: at(0, 3.4), pose: 'cheer' }); } if (glad) ring.concat(guests).forEach((id, i) => { const q = s.goals.get(id); if (q && i % 2 === 0) q.pose = 'cheer'; }); }; return s;
+}
+// the fair: two spread cloths, people of three shores among them, children everywhere; the day goes on from one deed to the next
+function threeFair(s, { g, me, c, A, M, B, ours, put, V, view }) {
+  s.h = Math.min(s.light.sunset - 0.6, 10.4 + V.n * 3.1); const lay = (d, sd) => (d ? { k: d.k, ...B.at(-9.4, sd * 6.6), a: -Math.atan2(B.u.y, B.u.x) + sd * 0.2 } : null), P = [lay(V.deal, -1), lay(V.with.deal, 1)]; s.props = [...P.filter(Boolean), ...P.map((q, i) => q && { ...q, k: `awning${i + 1}` }).filter(Boolean), { k: 'flags', ...B.at(-4.6, 0), a: -Math.atan2(B.u.x, -B.u.y) }, { k: 'sacks', ...B.at(-15.5, -1) }]; s.mum = 1; const L = P[0] || B.at(-9.4, -6.6), R = P[1] || B.at(-9.4, 6.6); s.near = 40; s.cast = [c.w, c.m, c.y, c.z].filter((id, i, a) => id && a.indexOf(id) === i && (S._a.has(id) || s.extra.has(id))).slice(0, 4);
+  s.goals.set(me, { ...B.at(-12.4, 0), look: V.n % 2 ? L : R }); put(c.w, -6.6, -5.2, B.at(-12, -5)); put(c.m, -6.6, 5.2, B.at(-12, 5)); if (c.y && c.z) { put(c.y, -17.4, 8.6, B.at(-17.4, 11)); put(c.z, -17.4, 11, B.at(-17.4, 8.6)); }
+  const guests = [...A, ...M].filter(id => id !== c.w && id !== c.m && id !== c.z), done = new Set([c.y, c.l]); guests.forEach((id, i) => put(id, i % 2 ? -13 : -7.2, (A.includes(id) ? -1 : 1) * (i % 2 ? -4 - i : 9.2 + (i >> 1)), i % 2 ? (A.includes(id) ? R : L) : B.at(-14, 0))); // half of them look at what the others have brought
+  ours.filter(id => !done.has(id)).slice(0, 14).forEach((id, i) => { const sd = i % 2 ? 1 : -1, a = -1.15 + 2.3 * ((i >> 1) + 0.5) / 7, q = B.at(-9.8 - Math.cos(a) * 4.8, sd * 6.6 + Math.sin(a) * 5.2); s.goals.set(id, { ...q, look: sd > 0 ? R : L, load: i % 5 === 4 ? 'food' : '' }); });
+  s.kids = SIM.farKids(S, g).slice(0, 7).map((k, i, K) => { const a = i / K.length * Math.PI * 2, q = B.at(-21 + Math.cos(a) * 2.6, -5 + Math.sin(a) * 3.4); return { key: `fair-kid-${i}`, plan: {}, kid: { born: k.t, mother: k.mo, father: k.fa, sex: k.sex, age: (S.tick - k.t) / 360 }, ...q, doing: 'play', pose: 'play', overview: false, g }; });
+  s.pts = seaPhone() ? [B.at(-9, -8), B.at(-9, 8)] : [B.at(-7, -12), B.at(-7, 12), B.at(-19, 0)]; if (seaPhone()) s.near = 28; view(B.at(-11, 0), [0.45, -0.45, 0.85, -0.85]);
+  s.after = opt => {
+    if (opt === 'b') { const won = sceneWon(); s.goals.set(me, { ...B.at(-14.4, 0), look: B.at(-5, 0), pose: won ? 'cheer' : 'fallen' }); put(c.w, -13.4, -1.8, B.at(-14.4, 0), { pose: 'cheer' }); put(c.m, -13.4, 1.8, B.at(-14.4, 0), { pose: 'cheer' }); }
+    if (opt === 'c' && V.wed) { const [y, z] = V.wed; s.goals.delete(c.z); s.cast = s.cast.map(id => (id === c.z ? z : id)); put(y, -13.4, 0.9, B.at(-20, 0), { pose: 'cheer' }); put(z, -13.4, -0.9, B.at(-20, 0), { pose: 'cheer' }); WTN.fig.set(z, B.at(-17.4, 11)); for (const [id, q] of s.goals) if (id !== y && id !== z && id % 2) q.pose = 'cheer'; }
+    if (opt === 'f') for (const [, q] of s.goals) q.pose = 'cheer'; WTN.fit = '';
+  }; return s;
+}
+const sceneWon = () => { const q = S.scenes && S.scenes.done[0]; return !!(q && q.roll && q.roll.win); };
+// what stands between the two foreign shores, for the chart
+const threeWord = T => (!T ? '' : T.st === 'fair' ? (T.oath ? 'Все три берега побратались и каждое лето съезжаются к вам' : 'Каждое лето оба острова съезжаются к вам на торг') : T.st === 'mid' ? 'Друг с другом эти двое торгуют только через вас' : T.rel < -0.15 ? 'Между собой эти два острова враждуют' : T.st === 'apart' ? 'Эти двое поделили море и друг друга не трогают' : 'Друг друга эти двое видели один раз, у вас');
+const threeBye = () => { const T = S.sea.three || {}; return T.st === 'fair' ? 'До следующего лета. Машут с обеих лодок, и уже друг другу' : T.st === 'mid' ? 'Лодки уходят в разные стороны и не оглядываются. Только на вас' : T.rel > 0.1 ? 'Лодки расходятся. На середине бухты кто-то с одной машет другой' : 'Лодки расходятся и смотрят, кто первый повернёт к дому'; };
