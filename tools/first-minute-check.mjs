@@ -93,7 +93,7 @@ async function play(browser, seed, start) {
     }
     // the page of the winter against the chief comes by itself once in a life: a stop too; this simple player is not ready
     if (await p.evaluate(() => { const b = document.body.classList.contains('winter-on') && document.querySelector('[data-wn=later]'); if (b) { b.click(); window.__labTempo.play(); } return !!b; })) {
-      r.stops.push({ day: day(), k: 'зима', title: 'поднять деревню против вождя' });
+      r.stops.push({ day: day(), k: 'зима', title: 'поднять деревню против вождя', close: await p.evaluate(() => { const T = SIM.restore(SIM.serialize(window.__lab())); T.tick += 11; const c = SIM.winterCan(T); return !!(c && c.wait); }) });
       idle = 0; last = v.tick;
       continue;
     }
@@ -146,8 +146,9 @@ for (const r of results) {
   if (stops10 > MAX_STOPS) fails.push(`остановок ${stops10}`);
   if (!r.effect) fails.push('нет видимого последствия своего приказа');
   if (r.errors.length) fails.push(`ошибки страницы: ${r.errors[0]}`);
-  // the winter's page comes unasked: never within three months of another decision (the season's council aside)
-  r.stops.forEach((x, i) => { const p = r.stops.slice(0, i).filter(y => !['season', 'совет', 'карточка'].includes(y.k)).pop(); if (x.k === 'зима' && p && x.day - p.day < 85) fails.push(`зима против вождя пришла через ${x.day - p.day} дн. после «${p.title}»`); });
+  // the winter's page comes unasked: never within three months of another decision (the season's council aside); in the last
+  // days it can be begun at all, a month is enough (wncGap in 58-winter-camp)
+  r.stops.forEach((x, i) => { const p = r.stops.slice(0, i).filter(y => !['season', 'совет', 'карточка'].includes(y.k)).pop(); if (x.k === 'зима' && p && x.day - p.day < (x.close ? 29 : 85)) fails.push(`зима против вождя пришла через ${x.day - p.day} дн. после «${p.title}»`); });
   bad += fails.length ? 1 : 0;
   console.log(`\nсид ${r.seed} · ${r.who}`);
   console.log(`  община встала на берег: ${sec(r.settled)}`);

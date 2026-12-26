@@ -28231,7 +28231,7 @@ function seaFire(S, a) {
   return { x: w.id, ...W, kin: W.yn ? 1 : 0, him: x && w === x ? 1 : 0, was: W.ysex === 'f' ? 'была' : 'был', late: I.t0 > 0 ? 1 : 0, ago: seaYears(S.tick - I.t0), winter: seasonOf(S.tick, S.climate) === 0 ? 1 : 0 };
 }
 seaAdd({
-  key: 'sea.fire', who: 'x', days: 5, now: S => heroHalts(S) < 3, // a year with three stops behind it is full: the fire is told aside, on the shore
+  key: 'sea.fire', who: 'x', days: 5, now: S => heroHalts(S) < 3 && S.tick - (S.hero.since || 0) > 240, // the first months are full as they are: the fire burns over the shore of the map and waits till he looks; later, in a calm year, it wakes him
   when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && !(S.hero.asks || []).some(q => q.k === 'season') && (S.tick - (S.hero.stopT ?? -1e9) >= 20 || S.tick - S.hero.since > 240) && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
   roles: { x: (S, c) => c.x },
   title: (S, c) => (c.own ? 'За морем горит огонь' : '{x} будит вас среди ночи: за морем горит огонь'),
@@ -30656,7 +30656,8 @@ sceneAdd({
    - A sail comes for a reason that is true on that island and in the hero's words with it; never in winter, never while he
      is away or while something great is going on at home. Chance is dramaRoll. */
 const SAIL_GAP = 100;     // days between two boats
-const SAIL_FIRST = 300;   // the fire has been seen, and he has not sailed: they come themselves
+const SAIL_FIRST = 560;   // the fire has been seen, and he has not sailed: they come themselves, in his second year
+const SAIL_FULL = 5;      // so many times has the clock stopped for him within a year: only those who come to rob do not wait for a better day
 const SAIL_HELP = 100;    // days he has to bring what he promised
 const sailOf = S => (S.sea && !S.sea.guest && S.sea.sail) || null;
 const sailId = (I, id) => (id < 0 ? -id : -(id + (I.id - 1) * 100000)); // a person of that island here, and one of ours there
@@ -30700,8 +30701,8 @@ function sailDay(S, a) {
   const Z = S.sea, V = Z.sail; if (V) { if (seaAsk(S)) { V.busy = S.tick; return; } if (S.tick - V.busy < 2) return; if (V.next) { const def = SCENES[V.next], C = def.make(S, {}, a); V.next = ''; V.busy = S.tick; if (C && sceneOpen(S, def, C, a)) return; } sailGone(S); return; }
   for (const I of Z.isles) if (I.need && S.tick > I.need.until) { I.need = null; I.rel = clamp((I.rel || 0) - 0.3, -1, 1); I.broke = S.tick; } // his word was not kept: they waited
   if (S.tick % 4 || seaAsk(S) || S.tick - (Z.sailT ?? -1e9) < SAIL_GAP || seasonOf(S.tick, S.climate) === 0 || S.weather && /storm|fog/.test(S.weather.kind)) return;
-  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), list = [];
-  for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (hard && !SAILS[k].hungry) continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
+  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL, list = [];
+  for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (hard && !SAILS[k].hungry || full && k !== 'raid') continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
   if (!list.length || dramaRoll(S, `sail:when:${S.tick >> 2}`) > 0.16) return;
   const [k, I, c] = dramaPick(S, `sail:who:${S.tick}`, list); sailIn(S, a, k, I, c);
 }
@@ -30785,7 +30786,7 @@ function sailStage(S, k, I = S.sea.isles[0]) {
   if (k !== 'first') I.met = 1; if (k === 'trade') { I.pact = I.pact || 'trade'; I.last = 0; if (!isleSpare(W, G).length) isleTouch(S, I, w => { isleHome(w, I).cloth = 12 + isleHome(w, I).members.length; }); } if (k === 'comb') { const w = W.agents.find(m => m.sex !== a.sex && m.age >= 18 && m.age < 40 && !m.spouse && m.group && !unfree(m) && !awayOf(W, m)); if (!w) return null; I.promise = { id: w.id, name: w.name, sex: w.sex, t: S.tick - 500 }; }
   if (k === 'hungry' || k === 'call') isleTouch(S, I, w => { const h = isleHome(w, I); h.treasury = 0; for (const id of h.members) { const m = w._a.get(id); if (m) m.wealth = Math.min(m.wealth, 1.2); } }); if (k === 'call' || k === 'gift') { I.pact = 'guest'; I.need = null; I.rel = Math.max(I.rel, 0.4); } if (k === 'hungry') I.rel = Math.max(I.rel, 0);
   if (k === 'gift') { isleTouch(S, I, w => { const h = isleHome(w, I); h.treasury = 60 + h.members.length * 5; }); g.treasury = Math.min(g.treasury, 4); for (const id of g.members) { const m = S._a.get(id); if (m) m.wealth = Math.min(m.wealth, 2); } }
-  if (k === 'guest') { if (!I.kin) return null; I.kin.seen = 1; I.rel = Math.max(I.rel, 0.2); I.last = 0; } if (k === 'raid' || k === 'peace') { I.rel = -0.5; I.last = 0; I.beat = 0; } if (k === 'first') { I.met = 0; I.known = S.tick - 400; if (S.sea.st === 'build') S.sea.st = 'calm'; }
+  if (k === 'guest') { if (!I.kin) return null; I.kin.seen = 1; I.rel = Math.max(I.rel, 0.2); I.last = 0; } if (k === 'raid' || k === 'peace') { I.rel = -0.5; I.last = 0; I.beat = 0; } if (k === 'first') { I.met = 0; I.known = S.tick - SAIL_FIRST - 1; if (S.sea.st === 'build') S.sea.st = 'calm'; }
   const c = SAILS[k].can(S, a, g, I, isleAt(S, I), isleHome(isleAt(S, I), I)); return c && sailIn(S, a, k, I, c);
 }
 /* ---------- «За морем»: other islands, a boat of one's own, a visit there and back (docs/ROADMAP.md, этап 3) ----------
@@ -35742,12 +35743,19 @@ function willStage(S, what, sub) {
 // - The end stays: a win is a coup, and what was promised in winter becomes words with a term (S.oaths, kind «spring»);
 //   a loss by a voice may be turned into a village of his own; with fewer than three voices a hard chief drives him out.
 // Nothing here runs without the player's own beginning, so every other world stays byte for byte as it was.
-const WNC_VOICES = [6, 11], WNC_DAYS = 57, WNC_EARLY = 100, WNC_FRIENDS = [2, 4], WNC_GRAIN = 21, WNC_DUE = 90, WNC_FREE = 4, WNC_COOL = 1440, WNC_ONCE = 200, WNC_NUM = { 3: 'трое', 4: 'четверо', 5: 'пятеро', 6: 'шестеро' };
+const WNC_VOICES = [6, 11], WNC_DAYS = 57, WNC_EARLY = 100, WNC_LAST = 10, WNC_FRIENDS = [2, 4], WNC_GRAIN = 21, WNC_DUE = 90, WNC_FREE = 4, WNC_COOL = 1440, WNC_ONCE = 200, WNC_NUM = { 3: 'трое', 4: 'четверо', 5: 'пятеро', 6: 'шестеро' };
 const WNC_LENT = 180; // what was borrowed in winter is given back by the harvest
 const WNC_RIVER = 2880; // for eight years the night by the river is not forgotten
 // days of winter left (0 when it is not winter); days until the next one begins
 function wncLeft(S) { let d = 0; while (d < 200 && seasonOf(S.tick + d, S.climate) === 0) d++; return d; }
 function wncWait(S) { const ok = t => { let d = 0; while (d <= WNC_EARLY && seasonOf(t + d, S.climate) === 0) d++; return d >= WNC_DAYS && d <= WNC_EARLY; }; let n = 0; while (n < 400 && !ok(S.tick + n)) n++; return n; }
+// days till the page may come unasked: three months after the last decision; but the winter's work can be begun for some forty
+// days of a year only, and when the wait would eat them all, in the last ten of them a month is enough
+function wncGap(S, wait) {
+  const w = S.hero.stopW ?? -1e9, gap = Math.max(0, w + STOP_GAP - S.tick); if (!gap) return 0;
+  let end = wait; while (end < wait + WNC_EARLY && wncWait({ tick: S.tick + end, climate: S.climate }) === 0) end++;
+  if (gap < end) return gap; const g = Math.max(0, end - WNC_LAST, w + STOP_GAP / 3 - S.tick); return g < end ? g : gap;
+}
 // who has a voice: every grown-up; in a big village the eleven of most weight (and the two families, who are always there)
 function wnVoices(S, g, me, L) {
   const ms = g.members.map(id => wnA(S, id)).filter(m => m && m !== me && m !== L && wnGrown(m)), out = ms.slice();
@@ -35799,7 +35807,7 @@ function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
   if (!L || L === a || tableOn(S)) return null;
   const vs = wnVoices(S, g, a, L), n = vs.length, big = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m)).length;
-  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: Math.max(0, (S.hero.stopW ?? -1e9) + STOP_GAP - S.tick), why: '' }; // gap: days till the page may come unasked
+  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: 0, why: '' }; x.gap = wncGap(S, x.wait); // gap: days till the page may come unasked
   if (!x.fit) { x.why = `В деревне слишком мало голосов: ${n}. Большой сход собирают там, где их хотя бы ${WNC_VOICES[0]}.`; return x; }
   const free = vs.filter(m => m.spouse !== a.id && m.spouse !== L.id && !kin(m, L) && m.patron !== L.id);
   if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }

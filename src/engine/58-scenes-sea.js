@@ -14,7 +14,7 @@ function seaFire(S, a) {
   return { x: w.id, ...W, kin: W.yn ? 1 : 0, him: x && w === x ? 1 : 0, was: W.ysex === 'f' ? 'была' : 'был', late: I.t0 > 0 ? 1 : 0, ago: seaYears(S.tick - I.t0), winter: seasonOf(S.tick, S.climate) === 0 ? 1 : 0 };
 }
 seaAdd({
-  key: 'sea.fire', who: 'x', days: 5, now: S => heroHalts(S) < 3, // a year with three stops behind it is full: the fire is told aside, on the shore
+  key: 'sea.fire', who: 'x', days: 5, now: S => heroHalts(S) < 3 && S.tick - (S.hero.since || 0) > 240, // the first months are full as they are: the fire burns over the shore of the map and waits till he looks; later, in a calm year, it wakes him
   when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && !(S.hero.asks || []).some(q => q.k === 'season') && (S.tick - (S.hero.stopT ?? -1e9) >= 20 || S.tick - S.hero.since > 240) && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
   roles: { x: (S, c) => c.x },
   title: (S, c) => (c.own ? 'За морем горит огонь' : '{x} будит вас среди ночи: за морем горит огонь'),

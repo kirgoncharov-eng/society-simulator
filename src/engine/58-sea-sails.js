@@ -8,7 +8,8 @@
    - A sail comes for a reason that is true on that island and in the hero's words with it; never in winter, never while he
      is away or while something great is going on at home. Chance is dramaRoll. */
 const SAIL_GAP = 100;     // days between two boats
-const SAIL_FIRST = 300;   // the fire has been seen, and he has not sailed: they come themselves
+const SAIL_FIRST = 560;   // the fire has been seen, and he has not sailed: they come themselves, in his second year
+const SAIL_FULL = 5;      // so many times has the clock stopped for him within a year: only those who come to rob do not wait for a better day
 const SAIL_HELP = 100;    // days he has to bring what he promised
 const sailOf = S => (S.sea && !S.sea.guest && S.sea.sail) || null;
 const sailId = (I, id) => (id < 0 ? -id : -(id + (I.id - 1) * 100000)); // a person of that island here, and one of ours there
@@ -52,8 +53,8 @@ function sailDay(S, a) {
   const Z = S.sea, V = Z.sail; if (V) { if (seaAsk(S)) { V.busy = S.tick; return; } if (S.tick - V.busy < 2) return; if (V.next) { const def = SCENES[V.next], C = def.make(S, {}, a); V.next = ''; V.busy = S.tick; if (C && sceneOpen(S, def, C, a)) return; } sailGone(S); return; }
   for (const I of Z.isles) if (I.need && S.tick > I.need.until) { I.need = null; I.rel = clamp((I.rel || 0) - 0.3, -1, 1); I.broke = S.tick; } // his word was not kept: they waited
   if (S.tick % 4 || seaAsk(S) || S.tick - (Z.sailT ?? -1e9) < SAIL_GAP || seasonOf(S.tick, S.climate) === 0 || S.weather && /storm|fog/.test(S.weather.kind)) return;
-  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), list = [];
-  for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (hard && !SAILS[k].hungry) continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
+  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL, list = [];
+  for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (hard && !SAILS[k].hungry || full && k !== 'raid') continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
   if (!list.length || dramaRoll(S, `sail:when:${S.tick >> 2}`) > 0.16) return;
   const [k, I, c] = dramaPick(S, `sail:who:${S.tick}`, list); sailIn(S, a, k, I, c);
 }
@@ -137,6 +138,6 @@ function sailStage(S, k, I = S.sea.isles[0]) {
   if (k !== 'first') I.met = 1; if (k === 'trade') { I.pact = I.pact || 'trade'; I.last = 0; if (!isleSpare(W, G).length) isleTouch(S, I, w => { isleHome(w, I).cloth = 12 + isleHome(w, I).members.length; }); } if (k === 'comb') { const w = W.agents.find(m => m.sex !== a.sex && m.age >= 18 && m.age < 40 && !m.spouse && m.group && !unfree(m) && !awayOf(W, m)); if (!w) return null; I.promise = { id: w.id, name: w.name, sex: w.sex, t: S.tick - 500 }; }
   if (k === 'hungry' || k === 'call') isleTouch(S, I, w => { const h = isleHome(w, I); h.treasury = 0; for (const id of h.members) { const m = w._a.get(id); if (m) m.wealth = Math.min(m.wealth, 1.2); } }); if (k === 'call' || k === 'gift') { I.pact = 'guest'; I.need = null; I.rel = Math.max(I.rel, 0.4); } if (k === 'hungry') I.rel = Math.max(I.rel, 0);
   if (k === 'gift') { isleTouch(S, I, w => { const h = isleHome(w, I); h.treasury = 60 + h.members.length * 5; }); g.treasury = Math.min(g.treasury, 4); for (const id of g.members) { const m = S._a.get(id); if (m) m.wealth = Math.min(m.wealth, 2); } }
-  if (k === 'guest') { if (!I.kin) return null; I.kin.seen = 1; I.rel = Math.max(I.rel, 0.2); I.last = 0; } if (k === 'raid' || k === 'peace') { I.rel = -0.5; I.last = 0; I.beat = 0; } if (k === 'first') { I.met = 0; I.known = S.tick - 400; if (S.sea.st === 'build') S.sea.st = 'calm'; }
+  if (k === 'guest') { if (!I.kin) return null; I.kin.seen = 1; I.rel = Math.max(I.rel, 0.2); I.last = 0; } if (k === 'raid' || k === 'peace') { I.rel = -0.5; I.last = 0; I.beat = 0; } if (k === 'first') { I.met = 0; I.known = S.tick - SAIL_FIRST - 1; if (S.sea.st === 'build') S.sea.st = 'calm'; }
   const c = SAILS[k].can(S, a, g, I, isleAt(S, I), isleHome(isleAt(S, I), I)); return c && sailIn(S, a, k, I, c);
 }
