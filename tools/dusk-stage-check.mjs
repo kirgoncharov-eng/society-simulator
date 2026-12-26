@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
+const shots = process.argv[2], browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), T0 = Date.now();
 async function start(opt, three) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000);
   await page.addInitScript(() => { window.__noSea = 1; window.__winterFast = 'film'; localStorage.setItem('sto-zim.called', '["x"]'); });
@@ -34,13 +34,13 @@ async function mac() {
   await page.evaluate(() => { document.getElementById('focus').hidden = true; }); await page.waitForFunction(() => !window.__labStage().on);
   // 3. the fire
   await last(page, 1.5, true); for (let i = 0; i < 5; i++) { await day(page); if (await page.evaluate(() => !!window.__lab().hero.dead)) break; }
-  await page.waitForFunction(() => window.__labDusk.on()); const F = await page.evaluate(() => window.__labDusk.fire()); assert.ok(F.lines.length >= 3, 'у костра почти никто не говорит'); assert.ok(await page.evaluate(() => document.getElementById('focus').hidden), 'карточка наследников закрыла костёр');
+  await page.keyboard.press('Shift'); await page.waitForFunction(() => window.__labDusk.on()); const F = await page.evaluate(() => window.__labDusk.fire()); assert.ok(F.lines.length >= 3, 'у костра почти никто не говорит'); assert.ok(await page.evaluate(() => document.getElementById('focus').hidden), 'карточка наследников закрыла костёр');
   const heard = []; for (let i = 0; i < 14; i++) {
     const s = await page.evaluate(() => ({ on: window.__labDusk.on(), at: window.__labDusk.at(), say: [...document.querySelectorAll('#stage .sg-say')].map(q => q.textContent), cap: document.querySelector('#stage .sg-cap b')?.textContent, box: document.querySelector('#stage .sg-cap')?.getBoundingClientRect().toJSON(), innerH: innerHeight })); if (!s.on) break;
     assert.ok(s.say.length <= 1, 'говорят двое сразу'); if (s.at >= 0 && s.say[0] && !heard.includes(s.at)) { heard.push(s.at); assert.equal(s.say[0], F.lines[s.at].text || '…'); assert.ok(s.cap.startsWith(F.lines[s.at].name), `подпись не о том: ${s.cap}`); } assert.ok(s.box.left >= 0 && s.box.bottom <= s.innerH, 'подпись не помещается');
     if (i === 2) await shot(page, 'fire'); await page.evaluate(at => { if (window.__labDusk.at() === at) document.querySelector('[data-dusk-next]')?.click(); }, s.at); await page.waitForFunction(([at, cap]) => !window.__labDusk.on() || window.__labDusk.at() !== at || document.querySelector('#stage .sg-cap b')?.textContent !== cap, [s.at, s.cap]);
   }
-  assert.deepEqual(heard, F.lines.map((_, i) => i), `услышаны не все: ${heard}`); await page.waitForSelector('#focus .cm-dynasty', { state: 'visible' }); await words(page, F); await shot(page, 'card'); assert.equal(await page.evaluate(() => window.__labDusk.no()), 'уже показан'); assert.deepEqual(errs, []); console.log(`Мак: дел ${M.aim.rows.length}, вечером пришли ${e.cast.length}, у костра сказали ${F.lines.length} (${((Date.now() - T0) / 1000).toFixed(0)} с)`);
+  assert.deepEqual(heard, F.lines.map((_, i) => i), `услышаны не все: ${heard}`); { const log = (await page.evaluate(() => window.__labSound())).log, said = new Set(log.filter(e => e.k === 'word').map(e => e.id)); assert.deepEqual(F.lines.filter(l => said.has(l.id) !== !!l.text).map(l => l.name), [], 'голос слышен не у тех, кто говорит'); assert.ok(log.some(e => e.k === 'lament'), 'у костра не поют'); } await page.waitForSelector('#focus .cm-dynasty', { state: 'visible' }); await words(page, F); await shot(page, 'card'); assert.equal(await page.evaluate(() => window.__labDusk.no()), 'уже показан'); assert.deepEqual(errs, []); console.log(`Мак: дел ${M.aim.rows.length}, вечером пришли ${e.cast.length}, у костра сказали ${F.lines.length} (${((Date.now() - T0) / 1000).toFixed(0)} с)`);
 }
 const words = async (page, F) => assert.deepEqual(await page.locator('.dk-fire li p').evaluateAll(l => l.map(p => p.firstChild.textContent)), F.lines.filter(l => l.text).map(l => `«${l.text}»`), 'слова на карточке не те, что у костра');
 async function phone() {

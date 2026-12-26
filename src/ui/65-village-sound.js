@@ -28,7 +28,7 @@ function vsStart() {
     if (!AC) return false;
     VS.ctx = new AC();
     VS.master = VS.ctx.createGain(); VS.master.gain.value = 0;
-    VS.master.connect(VS.ctx.destination);
+    const lid = VS.ctx.createDynamicsCompressor(); lid.threshold.value = -16; lid.ratio.value = 5; VS.master.connect(lid); lid.connect(VS.ctx.destination); // a fight, a song and thunder at once stay bearable
     VS.noise = vsNoiseBuffer(VS.ctx);
     VS.bed = {
       wind: vsLayer('bandpass', 420, 0.7),
@@ -117,7 +117,7 @@ function vsTick(now) {
   const tg = V3.ctl.target, dist = V3.cam.position.distanceTo(tg);
   const close = Math.max(0, Math.min(1, (700 - dist) / 520)); // 1 near the roofs, 0 over the whole island
   vsSet(VS.master.gain, 0.55 + 0.45 * close, 0.4);
-  const kind = S.weather?.kind || 'clear', season = SIM.seasonOf(S.tick, S.climate);
+  const kind = svSky() || S.weather?.kind || 'clear', season = SIM.seasonOf(S.tick, S.climate);
   const rain = kind === 'rain' ? 1 : kind === 'storm' ? 1.6 : 0, night = 0;
   const windy = 0.35 + (kind === 'storm' ? 0.9 : rain ? 0.35 : 0) + (season === 3 ? 0.15 : 0) + (1 - close) * 0.25;
   const B = VS.bed, t = now / 1000;
@@ -128,7 +128,7 @@ function vsTick(now) {
   vsSet(B.drum.g.gain, 0.05 * rain * close);
   if (now - (VS.next.water || 0) > 1500) { VS.next.water = now; VS.water = vsWaterNear(tg); }
   vsSet(B.surf.g.gain, 0.09 * VS.water * (0.55 + 0.45 * Math.sin(t * 0.85)) * (0.6 + 0.4 * close), 0.5);
-  vsVillage(now, close, kind, season, rain);
+  if (!svTick(now)) vsVillage(now, close, kind, season, rain); // what a scene adds: 65-stage-sound
 }
 
 /* --- what the village itself is heard by --- */
@@ -144,7 +144,8 @@ function vsDue(key, now, min, max) {
 }
 function vsVillage(now, close, kind, season, rain) {
   if (close < 0.25 || effectiveMode === 'centuries') return;
-  const hour = STR.on ? STR.min / 60 : dayWatch ? S.minute / 60 : 11.5, night = STR.on ? STR.night : dayWatch ? dailyNight : 0, quiet = kind === 'storm' || rain > 0, side = () => Math.random() * 1.6 - 0.8;
+  const sun = (WTN.on || svSet()) && SIM.daylightHours(S.tick), hour = sun ? WTN.clock % 24 : STR.on ? STR.min / 60 : dayWatch ? S.minute / 60 : 11.5, night = sun ? +(hour > sun.sunset - 0.3 || hour < sun.sunrise) : STR.on ? STR.night : dayWatch ? dailyNight : 0, // a scene has an hour of its own
+     quiet = kind === 'storm' || rain > 0, side = () => Math.random() * 1.6 - 0.8;
   if (night < 0.35 && !quiet) {
     const dawn = hour < 9 ? 0.55 : 1; if (season !== 0 && vsDue('bird', now, (season === 3 ? 5000 : 2200) * dawn, (season === 3 ? 14000 : 7000) * dawn)) vsChirp(side());
     if ((season === 3 || season === 0) && vsDue('crow', now, 11000, 30000)) vsCaw(side());
@@ -216,7 +217,8 @@ requestAnimationFrame(vsLoop);
 // every voice by itself, rendered without a loudspeaker: how loud it is (tools/sound-check.mjs)
 window.__labSoundTry = async () => {
   const keep = { ctx: VS.ctx, master: VS.master, noise: VS.noise }, out = {}, man = { id: 7, sex: 'm', age: 30 }, woman = { id: 12, sex: 'f', age: 30 };
-  const all = { bird: () => vsChirp(0), crow: () => vsCaw(0), owl: () => vsOwl(0), axe: () => vsKnock(0, 0.15, null, 170, 2000), timber: () => vsKnock(0, 0.1, null, 250, 2700), hoe: () => vsEarth(0, 0.06), snow: () => vsHiss(0, 0.022, 0.11, 1500, 0.9), anvil: () => vsAnvil(0, 0.05), sheep: () => vsBleat('sheep', 0, 1), cow: () => vsBleat('cow', 0, 1), man: () => vsTalk(man, 0, 1, 6), woman: () => vsTalk(woman, 0, 1, 6, 'bad'), fire: () => vsTick1(0, 0.028), thunder: () => vsThunder(0), cricket: () => vsCricket(0) };
+  const all = { bird: () => vsChirp(0), crow: () => vsCaw(0), owl: () => vsOwl(0), axe: () => vsKnock(0, 0.15, null, 170, 2000), timber: () => vsKnock(0, 0.1, null, 250, 2700), hoe: () => vsEarth(0, 0.06), snow: () => vsHiss(0, 0.022, 0.11, 1500, 0.9), anvil: () => vsAnvil(0, 0.05), sheep: () => vsBleat('sheep', 0, 1), cow: () => vsBleat('cow', 0, 1), man: () => vsTalk(man, 0, 1, 6), woman: () => vsTalk(woman, 0, 1, 6, 'bad'), fire: () => vsTick1(0, 0.028), thunder: () => vsThunder(0), cricket: () => vsCricket(0),
+    iron: () => svIron(0, 0.05, 0.05), creak: () => svCreak(0, 0.038), oar: () => vsHiss(0.35, 0.05, 0.3, 900, 0.7), pipe: () => svPipe(440, 0.05, 0.7, 0.036, 0), hum: () => svHum(147, 0.05, 1.8, 0.05, 0, true), drum: () => svDrum(0.05, 0.13, 0, true) };
   try { for (const [k, f] of Object.entries(all)) { const c = new OfflineAudioContext(2, 44100 * 4, 44100); VS.ctx = c; VS.master = c.createGain(); VS.master.connect(c.destination); VS.noise = vsNoiseBuffer(c); f(); const d = (await c.startRendering()).getChannelData(0); let m = 0; for (const x of d) m = Math.max(m, Math.abs(x)); out[k] = { peak: m }; } } finally { Object.assign(VS, keep); }
   return out;
 };

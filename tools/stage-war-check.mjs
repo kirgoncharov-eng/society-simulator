@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { boardClean } from './winter-board.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
+const shots = process.argv[2], browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), T0 = Date.now();
 const DEV = {
   mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 0, id: 55, war: 'home' }, // they come to his houses
   ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 46, war: 'away' }, // he goes himself
@@ -20,7 +20,7 @@ const DEV = {
 async function run(name, { opt, place, id, war, flat }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000);
   await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
-  await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
+  await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.keyboard.press('Shift');
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(700); await page.screenshot({ path: `${shots}/${name}-${n++}-${k}.png` }); } };
   await page.waitForSelector('[data-ts=winter]', { state: 'visible' }); if (!flat) await page.waitForFunction(() => window.__v3().ready);
   await page.evaluate(i => window.__labWinter.start(i), place); await page.waitForFunction(() => window.__labWinter.stage() === 'who');
