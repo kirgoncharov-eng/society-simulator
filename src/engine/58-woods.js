@@ -65,7 +65,7 @@ const woodsNear = (S, g, far) => neighbourVillage(S, g, far || 420);
 function woodsWork(S, a, g, key) {
   const Z = S.scenes, def = SCENES[key]; if (!def || (Z && Z.open.length) || a.visit) return false;
   if (chronOn(S) && taleYear(S) >= CHRON_TOP) return false; // a full year is not a queue
-  if ((def.days || 9) <= 2 && S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP) return false; // time has just stopped for him
+  if ((def.days || 9) <= 2 && (S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) return false; // time has just stopped for him
   if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) return false;
   const c = def.from(S, a, g), sc = c && sceneOpen(S, def, c, a);
   if (sc) sc.work = 1; // his own work brought it: it does not take the place of the village's requests (58-chronicler)

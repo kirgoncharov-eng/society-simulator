@@ -161,6 +161,7 @@ function scenesDay(S) {
 // a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
 function sceneNow(S, def, c) {
+  if (typeof def.now === 'function') return !!def.now(S, c); // it stops the clock in a calm year and waits aside in a crowded one
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   if ((def.days || ASK_DAYS.scene) > 8) return false; // what can wait for more than a week waits aside, whatever came the day before
   if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside

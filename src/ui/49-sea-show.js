@@ -2,11 +2,11 @@
 // Every scene of the sea is set here: who is on the deck and who on the sand, the hour, the sky, where one looks from. The
 // people walk and wear their portraits by the winter's board (49-winter-town); places on the deck are the boat's own.
 const SEA_HOUR = { 'voy.storm': 18.4, 'voy.fog': 8.6, 'voy.calm': 13, 'voy.over': 17.4, 'voy.stars': 22.9, 'isle.kin': 19.6, 'isle.again': 19.4, 'isle.chief': 18.8, 'isle.trade': 11, 'isle.bread': 17, 'isle.leave': 20.6, 'isle.master': 13, 'isle.judge': 12, 'isle.wrestle': 15.4, 'isle.bye': 8.3, 'sea.home': 17.3, 'sea.fire': 22.4 };
-const SEA_DUSK = /^isle\.(woo|woo2|promise|cape|grave)$/, SEA_DOOR = /^isle\.(kin|again|chief|bread|leave|master)$/, SEA_BEACH = /^(isle\.(shore|bye)|sea\.home)$/;
+const SEA_DUSK = /^isle\.(woo|woo2|promise|cape|grave)$/, SEA_DOOR = /^isle\.(kin|again|chief|need|bread|leave|master)$/, SEA_BEACH = /^(isle\.(shore|bye)|sea\.home)$/;
 const seaUp = u => Math.atan2(u.x, u.y); // the side a camera stands on: it looks against u
 function seaBase(kind, h) {
   const g = S._g.get(S.sea.guest ? S.sea.g : (S._a.get(S.hero.id) || {}).group), s = { kind, g: g ? g.id : 0, h, light: SIM.daylightHours(S.tick), sky: '', goals: new Map(), start: new Map(), cast: [], extra: new Map(), yaw: 0 };
-  SEAW.want = 0; SEAW.cut = true; SEA.g = s.g; for (const m of S.guests || []) s.extra.set(m.id, m); const T = !S.sea.guest && S.sea.trip; if (T) T.folk.forEach((p, i) => { const like = S.agents[0]; s.extra.set(-(8001 + i), { ...like, ...p, id: -(8001 + i), role: '', job: '', group: null, house: null, car: 0, load: 0, spouse: null }); }); return s;
+  SEAW.want = 0; SEAW.cut = true; SEA.g = s.g; SEA.mist = null; for (const m of S.guests || []) s.extra.set(m.id, m); const T = !S.sea.guest && S.sea.trip; if (T) T.folk.forEach((p, i) => { const like = S.agents[0]; s.extra.set(-(8001 + i), { ...like, ...p, id: -(8001 + i), role: '', job: '', group: null, house: null, car: 0, load: 0, spouse: null }); }); return s;
 }
 function seaCut(s, soft) { SEA.set = s; SEA.g = s.g; SEA.cam = null; SEA.live = false; if (soft) { WTN.goals = s.goals; WTN.extra = s.extra; WTN.fit = ''; } else townCut(s); }
 // those in the boat: at home the hero, his crew and whoever comes back with him; on the other side the guests and theirs
@@ -65,7 +65,7 @@ function seaPlaceSet(key, x, s) {
   if (SEA_DOOR.test(key) && lead && V3.houseById.has(`${g.id}:${(S._a.get(lead) || {}).house}`)) {
     const T = wooStep(lead, g), put = (id, out, side, look, o) => { const [px, py] = T.at(out, side); s.goals.set(id, { x: px, y: py, look, ...o }); return { x: px, y: py }; }, H = { x: T.at(1.5, 0)[0], y: T.at(1.5, 0)[1] }, G = put(me, 6.2, 0, H); put(lead, 1.5, 0, G);
     cast.slice(1, 3).forEach((id, i) => put(id, 5.4, i ? -4 : 4, H)); mates.slice(0, 3).forEach((id, i) => put(id, 9.6 + (i >> 1) * 2.4, i % 2 ? -3.4 : 3.4, H)); s.start.set(me, T.far(20)); s.yaw = T.yaw;
-    const kin = rest.filter(id => S._a.get(id).house === S._a.get(lead).house).slice(0, 3); (k === 'kin' || k === 'again' || k === 'bread' ? kin : k === 'chief' ? rest.slice(0, 2) : []).forEach((id, i) => put(id, 1.2, [3.4, -3.4, 5.6][i], G)); s.near = 30; return s;
+    const kin = rest.filter(id => S._a.get(id).house === S._a.get(lead).house).slice(0, 3); (k === 'kin' || k === 'again' || k === 'bread' ? kin : k === 'chief' ? rest.slice(0, 2) : k === 'need' ? rest.slice(0, 3) : []).forEach((id, i) => put(id, 1.2, [3.4, -3.4, 5.6][i], G)); s.near = 30; return s;
   }
   const near = SEA_DUSK.test(key) && k !== 'cape' && k !== 'grave' ? 0 : 2, c = townSpot(g, W.x, W.y, near, 22, 8), yaw = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 3.1].map((q, i) => { const y = seaUp(seaDirOf(S.sea.at)) + q; return [y, stageBlock(g, c, y) + i * 0.15]; }).sort((p, q) => p[1] - q[1])[0][0]; s.yaw = yaw;
   const sn = Math.sin(yaw), cs = Math.cos(yaw), at = (px, pz) => ({ x: c.x + px * cs + pz * sn, y: c.y - px * sn + pz * cs }), put = (id, px, pz, look, o) => { if (id != null) s.goals.set(id, { ...at(px, pz), look, ...o }); };
@@ -76,8 +76,8 @@ function seaPlaceSet(key, x, s) {
   if (k === 'cape') s.fire = at(-7, -4); s.after = opt => { if (k === 'wrestle' && opt === 'a') { const won = S.sea.rel > (s.rel0 || 0) + 0.1; s.goals.set(won ? lead : me, { ...s.goals.get(won ? lead : me), pose: 'fallen' }); s.goals.set(won ? me : lead, { ...s.goals.get(won ? me : lead), pose: 'cheer' }); } }; s.rel0 = S.sea.rel; return s;
 }
 function seaSet(key, x) {
-  SEA.glow = null; SEA.thick = 0; SEA.pose = null; const s = seaBase(key, SEA_HOUR[key] || 12); if (SEA_DUSK.test(key)) s.h = s.light.sunset - (/cape|woo/.test(key) ? 0 : 0.5); if (!seaIs3D()) { s.cast = seaCastOf(x); return s; }
-  try { return key === 'sea.fire' ? seaFireSet(s, seaCastOf(x)) : key.startsWith('voy.') ? seaVoySet(key, x, s) : SEA_BEACH.test(key) ? seaShoreSet(key, x, s) : seaPlaceSet(key, x, s); }
+  SEA.glow = null; SEA.thick = 0; SEA.pose = SEA.sails = null; const s = seaBase(key, SEA_HOUR[key] || 12); if (SEA_DUSK.test(key)) s.h = s.light.sunset - (/cape|woo/.test(key) ? 0 : 0.5); if (!seaIs3D()) { s.cast = seaCastOf(x); return s; }
+  try { return key === 'sea.fire' ? seaFireSet(s, seaCastOf(x)) : key.startsWith('voy.') ? seaVoySet(key, x, s) : key.startsWith('sail.') ? sailSet(key, x, s) : SEA_BEACH.test(key) ? seaShoreSet(key, x, s) : seaPlaceSet(key, x, s); }
   catch (e) { // a place that cannot be set (a house just burnt, a shore built over): they stand in the middle of the village, the story goes on
     console.error('sea set', e); const g = S._g.get(s.g), h = g && g.home || S.sea.at || S.sea.boat; SEA.pose = null; s.cast = seaCastOf(x).slice(0, 3); s.goals.clear(); [S.hero.id, ...s.cast].forEach((id, i) => s.goals.set(id, { x: h.x + i * 4 - 2, y: h.y + 6, look: h })); s.low = STG_LOW; s.yaw = 0; return s;
   }
@@ -123,7 +123,7 @@ function seaFrame(now) {
   const s = SEA.set; if (SEA.chart || !s || !seaIs3D() || !(s.goals.size || SEA.pose)) return; if (window.__winterFast && SEA.live && winIdle(now)) return;
   const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), t0 = performance.now(), fast = seaAll(), R = seaFree(), el = seaRoot(); WTN.at = now; WTN.up = s.wide ? 6.5 : 4.2;
   { const left = ((s.h - WTN.clock) % 24 + 24) % 24; if (left > 0.02 && left < 23.9) WTN.clock += fast ? left : Math.min(left, Math.max(0.6, left * 1.9) * dt); }
-  if (SEA.pose) seaAboard(s, now); if (s.idle) seaIdle(s, now); townWalk(dt); if (s.places) s.places.forEach((p, i) => WTN.fig.set(900001 + i, { x: p.x, y: p.y }));
+  if (SEA.pose) seaAboard(s, now); if (SEA.sails && s.crew) sailAboard(s, now); if (s.idle) seaIdle(s, now); townWalk(dt); if (s.places) s.places.forEach((p, i) => WTN.fig.set(900001 + i, { x: p.x, y: p.y }));
   if (SEA.cam) WTN.cam = { ...SEA.cam };
   else {
     const fit = [SEA.step === 'end' ? 'ask' : SEA.step, innerWidth, innerHeight, Math.round(R.t / 24), Math.round(R.b / 24), Math.round(R.r)].join();

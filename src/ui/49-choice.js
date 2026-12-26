@@ -276,6 +276,7 @@ document.addEventListener('click', async ev => {
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) {
     const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (!x) return;
+    if (seaAsideOpen(x)) return; // what the sea asks is seen on the shore (49-sea)
     CHOICE.back = !!t.closest('.cm-council'); CHOICE.ran = !CHOICE.back && playing; // whence the card was opened: there it returns
     choiceCard(x); return;
   }

@@ -398,7 +398,7 @@ function seasonCase(S, a, g, T) {
   for (const c of can) {
     if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
-    if (q.urgent && S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP) continue; // time has just stopped for him: chance does not stop it again so soon
+    if (q.urgent && (S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) continue; // time has just stopped for him: chance does not stop it again so soon
     // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
     const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
     if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;

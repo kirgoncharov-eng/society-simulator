@@ -1,12 +1,14 @@
-// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone]   (минута-две; нужен playwright)
+// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone|sails|sailsphone]   (минута-две; нужен playwright)
 // mac:   the notice over the boat → who goes → the way over the sea → the other island, its places → the way back → the days of
 //        home go on. A save made on the other shore opens there again. No page errors, no step where nothing can be pressed.
 // phone: the same from the shore of the other island: nothing leaves the screen, everything can be pressed.
+// sails: чужие лодки у нашего берега (49-sea-sails): the way in, the talk, the second talk, the way out, the campaign goes on; a
+//        fire that waits aside in a crowded year opens from the notice over the shore.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const need = createRequire(import.meta.url), SIM = need('../dist/sim.cjs'), { chromium } = need('playwright');
-const DEV = { mac: { viewport: { width: 900, height: 600 }, trips: 1 }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, visit: 1 } }, only = process.argv[2]; // TRACE=1 prints every step
+const DEV = { mac: { viewport: { width: 900, height: 600 }, trips: 1 }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, visit: 1 }, sails: { viewport: { width: 900, height: 600 }, kinds: ['first', 'raid', 'peace', 'fire'] }, sailsphone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, kinds: ['trade', 'guest', 'raid'] } }, only = process.argv[2]; // TRACE=1 prints every step
 let n = 0; const send = (S, kind, args) => { const id = `n${++n}`; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
 const quiet = S => { for (const x of SIM.heroAsks(S).asks) send(S, 'answer', { ask: x.id, opt: x.def, keep: true }); };
 const order = (S, args) => { const id = send(S, 'sea', { by: S.hero.id, ...args }); SIM.step(S); return S.intentResults[id].result; };
@@ -23,6 +25,29 @@ function world(visit) {
   throw new Error('нет острова, с которого можно уплыть');
 }
 const browser = await chromium.launch();
+// a boat from over the sea, from the first sight of it to the last
+async function sails(name, { kinds, ...opt }) {
+  const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = [], told = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000); const W = world(0);
+  await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
+  for (const k of kinds) {
+    const S = SIM.restore(SIM.serialize(W)), fire = k === 'fire', g = S._g.get(S._a.get(S.hero.id).group); g.treasury = Math.max(g.treasury, 40); if (fire) { S.sea.st = 'calm'; S.sea.boat = null; S.sea.isles[0].known = 0; S.hero.halts = [S.tick - 9, S.tick - 8, S.tick - 7]; } const sc = fire ? SIM.seaStage(S, 'fire') : SIM.sailStage(S, k); assert.ok(sc, `${name}: лодка «${k}» не пришла`);
+    if (fire) assert.ok(S.hero.asks.find(x => x.id === sc.ask).side, `${name}: огонь остановил время в полный год`);
+    await page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, SIM.serialize(S));
+    if (fire) { await page.waitForSelector('[data-sea="open"]'); assert.ok(!await page.evaluate(() => window.__labSea().on), `${name}: огонь сам занял экран`); await page.evaluate(() => document.querySelector('[data-sea="open"]').click()); }
+    await page.waitForFunction(() => window.__labSea().on); let last = '', n = 0, keys = [];
+    for (;;) {
+      const s = await (await page.waitForFunction(l => { const s = window.__labSea(), t = window.__lab().tick; if (!s.on) return { step: 'home', t, err: s.err }; if (!['ask', 'end'].includes(s.step) || !s.live || document.body.classList.contains('stage-dark')) return false; const id = [s.step, s.key, t].join(); return id !== l && { id, step: s.step, key: s.key, t, err: s.err }; }, last, { polling: 60 }).catch(async e => { throw new Error(`${name} ${k}: застряли после ${keys}: ${JSON.stringify(await page.evaluate(() => ({ ...window.__labSea(), sail: window.__lab().sea.sail, cls: document.body.className })))}\n${errs.join('\n')}`); })).jsonValue();
+      assert.ok(!s.err, `${name} ${k}: ${s.err}`); assert.deepEqual(errs, [], `${name} ${k}`); last = s.id; if (process.env.TRACE) console.log(name, k, ((Date.now() - T0) / 1000).toFixed(0), s.step, s.key, s.t); if (s.step === 'home') break; if (s.step === 'ask') keys.push(s.key); assert.ok(n++ < 12, `${name} ${k}: гостям нет конца`);
+      await page.evaluate(() => Promise.all([...document.querySelectorAll('#focus, #focus .modal')].flatMap(e => e.getAnimations()).map(a => a.finished.catch(() => 0))));
+      const box = await page.evaluate(() => { const B = [...document.querySelectorAll('#focus:not([hidden]) [data-ask-opt], #focus:not([hidden]) [data-sea-next]')].filter(q => q.offsetWidth).map(q => q.getBoundingClientRect()), t = [...document.querySelectorAll('#sea .wn-tok')].map(q => q.getBoundingClientRect()).filter(q => q.width); return { n: B.length, out: B.filter(q => q.left < -1 || q.right > innerWidth + 1).length, faces: t.length, seen: t.filter(q => q.right > 0 && q.left < innerWidth && q.bottom > 0 && q.top < innerHeight).length, text: document.body.innerText.match(/undefined|NaN|\[object|\{[a-z]/) }; });
+      assert.ok(box.n && !box.out, `${name}/${s.key}: кнопок ${box.n}, за краем ${box.out}`); assert.ok(!box.text, `${name}/${s.key}: сломанная строка ${box.text}`); assert.ok(box.faces && box.seen === box.faces, `${name}/${s.key}: лица за краем экрана (${box.seen} из ${box.faces})`);
+      await page.evaluate(st => (st === 'ask' ? document.querySelector('#focus [data-ask-opt]') : document.querySelector('#focus [data-sea-next]')).click(), s.step);
+    }
+    assert.equal(keys[0], fire ? 'sea.fire' : `sail.${k}`, `${name}: ${keys}`); if (k === 'first') assert.ok(keys.includes('sail.table'), `${name}: до разговора не дошло: ${keys}`); assert.ok(!await page.evaluate(() => window.__lab().sea.sail || window.__lab().guests), `${name} ${k}: гости остались`); told.push(...keys);
+    const t = await page.evaluate(() => window.__lab().tick); await page.waitForFunction(t => { const b = document.querySelector('#focus:not([hidden]) [data-ask-opt], [data-wn=later]'); if (b) b.click(); return window.__lab().tick > t; }, t, { polling: 400 }); assert.deepEqual(errs, [], name);
+  }
+  await page.close(); console.log(`${name}: ${((Date.now() - T0) / 1000).toFixed(0)} с — ${told.join(', ')}`);
+}
 async function run(name, { visit, ...opt }) {
   const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000);
   await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
@@ -54,5 +79,5 @@ async function run(name, { visit, ...opt }) {
   const t = await page.evaluate(() => window.__lab().tick); await page.waitForFunction(t => { const b = document.querySelector('#focus:not([hidden]) [data-ask-opt], [data-wn=later]'); if (b) b.click(); return window.__lab().tick > t; }, t, { polling: 400 }); assert.deepEqual(errs, [], name); await page.close();
   console.log(`${name}: ${seen.length} шагов, ${((Date.now() - T0) / 1000).toFixed(0)} с — ${seen.filter(q => q.startsWith('ask')).map(q => q.slice(4)).join(', ')}`);
 }
-try { await Promise.all(Object.entries(DEV).filter(([k]) => !only || k === only).map(([k, v]) => run(k, v))); } finally { await browser.close(); }
+try { await Promise.all(Object.entries(DEV).filter(([k]) => !only || k === only).map(([k, v]) => (v.kinds ? sails(k, v) : run(k, v)))); } finally { await browser.close(); }
 console.log('sea-stage-check: ok');

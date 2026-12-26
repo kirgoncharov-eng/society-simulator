@@ -8,7 +8,10 @@
 const SEA = { on: false, run: 0, step: '', x: null, g: 0, set: null, pose: null, cam: null, glow: null, thick: 0, wait: null, end: null, at: null, pick: null, grain: null, asked: '', tag: null, tagKey: '', err: '', keep: null, idle: new Map(), chart: null, thrown: 0 };
 const seaIs3D = () => !!(S && V3.on && V3.ready && !V3.ctxLost && V3.houseById), seaAll = () => reduce || !!window.__winterFast && window.__winterFast !== 'film';
 const seaPhone = () => innerWidth <= 820;
-const seaAskNow = () => { const sc = S && S.scenes && S.scenes.open.find(o => /^(voy|isle)\.|^sea\.(fire|home)$/.test(o.key)); return sc ? choiceAsks().find(x => x.id === sc.ask) || null : null; };
+const seaAskNow = () => { const sc = S && S.scenes && S.scenes.open.find(o => /^(voy|isle|sail)\.|^sea\.(fire|home)$/.test(o.key)); return (sc && choiceAsks().find(x => x.id === sc.ask && (!x.side || SEA.open === x.id))) || null; };
+// a scene of the sea that waits aside (a crowded year): it opens when he wishes
+const seaAside = () => { const sc = S && S.scenes && S.scenes.open.find(o => o.key === 'sea.fire'); return (sc && choiceAsks().find(x => x.id === sc.ask && x.side)) || null; };
+function seaAsideOpen(x) { if (SEA.on || !/^(sea|sail)\./.test(seaKeyOf(x))) return false; SEA.open = x.id; seaEnter(''); return true; }
 const seaKeyOf = x => { const sc = x && S.scenes && S.scenes.open.find(o => o.ask === x.id); return sc ? sc.key : ''; };
 const seaCap1 = s => (s ? s[0].toUpperCase() + s.slice(1) : s), seaCount = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c}`;
 const SEA_REL_WORD = r => (r < -0.3 ? 'вам здесь не рады' : r < -0.05 ? 'на вас косятся' : r < 0.15 ? 'к вам присматриваются' : r < 0.45 ? 'вам здесь рады' : 'вы здесь свои');
@@ -21,7 +24,7 @@ const SEA_ICON = {
   bread: '<path d="M2.5 9.5C2.5 6.5 5 4.5 8 4.5s5.5 2 5.5 5c0 1-.7 1.5-1.5 1.5H4c-.8 0-1.5-.5-1.5-1.5zM5.6 6.4l.8 2M8 5.8v2.2M10.4 6.4l-.8 2"/>'
 };
 const seaIcon = k => { const i = (SEA_PLACE[k] || ['home'])[0]; return `<svg viewBox="0 0 16 16" aria-hidden="true">${SEA_ICON[i] || VM_ICON[i]}</svg>`; };
-const SEA_PLACE = { kin: ['kin', 'Дом, ради которого вы плыли'], grave: ['death', 'Камень на мысу'], promise: ['wedding', 'Вы обещали вернуться'], chief: ['home', 'О дружбе, торге и людях'], trade: ['court', 'Что здесь меняют на зерно'], bread: ['bread', 'Из трубы не идёт дым'], leave: ['leave', 'Хочет поговорить без чужих ушей'], master: ['master', 'Здесь умеют то, чего не умеете вы'], judge: ['court', 'Зовут чужого рассудить'], strong: ['strong', 'Гостя испытывают в борьбе'], cape: ['fire', 'Отсюда виден ваш остров'], woo: ['kin', 'Кто-то пришёл за водой'], woo2: ['kin', 'Вас ждут'] };
+const SEA_PLACE = { kin: ['kin', 'Дом, ради которого вы плыли'], grave: ['death', 'Камень на мысу'], promise: ['wedding', 'Вы обещали вернуться'], need: ['bread', 'Вы давали слово, и его помнят'], chief: ['home', 'О дружбе, торге и людях'], trade: ['court', 'Что здесь меняют на зерно'], bread: ['bread', 'Из трубы не идёт дым'], leave: ['leave', 'Хочет поговорить без чужих ушей'], master: ['master', 'Здесь умеют то, чего не умеете вы'], judge: ['court', 'Зовут чужого рассудить'], strong: ['strong', 'Гостя испытывают в борьбе'], cape: ['fire', 'Отсюда виден ваш остров'], woo: ['kin', 'Кто-то пришёл за водой'], woo2: ['kin', 'Вас ждут'] };
 
 /* --- when the sea takes the screen --- */
 // true: it has it. Called before every question of the campaign (49-choice)
@@ -36,11 +39,11 @@ function seaTick() {
 function seaEnter(mode) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); if (typeof ffEnd === 'function' && CHOICE.ff) ffEnd();
   closeFocus(true); $('focus').hidden = true; CHOICE.open = null; focusEv = null; if (seaIs3D()) { winTownCam(true); if (V3.seed !== S.seed) rebuildStatic(S, performance.now()); rebuildObstacles3D(S); SEAB.cache = null; } winTownReset(); // a saga just loaded: the land first, then the places on it
-  SEA.on = true; SEA.run++; SEA.err = ''; SEA.pose = SEA.glow = SEA.at = SEA.end = SEA.x = SEA.set = null; SEA.thick = 0; SEA.root = seaRootSeed(); SEA.keep = { shown: new Set(CHOICE.shown), last: new Set(CHOICE.lastCall), seed: S.seed };
+  SEA.on = true; SEA.run++; SEA.err = ''; SEA.pose = SEA.sails = SEA.glow = SEA.at = SEA.end = SEA.x = SEA.set = null; SEA.thick = 0; SEA.root = seaRootSeed(); SEA.keep = { shown: new Set(CHOICE.shown), last: new Set(CHOICE.lastCall), seed: S.seed };
   document.body.classList.add('sea-on', 'stage-on'); seaRoot().hidden = false; seaLoop(mode, SEA.run);
 }
 function seaExit() {
-  if (!SEA.on) return; const stay = SEA.keep; SEA.on = false; SEA.run++; SEA.pose = SEA.glow = SEA.set = SEA.x = SEA.end = null; SEA.thick = 0; SEA.step = ''; SEA.wait = null;
+  if (!SEA.on) return; const stay = SEA.keep; SEA.on = false; SEA.run++; SEA.pose = SEA.sails = SEA.mist = SEA.glow = SEA.set = SEA.x = SEA.end = null; SEA.thick = 0; SEA.step = ''; SEA.wait = null;
   if (stay && S && stay.seed === S.seed) { CHOICE.shown = stay.shown; CHOICE.lastCall = stay.last; }
   document.body.classList.remove('sea-on', 'stage-on', 'stage-dark', 'sea-film'); const el = seaRoot(); el.hidden = true; el.innerHTML = ''; const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null;
   SEAW.want = SEAW.k = 0; seaWaves(0); if (V3.actors) V3.actors.clear(); if (seaIs3D()) winTownCam(false); else WTN.eye = null; winTownReset(); routineWorld = null; projection = null; NEAR.key = ''; SEA.tagKey = '';
@@ -51,7 +54,9 @@ async function seaLoop(mode, run) {
     if (mode === 'prep') { const go = await seaPrep(); if (!live()) return; if (go) await seaLeave(); }
     while (live() && dead < 3) {
       const Z = S && S.sea, x = Z && seaAskNow(); if (!Z || !heroOn()) break;
+      const V = sailNow(); if (x && V && SEA.met !== `${S.seed}:${V.t}`) { SEA.met = `${S.seed}:${V.t}`; if (seaKeyOf(x) === `sail.${V.k}` && seaIs3D()) { await sailIn(); if (!live()) return; } }
       if (x) { await seaScene(x); continue; }
+      if (V && !SIM.seaAway(S)) { if (V.next) await seaDark(true, 260); else await sailOut(); if (!live()) return; for (let i = 0; i < 4 && sailNow() && !seaAskNow(); i++) await seaDays(); if (sailNow() && !seaAskNow()) dead++; continue; } // the next talk, or they sail
       if (Z.guest && Z.st === 'leaving') { if (!await seaBack()) dead++; continue; }
       if (Z.guest) { await seaHub(); continue; }
       if (Z.st === 'landing') { if (!await seaThere()) dead++; continue; }
@@ -81,7 +86,8 @@ async function seaScene(x) {
   SEA.step = 'sent'; const v = await mainRunner.queueIntent({ id, day: S.tick, revision: 1, kind: 'answer', args: { ask: x.id, opt, keep: true } }); if (!live()) return; if (!v) { SEA.step = 'ask'; return; }
   await seaDark(true, 480); await seaDays(); if (!live()) return; const last = SIM.heroAsks(S).last;
   if (last && last.title === x.title) {
-    CHOICE.saidT = last.t; const text = choiceSaid(last), now = cameLook(SEA.set.cast.filter(q => S._a.has(q))), moves = cameMoves(was, now); SEA.end = { text, moves, label, key, opt }; SEA.step = 'end'; if (SEA.set.after) SEA.set.after(opt, last);
+    CHOICE.saidT = last.t; const text = choiceSaid(last), now = cameLook(SEA.set.cast.filter(q => S._a.has(q))); if (was) for (const q of [...was.P.keys()]) if (q < 0 && !S.sea.guest && !S._a.has(q)) was.P.delete(q); // a guest who sailed, fled or stayed under a name of ours
+    const moves = cameMoves(was, now); SEA.end = { text, moves, label, key, opt }; SEA.step = 'end'; if (SEA.set.after) SEA.set.after(opt, last);
     const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, null).replace('data-came-next', 'data-came-next data-sea-next'); box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; CHOICE.open = null; seaDraw(); winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); await seaDark(false);
     box.querySelector('.sg-next').addEventListener('animationend', () => seaGo('next'), { once: true }); await seaPress(); if (!live()) return;
   }
@@ -94,14 +100,15 @@ document.addEventListener('click', ev => {
   if (t.dataset.seaNext !== undefined) { if (SEA.step === 'end') seaGo('next'); return; }
   const act = t.dataset.seaAct; if (SEA.step === 'prep') seaPrepAct(act); else if (act === 'skip') { SEA.skip = true; } else if (t.getAttribute('aria-disabled') !== 'true') seaGo(act);
 }, true);
-document.addEventListener('click', ev => { const b = !SEA.on && ev.target.closest && ev.target.closest('[data-sea="open"]'); if (b && S && heroOn() && S.sea) { if (b.closest('#campNote') && typeof noteDone === 'function') noteDone(); seaEnter('prep'); } });
+document.addEventListener('click', ev => { const b = !SEA.on && ev.target.closest && ev.target.closest('[data-sea="open"]'); if (b && S && heroOn() && S.sea) { if (b.closest('#campNote') && typeof noteDone === 'function') noteDone(); const w = seaAside(); if (w) seaAsideOpen(w); else seaEnter('prep'); } });
 
 /* --- the notice over the boat, for the days at home (29-village-near) --- */
 function seaTag(W0) {
   if (!W0.sea || W0.sea.guest || SEA.on) return null; const key = `${W0.seed}|${W0.tick}|${W0.hero ? W0.hero.id : 0}`; if (SEA.tagKey === key) return SEA.tag; SEA.tagKey = key;
-  const V = SIM.seaView(W0); SEA.tag = null; if (!V || !V.known || !V.spot || V.away) return null; const B = V.boat;
+  const V = SIM.seaView(W0), w = seaAside(); SEA.tag = null; if (!V || !V.known && !w || !V.spot || V.away) return null; const B = V.boat;
+  if (w && SEA.noted !== w.id) { SEA.noted = w.id; if (typeof campNote === 'function' && !CHOICE.ff) campNote(`<em>За морем</em><p>${esc(w.title)}.</p><button type="button" class="cn-more" data-sea="open">Посмотреть</button>`); }
   if (V.st === 'ready' && SEA.told !== `${W0.seed}:${W0.sea.n}` && !V.wait && !/зимой/.test(V.no)) { SEA.told = `${W0.seed}:${W0.sea.n}`; if (typeof campNote === 'function' && !CHOICE.ff) campNote(`<em>За морем</em><p>${W0.sea.n ? 'Лодка снова готова выйти в море.' : 'Лодка готова. Осталось решить, кто сядет на вёсла.'}</p><button type="button" class="cn-more" data-sea="open">Собраться</button>`); }
-  const text = !B ? 'За морем горит огонь' : V.st === 'build' ? `Лодка: ${B.step}${B.left ? `, ещё ${dayWord(B.left)}` : ''}` : V.wait ? `Лодку конопатят, ещё ${dayWord(V.wait)}` : /зимой/.test(V.no) ? 'Лодка ждёт весны' : 'Лодка готова', word = !B ? 'Решить' : V.st === 'build' ? 'Кто поплывёт' : V.wait || /зимой/.test(V.no) ? 'Посмотреть' : 'Собраться';
+  const need = V.isle.need, text = need && (B ? V.st !== 'build' && !V.wait : 1) ? `За морем ждут хлеб, ещё ${dayWord(need.left)}` : !B ? (V.isle.met ? `За морем «${V.isle.name}»` : 'За морем горит огонь') : V.st === 'build' ? `Лодка: ${B.step}${B.left ? `, ещё ${dayWord(B.left)}` : ''}` : V.wait ? `Лодку конопатят, ещё ${dayWord(V.wait)}` : /зимой/.test(V.no) ? 'Лодка ждёт весны' : 'Лодка готова', word = w ? 'Посмотреть' : !B ? (V.isle.met ? 'Плыть к ним' : 'Решить') : V.st === 'build' ? 'Кто поплывёт' : V.wait || /зимой/.test(V.no) ? 'Посмотреть' : 'Собраться';
   return SEA.tag = { key: 'sea', k: 'sea', sea: { text, word }, x: B ? B.x : V.spot.x, y: B ? B.y : V.spot.y };
 }
 
@@ -124,13 +131,13 @@ async function seaPrepAct(act) {
   const r = S.intentResults && S.intentResults[id] && S.intentResults[id].result; if (r && r.ok) { SEA.sailed = true; seaGo('sail'); return; }
   SEA.err = r && r.why ? seaCap1(r.why) : 'Сегодня не вышло. Попробуйте завтра'; SEA.pick = new Set(SIM.seaView(S).crew); seaCut(seaPrepSet(), true); seaDraw(); await seaDark(false);
 }
-const seaPay = () => seaPrepRows().filter(m => m.on && m.pay).reduce((s, m) => s + m.pay, 0), seaHold = V => Math.max(0, V.hold - seaPay()), seaGrain = V => Math.min(seaHold(V), SEA.grain == null ? Math.min(12, seaHold(V)) : SEA.grain);
+const seaPay = () => seaPrepRows().filter(m => m.on && m.pay).reduce((s, m) => s + m.pay, 0), seaHold = V => Math.max(0, V.hold - seaPay()), seaGrain = V => Math.min(seaHold(V), SEA.grain == null ? Math.min(Math.max(12, V.isle.need ? V.isle.need.v : 0), seaHold(V)) : SEA.grain);
 function seaPrepHtml() {
-  const V = SIM.seaView(S), B = V.boat, a = S._a.get(S.hero.id), K = V.kin, rows = seaPrepRows(), ready = V.st === 'ready' && !V.wait, met = V.isle.visits, err = SEA.err; SEA.err = '';
+  const V = SIM.seaView(S), B = V.boat, a = S._a.get(S.hero.id), K = V.kin, rows = seaPrepRows(), ready = V.st === 'ready' && !V.wait, been = V.isle.visits, met = been || V.isle.met, need = V.isle.need, err = SEA.err; SEA.err = '';
   const about = met ? `Там «${esc(V.isle.name)}», ${esc(SEA_REL_WORD(V.isle.rel))}.${V.isle.pact === 'guest' ? ' Вы побратались: гость одного берега — гость и другого.' : V.isle.pact === 'trade' ? ' У вас уговор о торге.' : ''}` : K && K.yn ? `Где-то там ${esc(K.your)}, ${esc(K.yn)}. ${K.ysex === 'f' ? 'Жива ли она, неизвестно' : 'Жив ли он, неизвестно'}.` : 'Там люди. Какие — неизвестно.';
   const row = m => { const p = S._a.get(m.id), can = m.ok || m.on; return `<button type="button" class="sea-man${m.on ? ' on' : ''}${can ? '' : ' no'}" data-sea-act="pick:${m.id}"${can ? '' : ' aria-disabled="true" disabled'} aria-pressed="${m.on}"><span class="wn-por">${winPort(m.id, 'q')}</span><span class="sea-man-t"><b>${esc(p.name)}</b>${m.gift ? `<i>${esc(m.gift)}</i>` : ''}<small>${esc(seaCap1(m.why))}${m.pay && !m.on ? `: ${seaCount(m.pay, 'мера', 'меры', 'мер')} зерна` : ''}</small></span><em>${m.on ? 'В лодке' : can ? 'Позвать' : ''}</em></button>`; };
   const list = rows.filter(m => m.on || m.ok), no = rows.filter(m => !m.on && !m.ok), n = SEA.pick.size, v = seaGrain(V), why = !B ? '' : ready ? (n ? (V.no && !/одно/.test(V.no) ? V.no : '') : 'Одной парой рук такую лодку не увести: позовите хоть кого-нибудь') : V.no;
-  return `<div class="sea-side"><button type="button" class="cm-x" data-sea-act="close" aria-label="Закрыть">×</button><small class="cm-kicker">За морем</small><h2>${!B ? 'Там горит огонь' : V.st === 'build' ? 'Лодка строится' : met ? 'Снова за море' : 'Кто поплывёт'}</h2><p>${about}</p>
+  return `<div class="sea-side"><button type="button" class="cm-x" data-sea-act="close" aria-label="Закрыть">×</button><small class="cm-kicker">За морем</small><h2>${!B ? (met ? 'Плыть к ним самим' : 'Там горит огонь') : V.st === 'build' ? 'Лодка строится' : been ? 'Снова за море' : met ? 'В гости за море' : 'Кто поплывёт'}</h2><p>${about}</p>${need ? `<p class="sea-rel">Вы дали слово привезти ${seaCount(need.v, 'меру', 'меры', 'мер')} зерна. Ждут ещё ${esc(dayWord(need.left))}.</p>` : ''}${V.isle.promise ? `<p class="sea-rel">Там вас ждёт ${esc(V.isle.promise.name)}.</p>` : ''}
     ${B ? `<div class="sea-prog"><i style="width:${Math.round(B.p * 100)}%"></i></div><p class="sea-note">${B.done ? (V.wait ? `Лодку конопатят после похода, ещё ${esc(dayWord(V.wait))}.` : 'Лодка на воде и не течёт. Это проверили трижды.') : `${esc(seaCap1(B.step))}. Ещё примерно ${esc(dayWord(B.left || 90))}. Кто поплывёт, тот и строит: чем вас больше, тем быстрее.`}</p>
     <h3>В лодке: вы и ещё ${n} из ${V.seats}</h3><div class="sea-men">${list.map(row).join('') || '<p class="sea-note">Пока никто не согласен. Помогайте людям, и согласятся.</p>'}${no.length ? `<details><summary>Не поплывут: ${no.length}</summary>${no.map(row).join('')}</details>` : ''}</div>
     ${B.done ? `<h3>Зерно на торг и в подарок</h3><div class="sea-grain"><button type="button" data-sea-act="grain:-4" aria-label="Меньше">−</button><b>${seaCount(v, 'мера', 'меры', 'мер')}</b><button type="button" data-sea-act="grain:4" aria-label="Больше">+</button><span>Дома останется ${esc(measW(Math.max(0, a.wealth - v - seaPay())))}</span></div>` : ''}` : '<p class="sea-note">Чтобы доплыть, нужна большая лодка. Её построят здесь, на берегу, за месяц или два. Дела при этом идут своим чередом.</p>'}

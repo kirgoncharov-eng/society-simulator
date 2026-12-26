@@ -2204,6 +2204,7 @@ function updateAtmosphere3D(W0, now) {
   V3.scene.fog.far = (3200 - morningK * 1050) * (1 - rain) + rain * 1850 - storm * 400;
   if (SEA.on && SEA.thick) { const k = SEA.thick; V3.scene.fog.near = 6 / k; V3.scene.fog.far = 46 + 60 / k; V3.scene.fog.color.lerp(new THREE.Color(0xc9d2cf), 0.7 * k); } // «За морем»: a fog on the water
   { const high = Math.max(0, V3.cam.position.distanceTo(V3.ctl.target) - 420); V3.scene.fog.far = Math.min(5900, V3.scene.fog.far + high * 1.35); V3.scene.fog.near = Math.min(V3.scene.fog.far - 1400, V3.scene.fog.near + high * 1.15); } // the whole island is seen clearly from above
+  if (SEA.on && SEA.mist) { V3.scene.fog.near = SEA.mist[0]; V3.scene.fog.far = SEA.mist[1]; V3.scene.fog.color.lerp(new THREE.Color(0xb4c0c2), SEA.mist[2]); } // «За морем»: a raid comes in a morning fog
 
   // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!
   const sunCol = new THREE.Color(winter ? 0xf4f8ff : autumn ? 0xfff0d2 : 0xfff1d6);
