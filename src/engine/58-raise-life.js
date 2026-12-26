@@ -90,10 +90,15 @@ function raiseLine(S, a, g, b) {
 }
 function raiseCard(S, a, g, b) { return { bid: b.id, k: b.kind, word: ucFirst(RAISE[b.kind].nom), x: b.x, y: b.y, state: b.state, line: raiseLine(S, a, g, b), acts: raiseActs(S, a, g, b) }; }
 
+// what was open in the evening is closed at dawn: why
+function raiseGone(S, g, o) { const m = o.to && S._a.get(o.to); if (!m) return o.to ? 'звать уже некого' : 'сейчас так не выйдет'; const w = awayOf(S, m); return w ? `${m.name} сегодня не дома: ${w}` : m.group !== g.id ? `${m.name} больше не живёт в вашей деревне` : `${m.name} сегодня не ${fem(m, 'пришёл', 'пришла')}: ${fem(m, 'занят', 'занята')}`; }
 function raiseUse(S, a, g, o) {
   const b = raisedIn(g).find(x => x.id === o.bid && x.owner?.id === a.id); if (!b) return { ok: false, why: 'этой постройки больше нет' };
-  const x = raiseActs(S, a, g, b).find(y => y.act === o.act && (y.to || 0) === (o.to || 0)); if (!x) return { ok: false, why: 'сейчас так не выйдет' };
+  const A = raiseActs(S, a, g, b), x = A.find(y => y.act === o.act && (y.to || 0) === (o.to || 0)) || (o.to && raiseFree(S, a, S._a.get(o.to)) ? A.find(y => y.act === o.act) : null); if (!x) return { ok: false, why: raiseGone(S, g, o) };
   if (x.no) return { ok: false, why: x.no };
+  return raiseDo(S, a, g, b, o);
+}
+function raiseDo(S, a, g, b, o) {
   const R = raiseState(S), at = { ok: true, x: b.x, y: b.y, bid: b.id }; R.use[b.id] = S.tick;
   if (o.act === 'steam') {
     const m = S._a.get(o.to), t = raiseTrust(m, a), B = m.bonds && m.bonds[a.id], cross = t < -0.03 || !!(B && BOND_W[B[0]] < 0 && B[2] > 0.2), who = m.name;
@@ -134,6 +139,7 @@ function raiseUse(S, a, g, o) {
 function raiseLifeDay(S, R) {
   const H = S.hero, a = !H.dead && S._a.get(H.id), g = a && a.group && S._g.get(a.group);
   if (R.loans.length && R.loans.some(l => l.due <= S.tick)) loansDue(S, a, g, R);
+  if (g && g.home) commonDay(S, a, g); // 58-town-works
   if (S.tick % 30 === 11) raiseMonth(S, a, g);
 }
 function loansDue(S, a, g, R) {
@@ -153,6 +159,7 @@ function raiseMonth(S, a, g) {
   for (const o of S.groups) for (const b of o.builds || []) if (b.raised && b.state !== 'ruin') raiseHeir(S, a, o, b);
   for (const m of S.agents) if (m.steam) delete m.steam;
   if (!a || !g || !g.home) return;
+  marketMonth(S, a, g); // 58-town-raise
   const mine = raisedIn(g).filter(b => b.owner?.id === a.id), has = k => mine.find(b => b.kind === k);
   const fold = g.members.map(id => S._a.get(id)).filter(m => m && (m === a || a.house && m.house === a.house));
   if (has('bath')) for (const m of fold) m.steam = 1;
@@ -181,10 +188,16 @@ function raiseInherit(S, H0, H) { if (H0.raise) { H.raise = { ...H0.raise, use: 
 /* --- the watched day (from dayLife): it changes no world, only shows who comes --- */
 const raiseSwing = (S, g, p) => { let best = null, bd = LIFE_REACH; for (const b of raisedIn(g, 'swing')) { const d = dist(b, p); if (d < bd) { bd = d; best = b; } } return best; };
 function raiseVisits(S, g, people, homeOf, light) {
-  const R = S.hero.raise, set = Math.floor(light.sunset * 60), day = S.tick, st = R && R.site && R.site.g === g.id ? R.site : null, kind = S.weather?.kind, wet = kind === 'rain' || kind === 'storm', winter = seasonOf(S.tick, S.climate) === 0;
+  const R = S.hero.raise, s0 = seasonOf(S.tick, S.climate), set = Math.floor(light.sunset * 60), day = S.tick, st = R && R.site && R.site.g === g.id ? R.site : null, kind = S.weather?.kind, wet = kind === 'rain' || kind === 'storm', winter = seasonOf(S.tick, S.climate) === 0;
   // the builders stand round the frame, each at a side of his own
   const round = (b, i, gap) => { const w = b.footprint.width / 2 + gap, d = b.footprint.depth / 2 + gap, t = i * 2.4 + 1.9, u = Math.cos(t), v = Math.sin(t), k = Math.min(w / Math.max(1e-6, Math.abs(u)), d / Math.max(1e-6, Math.abs(v))), c = Math.cos(b.angle), s = Math.sin(b.angle), q = { x: b.x + (u * c - v * s) * k, y: b.y + (u * s + v * c) * k }; return lifeLand(S, q) ? q : { x: b.x, y: b.y }; };
   if (st && !(day >= st.called && day < st.called + TOLOKA_DAYS)) { const T = st.team || []; for (const P of people) { const i = T.indexOf(P.a.id); if (i >= 0) addVisit(S, P.plan, 'raise', round(st, i, 1.9), Math.max(set - 60, P.plan.route && P.plan.finish ? P.plan.finish : 0) + 6 + i * 3, 110, 'home') || addVisit(S, P.plan, 'raise', round(st, i, 1.9), P.plan.route ? P.plan.finish + 4 : 12 * 60, 60, 'home'); } }
+  // the market, the stones, the open granary: where the whole street is today
+  for (const b of g.builds) if (b.show >= day) { let n = 0; for (const P of people) if (P.a.age >= 14 && n < 12 && lifeHash(P.a.id, day, 53) < 0.85) { const at = Math.max(12 * 60, P.plan.route && !P.plan.sea && P.plan.finish < set - 100 ? P.plan.finish + 5 : 0) + n * 3, k = b.kind === 'market' ? 'fair' : 'crowd'; if (addVisit(S, P.plan, k, round(b, n, b.kind === 'thing' ? -2 : 1.5), at, 120, 'home') || addVisit(S, P.plan, k, round(b, n, b.kind === 'thing' ? -2 : 1.5), set - 70, 60, 'home')) n++; } }
+  for (const b of g.builds) { // the chief's works: who has business there today (58-town-works)
+    const V = COMMON_X[b.kind] && COMMON_X[b.kind].visit; if (!V || b.show >= day || b.state === 'ruin' || b.state === 'burned' || !V.when(s0)) continue; let n = 0;
+    for (const P of people) if (n < V.n && V.who(S, g, P.a) && lifeHash(P.a.id, day, 57) < 0.6) { const at = V.inside ? raiseFace(b, b.footprint.depth / 2 + 1.2) : round(b, n, 1.3); if (addVisit(S, P.plan, V.k, at, Math.max(set + V.at, P.plan.route && P.plan.finish ? P.plan.finish + 5 : 0) + n * 3, V.long, 'home')) n++; }
+  }
   for (const b of raisedIn(g)) {
     if (b.kind === 'swing' && !wet && !winter) {
       let n = 0; for (const P of people) if (P.a.age >= 16 && P.a.age <= 30 && !P.a.spouse && n < 5 && (b.eve === day - 1 || lifeHash(P.a.id, day, 51) < 0.45)) if (addVisit(S, P.plan, 'swing', round(b, n, 1.4), Math.max(set - 20, P.plan.route && P.plan.finish ? P.plan.finish + 5 : 0) + n * 4, 90, 'home')) n++;

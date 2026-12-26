@@ -46,12 +46,12 @@ const shallow = o => o && typeof o === 'object' ? { ...o } : o;
 function putBack(o, was) { for (const k of Object.keys(o)) if (!(k in was)) delete o[k]; Object.assign(o, was); }
 function chiefSiteSee(S, g, k) {
   const top = {}; for (const f in S) if (typeof S[f] !== 'object' || S[f] === null) top[f] = S[f];
-  const st = S.stats && S.stats.town, keepT = st && { ...st };
+  const st = S.stats && S.stats.town, keepT = st && { ...st }, fs = S.stats && S.stats.footprint, keepF = fs && { ok: { ...fs.ok }, no: { ...fs.no } }; // the tries of a place are counted: a look is not a try
   const keepG = { ...g }, plan = g.plan, keepP = shallow(plan);
   const was = k === 'field' && CHIEF_CELL.map(f => S[f] && (ArrayBuffer.isView(S[f]) || Array.isArray(S[f]) ? S[f].slice() : { ...S[f] }));
   const r = chiefSite(S, g, k);
   if (was && r && r.c != null) CHIEF_CELL.forEach((f, i) => { const A = S[f], W = was[i]; if (!A || !W) return; if (r.c in W) A[r.c] = W[r.c]; else delete A[r.c]; });
-  if (keepT) S.stats.town = keepT; else if (S.stats) delete S.stats.town;
+  if (keepT) S.stats.town = keepT; else if (S.stats) delete S.stats.town; if (keepF) S.stats.footprint = keepF; else if (S.stats) delete S.stats.footprint;
   if (plan) putBack(plan, keepP);
   putBack(g, keepG);
   for (const f in S) if (!(f in top) && (typeof S[f] !== 'object' || S[f] === null)) delete S[f];
