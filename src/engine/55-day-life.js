@@ -16,11 +16,11 @@
 const LIFE_WORD = {
   home: 'дома', work: 'за работой', walk: 'в пути', meal: 'обедает дома', lunch: 'несёт обед в поле', water: 'по воду',
   kin: 'в гостях у родни', bench: 'сидит у ворот', thing: 'на сходе', bath: 'в бане', tavern: 'в корчме', inn: 'на постоялом дворе',
-  raise: 'на своей стройке', swing: 'у качелей', raising: 'на толоке', spin: 'на посиделках', yard: 'во дворе', play: 'играет с ребятами', carried: 'на руках у матери', beside: 'работает со старшими',
+  raise: 'на своей стройке', swing: 'у качелей', raising: 'на толоке', fair: 'на торгу', crowd: 'там, где вся деревня', barn: 'у овина', smoke: 'у коптильни', hall: 'за общим столом', holy: 'у заветного места', games: 'на ристалище', spin: 'на посиделках', yard: 'во дворе', play: 'играет с ребятами', carried: 'на руках у матери', beside: 'работает со старшими',
   funeral: 'на похоронах', wedding: 'на свадьбе', feast: 'на празднике'
 };
 // how one sits or stands at a place: for the drawing
-const LIFE_POSE = { raise: 'stand', swing: 'stand', raising: 'stand', kin: 'sit', bench: 'sit', thing: 'stand', bath: 'inside', tavern: 'sit', inn: 'sit', spin: 'sit', meal: 'inside', water: 'stand', lunch: 'sit', play: 'play', yard: 'play' };
+const LIFE_POSE = { raise: 'stand', swing: 'stand', raising: 'stand', fair: 'stand', crowd: 'stand', barn: 'stand', smoke: 'stand', hall: 'inside', holy: 'stand', games: 'stand', kin: 'sit', bench: 'sit', thing: 'stand', bath: 'inside', tavern: 'sit', inn: 'sit', spin: 'sit', meal: 'inside', water: 'stand', lunch: 'sit', play: 'play', yard: 'play' };
 const LIFE_TRIPS = new Set(['war', 'caravan', 'scout', 'pilgrim', 'relocation', 'escape', 'riverFish', 'delivery']);
 const LIFE_NOON = new Set(['farm', 'wood', 'build', 'stone', 'craft', 'hay', 'gather', 'pray', 'water']);
 const LIFE_REACH = 90; // a well, a kin's house or the green farther than this is not an errand of a day
@@ -230,7 +230,7 @@ function dayLife(S, plans) {
       addVisit(S, plan, tavern.kind === 'inn' ? 'inn' : 'tavern', lifeNear(S, tavern, 6, a.id * 7 + 6), from, 80 + Math.round(lifeHash(a.id, day, 15) * 60), 'home');
     }
     if (houses.length && spinningBee(S, g)) {
-      const host = houses[Math.floor(lifeHash(g.id, day, 16) * houses.length)], spot = lifeGate(S, g, host, true);
+      const loom = S.hero && worksAt(g, 'loom'), host = loom || houses[Math.floor(lifeHash(g.id, day, 16) * houses.length)], spot = loom ? raiseFace(loom, loom.footprint.depth / 2 + 2) : lifeGate(S, g, host, true); // 58-town-works: they spin where the looms are
       for (const P of people) {
         const { a, plan } = P;
         if (a.sex !== 'f' || a.age < 16 || a.age >= 30 || lifeHash(a.id, day, 17) >= 0.7) continue;
