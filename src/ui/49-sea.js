@@ -82,7 +82,7 @@ async function seaScene(x) {
   await seaDark(true, 480); await seaDays(); if (!live()) return; const last = SIM.heroAsks(S).last;
   if (last && last.title === x.title) {
     CHOICE.saidT = last.t; const text = choiceSaid(last), now = cameLook(SEA.set.cast.filter(q => S._a.has(q))), moves = cameMoves(was, now); SEA.end = { text, moves, label, key, opt }; SEA.step = 'end'; if (SEA.set.after) SEA.set.after(opt, last);
-    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, null).replace('data-came-next', 'data-sea-next'); box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; CHOICE.open = null; seaDraw(); winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); await seaDark(false);
+    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, null).replace('data-came-next', 'data-came-next data-sea-next'); box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; CHOICE.open = null; seaDraw(); winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); await seaDark(false);
     box.querySelector('.sg-next').addEventListener('animationend', () => seaGo('next'), { once: true }); await seaPress(); if (!live()) return;
   }
   $('focus').hidden = true; $('focus').classList.remove('cm-wide'); SEA.end = null; SEA.x = null; SEA.step = 'road'; CHOICE.open = null;
