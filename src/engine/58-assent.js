@@ -60,7 +60,7 @@ function assentVote(S, g, m, kind, o) {
     else if (k === 'tavern' || k === 'inn') add(m.age < 35 ? 0.2 : -0.1, m.age < 35 ? 'молодым есть где сойтись' : 'корчма — пьянство');
     else if (k === 'bath') add(0.18, 'баня всем в радость');
     else if (k === 'thing') add(g.gov === 'assembly' ? 0.4 : 0.1, 'место схода нужно всем');
-    else add(0.25, 'деревне польза');
+    else commonVote(S, g, m, k, add); // 58-town-raise
   }
   const s = r.reduce((t, [v]) => t + v, 0);
   return { s, why: r.filter(([v]) => (s > 0) === (v > 0)).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0])).map(([, w]) => w) };

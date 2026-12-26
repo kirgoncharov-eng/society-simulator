@@ -23,7 +23,7 @@ function settlementForestCells(rects) {
 }
 
 function settlementSiteClearing(S, g, site) {
-  if (!['house', 'repair', 'rebuild', 'extend', 'yardOut'].includes(site.kind)) return [];
+  if (!site.fell && !['house', 'repair', 'rebuild', 'extend', 'yardOut'].includes(site.kind)) return [];
   const rects = siteContours(S, g, site) || [];
   if (site.kind === 'house') rects.push(houseYard({ ...site, kind: site.hk || 'house' }));
   return [...settlementForestCells(rects)].filter(c => S.forest[c] >= FOREST.stumps && !S.occ[c]);

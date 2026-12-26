@@ -14,11 +14,12 @@ const RAISE_ICON = {
 const raiseSvg = k => { const t = raiseThumb(k); return t ? `<img src="${t}" alt="">` : `<svg viewBox="0 0 40 22" aria-hidden="true">${RAISE_ICON[k] || ''}</svg>`; };
 // its picture is the very form that will stand on the ground, drawn once into a small canvas
 const RAISE_PIC = {};
-function raiseThumb(k) {
-  if (RAISE_PIC[k] !== undefined) return RAISE_PIC[k]; if (!V3.on || !V3.ready || !V3.ren || !V3.kit) return '';
+const raiseWears = k => { if (!RAISE_WEARS.has(k)) return undefined; const a = S && S.hero && S._a.get(S.hero.id); return raiseLook(a && S._g.get(a.group)); };
+function raiseThumb(kind) {
+  const look = raiseWears(kind), k = look ? `${kind} ${look.color} ${look.pattern}` : kind; if (RAISE_PIC[k] !== undefined) return RAISE_PIC[k]; if (!V3.on || !V3.ready || !V3.ren || !V3.kit) return '';
   RAISE_PIC[k] = '';
   try {
-    const W = 232, H = 184, T = THREE, geo = raiseGeo3D(k), mat = new T.MeshStandardMaterial({ map: yardSheet3D(T), vertexColors: true, roughness: 1, side: T.DoubleSide }), sc = new T.Scene(), m = new T.Mesh(geo, mat), sun = new T.DirectionalLight(0xfff1d6, 2.6);
+    const W = 232, H = 184, T = THREE, geo = raiseGeo3D(kind, null, look), mat = new T.MeshStandardMaterial({ map: yardSheet3D(T), vertexColors: true, roughness: 1, side: T.DoubleSide }), sc = new T.Scene(), m = new T.Mesh(geo, mat), sun = new T.DirectionalLight(0xfff1d6, 2.6);
     sun.position.set(-5, 9, 8); sc.add(m, sun, new T.HemisphereLight(0xf4f0e2, 0x8a7a5e, 1.7)); geo.computeBoundingSphere(); const s = geo.boundingSphere, r = s.radius * 0.86, cam = new T.OrthographicCamera(-r * W / H, r * W / H, r, -r, 0.1, 100);
     cam.position.set(s.center.x + 14, s.center.y + 11, s.center.z + 21); cam.lookAt(s.center); const rt = new T.WebGLRenderTarget(W, H, { samples: 4 }), was = V3.ren.getRenderTarget(), col = V3.ren.getClearColor(new T.Color()), al = V3.ren.getClearAlpha(), sh = V3.ren.shadowMap.autoUpdate;
     V3.ren.shadowMap.autoUpdate = false; V3.ren.setRenderTarget(rt); V3.ren.setClearColor(0, 0); V3.ren.clear(); V3.ren.render(sc, cam); const px = new Uint8Array(W * H * 4); V3.ren.readRenderTargetPixels(rt, 0, 0, W, H, px); V3.ren.setRenderTarget(was); V3.ren.setClearColor(col, al); V3.ren.shadowMap.autoUpdate = sh;
@@ -44,13 +45,16 @@ function raiseOpen(on) {
   if (on) document.body.classList.add('drawer-closed');
   raiseDraw();
 }
-function raiseActsHtml(m) {
-  return m.acts.map(x => `<button type="button" class="ra-act" data-raise-use="${esc(m.bid)}|${x.act}|${x.to || ''}|${m.common || ''}"${x.no ? ' disabled' : ''}><b>${esc(x.label)}</b><small>${esc(x.no || x.sub || '')}</small></button>`).join('');
+function raiseActsHtml(m) { // three choices that wait for the same thing are one line
+  const same = m.acts.length > 1 && m.acts.every(x => x.no && x.no === m.acts[0].no); return (same ? m.acts.slice(0, 1).map(x => ({ ...x, label: x.label.replace(/\. .*/, '') })) : m.acts).map(x => `<button type="button" class="ra-act" data-raise-use="${esc(m.bid)}|${x.act}|${x.to || ''}|${m.common || ''}"${x.no ? ' disabled' : ''}><b>${esc(x.label)}</b><small>${esc(x.no || x.sub || '')}</small></button>`).join('');
 }
 function raiseCommonHtml(V) {
   const c = V.common, d = raiseDraft(), O = c.order;
   const now = O ? `<section class="ra-now"><div class="ra-ico">${raiseSvg(O.k)}</div><div><b>${esc(O.word)}</b>${O.begun ? `<span class="ra-bar"><i style="width:${Math.max(3, O.pct)}%"></i></span>` : ''}<small>${esc(O.why)}</small></div></section><div class="ra-row">${O.x != null ? `<button type="button" class="ra-link" data-raise-look="${O.x},${O.y}">Показать на карте</button>` : ''}${O.begun || d ? '' : '<button type="button" class="ra-link" data-raise="drop">Передумать</button>'}</div>` : d ? '<p class="ra-note">Ждёт рассвета…</p>' : '';
-  const list = `<h4>Что велеть деревне</h4><div class="ra-list">${c.kinds.slice().sort((p, q) => !!p.no - !!q.no).map(x => `<button type="button" class="ra-kind" data-raise-kind="${x.k}" data-common${x.no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(x.k)}</span><span><b>${esc(x.word)}</b><small>${esc(x.no ? x.no[0].toUpperCase() + x.no.slice(1) : x.give)}</small>${x.no ? '' : `<em>${esc(x.cost)}</em>${x.votes ? `<em class="${x.pass ? '' : 'is-against'}">${esc(x.votes)}</em>` : ''}`}</span></button>`).join('')}</div>`;
+  const row = x => `<button type="button" class="ra-kind${x.ask ? ' is-asked' : ''}" data-raise-kind="${x.k}" data-common${x.no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(x.k)}</span><span><b>${esc(x.word)}</b>${x.ask ? `<i class="ra-ask">Просят: ${esc(x.ask)}</i>` : ''}<small>${esc(x.no ? x.no[0].toUpperCase() + x.no.slice(1) : x.give)}</small>${x.no ? '' : `<em>${esc(x.cost)}</em>${x.votes ? `<em class="${x.pass ? '' : 'is-against'}">${esc(x.votes)}</em>` : ''}`}</span></button>`;
+  // first what the village asks for, then by what it is for; what may not be built goes to the end of its part
+  const asked = c.kinds.filter(x => x.ask && !x.no), rest = c.kinds.filter(x => !asked.includes(x)), sects = [...new Set(rest.map(x => x.sect))];
+  const list = `${c.mood ? `<p class="ra-note is-against">${esc(c.mood)}</p>` : ''}${asked.length ? `<h4>Чего ждёт деревня</h4><div class="ra-list">${asked.map(row).join('')}</div>` : ''}${sects.map(t => `<h4>${esc(t)}</h4><div class="ra-list">${rest.filter(x => x.sect === t).sort((p, q) => !!p.no - !!q.no).map(row).join('')}</div>`).join('')}`;
   const stands = c.stands.length ? `<h4>Уже стоит</h4>${c.stands.map(raiseMineHtml).join('')}` : '';
   return now + list + stands;
 }
@@ -70,7 +74,7 @@ function raiseSheetHtml(V) {
 }
 function raisePlaceHtml(V) {
   const com = RAISE_UI.common, x = (com ? V.common ? V.common.kinds : [] : V.kinds).find(y => y.k === RAISE_UI.k), c = RAISE_UI.ok, line = c && c.line;
-  const name = i => { const m = S._a.get(i); return m ? m.name : ''; }, no = c && c.ok && c.against.length ? `${c.against.map(name).join(', ')} против: ${{ swing: 'визг под окнами', bath: 'дым в окна', market: 'шум и возы под окнами' }[RAISE_UI.k] || 'мешает'}` : '';
+  const name = i => { const m = S._a.get(i); return m ? m.name : ''; }, no = c && c.ok && c.against.length ? `${c.against.map(name).join(', ')} против: ${{ swing: 'визг под окнами', bath: 'дым в окна', market: 'шум и возы под окнами', smokehouse: 'дым в окна', drybarn: 'огонь под боком', games: 'крик под окнами' }[RAISE_UI.k] || 'мешает'}` : '';
   const notes = !c ? '' : !c.ok ? `<span class="is-no">${esc(c.why[0].toUpperCase() + c.why.slice(1))}</span>` : [...c.good.map(t => `<span class="is-good">${esc(t)}</span>`), ...c.bad.map(t => `<span class="is-bad">${esc(t)}</span>`), no ? `<span class="is-bad">${esc(no)}</span>` : '', com && x && x.votes ? `<span class="${x.pass ? '' : 'is-bad'}">${esc(x.votes)}</span>` : ''].join('') || '<span>Место как место</span>';
   return `<div class="rp-what"><span class="ra-ico">${raiseSvg(RAISE_UI.k)}</span><b>${esc(x ? x.word : '')}</b></div><div class="rp-notes">${notes}</div>
     <div class="rp-btns"><button type="button" data-raise="back">Назад</button>${line ? '' : '<button type="button" data-raise="turn" title="Повернуть (R)">Повернуть</button>'}<button type="button" class="is-main" data-raise="put"${c && c.ok ? '' : ' disabled'}>${com ? 'Велеть' : 'Поставить здесь'}</button></div>`;
@@ -166,7 +170,7 @@ function raiseMesh3D(geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShado
 function raiseSit3D(m, b) { m.position.set(b.x, Math.max(WATER_Y + 0.4, gh(b.x, b.y)), b.y); m.rotation.y = -(b.angle || 0); }
 function raiseGhost3D(now) {
   const U = RAISE_UI, ok = !!(U.ok && U.ok.ok);
-  if (U.ghostK !== U.k) { if (U.ghost) { U.ghost.removeFromParent(); U.ghost.geometry.dispose(); } U.ghostM ??= new THREE.MeshStandardMaterial({ map: yardSheet3D(THREE), vertexColors: true, roughness: 1, transparent: true, side: THREE.DoubleSide, emissiveIntensity: 0.5 }); U.ghost = raiseMesh3D(raiseGeo3D(U.k), U.ghostM); U.ghost.castShadow = false; U.ghostK = U.k; }
+  if (U.ghostK !== U.k) { if (U.ghost) { U.ghost.removeFromParent(); U.ghost.geometry.dispose(); } U.ghostM ??= new THREE.MeshStandardMaterial({ map: yardSheet3D(THREE), vertexColors: true, roughness: 1, transparent: true, side: THREE.DoubleSide, emissiveIntensity: 0.5 }); U.ghost = raiseMesh3D(raiseGeo3D(U.k, null, raiseWears(U.k)), U.ghostM); U.ghost.castShadow = false; U.ghostK = U.k; }
   U.ghostM.color.setHex(ok ? 0xffffff : 0xff9a86); U.ghostM.emissive.setHex(ok ? 0x4a5a20 : 0x7a1c10); U.ghostM.opacity = 0.74 + 0.1 * Math.sin(now / 260); raiseSit3D(U.ghost, U.at);
   // the ground it takes, laid on the land
   const pk = `${U.at.x}:${U.at.y}:${U.at.angle}:${ok}`; if (U.plotK === pk && U.plot) return; U.plotK = pk;
@@ -205,4 +209,4 @@ function raiseFrame(now) {
 }
 requestAnimationFrame(raiseFrame);
 setInterval(raiseDraw, 250);
-window.__labRaise = { view: () => raiseSeen(), state: () => ({ open: RAISE_UI.open, k: RAISE_UI.k, at: RAISE_UI.at, ok: RAISE_UI.ok, said: RAISE_UI.said ? RAISE_UI.say.textContent : null, site: !!RAISE_UI.site, seats: RAISE_UI.seats.size }), open: raiseOpen, enter: raiseEnter, tab: k => { RAISE_UI.tab = k; raiseDraw(); }, move: (x, y, angle) => { RAISE_UI.at = { x, y, angle: angle ?? RAISE_UI.at.angle }; raiseTry(); raiseDraw(); } };
+window.__labRaise = { view: () => raiseSeen(), builds: () => S._g.get(heroA().group).builds.map(b => ({ k: b.kind, x: b.x, y: b.y, a: b.angle || 0, w: b.footprint?.width || 8, common: b.owner?.type !== 'family' })), state: () => ({ open: RAISE_UI.open, k: RAISE_UI.k, at: RAISE_UI.at, ok: RAISE_UI.ok, said: RAISE_UI.said ? RAISE_UI.say.textContent : null, site: !!RAISE_UI.site, seats: RAISE_UI.seats.size }), open: raiseOpen, enter: raiseEnter, tab: k => { RAISE_UI.tab = k; raiseDraw(); }, move: (x, y, angle) => { RAISE_UI.at = { x, y, angle: angle ?? RAISE_UI.at.angle }; raiseTry(); raiseDraw(); } };

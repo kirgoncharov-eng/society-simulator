@@ -132,7 +132,7 @@ function finishSite(S, g) {
   if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
-  if (RAISE_WORKS.has(st.kind)) { commonFinish(S, g, st); return; } // «Строю сам» (58-raise-common)
+  if (RAISE_WORKS.has(st.kind)) { commonFinish(S, g, st); return; } // «Строю сам» (58-town-raise)
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5

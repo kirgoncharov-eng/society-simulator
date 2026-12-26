@@ -49,7 +49,7 @@ function raiseHit(S, r, own) {
   return null;
 }
 function raiseCheck(S, k, x, y, angle = 0, common = false) {
-  if (common) return commonCheck(S, k, x, y, angle); // the village's own, by its chief (58-raise-common)
+  if (common) return commonCheck(S, k, x, y, angle); // the village's own, by its chief (58-town-raise)
   const V = raiseHero(S), R = RAISE[k], K = BUILD_KINDS[k];
   if (V.why || !R || ![x, y, angle].every(Number.isFinite)) return { ok: false, why: V.why || 'так не построить' };
   const { a, g, h } = V, p = { x, y, angle }, no = raiseGround(S, g, h, K, p, V.at, RAISE_FAR, h ? 'слишком далеко от вашего двора: не уследите' : 'слишком далеко от деревни');
@@ -58,8 +58,9 @@ function raiseCheck(S, k, x, y, angle = 0, common = false) {
   if (far && L && L !== a && !kin(L, a) && (L.trust[a.id] || 0) < -0.12) return { ok: false, why: `${L.name} не даёт вам общей земли: ставьте у своего двора` };
   return { ok: true, far: far ? 1 : 0, ...raiseNotes(S, a, g, h, k, p) };
 }
-// the ground itself, the same for a man's own building and for the village's: why it will not do, or nothing
-function raiseGround(S, g, h, K, p, at, reachFar, farWhy) {
+// the ground itself, the same for a man's own building and for the village's: why it will not do, or nothing;
+// fell: { n } — the village will fell the trees that stand there, and here is how many patches of them
+function raiseGround(S, g, h, K, p, at, reachFar, farWhy, fell) {
   const { x, y, angle } = p, [w, d] = K.fp, r = fpRect(x, y, w, d, angle, FP_GAP), no = why => why;
   if (r.minX < 14 || r.minY < 14 || r.maxX > N * CS - 14 || r.maxY > N * CS - 14) return no('здесь кончается остров');
   const cells = fpCells(r), door = raiseFace(p, d / 2 + 1.5);
@@ -78,7 +79,10 @@ function raiseGround(S, g, h, K, p, at, reachFar, farWhy) {
   const ow = cells.find(c => S.own && S.own[c] && S.own[c] !== g.id);
   if (ow !== undefined) { const o = S._g.get(S.own[ow]); return no(`это земля «${o ? o.name : 'соседей'}»`); }
   if (cells.some(c => S.occ[c] && S.occ[c] !== g.id)) return no('здесь чужое поле');
-  if (cells.some(c => S.forest[c] >= FOREST.young && fpOverlap(r, fpRect((c % N + 0.5) * CS, (Math.floor(c / N) + 0.5) * CS, CS * 0.7, CS * 0.7)))) return no('здесь лес: сперва его рубить');
+  const wood = cells.filter(c => S.forest[c] >= FOREST.young && fpOverlap(r, fpRect((c % N + 0.5) * CS, (Math.floor(c / N) + 0.5) * CS, CS * 0.7, CS * 0.7)));
+  if (wood.length && !fell) return no('здесь лес: сперва его рубить');
+  if (wood.some(c => settlementForestBlocked(S, g, c))) return no('этот лес рубить нельзя: он заповедный');
+  if (fell) fell.n = wood.length; // a whole village can fell what one man cannot
   if (!streetClear(g, p, Math.min(w, d) / 2 - 0.5)) return no('здесь ходят: улицу не перегородить');
   if (g.cemetery && dist(g.cemetery, p) < 17) return no('здесь лежат умершие');
   if (onMonument(S, x, y)) return no('здесь старые камни: их не трогают');

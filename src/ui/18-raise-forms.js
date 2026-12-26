@@ -90,9 +90,9 @@ function paintRaiseSite3D(p, st) {
   for (let r = 0; r < 4 && n < left; r++) for (let i = 0; i < 5 - r && n < left; i++, n++) p.log([-A - 1.2 - (i + r * 0.5) * 0.56, 0.26 + r * 0.48, -F + 0.2], [-A - 1.2 - (i + r * 0.5) * 0.56, 0.26 + r * 0.48, F + 0.4], 0.26, p.vary(i % 2 ? 0xa88458 : 0x8d6d48, 0.1), { seg: 7, bend: 0.05 });
   if (f > 0.05) { p.at(A + 1.6, 0, F + 0.4, 0.5, () => { for (const q of [-0.8, 0.8]) for (const e of [-1, 1]) p.rod([q, 0, e * 0.55], [q, 1.35, -e * 0.28], 0.09, 'log0', W.dark, { seg: 6 }); p.log([-1.5, 1.15, 0], [1.5, 1.15, 0], 0.22, fresh, { seg: 7 }); }); p.at(A + 0.9, 0, F + 1.6, 0, () => YARD_THINGS.chips(p, 26, () => 0)); }
 }
-function raiseGeo3D(kind, st) {
+function raiseGeo3D(kind, st, look) {
   const p = yardPaint3D(THREE, formRoll3D('raise ' + kind));
-  if (st) paintRaiseSite3D(p, st); else p.at(0, 0, 0, 0, () => RAISE_FORMS[kind](p), RAISE_SCALE[kind] || 1);
+  if (st) paintRaiseSite3D(p, st); else p.at(0, 0, 0, 0, () => RAISE_FORMS[kind](p, look), RAISE_SCALE[kind] || 1);
   return p.finish();
 }
 
