@@ -3119,7 +3119,7 @@ function render3D(now) {
   if (typeof renderPainterlyFrame3D === 'function') {
     renderPainterlyFrame3D(V3.skyNight, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
   } else {
-    V3.ren.render(V3.scene, V3.cam);
+    shadowTurn3D(); V3.ren.render(V3.scene, V3.cam);
   }
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }

@@ -119,6 +119,15 @@ function drawLightPasses3D() {
   quad.material = own;
 }
 
+/* ---------- The shadows are drawn anew every other frame ---------- */
+// Half of all the triangles of a frame went into the shadow map. At sixty frames a second a shade that is one frame old is
+// not seen; when the view jumps or widens, it is drawn at once.
+const SHADE_TURN = { n: 0, x: 0, z: 0, half: 0 };
+function shadowTurn3D() {
+  const M = V3.ren.shadowMap; if (!M.enabled) return; const q = SHADE_TURN, t = V3.ctl.target, jump = Math.hypot(t.x - q.x, t.z - q.z) > 12 || q.half !== V3.shHalf;
+  M.autoUpdate = false; q.n = (q.n + 1) % 2; if (q.n && !jump) return; q.x = t.x; q.z = t.z; q.half = V3.shHalf; M.needsUpdate = true;
+}
+
 /* ---------- The picture steps down by itself when frames come late ---------- */
 // 2: everything. 1: no mirrored banks, a coarser grain of the screen. 0: no contact shadows and no near grass either.
 // If all the steps together brought nothing (a tablet saving its battery shows thirty frames whatever is drawn), the full
