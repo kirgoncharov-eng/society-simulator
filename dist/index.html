@@ -64484,11 +64484,13 @@ function chiefRightsHtml() {
 const PACE = { at: 0, seed: null, key: '', k: 1, who: '', whoT: -99 };
 const PACE_QUIET = 7, PACE_RISE = 16, PACE_TOP = 3;
 function paceStir() { if (S) PACE.at = S.tick; }
+// quiet: how many days nothing has happened; left: to the turn of the season, before which it slows
+const paceWish = (quiet, left) => Math.max(1, Math.min(PACE_TOP, 1 + (quiet - PACE_QUIET) / PACE_RISE * (PACE_TOP - 1), 1 + Math.max(0, left - 3) * 0.4));
 function quietPace(dt) {
   if (campDayMs !== 1000 || effectiveMode !== 'days' || !S || !heroOn() || CHOICE.ff || directed) { PACE.k = 1; return 1; }
   const news = NOTES[0], key = [S.seed, S.hero.id, $('focus').hidden, NOTES.length, news ? news.t : '', $('campAsks')?.dataset.ids || '', S.hero.asks ? S.hero.asks.length : 0].join();
   if (key !== PACE.key || S.tick < PACE.at) { PACE.key = key; paceStir(); }
-  const left = 90 - S.tick % 90, to = Math.max(1, Math.min(PACE_TOP, 1 + (S.tick - PACE.at - PACE_QUIET) / PACE_RISE * (PACE_TOP - 1), 1 + Math.max(0, left - 3) * 0.4)); // it slows before the turn of the season
+  const to = paceWish(S.tick - PACE.at, 90 - S.tick % 90);
   PACE.k = to < PACE.k ? Math.max(to, PACE.k - dt * 0.006) : Math.min(to, PACE.k + dt * 0.001); return PACE.k;
 }
 for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, paceStir, { capture: true, passive: true });
@@ -64498,7 +64500,7 @@ function strollWaits() {
   if (Math.abs(S.tick - PACE.whoT) > 4 || PACE.seed !== S.seed) { PACE.whoT = S.tick; PACE.seed = S.seed; PACE.who = SIM.strollCalls(S).slice(0, 2).map(c => S._a.get(c.id).name).join(', '); }
   return PACE.who;
 }
-window.__labPace = () => ({ k: PACE.k, quiet: S ? S.tick - PACE.at : 0 });
+window.__labPace = q => q ? { rise: paceWish(q, 60), stir: paceWish(0, 60), turn: paceWish(q, 3) } : ({ k: PACE.k, quiet: S ? S.tick - PACE.at : 0 });
 /* ---------- КМ9.2 Место выбирает игрок: места стройки на карте (движок — src/engine/58-place.js) ---------- */
 // While the question «where to build?» is open, its places stand on the map as numbered pins (2D and 3D alike); a pin
 // is an answer, like the button in the card. A place chosen and not yet built on keeps a small pin with the building's
