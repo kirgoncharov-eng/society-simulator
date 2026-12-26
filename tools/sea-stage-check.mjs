@@ -1,4 +1,4 @@
-// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone]   (около минуты; нужен playwright)
+// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone]   (минута-две; нужен playwright)
 // mac:   the notice over the boat → who goes → the way over the sea → the other island, its places → the way back → the days of
 //        home go on. A save made on the other shore opens there again. No page errors, no step where nothing can be pressed.
 // phone: the same from the shore of the other island: nothing leaves the screen, everything can be pressed.
@@ -25,15 +25,17 @@ function world(visit) {
 const browser = await chromium.launch();
 async function run(name, { visit, ...opt }) {
   const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000);
-  await page.addInitScript(() => { window.__winterFast = 1; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
+  await page.addInitScript(() => { window.__winterFast = 'rough'; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
   const load = w => page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, w), W = world(visit), home = visit ? W.sea.home.seed : W.seed; await load(SIM.serialize(W));
   if (!visit) { await page.waitForSelector('[data-sea="open"]'); await page.evaluate(() => document.querySelector('[data-sea="open"]').click()); }
+  await page.waitForFunction(() => window.__labSea().on);
   const seen = [], kinds = new Set(); let last = '', turn = 0, saved = 0, hubs = 0;
   for (;;) {
     const s = await (await page.waitForFunction(l => { const s = window.__labSea(), t = window.__lab().tick; if (!s.on) return { step: 'home', t, seed: window.__lab().seed, err: s.err }; if (!['ask', 'end', 'hub', 'prep'].includes(s.step) || !s.live || document.body.classList.contains('stage-dark')) return false; const id = [s.step, s.key, t].join(); return id !== l && { id, step: s.step, key: s.key, t, err: s.err, guest: s.guest }; }, last, { polling: 60 }).catch(async e => { throw new Error(`${name}: застряли после ${seen.slice(-3)}: ${JSON.stringify(await page.evaluate(() => ({ ...window.__labSea(), cls: document.body.className })))}\n${errs.join('\n')}`); })).jsonValue();
     assert.ok(!s.err, `${name}: ${s.err}`); assert.deepEqual(errs, [], name); last = s.id; seen.push(s.key ? `${s.step}:${s.key}` : s.step); if (process.env.TRACE) console.log(name, ((Date.now() - T0) / 1000).toFixed(0), seen.at(-1), s.t); kinds.add(s.step); assert.ok(seen.length < 60, `${name}: плаванию нет конца`);
     if (s.step === 'home') { assert.equal(s.seed, home, `${name}: вернулся не на свой остров`); break; }
     // what is on the screen is on it whole, and can be pressed
+    await page.evaluate(() => Promise.all([...document.querySelectorAll('#focus, #focus .modal, #sea .sea-side')].flatMap(e => e.getAnimations()).map(a => a.finished.catch(() => 0)))); // (the card has come in)
     const box = await page.evaluate(() => { const e = [...document.querySelectorAll('#focus:not([hidden]) .modal, #sea .sea-side, #sea .sea-panel')].filter(q => q.offsetWidth)[0], B = [...document.querySelectorAll('#focus:not([hidden]) [data-ask-opt], #focus:not([hidden]) [data-sea-next], #sea [data-sea-act]')].filter(q => q.offsetWidth).map(q => q.getBoundingClientRect()); const r = e && e.getBoundingClientRect(); return { n: B.length, out: B.filter(q => q.left < -1 || q.right > innerWidth + 1).length, e: r && [r.left, r.right, r.top, r.bottom], w: innerWidth, h: innerHeight, text: document.body.innerText.match(/undefined|NaN|\[object|\{[a-z]/) }; });
     assert.ok(box.n, `${name}/${seen.at(-1)}: нажать нечего`); assert.equal(box.out, 0, `${name}/${seen.at(-1)}: кнопка за краем экрана`); assert.ok(!box.text, `${name}/${seen.at(-1)}: сломанная строка ${box.text}`); if (box.e) assert.ok(box.e[0] >= -1 && box.e[1] <= box.w + 1 && box.e[2] >= -1 && box.e[3] <= box.h + 1, `${name}/${seen.at(-1)}: панель не помещается: ${box.e}`);
     if (s.step === 'hub' && !saved++) { // a save made here opens here
