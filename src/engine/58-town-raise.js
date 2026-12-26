@@ -41,9 +41,9 @@ const COMMON_ASK = {
   shrine: (S, a, g) => g.trauma > 0 && !g.shrine ? [0.6, 'после беды хочется помолиться'] : null,
   bath: (S, a, g) => g.members.length >= 10 ? [0.2, 'помыться негде'] : null
 };
-// The later files (58-town-works, 58-town-faith) bring kinds of their own, each with all it needs in one place:
+// The later files (58-town-works, 58-town-spirit) bring kinds of their own, each with all it needs in one place:
 // give, sect, K (the BUILD_KINDS record), acc/nom/gen/done/good, big (a matter for the gathering), rest,
-// no(S,a,g) — why not at all; look(S,a,g,p,C) — what is good and bad about a place, or a string: why not here;
+// hide(S,a,g) — not of this faith or custom, so not shown; no(S,a,g) — why not at all; look(S,a,g,p,C) — what is good and bad about a place, or a string: why not here;
 // vote(S,g,m,add); ask(S,a,g); acts(S,a,g,b); use(S,a,g,b,o,at); line(S,g,b); month(S,a,g,b); born(S,a,g,b); log(S,a,g,b).
 const COMMON_X = {};
 function commonAdd(k, X) {
@@ -63,9 +63,11 @@ const COMMON_LINE = new Set(['bridge', 'palisade']); // not a spot but a line: t
 const commonOne = k => k !== 'well' && k !== 'bridge';
 const commonStands = (g, k) => (k === 'palisade' ? (g.walls ? g.builds.find(b => b.kind === k) : null) : g.builds.find(b => b.kind === k && b.state !== 'ruin'));
 
+const commonHid = (S, a, g, k) => { const X = COMMON_X[k]; return !!(X && X.hide && X.hide(S, a, g)); };
 // why it may not be ordered at all
 function commonNo(S, a, g, k) {
   if (g.leader !== a.id) return 'велеть деревне может только вождь';
+  if (commonHid(S, a, g, k)) return 'в вашей деревне такого не ставят';
   const away = awayOf(S, a); if (away) return `вы не дома: ${away}`;
   if (S.hero.build && S.hero.build.begun) return `деревня строит ${BUILD_ACC[S.hero.build.k] || 'начатое'}: по одной стройке разом`;
   if (commonOne(k) && commonStands(g, k)) return 'уже стоит';
@@ -246,10 +248,10 @@ function commonView(S, a, g) {
   if (g.leader !== a.id) return null;
   const B = S.hero.build && S.hero.build.g === g.id ? S.hero.build : null, O = B && orderOpen(S, x => x.n === B.o), st = B && B.begun && g.site && g.site.id === B.site ? g.site : null, kinds = [], asks = commonAsks(S, a, g);
   for (const k of COMMON_K) {
-    const no = commonNo(S, a, g, k), stands = no === 'уже стоит'; if (stands) continue;
+    if (commonHid(S, a, g, k)) continue; const no = commonNo(S, a, g, k), stands = no === 'уже стоит'; if (stands) continue;
     const need = buildNeed(g, k), v = no ? null : commonVotes(S, g, k), st0 = stoneShort(g, k);
     const give = COMMON[k].give, q = asks.find(x => x.k === k);
-    kinds.push({ k, word: ucFirst(typeof BUILD_NOM[k] === 'function' ? BUILD_NOM[k](S, g) : BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, cost: `${need ? raiseLogs(need) : 'Брёвен не нужно'}${BUILD_KINDS[k].stone ? ` и камня ${BUILD_KINDS[k].stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}${st0 ? `, камня ${st0}` : ''}`,
+    kinds.push({ k, word: ucFirst(typeof BUILD_NOM[k] === 'function' ? BUILD_NOM[k](S, g) : BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, cost: need ? `${raiseLogs(need)}${BUILD_KINDS[k].stone ? ` и камня ${BUILD_KINDS[k].stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}${st0 ? `, камня ${st0}` : ''}` : BUILD_KINDS[k].stone ? `Камня ${BUILD_KINDS[k].stone}, в общем запасе ${Math.floor(g.stone || 0)}. Брёвен не нужно` : 'Ни брёвен, ни камня: только руки',
       votes: v && (v.no || v.veche) ? v.veche ? `${v.pass ? 'Вече за' : 'Вече откажет'}: ${v.yes} против ${v.no}${v.why && !v.pass ? `. ${ucFirst(v.why)}` : ''}` : v.no > v.yes ? `Многие против: ${v.why}` : '' : '', pass: v ? v.pass : 1 });
   }
   // one and the same objection to everything is said once, above the list
