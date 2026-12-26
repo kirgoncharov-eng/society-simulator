@@ -132,6 +132,7 @@ function hgrFree(S, C) {
 }
 function hgrStop(S, C, how) { hgrFree(S, C); C.st = 'end'; C.end = S.tick; C.how = how; C.turn = null; }
 const hgrAte = (C, g) => (C.own ? 'у каждого был только свой хлеб' : g.treasury <= 0.05 ? 'общий хлеб кончился' : `ели ${HGR_MODE[C.mode].e}`);
+const hgrThen = (S, t) => { const C = S.hero.hungry; return !!C && C.st !== 'rain' && t >= C.open && t <= C.warm + 10; };
 function hgrBury(S, C, g, e) {
   const w = hgrWho(S, e), n = { name: w.name, y: w.y, f: w.f ? 1 : 0, kid: e.kid, t: S.tick, id: e.p ? e.p.id : null };
   const D = C.deny && C.deny[e.k]; delete C.body[e.k]; C.mourn = S.tick; if (!C.done.grave && !C.turn) C.at = Math.min(C.at, S.tick + 2); // his own people come to the chief before anybody else

@@ -337,7 +337,7 @@ hgrScene('grave', {
   title: '{M} не даёт унести {=da}',
   why: [(S, c) => `${c.dn}: ${c.dy}, до тепла оставалось ${c.dl}`, (S, c) => c.honey ? `горшок мёда вы отдали ${c.honey}` : c.seen ? `вы видели, что ${c.df ? 'она слегла' : 'он слёг'}, и миску не прибавили` : c.ate, (S, c) => c.nd > 1 ? `за зиму умерли уже ${c.ndt}` : 'это первая смерть за зиму'],
   opts: [
-    { id: 'a', label: 'Сесть рядом и молчать', then: 'Просидите ночь в нетопленом доме. {M} этого не забудет.', do: [['trust', 'M', 'hero', 0.2], ['hungry', 'body', 'hero', 0.3], ['trustAll', '=folk', 'hero', 0.04]], say: '{M} до утра не смотрит на {hero.acc}. Утром сам{M?|а} говорит: «Помоги поднять»' },
+    { id: 'a', label: 'Сесть рядом и молчать', then: 'Просидите ночь в нетопленом доме. {M} этого не забудет.', do: [['trust', 'M', 'hero', 0.2], ['hungry', 'body', 'hero', 0.3], ['trustAll', '=folk', 'hero', 0.04], ['hungry', 'met', '=mk']], say: '{M} до утра не смотрит на {hero.acc}. Утром сам{M?|а} говорит: «Помоги поднять»' },
     { id: 'b', label: 'Сказать: «Так {=sol} я»', then: 'Правда никого не вернёт, но её запомнят. {M} либо простит, либо нет.', roll: { or: ['простит', 'не простит'], p: (S, c) => c.p, win: [['trust', 'M', 'hero', 0.3], ['trustAll', '=folk', 'hero', 0.06]], lose: [['bond', 'M', 'hero', 'enemy', '{hero?не спас|не спасла} {=dm} в голодную зиму', 0.6], ['trustAll', '=folk', 'hero', 0.06]],
       winSay: '{M} долго молчит. Потом отодвигается, чтобы {hero.dat} было где сесть', loseSay: '«Вот и живи с этим», — говорит {M}. Люди у двери молча расступаются' } },
     { id: 'c', label: 'Сказать, что хлеба нет ни у кого', then: 'Это тоже правда. Но {M} ждёт не её.', do: [['trust', 'M', 'hero', -0.2]], say: '{M} кивает, как кивают чужим. К вечеру уносят, {hero.acc} не зовут' },
@@ -433,7 +433,7 @@ hgrScene('last', {
 hgrScene('spring', {
   who: 'W',
   when(S, a) {
-    const C = hgrOf(S), g = C && S._g.get(C.g); if (!C || C.st !== 'spring') return null; const M = hgrFolk(S, g, a).filter(m => m.age >= 16), W = M.slice().sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id)[0]; if (!W) return null; const n = C.dead.length, X = C.hid0 && S._a.get(C.hid0), names = C.dead.map(d => d.name);
+    const C = hgrOf(S), g = C && S._g.get(C.g); if (!C || C.st !== 'spring') return null; const M = hgrFolk(S, g, a).filter(m => m.age >= 16), W = M.slice().sort((x, y) => (hgrB(C, x.id) >= HGR_LIE) - (hgrB(C, y.id) >= HGR_LIE) || (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id)[0]; if (!W) return null; const n = C.dead.length, X = C.hid0 && S._a.get(C.hid0), names = C.dead.map(d => d.name);
     return { g1: g.id, W: W.id, X: X && X.group === g.id && X !== W ? X.id : null, xn: X ? X.name : '', n, lived: hgrHeads(C.lived), all: M.map(m => m.id), fish: measN(C.fish), names: names.length > 3 ? `${names.slice(0, 3).join(', ')} и ещё ${names.length - 3}` : crownNames(names), rest: C.rest >= 1 ? measN(C.rest) : '', home: C.home || 0, v: hgrV(Math.min(g.treasury * 0.5, C.lived * 0.8)), vt: fmtM(hgrV(Math.min(g.treasury * 0.5, C.lived * 0.8))) };
   },
   roles: { hero: 'hero', W: (S, c) => c.W, X: (S, c) => c.X ?? c.W }, near: ['W'],
@@ -483,6 +483,7 @@ function hgrDo(S, sc, mode, x, y) {
     case 'plus': C.plus[val(x)] = 1; (C.bedded || (C.bedded = [])).push(val(x)); break;
     case 'bedded': (C.bedded || (C.bedded = [])).push(val(x)); break;
     case 'deny': (C.deny || (C.deny = {}))[val(x)] = { to: y ? val(y) : '' }; break;
+    case 'met': { const N = S.hero.near, id = val(x); if (N && N.open) N.open = N.open.filter(o => o.w !== id || o.k !== 'grief'); break; } // he has been in this house already
     case 'dip': C.stash = Math.max(0, C.stash - val(x)); C.dipped = 1; break;
     case 'hid': { const D = C.hid, X = D && S._a.get(D.id); if (!D) break; const v = Math.round(D.v * x * 10) / 10; food(v); if (X) X.wealth += 0; D.v = Math.round((D.v - v) * 10) / 10; if (x) C.told = 1; if (D.v < 0.1) { D.out = 1; C.hid = null; } break; }
     case 'bare': food(C.stash || 0); C.stash = 0; break;
