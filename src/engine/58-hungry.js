@@ -58,13 +58,18 @@ function hgrTick(C, M, E, mode) {
   return f;
 }
 // what will be if nothing changes: how many days the bread lasts, who lies and who dies before the warm days
+// hunger does not take a whole house in one night: one a day, the weakest first, and the rest hold on till tomorrow — the chief has time to answer the first death
+function hgrWorst(B, E, hero) {
+  const L = E.filter(e => e.k !== hero && (B[e.k] || 0) >= HGR_DIE); if (!L.length) return null;
+  L.sort((x, y) => B[y.k] - B[x.k] || (String(x.k) < String(y.k) ? -1 : 1)); for (const e of L.slice(1)) B[e.k] = HGR_DIE - 0.01; return L[0];
+}
 function hgrAhead(S, C, mode, add) {
   const g = S._g.get(C.g), E = hgrEaters(S, g), M = { F: Math.max(0, g.treasury + (add || 0)), W: {}, B: { ...C.body } }, left = Math.max(0, C.warm - S.tick);
   if (C.own) for (const e of E) if (e.p) M.W[e.k] = Math.max(0, e.p.wealth);
   let days = null, low = null; const die = new Set(), lie = new Set();
   for (let d = 1; d <= left; d++) {
     const f = hgrTick(C, M, E.filter(e => !die.has(e.k)), mode || C.mode); if (f < 0.98 && days == null) { days = d - 1; low = [die.size, E.filter(e => !die.has(e.k) && M.B[e.k] >= HGR_LIE).length]; }
-    for (const e of E) { const b = M.B[e.k]; if (b >= HGR_DIE && e.k !== S.hero.id) die.add(e.k); else if (b >= HGR_LIE) lie.add(e.k); }
+    const w = hgrWorst(M.B, E.filter(e => !die.has(e.k)), S.hero.id); if (w) die.add(w.k); for (const e of E) if (e !== w && M.B[e.k] >= HGR_LIE) lie.add(e.k);
   }
   let more = left; if (days == null) while (more < left + 200 && M.F > 0.05) { hgrTick(C, M, E, mode || C.mode); more++; }
   for (const k of die) lie.delete(k);
@@ -157,10 +162,10 @@ function hgrDay(S) {
   for (const e of E) if (e.p) { e.p.wealth = M.W[e.k]; const b = hgrB(C, e.k); e.p.energy = Math.min(e.p.energy, Math.max(0.36, 1 - 0.22 * b)); }
   C.body[a.id] = Math.min(2.9, hgrB(C, a.id)); // the hero himself is on the brink only by the world's own dangers (58-danger)
   if (S.scenes && S.scenes.open.some(s => s.key.startsWith('hungry.'))) for (const e of E) if (hgrB(C, e.k) >= HGR_DIE) C.body[e.k] = HGR_DIE - 0.02; // the chief is being asked: nobody dies before he has answered
-  const down = [];
+  const down = [], gone = hgrWorst(C.body, E, a.id);
   for (const e of E) {
     const b = hgrB(C, e.k), L = C.lay || (C.lay = {});
-    if (b >= HGR_DIE) { hgrBury(S, C, g, e); if (S.hero.dead || g.dead) return; } else if (b >= HGR_LIE && !L[e.k]) { L[e.k] = S.tick; if (e.k !== a.id) down.push(e); } else if (b < 1.9) delete L[e.k];
+    if (e === gone) { hgrBury(S, C, g, e); if (S.hero.dead || g.dead) return; } else if (b >= HGR_LIE && !L[e.k]) { L[e.k] = S.tick; if (e.k !== a.id) down.push(e); } else if (b < 1.9) delete L[e.k];
   }
   if (down.length) { const w = down.map(e => hgrWho(S, e)), one = w.length === 1; hgrLine(S, C, one ? `${ucFirst(w[0].name)} больше не встаёт` : `Больше не встают: ${crownNames(w.map(x => x.name))}`, one ? `${w[0].f ? 'Ей' : 'Ему'} ${yrs(Math.max(1, w[0].y))}. Если миска не станет полнее, ${w[0].f ? 'она' : 'он'} может не дожить до тепла` : 'Если миски не станут полнее, кто-то из них не доживёт до тепла', down.map(e => e.p ? e.p.id : e.pay)); }
   if (S.tick >= C.warm) { hgrSpring(S, C, a, g); return; }

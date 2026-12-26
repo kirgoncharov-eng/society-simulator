@@ -18178,13 +18178,18 @@ function hgrTick(C, M, E, mode) {
   return f;
 }
 // what will be if nothing changes: how many days the bread lasts, who lies and who dies before the warm days
+// hunger does not take a whole house in one night: one a day, the weakest first, and the rest hold on till tomorrow — the chief has time to answer the first death
+function hgrWorst(B, E, hero) {
+  const L = E.filter(e => e.k !== hero && (B[e.k] || 0) >= HGR_DIE); if (!L.length) return null;
+  L.sort((x, y) => B[y.k] - B[x.k] || (String(x.k) < String(y.k) ? -1 : 1)); for (const e of L.slice(1)) B[e.k] = HGR_DIE - 0.01; return L[0];
+}
 function hgrAhead(S, C, mode, add) {
   const g = S._g.get(C.g), E = hgrEaters(S, g), M = { F: Math.max(0, g.treasury + (add || 0)), W: {}, B: { ...C.body } }, left = Math.max(0, C.warm - S.tick);
   if (C.own) for (const e of E) if (e.p) M.W[e.k] = Math.max(0, e.p.wealth);
   let days = null, low = null; const die = new Set(), lie = new Set();
   for (let d = 1; d <= left; d++) {
     const f = hgrTick(C, M, E.filter(e => !die.has(e.k)), mode || C.mode); if (f < 0.98 && days == null) { days = d - 1; low = [die.size, E.filter(e => !die.has(e.k) && M.B[e.k] >= HGR_LIE).length]; }
-    for (const e of E) { const b = M.B[e.k]; if (b >= HGR_DIE && e.k !== S.hero.id) die.add(e.k); else if (b >= HGR_LIE) lie.add(e.k); }
+    const w = hgrWorst(M.B, E.filter(e => !die.has(e.k)), S.hero.id); if (w) die.add(w.k); for (const e of E) if (e !== w && M.B[e.k] >= HGR_LIE) lie.add(e.k);
   }
   let more = left; if (days == null) while (more < left + 200 && M.F > 0.05) { hgrTick(C, M, E, mode || C.mode); more++; }
   for (const k of die) lie.delete(k);
@@ -18277,10 +18282,10 @@ function hgrDay(S) {
   for (const e of E) if (e.p) { e.p.wealth = M.W[e.k]; const b = hgrB(C, e.k); e.p.energy = Math.min(e.p.energy, Math.max(0.36, 1 - 0.22 * b)); }
   C.body[a.id] = Math.min(2.9, hgrB(C, a.id)); // the hero himself is on the brink only by the world's own dangers (58-danger)
   if (S.scenes && S.scenes.open.some(s => s.key.startsWith('hungry.'))) for (const e of E) if (hgrB(C, e.k) >= HGR_DIE) C.body[e.k] = HGR_DIE - 0.02; // the chief is being asked: nobody dies before he has answered
-  const down = [];
+  const down = [], gone = hgrWorst(C.body, E, a.id);
   for (const e of E) {
     const b = hgrB(C, e.k), L = C.lay || (C.lay = {});
-    if (b >= HGR_DIE) { hgrBury(S, C, g, e); if (S.hero.dead || g.dead) return; } else if (b >= HGR_LIE && !L[e.k]) { L[e.k] = S.tick; if (e.k !== a.id) down.push(e); } else if (b < 1.9) delete L[e.k];
+    if (e === gone) { hgrBury(S, C, g, e); if (S.hero.dead || g.dead) return; } else if (b >= HGR_LIE && !L[e.k]) { L[e.k] = S.tick; if (e.k !== a.id) down.push(e); } else if (b < 1.9) delete L[e.k];
   }
   if (down.length) { const w = down.map(e => hgrWho(S, e)), one = w.length === 1; hgrLine(S, C, one ? `${ucFirst(w[0].name)} больше не встаёт` : `Больше не встают: ${crownNames(w.map(x => x.name))}`, one ? `${w[0].f ? 'Ей' : 'Ему'} ${yrs(Math.max(1, w[0].y))}. Если миска не станет полнее, ${w[0].f ? 'она' : 'он'} может не дожить до тепла` : 'Если миски не станут полнее, кто-то из них не доживёт до тепла', down.map(e => e.p ? e.p.id : e.pay)); }
   if (S.tick >= C.warm) { hgrSpring(S, C, a, g); return; }
@@ -26095,13 +26100,13 @@ hgrScene('grave', {
     return { M: M.id, mk: M.id, dn: ucFirst(d.name), da: d.acc || (f ? 'свою дочь' : 'своего сына'), dm: d.acc || (f ? 'мою дочь' : 'моего сына'), dy: yrs(Math.max(1, d.y)), df: f, dl: hgrDays(Math.max(1, C.warm - d.t)), honey: d.why && d.why.to || '', seen: d.why && !d.why.to ? 1 : 0, ate: hgrAte(C, g), nd: n, ndt: hgrHeads(n), sol: a.sex === 'f' ? 'решила' : 'решил', p: clamp(0.5 + 0.5 * t - (d.why ? 0.2 : 0), 0.12, 0.85), mp: (C.plus || {})[M.id] || hgrB(C, M.id) < 0.7 ? 0 : 1 };
   } },
   roles: { hero: 'hero', M: (S, c) => c.M }, near: ['M'],
-  title: '{M} не отдаёт хоронить {=da}',
+  title: '{M} не даёт унести {=da}',
   why: [(S, c) => `${c.dn}: ${c.dy}, до тепла оставалось ${c.dl}`, (S, c) => c.honey ? `горшок мёда вы отдали ${c.honey}` : c.seen ? `вы видели, что ${c.df ? 'она слегла' : 'он слёг'}, и миску не прибавили` : c.ate, (S, c) => c.nd > 1 ? `за зиму умерли уже ${c.ndt}` : 'это первая смерть за зиму'],
   opts: [
     { id: 'a', label: 'Сесть рядом и молчать', then: 'Просидите ночь в нетопленом доме. {M} этого не забудет.', do: [['trust', 'M', 'hero', 0.2], ['hungry', 'body', 'hero', 0.3], ['trustAll', '=folk', 'hero', 0.04]], say: '{M} до утра не смотрит на {hero.acc}. Утром сам{M?|а} говорит: «Помоги поднять»' },
     { id: 'b', label: 'Сказать: «Так {=sol} я»', then: 'Правда никого не вернёт, но её запомнят. {M} либо простит, либо нет.', roll: { or: ['простит', 'не простит'], p: (S, c) => c.p, win: [['trust', 'M', 'hero', 0.3], ['trustAll', '=folk', 'hero', 0.06]], lose: [['bond', 'M', 'hero', 'enemy', '{hero?не спас|не спасла} {=dm} в голодную зиму', 0.6], ['trustAll', '=folk', 'hero', 0.06]],
       winSay: '{M} долго молчит. Потом отодвигается, чтобы {hero.dat} было где сесть', loseSay: '«Вот и живи с этим», — говорит {M}. Люди у двери молча расступаются' } },
-    { id: 'c', label: 'Сказать, что хлеба нет ни у кого', then: 'Это тоже правда. Но {M} ждёт не её.', do: [['trust', 'M', 'hero', -0.2]], say: '{M} кивает, как кивают чужим. Хоронят к вечеру, {hero.acc} не зовут' },
+    { id: 'c', label: 'Сказать, что хлеба нет ни у кого', then: 'Это тоже правда. Но {M} ждёт не её.', do: [['trust', 'M', 'hero', -0.2]], say: '{M} кивает, как кивают чужим. К вечеру уносят, {hero.acc} не зовут' },
     { id: 'd', label: (S, c) => `Отдать {M.dat} миску ${c.df ? 'умершей' : 'умершего'}, до самого тепла`, then: 'Хлеба от этой смерти не прибавится. Остальные промолчат, но сочтут.', need: (S, c) => c.mp, do: [['hungry', 'plus', '=mk'], ['trust', 'M', 'hero', 0.12], ['trustAll', '=folk', 'hero', -0.04]], say: '{M} ставит вторую миску рядом со своей и долго из неё не ест' }
   ],
   def: 'a'
@@ -26199,7 +26204,7 @@ hgrScene('spring', {
   },
   roles: { hero: 'hero', W: (S, c) => c.W, X: (S, c) => c.X ?? c.W }, near: ['W'],
   title: (S, c) => c.n ? '{W} прибегает с реки: «Лёд пошёл! Рыба сама в руки идёт»' : '{W} прибегает с реки: «Лёд пошёл! Все живы, а лёд пошёл!»',
-  why: [(S, c) => c.n ? `до тепла дожили ${c.lived}, не дожили: ${c.names}` : 'до тепла дожили все, {=lived}', (S, c) => c.rest ? `в амбаре осталось ${c.rest}` : 'амбар выметен до пола', (S, c) => c.home ? 'чужих детей забирают домой, и они плачут, что надо уходить' : 'первой рыбы взяли {=fish}'],
+  why: [(S, c) => c.n ? `до тепла дожили ${c.lived}, не дожили: ${c.names}` : 'до тепла дожили все, {=lived}', (S, c) => c.rest ? `в амбаре осталось ${c.rest}` : 'амбар выметен до пола', (S, c) => c.home ? c.n > 1 ? 'соседские дети дожили все. Их забирают домой, и на них стараются не смотреть' : 'чужих детей забирают домой, и они плачут, что надо уходить' : 'первой рыбы взяли {=fish}'],
   opts: [
     { id: 'a', label: 'Сварить всю первую рыбу и сесть за один стол', then: 'Уйдёт {=vt}. Эту зиму запомнят по последнему дню.', do: [['hungry', 'feast', '=v'], ['trustAll', '=all', 'hero', 0.1]], say: 'Едят до ночи, и никто не смотрит в чужую миску. Кто-то засыпает прямо за столом, с ложкой в руке' },
     { id: 'b', label: 'Сначала похоронить тех, кто не дожил', then: 'Всю зиму земля была мёрзлая. Их родные запомнят, что вы не начали с рыбы.', need: (S, c) => c.n > 0, do: [['trustAll', '=all', 'hero', 0.07], ['rep', 'hero', 0.04], ['hungry', 'done']], say: 'Копают все, по очереди. {hero} {you?называет|называете} каждого по имени: {=names}. Потом идут к реке' },
