@@ -105,6 +105,15 @@ function raiseCardHtml(g, b) {
 }
 
 /* --- the place --- */
+// from where the ground at (x, z) is seen past the hills: as he looks now, else from the usual side, else round it, else
+// from higher up. false: the camera keeps its own side
+function raiseEye(tx, tz, dist, x, z) {
+  if (!V3.heights) return false; const y1 = gh(x, z) + 1.5, ty = Math.max(0, gh(tx, tz));
+  const clear = e => { const X = tx + dist * e.x, Z = tz + dist * e.z, Y = Math.max(ty + dist * e.y, gh(X, Z) + 14); for (let i = 1; i < 30; i++) { const k = i / 30; if (gh(x + (X - x) * k, z + (Z - z) * k) + 1.5 > y1 + (Y - y1) * k) return false; } return true; };
+  const d = V3.cam.position.clone().sub(V3.ctl.target).normalize(); if (clear(d)) return false;
+  for (const up of [1, 1.35, 1.8]) for (const t of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, 3.14]) { const c = Math.cos(t), s = Math.sin(t), flat = 1 / up, e = { x: (FLY_EYE.x * c - FLY_EYE.z * s) * flat, y: Math.min(1, FLY_EYE.y * up), z: (FLY_EYE.x * s + FLY_EYE.z * c) * flat }; if (clear(e)) return e; }
+  return { x: 0.1, y: 1, z: 0.25 };
+}
 async function raiseEnter(k, common = false) {
   const U = RAISE_UI; U.k = k; U.common = !!common; U.open = true; U.fixed = true; U.ok = null;
   if (playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
@@ -113,7 +122,7 @@ async function raiseEnter(k, common = false) {
   U.at = p || { x: h.x + 14, y: h.y, angle: h.angle || 0 };
   raiseTry();
   if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
-  follow = false; followVillage = directed = null; fly3D((U.at.x + h.x) / 2, (U.at.y + h.y) / 2 + 4, false, U.common ? Math.max(120, Math.hypot(U.at.x - h.x, U.at.y - h.y) * 1.7) : innerWidth < 700 ? 120 : 92);
+  follow = false; followVillage = directed = null; const fx = (U.at.x + h.x) / 2, fz = (U.at.y + h.y) / 2 + 4, far = U.common ? Math.max(120, Math.hypot(U.at.x - h.x, U.at.y - h.y) * 1.7) : innerWidth < 700 ? 120 : 92; fly3D(fx, fz, false, far, false, raiseEye(fx, fz, far, U.at.x, U.at.y));
   raiseDraw();
 }
 function raiseLeave() { const U = RAISE_UI; U.k = null; U.at = null; U.ok = null; U.tag.hidden = true; for (const n of ['ghost', 'plot']) if (U[n]) { U[n].removeFromParent(); U[n].geometry.dispose(); U[n] = null; } U.ghostK = ''; }
@@ -144,7 +153,7 @@ document.addEventListener('click', async ev => {
   const U = RAISE_UI, ds = t.dataset, act = ds.raise;
   if (ds.raiseTab) { U.tab = ds.raiseTab; U.sheet.querySelector('.ra-body').scrollTop = 0; return raiseDraw(); }
   if (ds.raiseKind) return raiseEnter(ds.raiseKind, ds.common !== undefined);
-  if (ds.raiseLook) { const [x, y] = ds.raiseLook.split(',').map(Number); follow = false; directed = null; fly3D(x, y, false, 62); return; }
+  if (ds.raiseLook) { const [x, y] = ds.raiseLook.split(',').map(Number); follow = false; directed = null; fly3D(x, y, false, 62, false, raiseEye(x, y, 62, x, y)); return; }
   if (ds.raiseUse) { const [bid, a, to, com] = ds.raiseUse.split('|'); return raiseSend({ op: 'use', bid, act: a, ...(to && { to: +to }), ...(com && { common: true }) }, t.querySelector('b').textContent.toLowerCase()); }
   if (act === 'toggle') return raiseOpen(!U.open);
   if (act === 'close') return raiseOpen(false);
