@@ -1,11 +1,11 @@
-/* ---------- «Строю сам»: what the chief raises for all (движок — 58-town-works, 58-town-faith) ---------- */
+/* ---------- «Строю сам»: what the chief raises for all (движок — 58-town-works, 58-town-spirit) ---------- */
 // The same hand as 18-raise-forms. What is new: cloth. A village has a colour and a pattern of its own (57-culture), and
 // they are seen here: on the loom, on the line, over the door of the long house.
 const RAISE_DYE = { ochre: 0xc8913a, blue: 0x4a74ae, green: 0x5d8f52, white: 0xe8e2d2, red: 0xb1483a, black: 0x3c3836 };
 const raiseMark = c => c === 'white' || c === 'ochre' ? 0x8a3f30 : c === 'black' ? 0xd8b46a : 0xefe4c8;
 const RAISE_LOOK0 = { color: 'red', pattern: 'stripes' };
 // what a building shows of its village: the sign it wears
-function raiseLook(g) { const c = g && g.cult; return c ? { color: c.color, pattern: c.pattern } : RAISE_LOOK0; }
+function raiseLook(g) { const c = g && g.cult; return c ? { color: c.color, pattern: c.pattern, day: c.day, n: 5 } : RAISE_LOOK0; }
 // a length of cloth between four corners (top left, top right, bottom right, bottom left) with the village's pattern on it
 function raiseCloth3D(p, a, b, c, d, o, rows = 4) {
   const dye = RAISE_DYE[o.color] || RAISE_DYE.red, ink = raiseMark(o.color), sub = (q, r) => q.map((v, i) => v - r[i]), at = (u, v, up = 0) => { const s = a.map((x, i) => (x + (b[i] - x) * u) * (1 - v) + (d[i] + (c[i] - d[i]) * u) * v); return s.map((x, i) => x + nn[i] * up); };
@@ -34,7 +34,7 @@ Object.assign(RAISE_FORMS, {
     p.at(2.35, 0, -0.7, 0, () => { for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; p.ball(-0.1, 0.25 + Math.sin(a) * 1.05, Math.cos(a) * 0.95, 0.40, 0.30, 0.32, 'stone', p.vary(0x7d756b, 0.14), { seg: 7, ring: 4 }); } p.box(-0.22, 0.6, 0, 0.3, 1.2, 1.5, 'dark', 0x6a5a50); for (let i = 0; i < 6; i++) p.ball(0.12, 0.1, -0.45 + i * 0.18, 0.14, 0.09, 0.13, 'plain', p.pick([0xe0662a, 0xf0a040, 0x6a3a28]), { seg: 5, ring: 3 }); });
     p.at(1.3, 5.3, -0.7, 0, () => { p.box(0, 0, 0, 0.9, 0.12, 0.8, 'plank1', W.dark); });
     // the threshing floor
-    p.loft([[[0.4, -0.12, 2.5], 2.9, 1.35], [[0.4, 0.07, 2.5], 2.75, 1.25]], 'earth', 0xc7a67c, { seg: 18 }); p.quad([-2.1, 0.09, 1.45], [2.9, 0.09, 1.45], [2.9, 0.09, 3.5], [-2.1, 0.09, 3.5], 'earth', 0xcdb088, { n: [0, 1, 0] });
+    p.loft([[[0.4, -0.12, 2.5], 1.35, 2.9], [[0.4, 0.07, 2.5], 1.25, 2.75]], 'earth', 0xc7a67c, { seg: 18 }); p.quad([-2.1, 0.09, 1.45], [2.9, 0.09, 1.45], [2.9, 0.09, 3.5], [-2.1, 0.09, 3.5], 'earth', 0xcdb088, { n: [0, 1, 0] });
     if (p.far) return;
     for (let i = 0; i < 5; i++) p.at(-3.9 + (i % 2) * 0.55, 0, 0.6 - i * 0.62, i * 1.3, () => raiseSheaf3D(p, 1.65)); for (let i = 0; i < 4; i++) p.at(-1.4 + i * 0.95, 0.1, 2.0 + (i % 2) * 0.5, i, () => { const t = 1.5; p.at(0, 0.28, 0, 0, () => p.loft([[[-t / 2, 0, 0], 0.30], [[-0.1, 0.02, 0], 0.16], [[t / 2, 0.02, 0], 0.32]], 'thatch', p.vary(0xe4c069, 0.08), { seg: 8, ends: 'end0', endColor: 0xd8b058 })); });
     p.rod([2.3, 0.1, 2.9], [2.7, 2.1, 1.75], 0.05, 'log0', W.board, { seg: 5 }); p.rod([2.7, 2.1, 1.75], [2.95, 1.35, 1.95], 0.065, 'log1', W.dark, { seg: 5 }); p.at(3.3, 0, 2.6, 0, () => YARD_THINGS.basket(p, 0.42)); p.at(3.6, 0, 1.6, 1, () => YARD_THINGS.sack(p, 0.44));

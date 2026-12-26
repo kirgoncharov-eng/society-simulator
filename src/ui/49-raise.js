@@ -16,7 +16,7 @@ const raiseSvg = k => { const t = raiseThumb(k); return t ? `<img src="${t}" alt
 const RAISE_PIC = {};
 const raiseWears = k => { if (!RAISE_WEARS.has(k)) return undefined; const a = S && S.hero && S._a.get(S.hero.id); return raiseLook(a && S._g.get(a.group)); };
 function raiseThumb(kind) {
-  const look = raiseWears(kind), k = look ? `${kind} ${look.color} ${look.pattern}` : kind; if (RAISE_PIC[k] !== undefined) return RAISE_PIC[k]; if (!V3.on || !V3.ready || !V3.ren || !V3.kit) return '';
+  const look = raiseWears(kind), k = look ? `${kind} ${look.color} ${look.pattern} ${look.day}` : kind; if (RAISE_PIC[k] !== undefined) return RAISE_PIC[k]; if (!V3.on || !V3.ready || !V3.ren || !V3.kit) return '';
   RAISE_PIC[k] = '';
   try {
     const W = 232, H = 184, T = THREE, geo = raiseGeo3D(kind, null, look), mat = new T.MeshStandardMaterial({ map: yardSheet3D(T), vertexColors: true, roughness: 1, side: T.DoubleSide }), sc = new T.Scene(), m = new T.Mesh(geo, mat), sun = new T.DirectionalLight(0xfff1d6, 2.6);

@@ -196,7 +196,7 @@ function raiseVisits(S, g, people, homeOf, light) {
   for (const b of g.builds) if (b.show >= day) { let n = 0; for (const P of people) if (P.a.age >= 14 && n < 12 && lifeHash(P.a.id, day, 53) < 0.85) { const at = Math.max(12 * 60, P.plan.route && !P.plan.sea && P.plan.finish < set - 100 ? P.plan.finish + 5 : 0) + n * 3, k = b.kind === 'market' ? 'fair' : 'crowd'; if (addVisit(S, P.plan, k, round(b, n, b.kind === 'thing' ? -2 : 1.5), at, 120, 'home') || addVisit(S, P.plan, k, round(b, n, b.kind === 'thing' ? -2 : 1.5), set - 70, 60, 'home')) n++; } }
   for (const b of g.builds) { // the chief's works: who has business there today (58-town-works)
     const V = COMMON_X[b.kind] && COMMON_X[b.kind].visit; if (!V || b.show >= day || b.state === 'ruin' || b.state === 'burned' || !V.when(s0)) continue; let n = 0;
-    for (const P of people) if (n < V.n && V.who(S, g, P.a) && lifeHash(P.a.id, day, 57) < 0.6) { const at = V.inside ? raiseFace(b, b.footprint.depth / 2 + 1.2) : round(b, n, 1.3); if (addVisit(S, P.plan, V.k, at, Math.max(set + V.at, P.plan.route && P.plan.finish ? P.plan.finish + 5 : 0) + n * 3, V.long, 'home')) n++; }
+    for (const P of people) if (n < V.n && V.who(S, g, P.a, b) && lifeHash(P.a.id, day, 57) < 0.6) { const at = V.inside ? raiseFace(b, b.footprint.depth / 2 + 1.2) : round(b, n, 1.3); if (addVisit(S, P.plan, V.k, at, Math.max(set + V.at, P.plan.route && P.plan.finish ? P.plan.finish + 5 : 0) + n * 3, V.long, 'home')) n++; }
   }
   for (const b of raisedIn(g)) {
     if (b.kind === 'swing' && !wet && !winter) {
