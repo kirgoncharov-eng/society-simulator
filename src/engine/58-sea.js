@@ -193,6 +193,7 @@ function seaNo(S, a) {
   if (S.tick < Z.wait) return `лодку конопатят после похода, ещё ${Z.wait - S.tick} ${pl(Z.wait - S.tick, 'день', 'дня', 'дней')}`;
   if (S.weather && S.weather.kind === 'storm') return 'сегодня шторм';
   if (sick) return 'вы еле держитесь на ногах'; if (awayOf(S, a)) return `вы ${awayOf(S, a)}`;
+  if (hgrOn(S)) return 'деревня голодает: сейчас вождь нужен дома';
   if (tableOn(S) || mutOn(S)) return 'сначала закончите то, что начали дома';
   if (!Z.crew.length) return 'одному такую лодку не увести: возьмите хоть кого-нибудь'.replace('одному', fem(a, 'одному', 'одной'));
   return '';

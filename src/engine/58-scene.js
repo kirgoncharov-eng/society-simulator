@@ -139,6 +139,7 @@ function scenesDay(S) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (busy && !def.over || full && def.over === 1) continue;
+    if (hgrHard(S) && !key.startsWith('hungry.') && def.over !== true) continue; // in the hungry winter nobody comes about a trifle (58-hungry)
     if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
@@ -327,6 +328,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
     else if (k === 'sway') { const C = mutOf(S), id = sceneId(S, sc, e[1]); if (C) mutLean(S, C, mutV(C, id), sceneVal(sc, e[2]), e[3]); } // ['sway', role, d, why]: whose side one of the village is on (58-scenes-mut)
     else if (k === 'mut') mutDo(S, sc, e[1], e[2]);
+    else if (k === 'hungry') hgrDo(S, sc, e[1], e[2], e[3]); // ['hungry', mode, x, y]: the bread and the strength of the village (58-scenes-hungry)
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
     else if (k === 'sea') seaDo(S, sc, e[1], e[2], e[3]); // ['sea', mode, x, y]: the boat, the voyage, another shore (58-sea)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)

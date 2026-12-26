@@ -110,7 +110,7 @@ const nearHouse = st => (({ hut: ['землянка', 'землянку'], long:
 // he did not come: only one who waited holds it against him, and only if he could have come
 function nearMiss(S, N, a, m, o) {
   const tie = nearTie(a, m), St = S.stats.near || (S.stats.near = { go: 0, miss: 0, back: 0 });
-  if (!tie || o.k === 'court' || awayOf(S, a) || unfree(a) || N.busy) return;
+  if (!tie || o.k === 'court' || awayOf(S, a) || unfree(a) || N.busy || hgrThen(S, o.t)) return; // in the hungry winter everybody buries his own: nobody counts who came
   St.miss++; bump(m, a, -NEAR_MISS); N.miss = N.miss.filter(q => q.w !== m.id).concat({ w: m.id, k: o.k, what: o.what, t: S.tick, tie }).slice(-10);
 }
 // he is with a neighbour: his own work stands, and on a building he really works

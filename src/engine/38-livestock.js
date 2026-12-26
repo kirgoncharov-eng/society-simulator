@@ -201,7 +201,7 @@ function livestockLoss(S, g, mem, losses, kind) {
     if (kind !== 'winter') meat += amount * LIVESTOCK[animal].meat;
     countLivestock(S, `${kind}_${animal}`, amount);
   }
-  if (meat) { animalFoodIn(g, meat); countLivestock(S, 'meat', meat); }
+  if (meat && !g.thin) { animalFoodIn(g, meat); countLivestock(S, 'meat', meat); }
   const sum = changes.reduce((n, [, v]) => n + v, 0);
   if (kind === 'hunger') return;
   countLivestock(S, kind, sum);
@@ -259,7 +259,7 @@ function warmLivestock(S, g, mem, season) {
   const grazing = Math.min(1, forage / Math.max(0.01, grazingNeed(g)));
   const pigs = animalCount(g, 'pig'), mast = g.pigRange && S.forest[g.pigRange.cell] >= FOREST.young ? g.pigRange.mast : 0;
   const pigFeed = Math.max(0, pigs * 0.43 - (season === 3 ? mast * 0.95 : 0));
-  const grain = Math.min(pigFeed, pigGrain(g, mem.length));
+  const grain = g.thin ? 0 : Math.min(pigFeed, pigGrain(g, mem.length)); // 58-hungry: nobody pours grain to pigs while people count it
   if (grain) { g.treasury -= grain; g.grain -= grain; }
   const pigCondition = pigFeed ? (grain / pigFeed + 0.5) / 1.5 : 1;
   if (g.breedingYear !== Math.floor(S.tick / 360) && season === 1) {
@@ -270,7 +270,7 @@ function warmLivestock(S, g, mem, season) {
       if (young) { changeAnimals(S, g, kind, n + young); countLivestock(S, `young_${kind}`, young); }
     }
   }
-  const milk = (animalCount(g, 'goat') * LIVESTOCK.goat.milk + animalCount(g, 'sheep') * LIVESTOCK.sheep.milk + animalCount(g, 'cow') * LIVESTOCK.cow.milk) * grazing;
+  const milk = g.thin ? 0 : (animalCount(g, 'goat') * LIVESTOCK.goat.milk + animalCount(g, 'sheep') * LIVESTOCK.sheep.milk + animalCount(g, 'cow') * LIVESTOCK.cow.milk) * grazing;
   g.treasury += milk;
   if (milk) countLivestock(S, 'milk', milk);
   if (season === 2 && g.shearYear !== Math.floor(S.tick / 360)) {

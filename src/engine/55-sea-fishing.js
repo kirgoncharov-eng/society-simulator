@@ -180,7 +180,7 @@ function settleSeaFishing(S, trips) {
     const amount = Math.min(stock.amt / 0.55, crew.reduce((n, a) => n + 0.34 * (0.4 + a.energy * 0.6), 0) *
       (0.3 + 0.7 * stock.amt / stock.cap) * (season === 0 ? 0.45 : 1));
     stock.amt -= amount * 0.55;
-    animalFoodIn(g, amount);
+    if (!g.thin) animalFoodIn(g, amount);
     if (g.shoreDeal) shoreCatch(S, g, amount); // КМ2: a fifth is owed to the beach's village
     v.catch = amount;
     boat.last = { tick: S.tick, ...v };

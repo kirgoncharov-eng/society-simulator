@@ -7,9 +7,10 @@
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', hungry: 'Голодная зима', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
+const measG = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'меры', 'мер', 'мер') : 'меры'}`; }; // «до одной меры»
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
 const aimTitle = (k, a) => Array.isArray(AIM_TITLE[k]) ? AIM_TITLE[k][a.sex === 'f' ? 1 : 0] : AIM_TITLE[k];
 // a village the family could move to: has water (or no plague), takes them (the same reasons moveCmd weighs)
@@ -188,6 +189,7 @@ function aimOf(S, key, a, g) {
     push({ k: 'open', label: 'Что ещё можно сделать' });
     return out;
   }
+  if (key === 'hungry') return hgrAim(S, a, g, out, push); // «Голодная зима» (58-hungry)
   if (key === 'mut') return mutAim(S, a, g, out, push); // «Против вас» (58-mut)
   if (key === 'elder') return elderAim(S, a, g, out, push); // «Старший на острове» (58-elder)
   if (key === 'chief') return chiefAim(S, a, g, out, push); // Дело вождя (58-chief)
@@ -259,6 +261,7 @@ function heroAimAlone(S, a) {
   doors.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes before one that does not
   if (V && !G && left <= 0) deed.push({ k: 'cmd', cmd: 'settle', label: 'Поставить свою деревню', tip: 'Вы станете вождём. Первый год трудный: ни домов, ни поля' });
   else if (V && !G && !a.robber && !V.look) deed.push({ k: 'cmd', cmd: 'seek', label: 'Идти искать людей', tip: 'Уйдёте туда, где видели чужой дым. Это отнимет силы' });
+  if (deed.length) doors.length = Math.min(2, doors.length); // three buttons and no more: the two likeliest doors and what he can do himself
   const acts = a.wealth < 1 && yes.length ? [...doors, ...deed] : [...deed, ...doors]; // a hungry one thinks of bread first
   const note = [yes.length ? `Примут в ${aimList(yes)}.` : '', no.length ? `Откажут в ${no.join('; в ')}.` : ''].filter(Boolean).join(' ') || null;
   const need = left === 1 ? 'одного' : left === 2 ? 'двоих' : 'троих', who = V && V.names.length ? `С вами ${left > 0 ? 'уже ' : ''}${aimList(V.names)}` : 'С вами пока никого';
@@ -287,6 +290,7 @@ function heroAim(S, pick) {
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it
+  if (hgrOn(S) && g.leader === a.id) open.push('hungry'); // bread comes before everything
   if (mutOn(S) && g.leader === a.id) open.push('mut'); // his own place is at stake: nothing comes before it
   if (elderOn(S)) open.push('elder'); // while the chiefs are choosing, this is what he is busy with
   if (g.leader === a.id) open.push('chief');

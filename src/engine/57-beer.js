@@ -27,7 +27,7 @@ function brewersOf(S, g) {
 // who brews and who pays: a brewer of the village sells the beer, else the household (or the village) brews its own
 function brew(S, g, guests, kind, payer) {
   const B = beerStats(S), n = guests.length, cost = BEER_PER * n;
-  if (n < 3) return false;
+  if (n < 3 || g.thin) return false;
   const brewer = brewersOf(S, g).sort((a, b) => b.wealth - a.wealth)[0];
   const purse = payer ? Math.max(0, payer.wealth - 3) : Math.max(0, g.treasury - g.members.length * 2.5);
   // a household's grain is what its own fields gave, plus its share of the common store's grain
