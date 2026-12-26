@@ -1,0 +1,56 @@
+// «За морем» in the page (49-sea, 49-sea-show, 28-sea-boat): node tools/sea-stage-check.mjs [mac|phone]   (около минуты; нужен playwright)
+// mac:   the notice over the boat → who goes → the way over the sea → the other island, its places → the way back → the days of
+//        home go on. A save made on the other shore opens there again. No page errors, no step where nothing can be pressed.
+// phone: the same from the shore of the other island: nothing leaves the screen, everything can be pressed.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const need = createRequire(import.meta.url), SIM = need('../dist/sim.cjs'), { chromium } = need('playwright');
+const DEV = { mac: { viewport: { width: 900, height: 600 }, trips: 1 }, phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, visit: 1 } }, only = process.argv[2]; // TRACE=1 prints every step
+let n = 0; const send = (S, kind, args) => { const id = `n${++n}`; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
+const quiet = S => { for (const x of SIM.heroAsks(S).asks) send(S, 'answer', { ask: x.id, opt: x.def, keep: true }); };
+const order = (S, args) => { const id = send(S, 'sea', { by: S.hero.id, ...args }); SIM.step(S); return S.intentResults[id].result; };
+// a hero with a boat, grain and people who would go
+function world(visit) {
+  for (let seed = 5000; seed < 7000; seed += 77) {
+    const S = SIM.newWorld(seed, {}); while (S.tick < 360 * 2 + 200) SIM.step(S);
+    const h = S.agents.filter(a => a.group && S._g.get(a.group).home && a.age >= 20 && a.age < 36 && S._g.get(a.group).leader !== a.id).sort((p, q) => S._g.get(q.group).members.length - S._g.get(p.group).members.length || p.id - q.id)[0]; if (!h) continue;
+    SIM.setHero(S, h.id); send(S, 'decide', { on: true }); SIM.step(S); order(S, { op: 'open' }); for (let d = 0; d < 10; d++) { quiet(S); SIM.step(S); } SIM.seaStage(S, 'ready');
+    const a = S._a.get(S.hero.id); for (let d = 0; d < 300 && (SIM.seaView(S).wait || /зимой|шторм|ногах|закончите|вы /.test(SIM.seaView(S).no)); d++) { quiet(S); SIM.step(S); } if (!S.hero || S.hero.dead) continue; quiet(S); SIM.step(S); if (SIM.heroAsks(S).asks.length) continue;
+    a.wealth = Math.max(a.wealth, 30); const go = SIM.seaMates(S, a).filter(m => m.ok); if (go.length < 2) continue; if (!visit) return S;
+    for (const m of go.slice(0, 2)) order(S, { op: 'crew', id: m.id }); if (!order(S, { op: 'sail', v: 9 }).ok) continue; for (let d = 0; d < 16 && S.sea.st !== 'landing' && S.hero && !S.hero.dead; d++) { quiet(S); SIM.step(S); } if (S.sea.st !== 'landing') continue; return SIM.seaCross(S);
+  }
+  throw new Error('нет острова, с которого можно уплыть');
+}
+const browser = await chromium.launch();
+async function run(name, { visit, ...opt }) {
+  const T0 = Date.now(), page = await (await browser.newContext({ ...opt, offline: true })).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(45000);
+  await page.addInitScript(() => { window.__winterFast = 1; localStorage.setItem('sto-zim.called', '["x"]'); }); await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3().on));
+  const load = w => page.evaluate(s => { window.__labStore().restoreRecord({ w: s, viewMode: 'days' }); for (const i of ['titleScreen', 'focus']) document.getElementById(i).hidden = true; document.body.classList.remove('title-screen'); window.__labTempo.dayMs(400); }, w), W = world(visit), home = visit ? W.sea.home.seed : W.seed; await load(SIM.serialize(W));
+  if (!visit) { await page.waitForSelector('[data-sea="open"]'); await page.evaluate(() => document.querySelector('[data-sea="open"]').click()); }
+  const seen = [], kinds = new Set(); let last = '', turn = 0, saved = 0, hubs = 0;
+  for (;;) {
+    const s = await (await page.waitForFunction(l => { const s = window.__labSea(), t = window.__lab().tick; if (!s.on) return { step: 'home', t, seed: window.__lab().seed, err: s.err }; if (!['ask', 'end', 'hub', 'prep'].includes(s.step) || !s.live || document.body.classList.contains('stage-dark')) return false; const id = [s.step, s.key, t].join(); return id !== l && { id, step: s.step, key: s.key, t, err: s.err, guest: s.guest }; }, last, { polling: 60 }).catch(async e => { throw new Error(`${name}: застряли после ${seen.slice(-3)}: ${JSON.stringify(await page.evaluate(() => ({ ...window.__labSea(), cls: document.body.className })))}\n${errs.join('\n')}`); })).jsonValue();
+    assert.ok(!s.err, `${name}: ${s.err}`); assert.deepEqual(errs, [], name); last = s.id; seen.push(s.key ? `${s.step}:${s.key}` : s.step); if (process.env.TRACE) console.log(name, ((Date.now() - T0) / 1000).toFixed(0), seen.at(-1), s.t); kinds.add(s.step); assert.ok(seen.length < 60, `${name}: плаванию нет конца`);
+    if (s.step === 'home') { assert.equal(s.seed, home, `${name}: вернулся не на свой остров`); break; }
+    // what is on the screen is on it whole, and can be pressed
+    const box = await page.evaluate(() => { const e = [...document.querySelectorAll('#focus:not([hidden]) .modal, #sea .sea-side, #sea .sea-panel')].filter(q => q.offsetWidth)[0], B = [...document.querySelectorAll('#focus:not([hidden]) [data-ask-opt], #focus:not([hidden]) [data-sea-next], #sea [data-sea-act]')].filter(q => q.offsetWidth).map(q => q.getBoundingClientRect()); const r = e && e.getBoundingClientRect(); return { n: B.length, out: B.filter(q => q.left < -1 || q.right > innerWidth + 1).length, e: r && [r.left, r.right, r.top, r.bottom], w: innerWidth, h: innerHeight, text: document.body.innerText.match(/undefined|NaN|\[object|\{[a-z]/) }; });
+    assert.ok(box.n, `${name}/${seen.at(-1)}: нажать нечего`); assert.equal(box.out, 0, `${name}/${seen.at(-1)}: кнопка за краем экрана`); assert.ok(!box.text, `${name}/${seen.at(-1)}: сломанная строка ${box.text}`); if (box.e) assert.ok(box.e[0] >= -1 && box.e[1] <= box.w + 1 && box.e[2] >= -1 && box.e[3] <= box.h + 1, `${name}/${seen.at(-1)}: панель не помещается: ${box.e}`);
+    if (s.step === 'hub' && !saved++) { // a save made here opens here
+      const is = () => page.evaluate(() => { const S = window.__lab(); return [S.seed, S.tick, S.sea.left, S.hero.id]; }), was = await is(); await page.evaluate(async () => { const st = window.__labStore(); await st.saveSlot('sea-check'); st.restoreRecord(await st.loadSlot('sea-check')); });
+      await page.waitForFunction(() => window.__labSea().on && window.__labSea().step === 'hub' && !document.body.classList.contains('stage-dark')); assert.deepEqual(await is(), was, `${name}: сохранение в гостях открылось не там`);
+    }
+    turn++; const did = await page.evaluate(([st, k, stay]) => {
+      const q = x => [...document.querySelectorAll(x)], press = e => { if (!e) return 0; e.click(); return 1; };
+      if (st === 'ask') { const L = q('#focus [data-ask-opt]'); return press(L[k % L.length]); } if (st === 'end') return press(q('#focus [data-sea-next]')[0]);
+      if (st === 'hub') { const L = q('#sea .sea-places button'); return press(L.length && stay ? L[k % L.length] : q('#sea [data-sea-act="home"]')[0]); } // two visits are enough: all of them are in sea-check
+      for (let i = 0; i < 4; i++) { const e = document.querySelector('#sea .sea-men>.sea-man:not(.on)'); if (e) e.click(); } return press(document.querySelector('#sea [data-sea-act="sail"]:not([disabled])'));
+    }, [s.step, turn, s.step === 'hub' && hubs++ < 2]); assert.ok(did, `${name}/${seen.at(-1)}: нажать нечего`);
+  }
+  assert.ok(kinds.has('ask') && kinds.has('end') && kinds.has('hub'), `${name}: пропущены шаги: ${seen}`); assert.ok(seen.includes('ask:sea.home'), `${name}: дома никто не встретил: ${seen}`);
+  // the days of home go on
+  const t = await page.evaluate(() => window.__lab().tick); await page.waitForFunction(t => { const b = document.querySelector('#focus:not([hidden]) [data-ask-opt], [data-wn=later]'); if (b) b.click(); return window.__lab().tick > t; }, t, { polling: 400 }); assert.deepEqual(errs, [], name); await page.close();
+  console.log(`${name}: ${seen.length} шагов, ${((Date.now() - T0) / 1000).toFixed(0)} с — ${seen.filter(q => q.startsWith('ask')).map(q => q.slice(4)).join(', ')}`);
+}
+try { await Promise.all(Object.entries(DEV).filter(([k]) => !only || k === only).map(([k, v]) => run(k, v))); } finally { await browser.close(); }
+console.log('sea-stage-check: ok');

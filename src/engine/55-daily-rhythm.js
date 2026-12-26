@@ -17,7 +17,7 @@ function daylightHours(tick) {
 // The committed world is the one at the start of the displayed day. An
 // observed day can be calculated ahead from that same world, including its RNG.
 function prepareDay(S) {
-  const end = restore(serialize(S)), plans = new Map();
+  const end = restore(serializeDay(S)), plans = new Map();
   step(end, plans);
   staggerVillageDay(S, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)

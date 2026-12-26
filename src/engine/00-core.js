@@ -54,6 +54,7 @@ function index(S) {
   S._agentsById = [];
   S._groupsById = [];
   for (const a of S.agents) S._agentsById[a.id] = a;
+  for (const a of S.guests || []) S._a.set(a.id, S._agentsById[a.id] = a); // 58-sea: they are here, but this world does not live their life
   for (const g of S.groups) S._groupsById[g.id] = g;
 }
 // ex.causes: ids of the events that led to this one (a linked chronicle); returns the event

@@ -107,7 +107,7 @@ const browser = await launchBrowser();
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
-  await ctx.addInitScript('window.Worker = undefined; window.__winterFast = "rough";'); // the picture is drawn small: the check looks at the place of the camera
+  await ctx.addInitScript('window.Worker = undefined; window.__winterFast = "rough"; window.__noSea = 1;'); // the picture is drawn small: the check looks at the place of the camera
 
   // 0. Эталон: «Первая крыша» (seed 5000, день 210)
   let refDist = 0;

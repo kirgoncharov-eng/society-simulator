@@ -110,7 +110,7 @@ function parleyPay(S, A, B, LA, LB, best) {
 }
 function warband(S, A) {
   const L = S._a.get(A.leader), n = A.members.length;
-  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m.age >= 17 && m.energy > 0.3);
+  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !m.sea && !unfree(m) && m.age >= 17 && m.energy > 0.3);
   able.sort((a, b) => (b.job === 'guard') - (a.job === 'guard') || fightPow(b, A) - fightPow(a, A));
   return able.filter(m => m !== L || n < 8).slice(0, Math.max(3, Math.min(Math.round(n * 0.45), 4 + Math.round(n * 0.25))));
 }

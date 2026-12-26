@@ -5,6 +5,7 @@
 const VM_LIFE = 5200, VM_MAX = 3;
 const VM = { world: null, tick: -1, was: null, list: [], el: null, n: 0 };
 const VM_ICON = {
+  sea: '<path d="M2 10.2h12l-2 3H4z"/><path d="M8 2v7.2M8 2.6l4.4 5.6H8"/>',
   birth: '<path d="M2.5 8.5h11M4 8.5c0 3 1.8 4.6 4 4.6s4-1.6 4-4.6M3 13.6h10"/><circle cx="8" cy="5.2" r="2"/>',
   death: '<path d="M8 2.2c1.6 2 1.9 3 0 4.4-1.9-1.4-1.6-2.4 0-4.4zM6.3 7.6h3.4v6H6.3zM4.4 13.6h7.2"/>',
   wedding: '<circle cx="6" cy="9" r="3.4"/><circle cx="10" cy="9" r="3.4"/>',

@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], browser = await chromium.launch();
 const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, play: 'careful', place: 0, a: 104, kind: 'barn', twist: 'plant' }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, play: 'careful', place: 1, a: 46, kind: 'beat', twist: 'shield' } };
 async function run(name, { opt, play, place, a, kind, twist }) {
-  const page = await (await browser.newContext(opt)).newPage(), errs = [], R = die(5 + a); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000); await page.addInitScript(() => { window.__winterFast = true; });
+  const page = await (await browser.newContext(opt)).newPage(), errs = [], R = die(5 + a); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000); await page.addInitScript(() => { window.__noSea = 1; window.__winterFast = true; });
   const url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)); await page.goto(url);
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/${name}-${String(n++).padStart(2, '0')}-${k}.png` }); } };
   const click = sel => page.locator(sel).first().click({ timeout: 20000 });
