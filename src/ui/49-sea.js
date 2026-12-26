@@ -8,7 +8,7 @@
 const SEA = { on: false, run: 0, step: '', x: null, g: 0, set: null, pose: null, cam: null, glow: null, thick: 0, wait: null, end: null, at: null, pick: null, grain: null, asked: '', tag: null, tagKey: '', err: '', keep: null, idle: new Map(), chart: null, thrown: 0 };
 const seaIs3D = () => !!(S && V3.on && V3.ready && !V3.ctxLost && V3.houseById), seaAll = () => reduce || !!window.__winterFast && window.__winterFast !== 'film';
 const seaPhone = () => innerWidth <= 820;
-const seaAskNow = () => { const sc = S && S.scenes && S.scenes.open.find(o => /^(voy|isle)\.|^sea\.(fire|home)$/.test(o.key)); return sc ? choiceAsks().find(x => x.id === sc.ask) || null : null; };
+const seaAskNow = () => { const sc = S && S.scenes && S.scenes.open.find(o => /^(voy|isle|sail)\.|^sea\.(fire|home)$/.test(o.key)); return sc ? choiceAsks().find(x => x.id === sc.ask) || null : null; };
 const seaKeyOf = x => { const sc = x && S.scenes && S.scenes.open.find(o => o.ask === x.id); return sc ? sc.key : ''; };
 const seaCap1 = s => (s ? s[0].toUpperCase() + s.slice(1) : s), seaCount = (n, a, b, c) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c}`;
 const SEA_REL_WORD = r => (r < -0.3 ? 'вам здесь не рады' : r < -0.05 ? 'на вас косятся' : r < 0.15 ? 'к вам присматриваются' : r < 0.45 ? 'вам здесь рады' : 'вы здесь свои');
@@ -36,11 +36,11 @@ function seaTick() {
 function seaEnter(mode) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); if (typeof ffEnd === 'function' && CHOICE.ff) ffEnd();
   closeFocus(true); $('focus').hidden = true; CHOICE.open = null; focusEv = null; if (seaIs3D()) { winTownCam(true); if (V3.seed !== S.seed) rebuildStatic(S, performance.now()); rebuildObstacles3D(S); SEAB.cache = null; } winTownReset(); // a saga just loaded: the land first, then the places on it
-  SEA.on = true; SEA.run++; SEA.err = ''; SEA.pose = SEA.glow = SEA.at = SEA.end = SEA.x = SEA.set = null; SEA.thick = 0; SEA.root = seaRootSeed(); SEA.keep = { shown: new Set(CHOICE.shown), last: new Set(CHOICE.lastCall), seed: S.seed };
+  SEA.on = true; SEA.run++; SEA.err = ''; SEA.pose = SEA.sails = SEA.glow = SEA.at = SEA.end = SEA.x = SEA.set = null; SEA.thick = 0; SEA.root = seaRootSeed(); SEA.keep = { shown: new Set(CHOICE.shown), last: new Set(CHOICE.lastCall), seed: S.seed };
   document.body.classList.add('sea-on', 'stage-on'); seaRoot().hidden = false; seaLoop(mode, SEA.run);
 }
 function seaExit() {
-  if (!SEA.on) return; const stay = SEA.keep; SEA.on = false; SEA.run++; SEA.pose = SEA.glow = SEA.set = SEA.x = SEA.end = null; SEA.thick = 0; SEA.step = ''; SEA.wait = null;
+  if (!SEA.on) return; const stay = SEA.keep; SEA.on = false; SEA.run++; SEA.pose = SEA.sails = SEA.mist = SEA.glow = SEA.set = SEA.x = SEA.end = null; SEA.thick = 0; SEA.step = ''; SEA.wait = null;
   if (stay && S && stay.seed === S.seed) { CHOICE.shown = stay.shown; CHOICE.lastCall = stay.last; }
   document.body.classList.remove('sea-on', 'stage-on', 'stage-dark', 'sea-film'); const el = seaRoot(); el.hidden = true; el.innerHTML = ''; const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null;
   SEAW.want = SEAW.k = 0; seaWaves(0); if (V3.actors) V3.actors.clear(); if (seaIs3D()) winTownCam(false); else WTN.eye = null; winTownReset(); routineWorld = null; projection = null; NEAR.key = ''; SEA.tagKey = '';
@@ -51,7 +51,9 @@ async function seaLoop(mode, run) {
     if (mode === 'prep') { const go = await seaPrep(); if (!live()) return; if (go) await seaLeave(); }
     while (live() && dead < 3) {
       const Z = S && S.sea, x = Z && seaAskNow(); if (!Z || !heroOn()) break;
+      const V = sailNow(); if (x && V && SEA.met !== `${S.seed}:${V.t}`) { SEA.met = `${S.seed}:${V.t}`; if (seaKeyOf(x) === `sail.${V.k}` && seaIs3D()) { await sailIn(); if (!live()) return; } }
       if (x) { await seaScene(x); continue; }
+      if (V && !SIM.seaAway(S)) { if (V.next) { await seaDark(true, 260); await seaDays(); } else await sailOut(); dead++; continue; } // the next talk, or they sail
       if (Z.guest && Z.st === 'leaving') { if (!await seaBack()) dead++; continue; }
       if (Z.guest) { await seaHub(); continue; }
       if (Z.st === 'landing') { if (!await seaThere()) dead++; continue; }
@@ -81,8 +83,9 @@ async function seaScene(x) {
   SEA.step = 'sent'; const v = await mainRunner.queueIntent({ id, day: S.tick, revision: 1, kind: 'answer', args: { ask: x.id, opt, keep: true } }); if (!live()) return; if (!v) { SEA.step = 'ask'; return; }
   await seaDark(true, 480); await seaDays(); if (!live()) return; const last = SIM.heroAsks(S).last;
   if (last && last.title === x.title) {
-    CHOICE.saidT = last.t; const text = choiceSaid(last), now = cameLook(SEA.set.cast.filter(q => S._a.has(q))), moves = cameMoves(was, now); SEA.end = { text, moves, label, key, opt }; SEA.step = 'end'; if (SEA.set.after) SEA.set.after(opt, last);
-    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, null).replace('data-came-next', 'data-sea-next'); box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; CHOICE.open = null; seaDraw(); winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); await seaDark(false);
+    CHOICE.saidT = last.t; const text = choiceSaid(last), now = cameLook(SEA.set.cast.filter(q => S._a.has(q))); if (was) for (const q of [...was.P.keys()]) if (q < 0 && !S.sea.guest && !S._a.has(q)) was.P.delete(q); // a guest who sailed, fled or stayed under a name of ours
+    const moves = cameMoves(was, now); SEA.end = { text, moves, label, key, opt }; SEA.step = 'end'; if (SEA.set.after) SEA.set.after(opt, last);
+    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, null).replace('data-came-next', 'data-came-next data-sea-next'); box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; CHOICE.open = null; seaDraw(); winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); await seaDark(false);
     box.querySelector('.sg-next').addEventListener('animationend', () => seaGo('next'), { once: true }); await seaPress(); if (!live()) return;
   }
   $('focus').hidden = true; $('focus').classList.remove('cm-wide'); SEA.end = null; SEA.x = null; SEA.step = 'road'; CHOICE.open = null;
