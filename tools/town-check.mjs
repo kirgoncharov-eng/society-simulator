@@ -5,11 +5,13 @@
 // 3. Nothing comes from nowhere: a deed costs the common store what its button says; cloth is made of wool, smoked fish of
 //    fresh; what the market brings in, a neighbour has given.
 // 4. Every deed does something its button promised, is told in whole words, and then rests.
-// 5. The village asks for two things at most, each with its reason; a kind that is not of this faith or custom is not shown.
+// 5. The village asks for two things at most, each with its reason; a holy place of another faith is not shown, nor a
+//    prayer house where all pray alike.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
 const N = +(process.argv.slice(2).find(x => /^\d+$/.test(x)) || 3), PRINT = process.argv.includes('--print');
+const BASES = { 'культ Реки': 'holyriver', 'культ Горы': 'holyhill', 'культ Леса': 'holywood', 'культ Огня': 'holyfire', 'культ Предков': 'holykin' }, HOLY = Object.values(BASES);
 const C = { isles: 0, raised: {}, used: {}, no: new Set(), asked: new Set(), lost: 0, fell: 0, visits: {} }; let cmd = 0;
 const bad = t => /undefined|NaN|\[object|null/.test(t);
 const queue = (S, kind, args) => { const id = `t${++cmd}`; assert.ok(SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }), `${kind} ${JSON.stringify(args)}`); return id; };
@@ -24,6 +26,10 @@ for (let i = 0; i < N; i++) {
   const g0 = S.groups.filter(g => g.home && !g.dead && S._a.has(g.leader) && S._a.get(g.leader).age < 50).sort((p, q) => q.members.length - p.members.length)[0]; if (!g0) continue; C.isles++;
   SIM.setHero(S, g0.leader); queue(S, 'decide', { on: true }); SIM.step(S); const me = S.hero.id, G = () => S._g.get(g0.id), mine = () => !S.hero.dead && S._a.get(me).group === g0.id && G().leader === me && !!SIM.heroRaise(S)?.common;
   if (!mine()) continue;
+  // every faith has a holy place of its own and never another's; those who pray otherwise are seen only where they live
+  const f = S.faiths[G().faith]; if (f) { const was = f.base; for (const b in BASES) { f.base = b; const seen = SIM.heroRaise(S).common.kinds.map(x => x.k).filter(k => HOLY.includes(k)); assert.deepEqual(seen, [BASES[b]], `${b}: ${seen}`); } f.base = Object.keys(BASES)[i % 5] || was;
+    S.faiths.other ||= { name: 'вера Зари', base: 'культ Огня', hue: 40, zeal: 'warm', stance: 'open', mode: 'rites' }; const few = G().members.filter(id => id !== me && S._a.get(id).age > 18).slice(0, 3); for (const id of few) S._a.get(id).faith = G().faith; assert.ok(!SIM.heroRaise(S).common.kinds.some(x => x.k === 'otherhouse') || G().members.some(id => S._a.get(id).faith !== G().faith)); for (const id of few) S._a.get(id).faith = 'other'; assert.ok(SIM.heroRaise(S).common.kinds.some(x => x.k === 'otherhouse')); }
+  if (i % 2) G().cult.pride = 'honor';
   const w0 = SIM.serialize(S), V = SIM.heroRaise(S), kinds = V.common.kinds.map(x => x.k);
   for (const x of V.common.kinds) { assert.ok(x.word && x.give && x.sect && x.cost, x.k); assert.ok(!bad(`${x.word}${x.give}${x.no}${x.cost}${x.votes}${x.ask}`), JSON.stringify(x)); if (x.no) C.no.add(x.no); if (x.ask) C.asked.add(x.k); }
   assert.ok(V.common.kinds.filter(x => x.ask).length <= 2, 'деревня просит слишком много сразу');
@@ -47,7 +53,7 @@ for (let i = 0; i < N; i++) {
     const free = all.filter(q => !q.x.no), q = free.sort((a, b) => (C.used[a.x.act] || 0) - (C.used[b.x.act] || 0))[0]; if (!q) { for (let j = 0; j < 4; j++) day(S); continue; }
     const T = SIM.restore(SIM.serialize(S)), r = order(S, { op: 'use', bid: q.m.bid, act: q.x.act, ...(q.x.to && { to: q.x.to }) }); SIM.step(T); if (!r.ok && q.x.to) { assert.ok(/не дома|не живёт|занят|некого/.test(r.why), r.why); C.gone = (C.gone || 0) + 1; continue; } assert.ok(r.ok, `${q.m.k}, ${q.x.label}: ${r.why}`); assert.ok(r.said && !bad(r.said), r.said); if (PRINT) console.log(`   ${q.m.word}: ${q.x.label} → ${r.said}`);
     C.used[q.x.act] = (C.used[q.x.act] || 0) + 1; if (!S._a.has(me)) break;
-    const cost = +((/([\d,]+) мер[ау]? (?:каши|из общего)|([\d,]+) меры? из общего/.exec(q.x.sub) || [])[1] || 0), named = { bowl: 1, open: 0, fair: 4 }, want = q.x.act in named ? named[q.x.act] : q.x.act === 'table' ? +/([\d,]+) мер/.exec(q.x.sub)[1].replace(',', '.') : null;
+    const cost = +((/([\d,]+) мер[ау]? (?:каши|из общего)|([\d,]+) меры? из общего/.exec(q.x.sub) || [])[1] || 0), named = { bowl: 1, open: 0, fair: 4, gift: 3, judge: 2, fight: 2, settle: 0, sorry: 0, name: 0, guard: 0, stand: 0, dress: 0, cloth: 0 }, want = q.x.act in named ? named[q.x.act] : q.x.act === 'table' ? +/([\d,]+) мер/.exec(q.x.sub)[1].replace(',', '.') : null;
     if (want !== null) assert.ok(Math.abs(grain(T) - grain(S) - want) < 1.2, `${q.x.act}: ушло ${(grain(T) - grain(S)).toFixed(2)}, а сказано ${want}`);
     const again = mine() && SIM.heroRaise(S).common.stands.find(m => m.bid === q.m.bid)?.acts.find(y => y.act === q.x.act && y.to === q.x.to); if (again) assert.ok(again.no, `${q.x.act}: снова в тот же день`);
   }
@@ -61,4 +67,4 @@ for (let i = 0; i < N; i++) {
 }
 console.log(`town: островов ${C.isles}; поставлено ${JSON.stringify(C.raised)}, в лесу ${C.fell}, не вышло ${C.lost}; дела ${JSON.stringify(C.used)}; просили ${[...C.asked].join(', ')}; визиты ${JSON.stringify(Object.fromEntries(['fair', 'crowd', 'barn', 'smoke', 'hall', 'holy', 'games', 'spin'].filter(k => C.visits[k]).map(k => [k, C.visits[k]])))}; не застали ${C.gone || 0}; отказов разных ${C.no.size}; прокопчено ${C.smokehouse || 0}, соткано ${C.loom || 0}`);
 if (PRINT) console.log([...C.no].join('\n'));
-assert.ok(C.isles && Object.keys(C.raised).length >= 9, 'мало что построено'); for (const k of ['bowl', 'table', 'fair']) assert.ok(C.used[k], `дело ${k} ни разу не вышло`); assert.ok(C.asked.size && C.no.size > 8);
+assert.ok(C.isles && Object.keys(C.raised).length >= 14, 'мало что построено'); for (const k of ['bowl', 'table', 'fair', 'gift', 'judge', 'fight', 'guard']) assert.ok(C.used[k], `дело ${k} ни разу не вышло`); assert.ok(C.asked.size && C.no.size > 8);

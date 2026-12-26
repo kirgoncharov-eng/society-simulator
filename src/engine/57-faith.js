@@ -100,7 +100,7 @@ function priestTakes(S, g, L, P, f, cruel, godless) {
   askFall(S, L, g, P, 'priest', ev.id); // КМ10.5
 }
 // a strict faith keeps its people; an unbeliever leaves more readily
-function faithExit(S, m, g) { const f = faithOf(S, g.faith); if (!f || !f.zeal) return 1; if (m.faith !== g.faith) return 1.3; return f.zeal === 'fanatic' ? 0.6 : f.zeal === 'zealous' ? 0.8 : 1; }
+function faithExit(S, m, g) { const f = faithOf(S, g.faith); if (!f || !f.zeal) return 1; if (m.faith !== g.faith) return S.hero && g.builds.some(b => b.kind === 'otherhouse' && b.faith === m.faith && b.state !== 'ruin') ? 1 : 1.3; /* 58-town-spirit: a door of their own keeps them */ return f.zeal === 'fanatic' ? 0.6 : f.zeal === 'zealous' ? 0.8 : 1; }
 // offerings at the harvest feast: grain, and goats where the faith keeps rare strong rites
 function offerings(S, g) {
   const f = faithOf(S, g.faith); if (!f || !f.zeal || !g.home) return;
