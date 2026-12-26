@@ -129,6 +129,7 @@ const HERO_CMD = {
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
   mut: { args: { by: 'id', to: 'id' }, run: (S, o) => mutCmd(S, o) }, // «Против вас» (58-mut): an evening at one of them, or at the rival's
+  bowl: { args: { by: 'id', to: ['full', 'kids', 'half', 'third'] }, run: (S, o) => bowlCmd(S, o) }, // «Голодная зима» (58-hungry): how much goes into a bowl
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
   call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },

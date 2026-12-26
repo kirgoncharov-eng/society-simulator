@@ -258,6 +258,7 @@ sceneAdd({
       for (const id in x.bonds || {}) {
         const b = x.bonds[id], y = S._a.get(+id);
         if (!y || y === a || y.group !== g.id || mirBusy(S, y.id) || !(b[0] === 'enemy' || (b[0] === 'rival' && b[2] >= 0.35)) || trustOf(S, y, a) < -0.1) continue;
+        if (homeWord(a, x) || homeWord(a, y) || String(b[3] || '').includes(a.name)) continue; // their quarrel is about the hero or his own house: nobody asks him to be the judge between
         const k = `mend:${Math.min(x.id, y.id)}:${Math.max(x.id, y.id)}`;
         if (echoMem(S, k)) continue;
         return { x: x.id, y: y.id, k, enemy: b[0] === 'enemy' ? 1 : 0, cause: b[3] || '', ev: b[5] || null };

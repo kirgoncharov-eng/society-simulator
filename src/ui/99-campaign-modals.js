@@ -371,7 +371,7 @@ const CAMP_MODALS = (() => {
       // review 8: one card for every question about people (a contract keeps its «отдаёте / получаете» table)
       if (typeof sceneModalHtml === 'function' && (isScene || !(isPlace || ['season', 'lodge', 'ryadIn', 'pledge'].includes(x.k)))) {
         const d = typeof dayWord === 'function' ? dayWord(days) : days + ' дн.';
-        box.innerHTML = sceneModalHtml(x, h, p => relationBadgeFor(h, p), { corners: corners(), title: dropcapTitle(x.title), role: personRoleLine, have: h ? `${measW(h.wealth)} зерна, ${foodFor(h.wealth)}` : '',
+        box.innerHTML = sceneModalHtml(x, h, p => relationBadgeFor(h, p), { corners: corners(), title: dropcapTitle(x.title), role: personRoleLine, have: h && !(typeof hungryMe === 'function' && hungryMe()) ? `${measW(h.wealth)} зерна, ${foodFor(h.wealth)}` : '',
           foot: x.urgent && days <= 1 ? `Решить нужно сейчас. Иначе на рассвете будет так: «${esc(def)}».` : `Время стоит, пока окно открыто. Отложите — на ответ будет ${esc(d)}, потом решится само: «${esc(def)}».` });
         box.hidden = false; box.scrollTop = 0;
         const close = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; if (typeof heroGuideRender === 'function') heroGuideRender(true); };

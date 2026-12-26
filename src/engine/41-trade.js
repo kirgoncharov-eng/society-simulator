@@ -22,7 +22,7 @@ function needOf(g, k) {
   return n * 0.6;
 }
 const valueOf = (g, k) => BASE[k] * clamp((needOf(g, k) + 1) / (stockOf(g, k) + 1), 0.25, 4);
-const surplus = (g, k) => Math.max(0, stockOf(g, k) - needOf(g, k) * 1.2 - 1);
+const surplus = (g, k) => k === 'food' && g.thin ? 0 : Math.max(0, stockOf(g, k) - needOf(g, k) * 1.2 - 1);
 function segDist(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1, t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1); return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y); }
 function carTarget(S, a) {
   const c = a.car, dest = S._g.get(c.phase === 'go' ? c.to : c.from);
@@ -44,7 +44,7 @@ function tradeMonth(S) {
       for (const X of GOODS) {
         const sx = surplus(A, X); if (sx < 1) continue;
         for (const Y of GOODS) {
-          if (Y === X) continue;
+          if (Y === X || (A.thin || B.thin) && (X === 'food' || Y === 'food')) continue;
           const sy = surplus(B, Y); if (sy < 0.5) continue;
           const gain = (valueOf(B, X) / valueOf(A, X)) * (valueOf(A, Y) / valueOf(B, Y));
           const sc = gain - d / 450 + (S.routes[key(A.id, B.id)] ? 0.3 : 0) + innPull(B); // Б5: an inn draws merchants

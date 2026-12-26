@@ -488,7 +488,7 @@ const CAMP_HUD = (() => {
     }
 
     const key = [
-      a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      a.id, S.hero.hungry && S.hero.hungry.st === 'on' ? S.tick : '', Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
       isRoofTask, showForestHint, build ? `${build.stage}:${build.pct || 0}:${build.next ? 1 : 0}` : '',
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, openOrds, drafts,
@@ -601,9 +601,10 @@ const CAMP_HUD = (() => {
     // 3. Bottom-Left Hero Anchor Card («Вы» — concept-v2/01-explore-clean.jpg)
     const heroCard = $('campHeroCard');
     if (heroCard) {
-      const grainLow = (a.wealth || 0) < 3;
-      const grainTxt = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
-      const grainTip = `${grainLow ? 'Запас мал. ' : ''}Ваше зерно: им вы едите и платите. 1 мера кормит одного взрослого месяц — вам этого запаса: ${foodFor(a.wealth)}.`;
+      const pot = typeof hungryMe === 'function' ? hungryMe() : null; // «Голодная зима» (49-hungry)
+      const grainLow = pot ? pot.warn : (a.wealth || 0) < 3;
+      const grainTxt = pot ? pot.txt : typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
+      const grainTip = pot ? pot.tip : `${grainLow ? 'Запас мал. ' : ''}Ваше зерно: им вы едите и платите. 1 мера кормит одного взрослого месяц — вам этого запаса: ${foodFor(a.wealth)}.`;
       const famTxt = a.spouse
         ? (k.grown.length + k.small.length ? `Семья · ${1 + famCount}` : sexW(a, 'Женат', 'Замужем'))
         : (k.grown.length + k.small.length ? `Детей · ${k.grown.length + k.small.length}` : sexW(a, 'Один', 'Одна'));
@@ -634,7 +635,7 @@ const CAMP_HUD = (() => {
             </div>
             <div class="chc-res">
               <span class="chc-r${grainLow ? ' warn' : ''}" title="${esc(grainTip)}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zm0-4c3 0 5-2 5-5-3 0-5 2-5 5zm0 8c-3 0-5-2-5-5 3 0 5 2 5 5zm0-2c3 0 5-2 5-5-3 0-5 2-5 5z"/></svg>${esc(grainTxt)}<small class="chc-food">${esc(foodFor(a.wealth))}</small>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zm0-4c3 0 5-2 5-5-3 0-5 2-5 5zm0 8c-3 0-5-2-5-5 3 0 5 2 5 5zm0-2c3 0 5-2 5-5-3 0-5 2-5 5z"/></svg>${esc(grainTxt)}<small class="chc-food">${esc(pot ? pot.small : foodFor(a.wealth))}</small>
               </span>
               <span class="chc-r${roof.warn ? ' warn' : ''}" title="${esc(roof.tip)}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>${esc(roof.text)}

@@ -11,6 +11,7 @@ function monthly(S) {
   const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
   const crowdAt = {}; for (const a of hungryAll) { const k = (Math.floor(a.x / 100)) + ':' + Math.floor(a.y / 100); crowdAt[k] = (crowdAt[k] || 0) + 1; }
   for (const a of hungryAll) {
+    if (a.thin === 1) continue; // 58-hungry: what the chief's village eats that winter is counted by the bowl
     const c = cellAt(a.x, a.y), t = S.ter[c], ci = c % N, cj = (c / N) | 0; let shore = false;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const x = ci + dx, y = cj + dy; if (x >= 0 && y >= 0 && x < N && y < N) { const q = S.ter[y * N + x]; if (q === 's' || q === 'b') shore = true; } }
     let f = shore ? 1.2 : t === 'f' ? 0.95 : t === 'r' || t === 'w' ? 0.85 : t === 'h' ? 0.5 : 0.75;
@@ -19,7 +20,7 @@ function monthly(S) {
     if (a.wealth > 0.5) continue;
     // alms or theft at a rich village nearby
     let rich = null, rd = 170;
-    for (const g of S.groups) { if (!g.home || g.id === a.group || g.treasury < g.members.length * 6) continue; const d = Math.hypot(g.home.x - a.x, g.home.y - a.y); if (d < rd) { rd = d; rich = g; } }
+    for (const g of S.groups) { if (!g.home || g.id === a.group || g.thin || g.treasury < g.members.length * 6) continue; const d = Math.hypot(g.home.x - a.x, g.home.y - a.y); if (d < rd) { rd = d; rich = g; } }
     if (!rich) continue;
     const L = S._a.get(rich.leader);
     if (L && rnd(S) < 0.25 + 0.6 * L.coop + 0.3 * ((a.rep || 0))) {
@@ -112,7 +113,7 @@ function monthly(S) {
 
 // a hungry village asks its neighbours for grain; kin ties (parents and children living there) and friendly leaders make help likely
 function aidMonth(S) {
-  const needy = S.groups.filter(g => g.home && !g.dead && g.treasury < g.members.length * 1.2 && g.members.filter(id => { const m = S._a.get(id); return m && m.wealth < 0.3; }).length >= Math.max(2, g.members.length * 0.25));
+  const needy = S.groups.filter(g => g.home && !g.dead && !g.thin && g.treasury < g.members.length * 1.2 && g.members.filter(id => { const m = S._a.get(id); return m && m.wealth < 0.3; }).length >= Math.max(2, g.members.length * 0.25));
   if (!needy.length) return;
   const tie = {};
   for (const a of S.agents) { if (!a.group) continue; for (const pid of [a.mother, a.father]) { const p = pid && S._a.get(pid); if (p && p.group && p.group !== a.group) { const k = key(a.group, p.group); tie[k] = (tie[k] || 0) + 1; } } }
@@ -120,7 +121,7 @@ function aidMonth(S) {
     const LG = S._a.get(g.leader), n = g.members.length; if (!LG) continue;
     let best = null, bv = 0, usualDonor = null, usualScore = 0;
     for (const o of S.groups) {
-      if (o === g || !o.home || o.dead || o.treasury < o.members.length * 4) continue;
+      if (o === g || !o.home || o.dead || o.thin || o.treasury < o.members.length * 4) continue;
       const k = key(g.id, o.id), h = S.hostility[k] || 0, d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y);
       if (h > 0.6 || d > 420 || S.wars.some(w => (w.att === o.id && w.def === g.id) || (w.att === g.id && w.def === o.id))) continue;
       const LO = S._a.get(o.leader); if (!LO) continue;
@@ -175,15 +176,16 @@ function groupMonth(S, g) {
   const mem = g.members.map(id => S._a.get(id)).filter(m => m !== L);
   const n = mem.length + 1;
   // distribution
-  if (g.lord) tribute(S, g);
+  const thin = g.thin; // «Голодная зима» (58-hungry): the bread of this village is counted day by day by the bowl, nothing else is taken from it
+  if (g.lord && !thin) tribute(S, g);
   if (g.dead) return;
-  foodSpoilage(S, g, n);
+  if (!thin) foodSpoilage(S, g, n);
   const T0 = g.treasury; // Б3а: keep the composition of the food stock through distribution
   const fcap = storeCap(g, n); if (g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.25;
   if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) { g.tools *= 0.97; g.ironTools *= 0.97; }
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
-  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
+  const pool = thin ? 0 : Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
   const lt = pool * g.take; L.wealth += lt; L.status += 0.5 + lt * 0.05;
   const R = pool - lt;
   let sE = 0, sS = 0; for (const m of mem) { sE += m.eff; sS += m.status; }
@@ -192,7 +194,7 @@ function groupMonth(S, g) {
   const egal = R / Math.max(1, mem.length), nepo = mem.filter(m => kin(m, L)).length >= 2;
   if (g.take > 0.22) L.rep = clamp((L.rep || 0) - 0.012 * (g.take - 0.2) * 10, -1, 1);
   const floor = Math.min(egal, 1.15), R2 = R - floor * mem.length;
-  g.pay = egal;
+  if (!thin) g.pay = egal;
   for (const m of mem) {
     const got = floor + g.norm * R2 / Math.max(1, mem.length) + (1 - g.norm) * R2 * m.status / sS;
     const exp = m.norm * egal + (1 - m.norm) * R * m.eff / sE;
@@ -202,7 +204,7 @@ function groupMonth(S, g) {
     if (m.wealth < (m.ref || 3) - 6) unfair += 0.12;
     if (g.nbPay && g.nbPay > g.pay * 1.4) unfair += 0.08 * (0.5 + m.norm);
     if (g.scarce > S.tick) unfair += 0.08;
-    if (kin(m, L) && g.norm < 0.55) { m.wealth += 0.25 * (1 - g.norm); g.treasury -= 0.25 * (1 - g.norm); }
+    if (kin(m, L) && g.norm < 0.55 && !thin) { m.wealth += 0.25 * (1 - g.norm); g.treasury -= 0.25 * (1 - g.norm); }
     if (m.wealth < 0) unfair += 0.25;
     if (g.faith && g.shrine) unfair *= 0.7;
     unfair *= faithBind(S, m, g); // В1: a strict faith binds its believers (Sosis 2000)

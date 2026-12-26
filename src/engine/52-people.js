@@ -55,7 +55,8 @@ function families(S) {
     const g = S._g.get(k.g);
     let hungry = false;
     const feeder = carer && carer.feedKids ? carer : fa && fa.feedKids && fa.group === k.g ? fa : null; // the father's word counts while the mother lives, too (разбор 9: his order did nothing)
-    if (feeder && feeder.wealth > 0.5) feeder.wealth -= 0.33; // КМ4: fed from the parent's own store first
+    if (g && g.thin) hungry = false; // 58-hungry: here the children eat by the village's bowl, and it is counted there
+    else if (feeder && feeder.wealth > 0.5) feeder.wealth -= 0.33; // КМ4: fed from the parent's own store first
     else if (g && g.home && g.treasury > g.members.length * 1.5) g.treasury -= 0.33;
     else if (carer && carer.wealth > 0.5) carer.wealth -= 0.33;
     else if (g && g.treasury > 1) g.treasury -= 0.33;
