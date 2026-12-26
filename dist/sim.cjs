@@ -28231,7 +28231,7 @@ function seaFire(S, a) {
 }
 seaAdd({
   key: 'sea.fire', who: 'x', days: 5,
-  when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
+  when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && !(S.hero.asks || []).some(q => q.k === 'season') && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
   roles: { x: (S, c) => c.x },
   title: (S, c) => (c.own ? 'За морем горит огонь' : '{x} будит вас среди ночи: за морем горит огонь'),
   why: (S, c) => ['огонь стоит на месте и не гаснет. Это не корабль, это берег', c.late ? `${c.ago} назад с вашей родины вышли ещё лодки. Сюда они не дошли` : 'когда ваши плыли сюда, шторм увёл в темноту половину лодок', c.kin ? (c.own ? `в одной из них ${c.was} ${c.your}, {=yn}` : c.him ? `«Там ${c.was} ${c.my}, {=yn}, — говорит {x}. — Я уже всех похоронил{x?|а}»` : `в одной из них ${c.was} {=yn}, ${c.your}`) : 'их оплакали и больше о них не говорили'],
@@ -30471,7 +30471,7 @@ sceneAdd({
    - Chance here is dramaRoll. */
 const SEA_WARM = 90;      // days of the other island counted in one day here until it has caught up
 const SEA_OLD = 14;       // years: an island is settled no more than so long ago (it has to be counted from its first day)
-const SEA_CALM = 20;      // days a hero lives before he hears of the sea
+const SEA_CALM = 42;      // days a hero lives before he hears of the sea: first he chooses what he does in his first season
 const SEA_NEED = 60;      // evenings of one pair of hands in a boat
 const SEA_SEATS = 6;      // places in it
 const SEA_CREW = 4;       // so many he may take with him: one place stays empty for whoever comes back

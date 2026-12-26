@@ -12,7 +12,7 @@
    - Chance here is dramaRoll. */
 const SEA_WARM = 90;      // days of the other island counted in one day here until it has caught up
 const SEA_OLD = 14;       // years: an island is settled no more than so long ago (it has to be counted from its first day)
-const SEA_CALM = 20;      // days a hero lives before he hears of the sea
+const SEA_CALM = 42;      // days a hero lives before he hears of the sea: first he chooses what he does in his first season
 const SEA_NEED = 60;      // evenings of one pair of hands in a boat
 const SEA_SEATS = 6;      // places in it
 const SEA_CREW = 4;       // so many he may take with him: one place stays empty for whoever comes back
