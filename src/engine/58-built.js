@@ -9,7 +9,7 @@ const SEEN_KEEP = 12;           // years remembered for one village (the first o
 const BUILT_STATE = { standing: 'стоит', worn: 'обветшал', ruin: 'в развалинах', burned: 'сгорел' };
 const yearW = t => `${Math.floor(t / 360)}-м году`;
 // the gender of a building's word («ваша изба», «ваш амбар», «ваше святилище») by the ending of its first word; the exceptions are named
-const BUILT_G = { 'клеть': 'f', 'пристань': 'f', 'углежоги': 'p', 'вал и ров': 'p' };
+const BUILT_G = { 'качели': 'p', 'клеть': 'f', 'пристань': 'f', 'углежоги': 'p', 'вал и ров': 'p' };
 const builtGender = word => BUILT_G[word] || (/^[^ ]*[ая]( |$)/.test(word) ? 'f' : /^[^ ]*[ое]( |$)/.test(word) ? 'n' : 'm');
 
 // the end of the hero's day: is he the head of his village today (to know later what was raised «при вас»)

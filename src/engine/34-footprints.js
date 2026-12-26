@@ -80,6 +80,7 @@ function fpTaken(S) {
     for (const h of g.houses) if (!h.ruined) { for (const r of houseContours(h)) add(r, h); if (h.angle !== undefined) add(houseYard(h), h, true); }
     for (const b of g.builds) if (b.state !== 'ruin') for (const r of buildContours(b)) add(r, b);
     for (const f of g.fields) add(fieldContour(f), f);
+    if (S.hero && S.hero.raise && S.hero.raise.site && S.hero.raise.site.g === g.id) for (const r of buildContours(S.hero.raise.site)) add(r, S.hero.raise.site); // «Строю сам»: the hero's own site (58-raise)
     if (g.site) for (const r of siteContours(S, g, g.site) || []) add(r, g.site.hid !== undefined ? houseOf(g, g.site.hid) || g.site : g.site);
   }
   return cells;
@@ -88,6 +89,7 @@ function fpTaken(S) {
 function fpTakenCached(S) {
   let key = S.tick;
   for (const g of S.groups) if (g.home && !g.dead) key = key * 31 + g.houses.length * 7 + g.builds.length * 13 + g.fields.length * 17 + (g.site ? g.site.started + 1 : 0) | 0;
+  if (S.hero && S.hero.raise) key += S.hero.raise.site ? S.hero.raise.n * 1000003 : 0.5;
   if (S._fpTaken?.key !== key) S._fpTaken = { key, cells: fpTaken(S) };
   return S._fpTaken.cells;
 }

@@ -232,6 +232,7 @@ function buildClearingCheck(W0) {
       circles.push({ x: bd.x, z: bd.y, r: Math.max(fp.width, fp.depth) * 0.66 + 6.5 });
     }
     if (g.site && g.site.x != null) circles.push({ x: g.site.x, z: g.site.y, r: 11.5 });
+    if (W0.hero?.raise?.site?.g === g.id) circles.push({ x: W0.hero.raise.site.x, z: W0.hero.raise.site.y, r: 8 }); // «Строю сам»
     for (const f of g.fields || []) circles.push({ x: f.x, z: f.y, r: Math.max(f.strip?.length || 18, f.strip?.width || 14) * 0.56 });
     if (g.plan?.street && g.plan.street.a && g.plan.street.b) {
       const a = g.plan.street.a, b = g.plan.street.b, len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -986,6 +987,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   });
   V3.ren.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    if (typeof RAISE_UI !== 'undefined' && RAISE_UI.k) return; // «Строю сам»: the press sets the ghost down (49-raise)
     const r = V3.ren.domElement.getBoundingClientRect();
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
@@ -1570,7 +1572,7 @@ function rebuildStatic(W0, now) {
     let hc = 0, bc = 0;
     for (const h of g.houses || []) if (!h.ruined) hc++;
     for (const b of g.builds || []) if (b.state !== 'ruin' && b.state !== 'burned') bc++;
-    padSig += `${g.id}:${hc}:${bc}|`;
+    padSig += `${g.id}:${hc}:${bc}${W0.hero?.raise?.site?.g === g.id ? 's' + W0.hero.raise.n : ''}|`;
   }
   const seedChanged = V3.seed !== W0.seed;
   if (seedChanged) {
@@ -2732,7 +2734,7 @@ function render3D(now) {
   }
   // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
   if (effectiveMode !== 'centuries' && typeof collectDailyKids === 'function') {
-    const kids = collectDailyKids(W0, now);
+    const kids = V3.kidsAt = collectDailyKids(W0, now);
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
       const fade = kd.alpha ?? 1, neat = sewn && PEOPLE3.n < PEOPLE3.rows; V3.personFade = neat ? 0 : fade; if (!neat) rough++;
@@ -3166,7 +3168,7 @@ function labels3D(W0) {
 }
 function updateHoverRing3D(e) {
   if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;
-  if (V3.dragging) { V3.hoverRing.visible = false; if (typeof hideHoverTip3D === 'function') hideHoverTip3D(); return; }
+  if (V3.dragging || typeof RAISE_UI !== 'undefined' && RAISE_UI.k) { V3.hoverRing.visible = false; if (typeof hideHoverTip3D === 'function') hideHoverTip3D(); return; }
   const now = performance.now();
   if (now - (V3.hoverAt || 0) < 42) return;
   V3.hoverAt = now;

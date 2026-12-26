@@ -16,11 +16,11 @@
 const LIFE_WORD = {
   home: 'дома', work: 'за работой', walk: 'в пути', meal: 'обедает дома', lunch: 'несёт обед в поле', water: 'по воду',
   kin: 'в гостях у родни', bench: 'сидит у ворот', thing: 'на сходе', bath: 'в бане', tavern: 'в корчме', inn: 'на постоялом дворе',
-  spin: 'на посиделках', yard: 'во дворе', play: 'играет с ребятами', carried: 'на руках у матери', beside: 'работает со старшими',
+  raise: 'на своей стройке', swing: 'у качелей', raising: 'на толоке', spin: 'на посиделках', yard: 'во дворе', play: 'играет с ребятами', carried: 'на руках у матери', beside: 'работает со старшими',
   funeral: 'на похоронах', wedding: 'на свадьбе', feast: 'на празднике'
 };
 // how one sits or stands at a place: for the drawing
-const LIFE_POSE = { kin: 'sit', bench: 'sit', thing: 'stand', bath: 'inside', tavern: 'sit', inn: 'sit', spin: 'sit', meal: 'inside', water: 'stand', lunch: 'sit', play: 'play', yard: 'play' };
+const LIFE_POSE = { raise: 'stand', swing: 'stand', raising: 'stand', kin: 'sit', bench: 'sit', thing: 'stand', bath: 'inside', tavern: 'sit', inn: 'sit', spin: 'sit', meal: 'inside', water: 'stand', lunch: 'sit', play: 'play', yard: 'play' };
 const LIFE_TRIPS = new Set(['war', 'caravan', 'scout', 'pilgrim', 'relocation', 'escape', 'riverFish', 'delivery']);
 const LIFE_NOON = new Set(['farm', 'wood', 'build', 'stone', 'craft', 'hay', 'gather', 'pray', 'water']);
 const LIFE_REACH = 90; // a well, a kin's house or the green farther than this is not an errand of a day
@@ -113,6 +113,8 @@ const nearestBuild = (g, kind, p, reach) => {
 
 // rites: the hour of the funeral or the feast decides when the mourners and the guests walk
 function riteHours(S, plan, a, light) {
+  const own = S.hero && S.hero.raise && S.hero.raise.site; // «Строю сам»: a toloka, not a feast
+  if (own && own.called !== undefined && Math.hypot(own.x - plan.destination.x, own.y - plan.destination.y) < 16) { plan.rite = 'raising'; return; }
   const r = (S.rites || []).find(x => x.g === a.group && x.until > S.tick && Math.hypot(x.x - plan.destination.x, x.y - plan.destination.y) < 16);
   if (!r) return;
   plan.rite = r.kind;
@@ -152,6 +154,7 @@ function dayLife(S, plans) {
       for (const P of people) if (P.a.sex === 'm' && P.a.age >= 16 && !P.a.captive && !P.a.thrall)
         addVisit(S, P.plan, 'thing', lifeNear(S, thing, 6, P.a.id * 7 + 1), meet + Math.floor(lifeHash(P.a.id, day, 4) * 10), 90);
     }
+    if (S.hero && S.hero.raise) raiseVisits(S, g, people, homeOf, light); // «Строю сам»
     // the bath day: once a week, households in turn after work
     const bath = buildOf(g, 'bath'), bathDay = bath && (day + g.id) % 7 === 0;
     const houses = g.houses.filter(h => !h.ruined), slot = new Map(houses.map((h, i) => [h.id, i]));
@@ -235,7 +238,7 @@ function dayLife(S, plans) {
       }
     }
     // children
-    const common = (g.geometry?.common?.kind === 'green' && g.geometry.common) || nearestBuild(g, 'well', g.geometry?.center || g.home, LIFE_REACH) || g.home;
+    const common = (S.hero && S.hero.raise && raiseSwing(S, g, g.geometry?.center || g.home)) || (g.geometry?.common?.kind === 'green' && g.geometry.common) || nearestBuild(g, 'well', g.geometry?.center || g.home, LIFE_REACH) || g.home;
     for (const k of kidsBy.get(g.id) || []) {
       const n = (ord.get(k.mo + ':' + k.t) || 0); ord.set(k.mo + ':' + k.t, n + 1);
       const carer = S._a.get(k.mo) || S._a.get(k.fa); if (!carer) continue;
