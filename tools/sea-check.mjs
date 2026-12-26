@@ -18,7 +18,7 @@ const quiet = (S, skip) => { for (const x of SIM.heroAsks(S).asks) if (x.id !== 
 const text = (x, w) => { for (const t of [x.title, x.about, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) clean(t, w); for (const o of x.opts) for (const l of o[3] ? [...o[3].now, ...(o[3].win || []), ...(o[3].lose || [])] : []) clean(l[0], w); };
 // two worlds must be one to the last letter; if not, say where they part
 const same = (A, B, w) => { const a = SIM.serialize(A), b = SIM.serialize(B); if (a === b) return; const at = (p, q, path) => { if (JSON.stringify(p) === JSON.stringify(q)) return ''; if (p && q && typeof p === 'object' && typeof q === 'object') for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) { const r = at(p[k], q[k], `${path}.${k}`); if (r) return r; } return `${path}: ${JSON.stringify(p)?.slice(0, 90)} ≠ ${JSON.stringify(q)?.slice(0, 90)}`; }; assert.fail(`${w} — ${at(JSON.parse(a), JSON.parse(b), '') || 'другой порядок'}`); };
-const seen = {}, places = {}, went = {}; let answers = 0, trips = 0, met = 0, came = 0, back = 0, paid = 0, isles = 0;
+const seen = {}, places = {}, went = {}; let answers = 0, given = 0, trips = 0, met = 0, came = 0, back = 0, paid = 0, isles = 0;
 // goods and grain of all living people and houses' stores
 const alive = S => S.agents.map(a => a.id).sort((p, q) => p - q), whole = S => { for (const g of S.groups) for (const id of g.members) assert.ok(S._a.has(id), `в деревне ${g.id} записан несуществующий ${id}`); assert.equal(new Set(S.agents.map(a => a.id)).size, S.agents.length, 'двое с одним номером'); for (const a of S.agents) if (a.group) assert.ok(S._g.get(a.group).members.includes(a.id), `${a.name} не в своей деревне`); };
 
@@ -50,7 +50,8 @@ for (let seed = 5000; isles < N && seed < 9000; seed += 77) {
     for (let d = 0; d < 400 && S.hero && !S.hero.dead && (SIM.seaView(S).no && !/пар|од(ин|на|но|ной)|рук/.test(SIM.seaView(S).no) || SIM.seaView(S).wait); d++) { quiet(S); SIM.step(S); } if (!S.hero || S.hero.dead) break; a = S._a.get(me); a.wealth = Math.max(a.wealth, 26);
     const mates = SIM.seaMates(S, a); for (const m of mates) clean(m.why, w); for (const m of mates.filter(q => q.ok).slice(0, 3)) { const r = order(S, { op: 'crew', id: m.id }); if (r.ok && m.pay) paid++; }
     if (!SIM.seaView(S).crew.length) { const r = order(copy(S), { op: 'sail', v: 5 }); assert.ok(!r.ok, `${w}: уплыл один`); clean(r.why, w); break; }
-    const crew = SIM.seaView(S).crew, idle = copy(S), r = order(S, { op: 'sail', v: 12 }); SIM.step(idle); if (!r.ok) { clean(r.why, w); break; } trips++;
+    if (trip) { S.sea.isles[0].need = { v: 6, t: S.tick, until: S.tick + 100 }; given++; } // a word given to those who came for bread (58-sea-sails)
+    const idle = copy(S), r = order(S, { op: 'sail', v: 12 }); SIM.step(idle); if (!r.ok) { clean(r.why, w); break; } trips++; const crew = S.sea.trip.crew.slice(); // (one of them may have left the village that very day)
     { const v = idle._a.get(me).wealth - S._a.get(me).wealth; assert.ok(v > 10.5 && v < 13.5 && Math.abs(S.sea.trip.grain - 12) < 0.01, `${w}: из дома ушло ${v.toFixed(1)} зерна, в лодке ${S.sea.trip.grain}`); }
     let turn = trip + isles, days = 0;
     while (S.hero && !S.hero.dead && S.sea.st !== 'landing' && days++ < 16) { const q = open(S); for (const id of [me, ...crew]) if (S._a.has(id)) assert.ok(S._a.get(id).sea, `${w}: ${S._a.get(id).name} и в море, и дома`); quiet(S, q && q.x && q.x.id); if (q) scene(S, q, turn++, w); else SIM.step(S); if (S.sea.st === 'ready' || S.sea.st === 'calm') break; }
@@ -73,6 +74,7 @@ for (let seed = 5000; isles < N && seed < 9000; seed += 77) {
     { quiet(S); const X = copy(S); SIM.step(X); SIM.step(S); same(X, S, `${w}: после сохранения всё пошло иначе`); }
   }
 }
+if (given > 2) assert.ok(seen['isle.need'], 'обещанного хлеба никто не спросил');
 assert.ok(met >= Math.ceil(isles * 0.6), `доплыли только ${met} раз с ${isles} островов`); assert.ok(back >= 1, 'никто не вернулся');
 for (const k of ['sea.fire', 'isle.shore', 'isle.bye', 'sea.home']) assert.ok(seen[k], `сцены ${k} не было`); assert.ok(Object.keys(seen).filter(k => k.startsWith('isle.')).length >= 6, `на острове почти не к кому пойти: ${Object.keys(seen)}`);
 console.log(`«За морем»: ${isles} островов, ${trips} отплытий, ${met} высадок, ${back} возвращений, с собой приплыли ${came}, за плату гребли ${paid}; ${answers} ответов проверено. Сцены: ${Object.entries(seen).map(([k, n]) => `${k} ${n}`).join(', ')}. Места: ${Object.keys(places).join(', ')}`);

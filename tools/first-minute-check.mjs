@@ -99,7 +99,8 @@ async function play(browser, seed, start) {
     }
     if (!v.playing && v.ask) {
       const x = v.ask, pickOpt = x.k === 'season' && x.opts.includes('roof') ? 'roof' : x.def;
-      r.stops.push({ day: day(), k: x.k === 'season' && v.council ? 'совет' : x.k, title: x.title + (v.council ? ` · ждут слова: ${v.council}` : '') });
+      if (r.asked !== x.id) r.stops.push({ day: day(), k: x.k === 'season' && v.council ? 'совет' : x.k, title: x.title + (v.council ? ` · ждут слова: ${v.council}` : '') });
+      r.asked = x.id; // a card that still comes in is the same stop
       if (shots && v.council && !r.councilShot) { r.councilShot = true; await p.screenshot({ path: `${shots}/${seed}-council.png` }); }
       if (x.k === 'season' && !r.offer) {
         r.offer = { day: day(), opts: x.opts };
