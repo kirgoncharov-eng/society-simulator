@@ -15,7 +15,8 @@ function buildingLineIds3D(W0) {
 
 function heroOwnBuildingWord3D(word) {
   const w = String(word || 'постройка');
-  if (w === 'углежоги') return `Ваши ${w}`;
+  if (/^свой /.test(w)) return `Ваш ${w.slice(5)}`;
+  if (w === 'углежоги' || w === 'качели') return `Ваши ${w}`;
   if (w === 'святилище' || w === 'кладбище' || w === 'место схода') return `Ваше ${w}`;
   if (/(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|пристань|лодка|печь|кузня|солеварня|мельница|дорога|ограда)$/i.test(w)) {
     return `Ваша ${w}`;

@@ -130,6 +130,7 @@ const HERO_CMD = {
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
   mut: { args: { by: 'id', to: 'id' }, run: (S, o) => mutCmd(S, o) }, // «Против вас» (58-mut): an evening at one of them, or at the rival's
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
+  raise: { args: { by: 'id', op: ['start', 'stop', 'hire', 'call', 'use'], k: RAISE_K, x: 'num', y: 'num', ang: 'num', bid: 'text', act: ['steam', 'listen', 'eve', 'lend'], to: 'id' }, run: (S, o) => raiseCmd(S, o) }, // «Строю сам» (58-raise)
   call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
   word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)

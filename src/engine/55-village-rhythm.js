@@ -29,10 +29,13 @@ function staggerVillageDay(S, plans) {
 // A representative stop, not an additional trip. Return null for continuous
 // travel, ceremonies, an order or a gathering that needs the exact clock.
 function villageMoment(plan, id, day, minute) {
+  if (plan && plan.kind === 'rite' && plan.rite === 'raising' && plan.route) return { x: plan.destination.x, y: plan.destination.y, minute: plan.arrive, doing: 'raising', pose: 'stand' }; // the toloka is a day's stop, not a dash
   if (!plan || plan.kind === 'rite' || (LIFE_TRIPS.has(plan.kind) && plan.kind !== 'delivery') || plan.sea ||
       plan.workSegments || plan.mapFishing || plan.dayWork || plan.legs || plan.segments ||
       plan.custom || plan.kind === 'carried' || (plan.route && plan.leave == null)) return null;
   const visits = plan.visits || [];
+  const own = visits.find(v => v.kind === 'raise'); // «Строю сам»: his own work is what his day is about
+  if (own) { const at = { minute: Math.min(own.at + 1, own.back) }; routinePosition(plan, at.minute, at); at.doing = 'raise'; at.pose = LIFE_POSE.raise; return at; }
   const seed = plan.with ?? (plan.kid ? plan.kid.born * 31 + (plan.kid.mother || 0) : id);
   // Don't send everyone home at midnight. Until today's stop, the caller
   // keeps the last observed place or the opening position on a fresh load.
