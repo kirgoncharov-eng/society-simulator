@@ -10,6 +10,7 @@
 const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', hungry: 'Голодная зима', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
+const measG = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'меры', 'мер', 'мер') : 'меры'}`; }; // «до одной меры»
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
 const aimTitle = (k, a) => Array.isArray(AIM_TITLE[k]) ? AIM_TITLE[k][a.sex === 'f' ? 1 : 0] : AIM_TITLE[k];
 // a village the family could move to: has water (or no plague), takes them (the same reasons moveCmd weighs)

@@ -68,14 +68,14 @@ function live(i, YEARS) {
   SIM.setHero(S, h.id); let n = 0;
   const q = (kind, args) => SIM.queueDayIntent(S, { id: 'd' + ++n, day: S.tick, revision: 1, kind, args });
   q('decide', { on: true }); SIM.step(S);
-  const t0 = S.tick, seen = new Set(), years = [], keys = [], voices = {}, heard = {}, tries = [], tried = {}, tale = []; let cur = 0, hold = {}, road = -1e9;
+  const t0 = S.tick, seen = new Set(), years = [], keys = [], voices = {}, heard = {}, tries = [], tried = {}, tale = []; const began = {}, inYear = []; let cur = 0, hold = {};
   while (S.tick < t0 + YEARS * 360) {
     if (S.hero.dead || !S._a.get(S.hero.id)) { const k = heir(S); if (!k) break; SIM.setHero(S, k.id, 'heir'); q('decide', { on: true }); SIM.step(S); continue; }
     for (const x of SIM.heroAsks(S).asks) {
       const xk = `${S.hero.id}:${x.id}`; if (seen.has(xk)) continue; seen.add(xk);
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id), ids = x.opts.map(o => o[0]), opt = ids[hp(`${seed}|${xk}`, ids.length)];
       if (sc) {
-        if (!ROAD.test(sc.key)) cur++; else if (S.tick - road >= 200) { cur++; road = S.tick; } keys.push(sc.key);
+        const st = storyOf(sc.key), T0 = st && (began[st] ??= -1e9); if (!st) cur++; else if (S.tick - T0 >= STORY[st]) { cur++; began[st] = S.tick; } keys.push(sc.key); (inYear[years.length] ||= []).push(sc.key);
         for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) ok(t, `${seed} ${sc.key} (голос ${sc.voice})`);
         const V = SIM.sceneVoiceTexts(S);
         if (V.length) {
@@ -96,10 +96,12 @@ function live(i, YEARS) {
     for (const e of tale) if (e.said === undefined && S.intentResults[e.id]) e.said = S.intentResults[e.id].result.said || S.intentResults[e.id].result.why || '';
     if ((S.tick - t0) % 360 === 0) { years.push(cur); cur = 0; }
   }
-  return { seed, y0, years, keys, tries, tale, voices, heard };
+  return { seed, y0, years, keys, tries, tale, voices, heard, inYear };
 }
 // the roads of the election the hero has called himself are one event of the year, as in chron-check
 const ROAD = /^elder\.(go|both|bread|feud|fear|pride|doubt|drink|roof|again|meet|turn|tie|won|lost)$/;
+// «Против вас» and «Голодная зима» are such events too: weeks of one story, with measures of their own (mut-check, hungry-check)
+const STORY = { road: 200, mut: 60, hungry: 240 }, storyOf = k => (ROAD.test(k) ? 'road' : k.startsWith('mut.') ? 'mut' : k.startsWith('hungry.') ? 'hungry' : '');
 if (process.send) { process.on('message', ([i, y]) => { try { process.send({ i, r: live(i, y) }); } catch (e) { process.send({ i, err: e.stack }); } }); }
 else {
   const NUM = process.argv.slice(2).filter(x => /^\d+$/.test(x)), LIVES = +(NUM[0] || 24), YEARS = +(NUM[1] || 10), rep = process.argv.find(x => x.startsWith('--report='));
@@ -134,7 +136,7 @@ else {
   }
   assert.ok(tries.some(t => t.river), 'у вечеров у реки есть продолжение');
   assert.ok(empty <= years.length / 20, `лет без сцен не больше одного из двадцати: ${empty} из ${years.length}`);
-  assert.ok(Math.max(...years) <= 8, `не цирк: ${Math.max(...years)} сцен за год`);
+  assert.ok(Math.max(...years) <= 8, `не цирк: ${Math.max(...years)} сцен за год: ${JSON.stringify(R.flatMap(r => r.inYear.filter((_, y) => r.years[y] > 8).map(k => [r.seed, k])))}`);
   assert.ok(top[0][1] <= keys.length / 5, `ни одна сцена не больше пятой части: ${top[0]}`);
   const all = {}; for (const r of R) for (const k in r.voices) all[k] ||= r.voices[k];
   let again = 0, more = 0;

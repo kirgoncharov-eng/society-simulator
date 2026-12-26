@@ -47,9 +47,9 @@ for (let i = 0; i < N; i++) {
     }
     const open = new Set((S.hero.orders || []).filter(O => O.k === 'build' && O.end == null).map(O => O.n));
     SIM.step(S); C.years += 1 / 360; if (S.hero.dead) break;
-    const done = (S.hero.orders || []).filter(O => open.has(O.n) && O.st === 'done').length;
+    const done = (S.hero.orders || []).filter(O => open.has(O.n) && O.st === 'done' && g && O.g === g.id).length; // one cast out hears nothing of what is finished in the village he has left
     let told = 0; for (let id = page - 1; id >= (S.hero.lifeId || 0); id--) if (S.hero.mem[id].type === 'built' && /по вашему слову/.test(S.hero.mem[id].you)) told++; page = S.hero.lifeId || 0;
-    if (S._a.get(S.hero.id).group === g.id) assert.equal(told, done, `${seed}: построено ${done}, сказано ${told}`); C.built += told;
+    if (g && S._a.get(S.hero.id).group === g.id) assert.equal(told, done, `${seed}: построено ${done}, сказано ${told}`); C.built += told;
     const B = S.hero.build; assert.ok(!B || !B.o || (S.hero.orders || []).some(O => O.n === B.o && O.end == null), `${seed}: распоряжение кончилось, а стройка всё «идёт»`);
   }
 }

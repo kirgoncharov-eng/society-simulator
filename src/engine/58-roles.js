@@ -151,7 +151,7 @@ function roleOptions(S, a, g) {
     }
     const P = peaceTarget(S, g);
     if (P) {
-      const h = S.hostility[key(g.id, P.id)] || 0, gift = Math.round(Math.min(4, Math.max(1, g.treasury * 0.08)) * 10) / 10, LP = S._a.get(P.leader);
+      const h = S.hostility[key(g.id, P.id)] || 0, gift = chiefGift(g), LP = S._a.get(P.leader);
       data.peace = P.id; data.gift = gift;
       opts.push(['peace', h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, `Послать к ${nameCase(LP, 'dative')} дары: ${fmtM(gift)} из общего амбара. ${h > 0.1 ? `Сейчас между вами ${hostWord(h)}: вражда остынет.` : 'Вражды нет.'} Если вожди сладятся — союз: союзники не воюют и помогают в беде.` + say('peace:' + P.id, chiefPrice(S, a, g, 'peace'))]);
     }
