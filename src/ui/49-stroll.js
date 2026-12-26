@@ -5,7 +5,7 @@
 // go to work and to the well, and those the hero passes turn their heads and say what they really have on their mind.
 // The calendar stands: one walk is one day. Nothing here moves the world but strollCmd, the player's own deed.
 const STR = { on: false, min: 0, gid: 0, x: 0, y: 0, tx: null, ty: null, run: false, aim: null, with: null, V: null, said: null, reply: null, note: '', moves: null, busy: false, near: null,
-  hold: new Map(), used: {}, says: new Map(), calls: [], hailed: new Set(), yaw: 0, el: 0.5, d: 52, cx: 0, cz: 0, cd: 0, cel: 0.5, keys: new Set(), at: 0, talkAt: 0, still: 0, moved: false, night: 0, work: null, was: null, plans: null, thin: 0, drawn: '' };
+  hold: new Map(), used: {}, says: new Map(), calls: [], hailed: new Set(), yaw: 0, el: 0.5, d: 52, cx: 0, cz: 0, cd: 0, cel: 0.5, keys: new Set(), at: 0, talkAt: 0, still: 0, moved: false, night: 0, work: null, was: null, plans: null, thin: 0, drawn: '', cardH: 0 };
 const STR_RATE = 0.6;          // minutes of the village's day in a second: at this pace people walk like people
 const STR_PACE = 8.5, STR_RUN = 15, STR_BY = 5.2, STR_SEE = 11, STR_EAR = 40;
 const STR_LOW = 0.24, STR_HIGH = 1.15, STR_NEAR = 30, STR_FAR = 120;
@@ -135,7 +135,7 @@ function strollCamera(now, dt) {
   // two who talk are seen from the side, above the card; on a long way the eye slowly comes round behind him
   if (w && STR.turnTo != null) { STR.yaw = lerpAngle3D(STR.yaw, STR.turnTo, k(2.6)); if (Math.abs(angleWrap3D(STR.turnTo - STR.yaw)) < 0.02) STR.turnTo = null; }
   else if (!w && !STR.keys.size && !strollDrag && STR.tx != null && Math.hypot(STR.tx - STR.x, STR.ty - STR.y) > 22 && act) { const q = angleWrap3D(act.yaw + Math.PI - STR.yaw); if (Math.abs(q) > 0.5) STR.yaw += Math.sign(q) * Math.min(Math.abs(q), dt * 0.45); }
-  const td = w ? Math.min(STR.d, 34) : STR.d, low = w ? td * 0.13 : 0, tx = (w ? (px + w.x) / 2 : px) + Math.sin(STR.yaw) * low, tz = (w ? (pz + w.y) / 2 : pz) + Math.cos(STR.yaw) * low; STR.cx += (tx - STR.cx) * k(5); STR.cz += (tz - STR.cz) * k(5); STR.cd += (td - STR.cd) * k(3);
+  const td = w ? Math.min(STR.d, 34) : STR.d, low = w ? Math.min(td * 0.75, STR.cardH * 0.5 / innerHeight * 2 * td * Math.tan(V3.cam.fov * Math.PI / 360) / Math.sin(Math.max(0.35, STR.cel))) : 0, tx = (w ? (px + w.x) / 2 : px) + Math.sin(STR.yaw) * low, tz = (w ? (pz + w.y) / 2 : pz) + Math.cos(STR.yaw) * low; STR.cx += (tx - STR.cx) * k(5); STR.cz += (tz - STR.cz) * k(5); STR.cd += (td - STR.cd) * k(3);
   if (Math.hypot(tx - STR.cx, tz - STR.cz) > 90) { STR.cx = tx; STR.cz = tz; }
   const y = Math.max(0, gh(STR.cx, STR.cz)) + 2.6, sx = Math.sin(STR.yaw), sz = Math.cos(STR.yaw), base = w ? Math.min(STR.el, 0.42) : STR.el;
   // a roof or a slope between them: the eye rises over it instead of going into the wall
@@ -171,7 +171,7 @@ const strollStands = () => [...V3.actors].filter(([id, act]) => id !== S.hero.id
 /* --- he has come up to somebody --- */
 function strollMeet(id) {
   STR.aim = null; STR.tx = null; const p = strollAt(id), V = SIM.strollView(S, id, STR.used); if (!p || !V) { strollHint('Сейчас не до разговоров.'); return; }
-  STR.with = id; STR.V = V; STR.sour = false; STR.said = null; STR.note = ''; STR.moves = null; STR.hold.set(id, { x: p.x, y: p.y }); STR.hailed.add(id); strollSay(id, V.hail.text, { tone: V.hail.tone, ms: 1e9 }); STR.turnTo = strollSide(p); strollDraw();
+  STR.with = id; STR.V = V; STR.sour = false; STR.said = null; STR.note = ''; STR.moves = null; STR.hold.set(id, { x: p.x, y: p.y }); STR.hailed.add(id); STR.says.clear(); strollSay(id, V.hail.text, { tone: V.hail.tone, ms: 1e9 }); STR.turnTo = strollSide(p); strollDraw();
 }
 // from which side the two are seen best: across the line between them, with no wall before them, turning as little as possible
 function strollSide(p) {
@@ -222,7 +222,7 @@ function strollDraw() {
   if (m && V) {
     const tie = strollTie(m), row = (x, i, a) => `<button type="button" class="st-act${x.op === 'spat' || x.k === 'hard' ? ' is-bad' : ''}" ${a}${x.ok && !STR.busy ? '' : ' disabled'}><kbd>${i + 1}</kbd><b>${strollEsc(x.label)}</b>${x.ok ? x.sub ? `<small>${strollEsc(x.sub)}</small>` : '' : `<small>${strollEsc(x.why)}</small>`}</button>`;
     const acts = STR.said ? STR.said.opts.map((x, i) => row(x, i, `data-st-say="${x.k}"`)).join('') : V.acts.map((x, i) => row(x, i, `data-st="${x.op}"`)).join(''), extra = STR.said ? [] : strollExtra(m.id);
-    const touched = (STR.moves || []).filter(q => q.id !== m.id && S._a.has(q.id)), up = touched.filter(q => q.d > 0), dn = touched.filter(q => q.d < 0), names = l => l.slice(0, 4).map(q => esc(S._a.get(q.id).name)).join(', ') + (l.length > 4 ? ` и ещё ${l.length - 4}` : '');
+    const touched = (STR.moves || []).filter(q => q.id !== m.id && S._a.has(q.id) && !STR.note.includes(S._a.get(q.id).name)), up = touched.filter(q => q.d > 0), dn = touched.filter(q => q.d < 0), names = l => l.slice(0, 4).map(q => esc(S._a.get(q.id).name)).join(', ') + (l.length > 4 ? ` и ещё ${l.length - 4}` : '');
     low = `<div class="st-card"><div class="st-who"><span class="st-por ${tie.tone}">${winPort(m.id, 't')}</span><div><strong>${esc(m.name)}</strong><small>${V.age} ${strollYears(V.age)}${tie.t ? ` · <i class="${tie.tone}">${esc(tie.t)}</i>` : ''}</small></div><button type="button" class="st-x" data-st-leave>Пойти дальше</button></div>
       ${STR.note || up.length || dn.length ? `<p class="st-note">${strollEsc(STR.note)}${up.length ? ` <i class="good">▲ Ближе: ${names(up)}</i>` : ''}${dn.length ? ` <i class="bad">▼ Дальше: ${names(dn)}</i>` : ''}</p>` : ''}
       <div class="st-acts">${acts}</div>${extra.length ? `<div class="st-more"><span>Решится к утру:</span>${extra.map(x => `<button type="button" data-st-big="${x.cmd}:${x.to ?? ''}" ${STR.sent === `${S.tick}:${x.cmd}:${x.to}` ? 'disabled' : ''}>${esc(x.label)}</button>`).join('')}</div>` : ''}</div>`;
@@ -231,7 +231,7 @@ function strollDraw() {
     low = n ? `<button type="button" class="st-go" data-st-near="${n.id}"><b>Поговорить: ${esc(n.name)}</b><kbd>Е</kbd></button>` : hint ? `<p class="st-hint">${esc(hint)}</p>` : '';
   }
   const top = `<div class="st-top"><span class="st-time"></span><button type="button" class="st-home" data-st-home>Домой</button></div>`, key = top + low; if (STR.drawn === key && el.firstChild) return; STR.drawn = key;
-  el.innerHTML = `<div class="st-over" aria-live="polite"></div>${top}<div class="st-low">${low}</div>`; STR.nodes = new Map(); STR.popN = null;
+  el.innerHTML = `<div class="st-over" aria-live="polite"></div>${top}<div class="st-low">${low}</div>`; STR.nodes = new Map(); const card = el.querySelector('.st-card'); STR.cardH = card ? card.offsetHeight + 18 : 0;
 }
 // the words, the marks over those who have something to say, and what has changed: placed anew every frame
 function strollFloat(now) {
@@ -245,8 +245,8 @@ function strollFloat(now) {
   const put = []; for (const [k, w] of want) {
     let n = STR.nodes.get(k); if (!n) { n = document.createElement(w.edge ? 'button' : 'div'); if (w.edge) { n.type = 'button'; n.dataset.stGo = w.id; } STR.nodes.set(k, n); box.appendChild(n); } if (n.className !== w.cls) n.className = w.cls; if (n._h !== w.html) { n._h = w.html; n.innerHTML = w.html; n._w = n.offsetWidth; n._t = n.offsetHeight; }
     const p = at(w.id, w.up); if (!p) { n.style.visibility = 'hidden'; continue; } let x = p.back ? W - p.x : p.x, y = p.back ? H : p.y; const hw = n._w / 2 + 8, out = p.back || x < hw || x > W - hw || y < 70 || y > H - 40;
-    if (out && !w.edge && !(w.say && w.id === STR.with)) { n.style.visibility = 'hidden'; continue; } n.classList.toggle('edge', !!(out && w.edge)); x = Math.max(hw, Math.min(W - hw, x)); y = Math.max(74 + n._t, Math.min(H - 210, y)); let top = y - n._t - 6; if (!k.startsWith('p')) for (let i = 0, up = true; i < 6; i++) { const r = put.find(q => Math.abs(q.x - x) < (q.w + n._w) / 2 + 4 && top < q.y + q.h + 4 && top + n._t + 4 > q.y); if (!r) break; if (up && r.y - n._t - 6 < 64) { up = false; } top = up ? r.y - n._t - 6 : r.y + r.h + 6; }
-    if (!k.startsWith('p')) put.push({ x, y: top, w: n._w, h: n._t }); n.style.visibility = ''; n.style.transform = `translate(${(x - n._w / 2).toFixed(1)}px,${top.toFixed(1)}px)`;
+    if (out && !w.edge && !(w.say && w.id === STR.with)) { n.style.visibility = 'hidden'; continue; } n.classList.toggle('edge', !!(out && w.edge)); x = Math.max(hw, Math.min(W - hw, x)); y = Math.max(74 + n._t, Math.min(H - Math.max(90, STR.cardH + 12), y)); let top = y - n._t - 6; if (!k.startsWith('p')) for (let i = 0, up = true; i < 6; i++) { const r = put.find(q => Math.abs(q.x - x) < (q.w + n._w) / 2 + 4 && top < q.y + q.h + 4 && top + n._t + 4 > q.y); if (!r) break; if (up && r.y - n._t - 6 < 64) { up = false; } top = up ? r.y - n._t - 6 : r.y + r.h + 6; }
+    if (!k.startsWith('p')) put.push({ id: w.id, x, y: top, w: n._w, h: n._t }); if (k.startsWith('p')) { const q = put.find(q => q.id === w.id); if (q) { x = Math.min(W - 16, q.x + q.w / 2 + 14); top = q.y + q.h / 2 - 20 - (now - (STR.pops.find(o => o.id === w.id) || { at: now }).at) / 90; } } n.style.visibility = ''; n.style.transform = `translate(${(x - n._w / 2).toFixed(1)}px,${top.toFixed(1)}px)`;
   }
 }
 
