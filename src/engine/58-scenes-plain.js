@@ -286,7 +286,27 @@ const SCENE_PLAIN = {
   'mark.bear': 'Когда-то медведицу с медвежонком отпустили. Медвежонок вырос и живёт за рекой, рядом с деревней. {h} спрашивает, что с ним делать.',
   'mark.basket': '{=nm} — ребёнок, которого когда-то нашли в корзине. Другой ребёнок этим дразнил, и дошло до драки. {n} ждёт, что вы скажете обоим.',
   'mark.shamed': 'Когда-то {k} {k?хранил|хранила} ключ от общего амбара и {k?сам крал|сама крала} оттуда. Теперь просит вернуть {k?ему|ей} эту работу. Доверить или нет?',
-  'mark.spear': 'Когда-то охота на медведя кончилась гибелью человека из этой семьи. Копьё погибшего хранится у вас. {s} хочет взять это копьё и идти на зверя.'
+  'mark.spear': 'Когда-то охота на медведя кончилась гибелью человека из этой семьи. Копьё погибшего хранится у вас. {s} хочет взять это копьё и идти на зверя.',
+  /* «Успеть»: the last year, the heir, a man past fifty */
+  'dusk.sign': 'Жить вам осталось около года, и вы это чувствуете. Решите, кому об этом сказать. После этого в «Моём деле» появится список того, что в вашей жизни осталось незаконченным. Успеть можно не всё.',
+  'dusk.foe': 'Вы пришли мириться с {W.ins}. Ссора была настоящая, и простят вас или нет, зависит от того, что вы скажете и как {W} к вам относится. Если не выйдет, ссора останется вашим детям.',
+  'dusk.word': 'Когда-то вы дали {W.dat} слово и не сдержали его. Сейчас это можно исправить: отдать обещанное, повиниться или отработать. Можно и промолчать.',
+  'dusk.blame': 'Когда вы искали виновного, вы при всех назвали {W.acc}, а это была ошибка. Можно снять вину при всех, сказать только {W.dat} или опять промолчать.',
+  'dusk.gone': '{W} когда-то жил{W?|а} с вами рядом, а потом {W?ушёл|ушла} в другую деревню. Это ваша последняя встреча. Решите, на что её потратить.',
+  'dusk.child': 'Вы говорите с {W.ins} как в последний раз. Слова останутся с {W?ним|ней} надолго: от них зависит, что {W} скажет о вас потом у костра.',
+  'dusk.after': 'Вы ведёте деревню, но скоро ей понадобится другой вождь. Ваше слово прибавит уважения тому, кого вы назовёте. Второй обидится. Выбирать люди всё равно будут сами, уже без вас.',
+  'dusk.thanks': '{W} когда-то сделал{W?|а} вам добро, а вы не отплатили. Можно вернуть зерном или просто поблагодарить. И то и другое закроет старый долг.',
+  'dusk.shore': 'Вы пришли на место, где люди впервые высадились на остров. Решать здесь нечего. Это просто один вечер из тех, что вам остались.',
+  'dusk.teach': 'Вы можете передать {W.dat} своё умение. Чем больше сил вы потратите, тем лучше {W} будет работать, когда вас не станет.',
+  'dusk.bed': 'Вы больше не встаёте, жить осталось несколько недель. Можно послать за одним человеком, с которым у вас не всё закончено. Второго раза не будет.',
+  'dusk.eve': 'Это ваш последний вечер. Рядом те, кто знал и захотел прийти. То, что вы скажете, останется вашим детям: мир, ссора или просто хороший вечер.',
+  'heir.gift': 'Прежний хозяин вашего двора под конец жизни уладил дело с {W.ins}. Теперь {W} приходит к вам. Можно начать знакомство заново или остаться чужими.',
+  'heir.grudge': 'Прежний хозяин вашего двора так и не помирился с {W.ins}. Теперь {W} смотрит на вас и решает, продолжать ли ссору. Ваш ответ это и определит.',
+  'age.mow': 'Вы стареете, и молодые работают быстрее вас. Можно попробовать не отстать, можно научить {W.acc} тому, что знаете только вы, а можно отшутиться.',
+  'age.yard': '{W} хочет сам{W?|а} вести хозяйство. Если отдать половину запаса, {W} будет благодар{W?ен|на}. Если отказать, обидится. Можно и дальше работать вместе.',
+  'age.tale': 'Вы один из немногих, кто помнит, как люди приплыли на остров. Дети запомнят это так, как вы расскажете: правду, сказку или имена погибших.',
+  'age.advice': '{W} руководит деревней и {W?пришёл|пришла} к вам за советом, но прямо об этом не говорит. Можно ответить прямо, помочь {W?ему|ей} решить {W?самому|самой} или сделать вид, что ничего не поняли.',
+  'age.bench': 'Рядом с вами сел{W?|а} {W}. Если вы в ссоре, сейчас удобный случай помириться. Если нет, это просто хороший вечер с ровесником.'
 };
 
 const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
@@ -296,7 +316,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
+const PLAIN_READ = new Set(['dusk.foe', 'dusk.word', 'dusk.gone', 'dusk.child', 'dusk.after', 'heir.gift', 'age.bench', 'near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -324,6 +344,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
     else if (k === 'sea') seaGives(S, sc, e, add);
     else if (k === 'near') nearGives(S, sc, e, add);
+    else if (k === 'dusk') duskGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
     else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key.startsWith('call.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale|alone\.cow)/.test(sc.key)) food = 'мяса'; } }

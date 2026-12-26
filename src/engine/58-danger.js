@@ -53,7 +53,7 @@ const brinkCold = (a, m) => { const b = bondOf(a, m) || bondOf(m, a); return (b 
 // the illness: true if the hero is asked instead of dying (60-step, lifecycle)
 function brinkSick(S, a, why) {
   if ((why !== 'sick' && why !== 'plague') || a.id !== brinkHero(S)) return false;
-  if (askOpen(S, 'brink') || brinkFresh(S)) return true;
+  if (askOpen(S, 'brink') || brinkFresh(S) || S.hero.dusk && S.hero.dusk.bed) return true; // in his last weeks the end comes at its own time (58-dusk)
   const g = a.group && S._g.get(a.group), winter = seasonOf(S.tick, S.climate) === 0;
   let heal = null; if (g && g.home) for (const id of g.members) { const m = S._a.get(id); if (m && m !== a && m.sex === 'f' && m.age >= 40 && (!heal || m.age > heal.age || (m.age === heal.age && m.id < heal.id))) heal = m; }
   const sp = a.spouse && S._a.get(a.spouse), near = sp && sp.group === a.group ? sp : null, plague = why === 'plague', odds = k => brinkOdds(brinkQ(a, k, plague));

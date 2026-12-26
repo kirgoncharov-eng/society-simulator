@@ -45,9 +45,10 @@ function ask(S, k, o) {
 // neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
 // «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
 // does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
-const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss', 'place']);
+const PLACE_KNOWN = 2;           // so many times a chief is stopped to choose a place for one kind of building (docs/playtest/review-9.md)
 const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
-const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
+const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15, place: 10 }; // days aside; the rest wait for the council of the season
 const STOP_GAP = 90;             // days after a stop (the season's council aside) without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
@@ -57,6 +58,7 @@ function askSide(S, x) {
     if (x.days) x.until = S.tick + x.days;
     return;
   }
+  if (x.k === 'place' && ((S.hero.placed || {})[x.bk] || 0) < PLACE_KNOWN) return; // where to build stops the clock until he has chosen twice; then it waits aside, and unanswered it falls to the elders
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);

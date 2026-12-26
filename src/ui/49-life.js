@@ -6,7 +6,7 @@
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
 const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [], open: null };
-const LIFE_LINE = new Set(['sea', 'grown', 'built', 'word', 'farewell', 'near']); // a page of his story told by a line, never by a stop
+const LIFE_LINE = new Set(['sea', 'grown', 'built', 'word', 'farewell', 'near', 'call', 'elder']); // a page of his story told by a line, never by a stop
 const lifeLine = m => LIFE_LINE.has(m.type) && !m.back; // one who has come back is worth a look: he waited for this
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
