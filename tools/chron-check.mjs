@@ -28,7 +28,8 @@ const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.im
 // (a debt, a raid, a quarrel to judge, a rival who defies him) is counted as any other scene.
 const ROAD = /^elder\.(go|both|bread|feud|fear|pride|doubt|drink|roof|again|meet|turn|tie|won|lost)$/, CIRCLE_TOP = 18;
 // «Против вас» (58-mut) is such an event too: thirty days, once in some years, and every evening of them is the hero's own move
-const storyOf = k => (ROAD.test(k) ? 'сход вождей' : k.startsWith('mut.') ? '«Против вас»' : '');
+// …and the hungry winter (58-hungry): from the rain to the warm days it is one story, and hungry-check counts its evenings
+const storyOf = k => (ROAD.test(k) ? 'сход вождей' : k.startsWith('mut.') ? '«Против вас»' : k.startsWith('hungry.') ? '«Голодная зима»' : '');
 const WARM = new Map();
 function warm(seed, years) {
   const k = `${seed}:${years}`;
@@ -59,7 +60,7 @@ function live(seed, years, off) {
       seen.add(xk);
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id);
       if (sc) {
-        const story = storyOf(sc.key), O = story && circles.filter(c => c.story === story).pop(), own = O && S.tick - O.t < (story === 'сход вождей' ? 200 : 60);
+        const story = storyOf(sc.key), O = story && circles.filter(c => c.story === story).pop(), own = O && S.tick - O.t < (story === 'сход вождей' ? 200 : story === '«Голодная зима»' ? 240 : 60);
         if (own) O.n++; else { if (story) circles.push({ story, t: S.tick, n: 1 }); byYear[Math.min(YEARS - 1, Math.floor((S.tick - t0) / 360))]++; }
         // the rhythm: what the chronicler said the evening before
         if (!off && sc.ambient) {

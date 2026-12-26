@@ -61,7 +61,7 @@ function callCan(S, a, g) {
   if (S.wars.some(w => w.att === g.id || w.def === g.id)) return { ok: false, why: 'пока идёт война, к вам никто не пойдёт' };
   if ((g.sick || 0) > 0) return { ok: false, why: 'пока в деревне болеют, к вам никто не пойдёт' };
   if (seasonOf(S.tick, S.climate) === 0) return { ok: false, why: 'зимой с детьми в дорогу не выходят: звать людей нужно, когда сойдёт снег' };
-  if (tableOn(S) || elderOn(S) || mutOn(S)) return null;
+  if (tableOn(S) || elderOn(S) || mutOn(S) || hgrOn(S)) return null;
   return callFolk(S, g, a).length ? { ok: true, why: '' } : null;
 }
 const callLabel = g => `Позвать людей: хлеба в ${g.granary ? 'амбаре' : 'запасе'} много, а вас ${g.members.length}`;

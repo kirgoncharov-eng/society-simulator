@@ -312,7 +312,9 @@ function produce(S, fishing, light, season, work, helpBack) {
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
   let childrenByVillage;
+  const hw = S.hero && S.hero.hungry, wet = hw && hw.st !== 'end' ? 0.45 : 1; // 58-hungry: the wet year is a wet year for every field
   for (const g of S.groups) {
+    const sown = wet * (g.sow && S.tick < g.sow.till ? g.sow.k : 1); // and who has eaten the seed reaps less
     const k = g.members.length, syn = (1 + P.synergy * 4 * (1 - Math.exp(-(k - 1) / 6))) / (1 + g.entropy);
     const n = nodeOf(S, g.target);
     const effortCost = 0.0012 * (1 + g.entropy * 0.7);
@@ -357,9 +359,9 @@ function produce(S, fishing, light, season, work, helpBack) {
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
-        if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
+        if (f && season !== 0 && m.thin !== 1 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus; // Л4: a grown hedge shelters the crop
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus * sown; // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && agentsById[f.owner];

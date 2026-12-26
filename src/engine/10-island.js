@@ -26,7 +26,7 @@ function homeEconomy(S, g, mem) {
   const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0);
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
   // The gardens behind the houses are tended by women, children and the old.
-  if (seas !== 0) {
+  if (seas !== 0 && !g.thin) {
     const hh = g.houses.reduce((sum, h) => sum + (h.ruined ? 0 : h.out?.fence && livestockHeads(g) ? 1.15 : 1), 0);
     g.treasury += hh * 0.45 * (dry ? 0.5 : 1);
   }

@@ -43,7 +43,7 @@ function elderRival(S, g, a, near) {
 }
 function elderCan(S) {
   const a = heroDeciding(S), g = a && a.group && elderG(S, a.group), H = S.hero;
-  if (!g || g.leader !== a.id || elderOn(S) || mutOn(S)) return null;
+  if (!g || g.leader !== a.id || elderOn(S) || mutOn(S) || hgrOn(S)) return null;
   const near = elderNear(S, g); if (near.length < ELDER_MIN) return null;
   const R = elderRival(S, g, a, near), C = H.elder, D = H.head; let why = '';
   if (D && !D.end && D.who !== 'R') return null; // he is the elder already
@@ -299,7 +299,7 @@ function elderAfter(S, H, a, g, chief) {
   if (!chief || g.id !== D.g) { D.end = S.tick; elderLine(S, 'Вы больше не старший на острове', 'Старшим может быть только глава деревни', {}); return; }
   D.for = D.for.filter(id => elderG(S, id));
   // the share every autumn: each village that chose him gives of its barn, if he has asked for it
-  if (D.mode === 'share' && S.tick % 360 === 300 && D.took !== S.tick) {
+  if (D.mode === 'share' && S.tick % 360 === 300 && D.took !== S.tick && !hgrOn(S)) { // in the year of hunger it is asked of him, not done (58-scenes-hungry, levy)
     D.took = S.tick; let sum = 0, n = 0; for (const id of D.for) { const q = S._g.get(id), v = r1(Math.max(0, q.treasury - q.members.length * 1.5) * 0.06); if (v < 0.5) continue; q.treasury -= v; g.treasury += v; sum += v; n++; const L = S._a.get(q.leader); if (L) bump(L, a, -0.06); }
     if (n) elderLine(S, `Старшему привезли долю: ${fmtM(r1(sum))} в ваш амбар`, `Дали ${n} ${pl(n, 'деревня', 'деревни', 'деревень')}. Вожди при этом не улыбались`, { gs: [g.id] });
   }

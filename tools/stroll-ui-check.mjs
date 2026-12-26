@@ -5,16 +5,20 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2), shots = args.find(x => !x.startsWith('--')), only = (args.find(x => x.startsWith('--only=')) || '').slice(7), browser = await chromium.launch(), T0 = Date.now();
+function life(seed, days) { // a villager who is not the chief, in the biggest village that lets him out of doors
+  for (; ; seed += 77) { const S = SIM.newWorld(seed, {}); while (S.tick < days) SIM.step(S); const h = S.agents.filter(a => a.group && S._g.get(a.group).home && a.age >= 20 && a.age < 45 && a.house && S._g.get(a.group).leader !== a.id).sort((p, q) => S._g.get(q.group).members.length - S._g.get(p.group).members.length || p.id - q.id)[0]; if (!h) continue;
+    SIM.setHero(S, h.id); SIM.queueDayIntent(S, { id: 'd', day: S.tick, revision: 1, kind: 'decide', args: { on: true } }); SIM.step(S); S.hero.asks = []; if (SIM.strollCan(S).ok) return SIM.serialize(S); } }
 const SCREENS = [['mac', { viewport: { width: 1180, height: 740 } }], ['ipad', { ...devices['iPad Pro 11 landscape'], deviceScaleFactor: 1 }], ['phone', { ...devices['iPhone 13'], deviceScaleFactor: 1 }]].filter(([n]) => !only || n === only);
 for (const [name, opt] of SCREENS) { const k = SCREENS.length > 1 ? SCREENS.findIndex(q => q[0] === name) : 0;
   const ctx = await browser.newContext({ ...opt, offline: true }), p = await ctx.newPage(), errors = []; p.setDefaultTimeout(30000); p.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 400)));
   const shot = async n => { if (shots) await p.screenshot({ path: `${shots}/${name}-${n}.png` }); }, st = () => p.evaluate(() => __labStroll.state());
   const until = async (f, w, ms = 60000) => { const t = Date.now(); for (;;) { const s = await st(); if (f(s)) return s; assert.ok(Date.now() - t < ms, `${name}: не дождались: ${w} ${JSON.stringify(s).slice(0, 300)}`); await p.waitForTimeout(120); } };
-  await p.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await p.waitForTimeout(1200); await p.evaluate(() => { window.__winterFast = true; }); await p.getByText('Новая сага', { exact: true }).click(); await p.locator('button.hero-pick').first().click({ timeout: 90000 }); await p.getByText('Начать жить').click();
-  await p.evaluate(async d => { for (let i = 0; i < 6 && __lab().tick < d; i++) try { await __labAdvance(d - __lab().tick); } catch (e) {} __labPause(); }, 430 + k * 100);
-  for (let i = 0; i < 8; i++) { const more = await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.getClientRects().length && /^(Решить позже|Закрыть|Жить дальше)$/.test(x.innerText.trim())), f = document.getElementById('focus'); if (b) b.click(); else if (!f.hidden) f.hidden = true; else return false; return true; }); await p.waitForTimeout(250); if (!more) break; }
+  // the page opens on a life that is already lived: the way to it through the title is first-minute-check's
+  const w = life(5000 + k * 131, 700 + k * 500); await p.addInitScript(w => { window.__noSea = 1; window.__winterFast = true; window.claude = { hot: { data: { w, mode: 'days' } } }; }, w);
+  await p.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await p.waitForFunction(() => window.__v3 && __v3().ready && __v3().actors && __v3().actors.size > 3, null, { timeout: 90000, polling: 300 });
   await p.evaluate(() => __labPause()); await p.locator('[data-stroll]').waitFor(); await shot('0-dock');
   assert.ok(await p.evaluate(() => { const b = document.querySelector('[data-stroll]'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e && e.closest('[data-stroll]'); }), `${name}: кнопка «Выйти в деревню» чем-то накрыта`);
   { const b = await p.evaluate(() => [...document.querySelectorAll('#campTimeDock button')].map(x => { const r = x.getBoundingClientRect(); return { t: x.innerText, l: r.left, r: r.right, y: r.top, b: r.bottom, over: x.scrollWidth > x.clientWidth + 1 }; })); for (const x of b) { assert.ok(!x.over && x.l >= 0 && x.r <= opt.viewport.width + 1, `${name}: кнопка времени смята: ${x.t}`); for (const y of b) assert.ok(x === y || x.r <= y.l + 1 || y.r <= x.l + 1 || x.b <= y.y + 1 || y.b <= x.y + 1, `${name}: кнопки времени друг на друге: ${x.t} и ${y.t}`); } }
