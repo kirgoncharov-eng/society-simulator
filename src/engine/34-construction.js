@@ -102,7 +102,7 @@ function workSite(S, g, worker, effort, season) {
   if (site.clearing) {
     site.clearing.work -= effort;
     if (site.clearing.work <= 0) {
-      clearSettlementForest(S, g, site.clearing.cells, 'двор', site);
+      clearSettlementForest(S, g, site.clearing.cells, site.fell ? BUILD_ACC[site.kind] : 'двор', site);
       delete site.clearing;
     }
     return true;

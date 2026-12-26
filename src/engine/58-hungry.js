@@ -102,7 +102,7 @@ function hgrBegin(S, k) {
 // what will be left by the count of the autumn: a village that has laid by more saves more, and never so much that nobody has to think
 function hgrGuess(S, C) {
   const g = S._g.get(C.g), E = hgrEaters(S, g), F = Math.max(0, g.treasury) + g.members.reduce((s, id) => s + Math.max(0, (S._a.get(id) || { wealth: 0 }).wealth), 0), need = E.reduce((s, e) => s + e.need, 0) * (C.warm - C.t - (HGR_OPEN - HGR_RAIN)), rich = Math.min(1, F / Math.max(1, E.length) / 90);
-  return { was: Math.round(F), need: Math.round(need * 10) / 10, rich: Math.round(rich * 100) / 100, keep: Math.round(Math.min(F * 0.92, need * (HGR_KEEP - 0.03 * Math.min(3, (S.hero.hungry ? S.hero.hungry.nth : 1) - 1) + HGR_RICH * rich + (g.granary ? 0.06 : 0))) * 10) / 10 };
+  return { was: Math.round(F), need: Math.round(need * 10) / 10, rich: Math.round(rich * 100) / 100, keep: Math.round(Math.min(F * 0.92, need * (HGR_KEEP - 0.03 * Math.min(3, (S.hero.hungry ? S.hero.hungry.nth : 1) - 1) + HGR_RICH * rich + (g.granary ? 0.06 : 0) + barnKeep(g))) * 10) / 10 };
 }
 // the autumn: the store is opened. Everything that is said is done to the real grain of every yard, here and in the other villages
 function hgrOpen(S, C, a, g) {

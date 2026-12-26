@@ -1302,7 +1302,8 @@ function paint3DTexture(W0) {
     }
     for (const b of publicBuildsOf(g)) {
       if (b.state === 'ruin' || b.state === 'burned' || b.kind === 'pier') continue;
-      const rad = b.kind === 'castle' ? 18 : 11;
+      const rad = b.kind === 'castle' ? 18 : Math.max(11, (b.footprint?.width || 0) * 0.5 + 4);
+      raiseTrod2D(t, b, winter); // «Строю сам»: before these doors nothing grows
       const gr = t.createRadialGradient(b.x, b.y, rad * 0.2, b.x, b.y, rad);
       gr.addColorStop(0, winter ? 'rgba(76,72,68,0.40)' : 'rgba(68,54,36,0.42)');
       gr.addColorStop(0.55, winter ? 'rgba(144,136,124,0.40)' : 'rgba(162,136,94,0.46)');
