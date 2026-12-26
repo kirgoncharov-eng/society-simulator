@@ -13,7 +13,7 @@ const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now(
 const DEV = { mac: { viewport: { width: 1440, height: 900 } }, ipad: { viewport: { width: 1024, height: 768 }, hasTouch: true } }, PLAYED = { mac: 0, ipad: 2 };
 async function run(name, opt) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
-  await page.addInitScript(([n, fast]) => { window.__winterFast = fast; if (n && !localStorage.getItem('sto-zim.winter')) localStorage.setItem('sto-zim.winter', JSON.stringify({ n })); }, [PLAYED[name], shots ? 'full' : 'rough']);
+  await page.addInitScript(([n, fast]) => { window.__noSea = 1; window.__winterFast = fast; if (n && !localStorage.getItem('sto-zim.winter')) localStorage.setItem('sto-zim.winter', JSON.stringify({ n })); }, [PLAYED[name], shots ? 'full' : 'rough']);
   await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
   await page.waitForSelector('[data-ts=winter]', { state: 'visible', timeout: 90000 });
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(750); await page.screenshot({ path: `${shots}/${name}-${String(n++).padStart(2, '0')}-${k}.png` }); } };

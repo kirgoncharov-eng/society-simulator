@@ -56,13 +56,15 @@ function step(S, plans) {
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
-  if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
-  if (S.hero) aloneDay(S); // 58-alone: a life without a village
-  if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
-  if (S.hero && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
-  if (S.hero) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
-  if (S.hero) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
-  if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
+  const here = S.hero && !(S.sea && (seaAway(S) || seaGuest(S))); // «За морем» (58-sea): while he is away nobody at home asks him anything
+  if (here) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (here) aloneDay(S); // 58-alone: a life without a village
+  if (here) byeDay(S); // 58-farewell: who has come back, who is no longer here
+  if (here && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
+  if (here) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
+  if (here) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
+  if (S.sea) seaDay(S); // the islands beside ours, the boat, the voyage, the days on another shore
+  if (here && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
 }
@@ -89,6 +91,7 @@ function move(S, plans, light, season, traders, directedFisher) {
   const fishing = planRiverFishing(S, light, directedFisher), sea = planSeaFishing(S, light, plans);
   for (let i = 0; i < A.length; i++) {
     const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
+    if (a.sea) { a._travel = null; a._workBlocked = true; continue; } // 58-sea: beyond the sea with the hero
     if (car) traders.push(a);
     if (voyage) {
       const { route } = voyage;
@@ -487,6 +490,7 @@ function lifecycle(S, season) {
     const heat = a.shel && gq ? gq.heat || 0 : 0;
     if (winter) a.energy += a.shel ? -0.0004 + heat * (a.hut ? 0.0006 : 0.0008) : -0.0008;
     a.energy = clamp(a.energy, 0, 1);
+    if (a.sea) continue; // 58-sea: what becomes of him is told there
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {

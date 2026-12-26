@@ -406,6 +406,7 @@ function buildNatureG6Static3D(W0, season, clearGap) {
     const sea = typeof SIM.seaFishingView === 'function' ? SIM.seaFishingView(W0, g.id) : null;
     if (sea?.launch) boatClear.push({ x: sea.launch.x, z: sea.launch.y, r: (g.fboats || 0) >= 5 ? 19 : 13 });
   }
+  { const B = seaBoatAt(W0); if (B) for (const k of [8, 22, 36]) boatClear.push({ x: B.x + B.dx * k, z: B.y + B.dy * k, r: 14 }); } // «За морем»: the big boat has a beach of its own
   const nearLaunch = (x, z) => boatClear.some(c => Math.hypot(x - c.x, z - c.z) < c.r);
 
   // A. Wooden fishing jetties (мостки) strictly for villages with fboats > 0 that lack a full pier

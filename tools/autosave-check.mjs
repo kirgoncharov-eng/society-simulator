@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch(), T0 = Date.now(), url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url));
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(90000);
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errs = []; await page.addInitScript(() => { window.__noSea = 1; }); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(90000);
   const slots = () => page.evaluate(() => window.__labStore().listSlots()), title = async () => { await page.goto(url); await page.waitForSelector('[data-ts=winter]', { state: 'visible' }); await page.waitForTimeout(500); };
   const days = n => page.evaluate(async n => { const to = window.__lab().tick + n; for (let i = 0; i < 40 && window.__lab().tick < to; i++) try { await window.__labAdvance(Math.min(20, to - window.__lab().tick)); } catch (e) { await new Promise(r => setTimeout(r, 100)); } window.__labPause(); }, n);
   await title(); assert.equal((await slots()).length, 0); assert.ok(await page.locator('#tsMore').isHidden(), 'сохранений нет, а кнопка есть');

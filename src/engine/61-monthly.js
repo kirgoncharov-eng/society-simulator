@@ -1,7 +1,7 @@
 function monthly(S) {
   const P = S.params, decay = 0.01 + 0.07 * (1 - P.memory);
   for (const a of S.agents) {
-    for (const k in a.trust) { const v = a.trust[k] * (1 - decay); if ((v < 0.02 && v > -0.02) || !S._a.has(+k)) delete a.trust[k]; else a.trust[k] = v; }
+    for (const k in a.trust) { const v = a.trust[k] * (1 - decay); if ((v < 0.02 && v > -0.02) || !S._a.has(+k) && +k >= 0) delete a.trust[k]; else a.trust[k] = v; }
     a.status *= 0.97; a.intr = (a.intr || 0) * 0.85;
     if (a.wealth > 10) { const gg = a.group && S._g.get(a.group); if (!gg || !gg.coin) a.wealth -= (a.wealth - 10) * 0.02; }
     if (a.wealth > 30) { const sp = (a.wealth - 30) * 0.03, gg = a.group && S._g.get(a.group); a.wealth -= sp; if (gg) gg.treasury += sp * 0.5; }

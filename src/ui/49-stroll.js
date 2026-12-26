@@ -9,7 +9,7 @@ const STR = { on: false, min: 0, gid: 0, x: 0, y: 0, tx: null, ty: null, run: fa
 const STR_RATE = 0.6;          // minutes of the village's day in a second: at this pace people walk like people
 const STR_PACE = 8.5, STR_RUN = 15, STR_BY = 5.2, STR_SEE = 11, STR_EAR = 40;
 const STR_LOW = 0.24, STR_HIGH = 1.15, STR_NEAR = 30, STR_FAR = 120;
-const strollReady = () => !!(S && heroOn() && V3.on && V3.ready && !V3.ctxLost && V3.heights) && !STR.on && !STG.on && !WIN.on && !WOO.on && !NINE.on;
+const strollReady = () => !!(S && heroOn() && V3.on && V3.ready && !V3.ctxLost && V3.heights) && !STR.on && !STG.on && !WIN.on && !WOO.on && !NINE.on && !SEA.on;
 const strollMe = () => S._a.get(S.hero.id);
 const strollYears = n => n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'года' : 'лет';
 const strollEsc = t => esc(String(t || ''));

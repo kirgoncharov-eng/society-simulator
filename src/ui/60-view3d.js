@@ -210,6 +210,7 @@ function buildClearingCheck(W0) {
   // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, inter-village roads, springs, or fields!
   const circles = [];
   const hutAt = typeof loneHut === 'function' ? loneHut(W0) : null; if (hutAt) circles.push({ x: hutAt.x, z: hutAt.y, r: 11 }); // the hero without a village lives here (58-alone)
+  const ship = seaBoatAt(W0); if (ship) for (const k of [-6, 6]) circles.push({ x: ship.x + ship.dx * k, z: ship.y + ship.dy * k, r: 9 }); // no bush grows through the boat (58-sea)
   for (const g of W0.groups || []) {
     if (!g.home) continue;
     circles.push({ x: g.home.x, z: g.home.y, r: 11.5 });
@@ -1604,7 +1605,7 @@ function rebuildStatic(W0, now) {
     V3.hearths = villageHearths3D(W0);
   }
   const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
-  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}`;
+  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}|${seaBoatAt(W0) ? 1 : 0}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk;
     const clearGap = buildClearingCheck(W0);
@@ -2202,6 +2203,7 @@ function updateAtmosphere3D(W0, now) {
   // Subtle watercolor distance mist: crisp at noon, misty at dawn & rain!
   V3.scene.fog.near = (880 - morningK * 460 - eveningK * 340) * (1 - rain) + rain * 360 - storm * 100;
   V3.scene.fog.far = (3200 - morningK * 1050) * (1 - rain) + rain * 1850 - storm * 400;
+  if (SEA.on && SEA.thick) { const k = SEA.thick; V3.scene.fog.near = 6 / k; V3.scene.fog.far = 46 + 60 / k; V3.scene.fog.color.lerp(new THREE.Color(0xc9d2cf), 0.7 * k); } // «За морем»: a fog on the water
   { const high = Math.max(0, V3.cam.position.distanceTo(V3.ctl.target) - 420); V3.scene.fog.far = Math.min(5900, V3.scene.fog.far + high * 1.35); V3.scene.fog.near = Math.min(V3.scene.fog.far - 1400, V3.scene.fog.near + high * 1.15); } // the whole island is seen clearly from above
 
   // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!
@@ -2492,9 +2494,9 @@ function render3D(now) {
     const g = a.group && W0._g.get(a.group);
     const plan = useDaily3 && !(typeof heroWalkLed === 'function' && heroWalkLed(a.id)) && dailyRoutes.get(a.id);
     const life = d.stop || agentLifeState(plan, S.minute);
-    const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
+    const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land || life.up !== undefined; // up: stands on a deck (28-sea-boat)
     let rawX = d.x, rawZ = d.y;
-    if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
+    if (aboard && plan && plan.sea && plan.sea.crew && plan.sea.crew.length > 1) {
       const slot = plan.sea.crew.indexOf(a.id);
       rawX += (slot === 0 ? -2.2 : 2.2);
     }
@@ -2514,7 +2516,7 @@ function render3D(now) {
     const war = !!(a.war || life.arm), fight = life.pose === 'fight', cheer = life.pose === 'cheer';
     const hit = !fight ? 0 : reduce ? 0.35 : Math.max(0, Math.sin(now * 0.0056 + a.id * 2.4)) ** 3;
     const px3 = act.x + Math.sin(act.yaw) * hit * 1.5 * s, pz3 = act.z + Math.cos(act.yaw) * hit * 1.5 * s;
-    const y = aboard ? WATER_Y + 0.65 : footing3D(px3, pz3);
+    const y = life.up !== undefined ? life.up : aboard ? WATER_Y + 0.65 : footing3D(px3, pz3);
 
     if (act.hidden) {
       if (a.id === sel) {
@@ -2541,7 +2543,7 @@ function render3D(now) {
       if (V3.arms && V3.legs) { for (const [d, k] of [[-1, 2.6], [1, 0.4]]) { setInst3(V3.arms, ar, ...at(4.6, 1.24 * d), s, s, s, w, q - k, 0.5 * d); V3.arms.setColorAt(ar++, c3); setInst3(V3.legs, lg++, ...at(2.15, 0.6 * d), s, s, s, w, q, 0.16 * d); } }
       continue;
     }
-    const seated = !aboard && life.pose === 'sit';
+    const seated = (!aboard || life.up !== undefined) && life.pose === 'sit';
     const chopping = !seated && !aboard && !!act.chopping;
     const digging = !seated && !aboard && !chopping && !!act.digging;
     const chop = chopping && typeof chopStrikePose === 'function' ? chopStrikePose(act.chopPhase || 0.62) : null;
@@ -2569,7 +2571,7 @@ function render3D(now) {
     }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     // Warm natural medieval clothing dyes (unbleached linen, russet, ochre, moss, madder, woad) — multiplied with baked belt/trousers/boots!
-    const woolHex = [0xb27b4b, 0x7c6044, 0xc49c62, 0x5c744c, 0x9c5644, 0x6a7c8c, 0xd0be9c][a.id % 7];
+    const woolHex = [0xb27b4b, 0x7c6044, 0xc49c62, 0x5c744c, 0x9c5644, 0x6a7c8c, 0xd0be9c][Math.abs(a.id) % 7];
     const col = a.thrall
       ? new THREE.Color(0x787c82)
       : a.captive
@@ -2609,7 +2611,7 @@ function render3D(now) {
       const headY = seated ? y + 4.30 * s : y + 6.15 * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s;
       const headFwd = seated ? 0 : bodyPitch * 2.2 * s;
       setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, headYaw, (seated ? 0.04 : bodyPitch * 0.7) + nod, seated ? 0 : sway * 0.5);
-      const hCol = isWar ? colSteelHelm : isLeader ? colLeaderHat : isPriest ? colPriestCloak : colWinterHats[a.id % colWinterHats.length];
+      const hCol = isWar ? colSteelHelm : isLeader ? colLeaderHat : isPriest ? colPriestCloak : colWinterHats[Math.abs(a.id) % colWinterHats.length];
       V3.hats.setColorAt(ht++, hCol);
     }
     if (chopping && chop && V3.axe && ax < 64) {

@@ -33,7 +33,7 @@ function minorEvent(S, ev) {
 }
 
 // the family of a person: spouse, parents, children and brothers and sisters, the living and the dead
-function personOf(S, id) { return S._a.get(id) || (S.legends || []).find(l => l.id === id) || (S.shades && S.shades[id]) || null; }
+function personOf(S, id) { return S._a.get(id) || (S.legends || []).find(l => l.id === id) || (S.shades && S.shades[id]) || (S.strangers && S.strangers[id]) || null; }
 function familyOf(S, a) {
   const fam = new Map([[a.id, 'self']]);
   const put = (id, rel) => { if (id && !fam.has(id)) fam.set(id, rel); };

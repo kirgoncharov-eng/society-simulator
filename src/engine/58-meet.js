@@ -23,6 +23,7 @@ function awayOf(S, o) {
   if (o.car) { const d = S._g.get(o.car.phase === 'go' ? o.car.to : o.car.from); return `с караваном${d ? ` ${o.car.phase === 'go' ? 'в' : 'из'} «${d.name}»` : ''}`; }
   if (o.scout) return 'в разведке новых земель'; // reads with «X нет дома: …» and «вы сами …» alike
   if (o.visit) { const d = S._g.get(o.visit.g); return o.visit.back ? 'в дороге домой' : `в гостях${d ? ` в «${d.name}»` : ''}`; } // 58-elder
+  if (o.sea) return 'за морем'; // 58-sea
   if (o.pilgrim) return 'на богомолье';
   if (o.relocation) return 'в пути на новое место';
   if (o.escape) return 'в бегах';

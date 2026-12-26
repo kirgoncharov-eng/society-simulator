@@ -73,6 +73,7 @@ function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 
 // СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
 // when its day has come and something waits for it
 function stopForChoice(id) {
+  if (seaTick()) return true; // the sea holds the time itself (49-sea)
   CHOICE.back = CHOICE.ran = false;
   const w = choiceWaiting();
   let x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
@@ -225,6 +226,7 @@ function choiceAside() {
 }
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
+  if (seaTick()) return;
   choiceStale();
   if (cameTick()) return; // what came of the last answer, before the next question (49-came)
   if ($('focus').hidden && !focusEv && stopForChoice()) return;

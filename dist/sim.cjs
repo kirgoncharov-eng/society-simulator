@@ -55,6 +55,7 @@ function index(S) {
   S._agentsById = [];
   S._groupsById = [];
   for (const a of S.agents) S._agentsById[a.id] = a;
+  for (const a of S.guests || []) S._a.set(a.id, S._agentsById[a.id] = a); // 58-sea: they are here, but this world does not live their life
   for (const g of S.groups) S._groupsById[g.id] = g;
 }
 // ex.causes: ids of the events that led to this one (a linked chronicle); returns the event
@@ -512,7 +513,8 @@ function firstBoats(S, setup) {
   const nh = setup && [1, 2, 3].includes(+setup.homelands) ? +setup.homelands : rnd(S) < 0.4 ? 1 : rnd(S) < 0.7 ? 2 : 3;
   // different homelands come for different reasons (unless the setup fixes the story)
   const homes = [], used = new Set();
-  for (let i = 0; i < nh; i++) { let o = pick(); for (let t = 0; t < 6 && used.has(o) && !(setup && ORIGINS[setup.settlers]); t++) o = pick(); used.add(o); homes.push(makeHomeland(S, o)); }
+  if (setup && setup.kinland) { S.homelands = [{ id: 1, cult: null, ...setup.kinland }]; homes.push(S.homelands[0]); used.add(setup.kinland.origin); } // 58-sea: boats of a homeland that is already known
+  else for (let i = 0; i < nh; i++) { let o = pick(); for (let t = 0; t < 6 && used.has(o) && !(setup && ORIGINS[setup.settlers]); t++) o = pick(); used.add(o); homes.push(makeHomeland(S, o)); }
   S.setupUsed = { settlers: setup && setup.settlers || 'auto', homelands: nh };
   const boats = []; for (let k = 0; k < 5; k++) boats.push(homes[k % nh]);
   return boats;
@@ -5257,7 +5259,7 @@ function tradeMonth(S) {
     if (qy > best.sy) { qy = best.sy; V = qy * py; qx = V / px; }
     if (qx < 0.5 || qy < 0.3) continue;
     const L = S._a.get(A.leader);
-    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m !== L && m.age >= 18);
+    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !m.sea && !unfree(m) && m !== L && m.age >= 18);
     if (!cands.length) continue;
     cands.sort((a, b) => ((b.xp.trade || 0) - (a.xp.trade || 0)) || (b.coop + b.ambition - a.coop - a.ambition));
     const m = cands[0];
@@ -5461,7 +5463,7 @@ function parleyPay(S, A, B, LA, LB, best) {
 }
 function warband(S, A) {
   const L = S._a.get(A.leader), n = A.members.length;
-  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m.age >= 17 && m.energy > 0.3);
+  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !m.sea && !unfree(m) && m.age >= 17 && m.energy > 0.3);
   able.sort((a, b) => (b.job === 'guard') - (a.job === 'guard') || fightPow(b, A) - fightPow(a, A));
   return able.filter(m => m !== L || n < 8).slice(0, Math.max(3, Math.min(Math.round(n * 0.45), 4 + Math.round(n * 0.25))));
 }
@@ -7590,7 +7592,7 @@ function daylightHours(tick) {
 // The committed world is the one at the start of the displayed day. An
 // observed day can be calculated ahead from that same world, including its RNG.
 function prepareDay(S) {
-  const end = restore(serialize(S)), plans = new Map();
+  const end = restore(serializeDay(S)), plans = new Map();
   step(end, plans);
   staggerVillageDay(S, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
@@ -8445,7 +8447,7 @@ function planSeaFishing(S, light, plans) {
     for (const id of g.members) {
       const a = S._a.get(id);
       if (!a || a.job !== 'fish' || a.role === 'leader' || a.captive || a.energy < 0.25 ||
-          a.haul || a.car || a.war || a.relocation || a.escape || a.pilgrim || a.visit || a.scout ||
+          a.haul || a.car || a.war || a.relocation || a.escape || a.pilgrim || a.visit || a.scout || a.sea ||
           (a.rite && S.tick < a.rite.until)) continue;
       const home = riverFisherHome(g, a), route = walkingRoute(S, a, home.x, home.y, base.x, base.y);
       if (route && !route.crossings.length) sailors.push({ a, route });
@@ -9847,7 +9849,7 @@ function pilgrimages(S) {
     let n = 0;
     for (const g of S.groups) {
       if (g.dead || !g.home || g.faith !== p.sacred || Math.hypot(g.home.x - p.x, g.home.y - p.y) > PILGRIM_REACH) continue;
-      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
+      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim && !a.sea).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
       for (const a of go) { a.pilgrim = { x: p.x + (a.id % 7) - 3, y: p.y + (a.id % 5) - 2, t0: S.tick, back: false, place: p.id }; (S.pilgrims || (S.pilgrims = [])).push(a.id); n++; }
       if (go.length) { const fk = g.id + ':' + p.id; (S.pilgrimFlow ||= {})[fk] = (S.pilgrimFlow[fk] || 0) + 1; } // Л6: the way pilgrims walk
     }
@@ -18945,6 +18947,7 @@ function awayOf(S, o) {
   if (o.car) { const d = S._g.get(o.car.phase === 'go' ? o.car.to : o.car.from); return `с караваном${d ? ` ${o.car.phase === 'go' ? 'в' : 'из'} «${d.name}»` : ''}`; }
   if (o.scout) return 'в разведке новых земель'; // reads with «X нет дома: …» and «вы сами …» alike
   if (o.visit) { const d = S._g.get(o.visit.g); return o.visit.back ? 'в дороге домой' : `в гостях${d ? ` в «${d.name}»` : ''}`; } // 58-elder
+  if (o.sea) return 'за морем'; // 58-sea
   if (o.pilgrim) return 'на богомолье';
   if (o.relocation) return 'в пути на новое место';
   if (o.escape) return 'в бегах';
@@ -20528,7 +20531,7 @@ function minorEvent(S, ev) {
 }
 
 // the family of a person: spouse, parents, children and brothers and sisters, the living and the dead
-function personOf(S, id) { return S._a.get(id) || (S.legends || []).find(l => l.id === id) || (S.shades && S.shades[id]) || null; }
+function personOf(S, id) { return S._a.get(id) || (S.legends || []).find(l => l.id === id) || (S.shades && S.shades[id]) || (S.strangers && S.strangers[id]) || null; }
 function familyOf(S, a) {
   const fam = new Map([[a.id, 'self']]);
   const put = (id, rel) => { if (id && !fam.has(id)) fam.set(id, rel); };
@@ -23997,6 +24000,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'mut') mutDo(S, sc, e[1], e[2]);
     else if (k === 'hungry') hgrDo(S, sc, e[1], e[2], e[3]); // ['hungry', mode, x, y]: the bread and the strength of the village (58-scenes-hungry)
     else if (k === 'farewell') farewellDo(S, sc, e[1]); // ['farewell', mode]: the one who has left (58-scenes-farewell)
+    else if (k === 'sea') seaDo(S, sc, e[1], e[2], e[3]); // ['sea', mode, x, y]: the boat, the voyage, another shore (58-sea)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
@@ -28156,6 +28160,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'hungry') hgrGives(S, sc, e, add);
     else if (k === 'woods') woodsGives(S, sc, e, add);
     else if (k === 'alone') { if (e[1] === 'store') { const o = S._g.get(sc.c.g); grain += Math.min(e[2], o ? o.treasury : 0); } else aloneGives(S, sc, e, add); }
+    else if (k === 'sea') seaGives(S, sc, e, add);
     else if (k === 'near') nearGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
     else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key.startsWith('call.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
@@ -28209,6 +28214,387 @@ function sceneGives(S, sc, o, a) {
 }
 // for the checks: scenes without an explanation, explanations without a scene
 const scenePlainAudit = () => ({ keys: Object.keys(SCENES), missing: Object.keys(SCENES).filter(k => !SCENE_PLAIN[k]), extra: Object.keys(SCENE_PLAIN).filter(k => !SCENES[k]) });
+/* ---------- «За морем»: what is asked at sea and on the other shore (58-sea) ---------- */
+// Every scene here is opened by hand (seaRoad, guestGo, guestHome, seaLand) except the fire that begins it all and the
+// talk with the one who waited at home. make(S, c, a) draws the context from the world; the people are of the world the
+// hero stands in: his own at sea, the other island's on its shore.
+const seaNever = () => null, seaCap = s => (s ? s[0].toUpperCase() + s.slice(1) : s), seaCrewOf = S => (S.sea.trip ? S.sea.trip.crew : []).filter(id => S._a.has(id));
+const seaAdd = def => sceneAdd({ when: seaNever, near: [], days: 4, now: 1, road: true, ...def });
+const seaYears = t => { const n = Math.max(1, Math.round(t / 360)); return `${n} ${pl(n, 'год', 'года', 'лет')}`; };
+const seaDays = n => `${n} ${pl(n, 'день', 'дня', 'дней')}`;
+
+/* --- the fire --- */
+function seaFire(S, a) {
+  const Z = S.sea, I = Z.isles[0], g = a.group && S._g.get(a.group), W = seaKinWords(S, I), x = I.kin && !W.own && S._a.get(I.kin.x), ok = m => m && m !== a && m.age >= 16 && !awayOf(S, m) && !unfree(m);
+  const w = x && ok(x) && x.group === a.group ? x : (g ? g.members : []).map(id => S._a.get(id)).filter(ok).sort((p, q) => ((q.xp || {}).fish || 0) - ((p.xp || {}).fish || 0) || q.age - p.age || p.id - q.id)[0]; if (!w) return null;
+  return { x: w.id, ...W, kin: W.yn ? 1 : 0, him: x && w === x ? 1 : 0, was: W.ysex === 'f' ? 'была' : 'был', late: I.t0 > 0 ? 1 : 0, ago: seaYears(S.tick - I.t0), winter: seasonOf(S.tick, S.climate) === 0 ? 1 : 0 };
+}
+seaAdd({
+  key: 'sea.fire', who: 'x', days: 5,
+  when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && !(S.hero.asks || []).some(q => q.k === 'season') && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
+  roles: { x: (S, c) => c.x },
+  title: (S, c) => (c.own ? 'За морем горит огонь' : '{x} будит вас среди ночи: за морем горит огонь'),
+  why: (S, c) => ['огонь стоит на месте и не гаснет. Это не корабль, это берег', c.late ? `${c.ago} назад с вашей родины вышли ещё лодки. Сюда они не дошли` : 'когда ваши плыли сюда, шторм увёл в темноту половину лодок', c.kin ? (c.own ? `в одной из них ${c.was} ${c.your}, {=yn}` : c.him ? `«Там ${c.was} ${c.my}, {=yn}, — говорит {x}. — Я уже всех похоронил{x?|а}»` : `в одной из них ${c.was} {=yn}, ${c.your}`) : 'их оплакали и больше о них не говорили'],
+  opts: [
+    { id: 'a', label: 'Сложить на берегу свой костёр', then: 'Если там люди, они ответят.', do: [['tire', 'hero', 0.05], ['sea', 'plan', 1], ['trust', 'x', 'hero', 0.08]], say: 'К полуночи ваш костёр выше крыши. Огонь за морем гаснет. Потом загорается снова. Там ответили' },
+    { id: 'b', label: 'Строить лодку', then: 'Огонь — это люди. До людей можно доплыть.', do: [['sea', 'plan'], ['trust', 'x', 'hero', 0.06]], say: 'Утром {hero} {you?идёт|идёте} на берег с топором. Сначала спрашивают зачем. Потом приносят свои' },
+    { id: 'c', label: 'Не наше дело. Спать', then: 'Огонь никуда не денется. {x} тоже.', do: [['sea', 'later'], ['trust', 'x', 'hero', -0.06]], say: '{hero} {you?уходит|уходите} домой. {x} остаётся на берегу до рассвета' }
+  ],
+  def: 'c'
+});
+
+/* --- the road: one story there, one back --- */
+const seaMate = (S, k) => { const ms = seaCrewOf(S).map(id => S._a.get(id)); return (dramaPick(S, `sea:mate:${k}:${S.sea.n}:${S.sea.st}`, ms) || ms[0]); };
+const seaRoadMake = k => (S, c) => { const m = seaMate(S, k); if (!m) return null; const T = S.sea.trip, rest = seaCrewOf(S).filter(id => id !== m.id); return { ...c, m: m.id, crew: seaCrewOf(S), rest, fish: seaCrewOf(S).some(id => ((S._a.get(id).xp || {}).fish || 0) > 0.5) ? 1 : 0, load: Math.round(T.grain + Object.values(T.goods).reduce((s, n) => s + n, 0)), n: rest.length }; };
+const seaRoadAdd = def => seaAdd({ who: 'm', days: 3, fits: () => true, w: () => 2, make: seaRoadMake(def.key), roles: { m: (S, c) => c.m }, ...def });
+seaRoadAdd({
+  key: 'voy.storm', w: S => (seasonOf(S.tick, S.climate) === 2 ? 1 : 4),
+  title: 'Волна встаёт выше мачты',
+  why: (S, c) => ['ветер зашёл с севера и за час стал стеной', 'лодка берёт воду быстрее, чем {m} вычерпывает', c.load ? `в трюме ${c.load} ${pl(c.load, 'мера', 'меры', 'мер')} груза, и ${pl(c.load, 'она тянет', 'они тянут', 'они тянут')} вниз` : ''],
+  opts: [
+    { id: 'a', label: 'Груз за борт', then: 'Жалко. Но лодка всплывёт.', need: (S, c) => c.load >= 2, do: [['sea', 'throw', 0.7], ['trustAll', '=crew', 'hero', 0.05]], say: 'Мешки уходят в воду один за другим. Лодка поднимается, будто вздохнула' },
+    { id: 'b', label: 'Держать носом к волне', then: 'До рассвета. Если хватит рук.', do: [['tire', 'hero', 0.1]], roll: { or: ['выстоите', 'зачерпнёте бортом'], p: (S, c) => clamp(0.45 + 0.2 * c.fish + 0.07 * c.n, 0.3, 0.85), win: [['trustAll', '=crew', 'hero', 0.12]], winSay: 'К рассвету волна устаёт раньше вас. {m} смеётся и никак не может перестать',
+      lose: [['tire', 'hero', 0.1], ['sea', 'throw', 0.4], ['sea', 'slow', 1]], loseSay: 'Лодку кладёт на борт. Вы выправляете её всем весом, но часть груза уже у моря' } },
+    { id: 'c', label: 'Рубить мачту', then: 'Без паруса — на вёслах. Зато на плаву.', do: [['sea', 'slow', 2], ['tire', 'hero', 0.08]], say: 'Мачта уходит за борт вместе с парусом. Лодка сразу слушается. Дальше грести' }
+  ],
+  def: 'b'
+});
+seaRoadAdd({
+  key: 'voy.fog',
+  title: 'Туман такой, что {m} не видит своих рук',
+  why: ['солнца нет второй час', '{m} слышит прибой слева. Все остальные слышат справа'],
+  opts: [
+    { id: 'a', label: 'Верить {m.dat}', then: 'Один слышит или все — неизвестно.', roll: { or: ['{m} не ошибётся', 'уйдёте в сторону'], p: (S, c) => ((S._a.get(c.m).xp || {}).fish > 0.5 ? 0.82 : 0.5), win: [['trust', 'm', 'hero', 0.14], ['trust', 'hero', 'm', 0.1]], winSay: 'Через час туман рвётся, и берег стоит ровно там, где обещал{m?|а} {m}. Больше {m.acc} не перебивают',
+      lose: [['sea', 'slow', 1], ['trust', 'm', 'hero', 0.03]], loseSay: 'Прибой оказался косяком рыбы. {m} молчит до вечера. Вы тоже' } },
+    { id: 'b', label: 'Убрать парус и ждать', then: 'День пропадёт. Лодка — нет.', do: [['sea', 'slow', 1]], say: 'Вы сидите в белом молоке и говорите шёпотом, хотя слушать некому' },
+    { id: 'c', label: 'Кричать и слушать, откуда вернётся', then: 'От скал голос приходит обратно. От моря — нет.', do: [['tire', 'hero', 0.04]], roll: { or: ['найдёте берег по голосу', 'охрипнете зря'], p: () => 0.6, win: [['trustAll', '=crew', 'hero', 0.06]], winSay: '{hero} {you?кричит|кричите} своё имя, и его возвращает берег', lose: [['sea', 'slow', 1]], loseSay: 'Голос уходит и не возвращается. К вечеру вы говорите знаками' } }
+  ],
+  def: 'b'
+});
+seaRoadAdd({
+  key: 'voy.calm',
+  title: 'Ветер кончился',
+  why: ['парус висит, как бельё', 'воды в бочке на двое суток', '{m} предлагает грести по очереди и смотрит на вас'],
+  opts: [
+    { id: 'a', label: 'Сесть за весло первым', then: 'Ладони заживут.', do: [['tire', 'hero', 0.14], ['trustAll', '=crew', 'hero', 0.09]], say: '{hero} {you?гребёт|гребёте} до темноты. Потом никто не спорит, чья очередь' },
+    { id: 'b', label: 'Ждать ветра', then: 'Он всегда приходит. Вопрос когда.', do: [['sea', 'slow', 1]], say: 'Весь день лодка стоит на собственном отражении' },
+    { id: 'c', label: 'Свистеть ветру', then: 'Старики не велят. Но их здесь нет.', roll: { or: ['ветер придёт', '{m} обидится'], p: () => 0.45, win: [['trust', 'm', 'hero', 0.06]], winSay: 'Ветер приходит сразу, с таким видом, будто его звали. {m} плюёт через плечо и молчит', lose: [['sea', 'slow', 1], ['trust', 'm', 'hero', -0.06]], loseSay: 'Ветра нет. {m} отсаживается на другой конец лодки. Это три шага' } }
+  ],
+  def: 'b'
+});
+seaRoadAdd({
+  key: 'voy.over', w: () => 1, fits: S => seaCrewOf(S).length >= 2,
+  title: 'Волна смывает {m.acc} за борт',
+  why: ['это быстро: был человек — и пустая скамья', 'голова ещё видна. Лодку сносит'],
+  opts: [
+    { id: 'a', label: 'Прыгать следом', then: 'Вода ледяная. Думать будете потом.', do: [['tire', 'hero', 0.16]], roll: { or: ['{m} будет жить', 'море {m.acc} не отдаст'], p: () => 0.82, win: [['trust', 'm', 'hero', 0.35], ['bond', 'm', 'hero', 'debt', '{hero?прыгнул|прыгнула} за мной в море', 0.9], ['trustAll', '=rest', 'hero', 0.12], ['rep', 'hero', 0.06]], winSay: 'Вас втаскивают вдвоём, одним узлом. {m} дышит. Рука у {m.gen} не разжимается до вечера',
+      lose: [['sea', 'drown', 'm'], ['trustAll', '=rest', 'hero', 0.05]], loseSay: '{hero} {you?успевает|успеваете} схватить рукав. Рукав остаётся в руке' } },
+    { id: 'b', label: 'Бросить верёвку и разворачивать лодку', then: 'Верёвка короткая. Лодка тяжёлая.', roll: { or: ['{m} поймает конец', 'не успеете'], p: (S, c) => 0.6 + 0.16 * c.fish, win: [['trust', 'm', 'hero', 0.2], ['bond', 'm', 'hero', 'debt', '{hero?вытащил|вытащила} меня из моря', 0.6]], winSay: 'С третьего раза {m} ловит верёвку. На четвёртый её бы не хватило', lose: [['sea', 'drown', 'm']], loseSay: 'Лодка разворачивается быстро. Недостаточно быстро' } },
+    { id: 'c', label: 'Держать руль, иначе лягут все', then: 'Верно. И никто этого не забудет.', do: [['trustAll', '=rest', 'hero', -0.12]], roll: { or: ['{m} доплывёт', '{m} не доплывёт'], p: () => 0.35, win: [['trust', 'm', 'hero', -0.3]], winSay: '{m} догоняет лодку вплавь. В глаза вам не смотрит', lose: [['sea', 'drown', 'm']], loseSay: 'Вы держите руль. {m} больше не кричит' } }
+  ],
+  def: 'b'
+});
+seaRoadAdd({
+  key: 'voy.stars',
+  title: (S, c) => (c.back ? '{m} сидит на корме и смотрит назад' : 'Ночью так тихо, что слышно, как думает {m}'),
+  why: (S, c) => (c.back ? ['за кормой ещё виден чужой берег', '«Мы ведь туда вернёмся?» — спрашивает {m}'] : ['до берега ещё день', '«А чего вы на самом деле хотите?» — спрашивает {m}']),
+  opts: [
+    { id: 'a', label: (S, c) => (c.back ? '«Вернёмся»' : '«Узнать, кто там жжёт огонь»'), then: 'Хотя бы это правда.', do: [['trust', 'm', 'hero', 0.08], ['trustAll', '=rest', 'hero', 0.05]], say: (S, c) => (c.back ? '{m} кивает и поворачивается лицом к дому' : '{m} кивает. На вёслах перестают притворяться, что спят') },
+    { id: 'b', label: (S, c) => (c.back ? '«Нам бы сначала до дома»' : '«Чтобы об этом рассказывали»'), then: 'Смешно только первую минуту.', do: [['trust', 'm', 'hero', 0.05], ['rest', 'hero', 0.04]], say: (S, c) => (c.back ? '{m} смеётся. Над домом стоит ваша звезда' : 'Смеются все. Потом {m} говорит: «Ну, значит, надо доплыть»') },
+    { id: 'c', label: 'Спросить, чего хочет {m}', then: 'Впереди вся ночь.', do: [['trust', 'm', 'hero', 0.16], ['trust', 'hero', 'm', 0.12], ['bond', 'm', 'hero', 'friend', 'проговорили ночь в открытом море', 0.45]], say: 'К утру {hero} {you?знает|знаете} о {m.pre} больше, чем за все годы у одного колодца' }
+  ],
+  def: 'a'
+});
+
+/* --- the other shore --- */
+const isleG = S => S._g.get(S.sea.g), isleBase0 = S => { const g = isleG(S), K = S.sea.kin || {}; return { g: g.id, l: g.leader, name: g.name, n: g.members.length, hungry: isleHungry(S, g), rel: S.sea.rel, grain: S.sea.grain, vil: g.members.filter(id => id !== g.leader).slice(0, 30), yn: K.yn || '', ygen: K.ygen, yacc: K.yacc, ydat: K.ydat, yins: K.yins, live: K.yn && S._a.has(K.y) ? 1 : 0, zhiv: K.ysex === 'f' ? 'жива' : 'жив', kin: K.yn ? 1 : 0, ago: seaYears(S.tick) }; };
+const isleAdd = def => seaAdd({ place: (S, c) => c.g, days: 6, make: (S, c) => ({ ...isleBase0(S), ...c }), ...def });
+isleAdd({
+  key: 'isle.shore', who: 'l', faces: 1,
+  roles: { l: (S, c) => c.l },
+  make(S) { const c = isleBase0(S), K = S.sea.kin; return { ...c, lit: S.sea.lit, visits: S.sea.visits, own: K ? K.own : 0, face: K && K.y === c.l && !S.sea.visits ? 1 : 0 }; }, // face: he leads them himself, and is not known yet
+  title: (S, c) => (c.visits ? (c.rel < -0.1 ? '{l} узнаёт вашу лодку и не улыбается' : '{l} узнаёт вашу лодку раньше, чем вас') : c.face ? `На чужом берегу люди с топорами, и у ${c.own ? 'первого ваше лицо' : 'первого знакомое лицо'}` : c.lit ? 'На чужом берегу горит костёр. Вас ждали' : 'На чужом берегу стоят люди с топорами'),
+  why: (S, c) => [c.visits ? 'на берег сбегается вся деревня' : c.lit ? `${c.face ? 'тот, кто впереди, держит' : '{l} стоит впереди и держит'} в одной руке хлеб, в другой топор` : 'их больше, чем вас, и они дома', c.visits ? '' : 'вы здороваетесь, и они переглядываются: слова-то свои', c.hungry ? 'дети смотрят не на вас, а на мешки' : ''],
+  opts: [
+    { id: 'a', label: (S, c) => (c.face ? 'Крикнуть: «{=yn}!»' : `Спросить, ${c.zhiv} ли {=yn}`), then: (S, c) => (c.face ? 'Если ошиблись — неловко. Если нет…' : 'Имя — это тоже пропуск.'), need: (S, c) => c.kin && !c.visits, do: (S, c) => [['sea', 'rel', c.live ? 0.3 : 0.18], ['trust', 'l', 'hero', c.face ? 0.3 : 0.1]], say: (S, c) => (c.face ? 'Топор падает в песок. {l} идёт к вам прямо по воде, в сапогах, и ничего не говорит' : c.live ? 'Имя идёт по толпе, как ветер по ячменю. Топоры опускаются. Кто-то уже бежит к домам' : 'Становится тихо. Топоры опускаются, но никто никуда не бежит') },
+    { id: 'b', label: 'Выложить на песок хлеб: 3 меры', then: 'Это понимают на всех берегах.', need: (S, c) => c.grain >= 3, do: (S, c) => [['sea', 'pay', 3], ['sea', 'rel', c.hungry ? 0.4 : 0.25], ['trust', 'l', 'hero', 0.12]], say: '{l} отламывает {l?первым|первой}, жуёт и кивает. Остальные подходят ближе' },
+    { id: 'c', label: 'Выйти к ним с пустыми руками', then: 'Пусть видят, что руки пустые.', roll: { or: ['{l} подаст руку', 'встретят грубо'], p: (S, c, sc, a) => clamp(0.5 + 0.5 * c.rel + 0.2 * c.lit + 0.2 * (a.coop - 0.5), 0.15, 0.92), win: [['sea', 'rel', 0.2], ['trust', 'l', 'hero', 0.12]], winSay: 'Вы стоите по колено в воде. {l} долго смотрит на ваши руки, потом подаёт свою', lose: [['sea', 'rel', -0.05], ['tire', 'hero', 0.06]], loseSay: 'Вас сталкивают обратно в воду, а потом сами же вытаскивают. Это, оказывается, шутка' } },
+    { id: 'd', label: 'Сойти на берег с топорами', then: 'Пусть сначала подумают.', need: (S, c) => !c.visits, do: [['sea', 'rel', -0.25], ['trust', 'l', 'hero', -0.12]], say: 'Они расступаются. Дорогу показывают, спиной не поворачиваются' },
+    { id: 'e', label: 'Обнять {l.acc}', then: 'Вы же почти родня.', need: (S, c) => c.visits && c.rel >= 0, do: [['sea', 'rel', 0.08], ['trust', 'l', 'hero', 0.06]], say: '{l} хлопает вас по спине так, что выходит вся морская вода' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.kin', who: 'y',
+  roles: { y: S => S.sea.kin.y, x: S => (S.sea.kin.xg && S.sea.kin.xg !== S.hero.id ? S.sea.kin.xg : S.sea.kin.y) },
+  make(S, c) { const K = S.sea.kin, y = S._a.get(K.y), g = isleG(S), kids = (S.kids || []).some(k => k.mo === y.id || k.fa === y.id); return { ...isleBase0(S), ...c, own: K.own, two: K.xg && K.xg !== S.hero.id ? 1 : 0, xn: K.xn, xz: K.xs === 'f' ? 'жива' : 'жив', xl: K.xl, head: g.leader === y.id ? 1 : 0, kids: kids ? 1 : 0, poor: y.wealth < 2 ? 1 : 0 }; },
+  title: (S, c) => (c.own ? '{y} смотрит на вас и не может сказать ни слова' : c.two ? '{y} и {x} стоят друг против друга и молчат' : `«{=xn} ${c.xz}?» — спрашивает {y} вместо «здравствуйте»`),
+  why: (S, c) => [`шторм развёл лодки ${c.ago} назад`, 'это {y?он жёг|она жгла} огонь на мысу. Каждую осень', c.head ? '{y} здесь теперь {y?старший|старшая}. Все вышли из дома, чтобы вас оставить' : c.poor ? 'на столе только то, что поставили для вас' : ''],
+  opts: [
+    { id: 'a', label: 'Рассказать всё с самого начала', then: 'До утра хватит.', do: (S, c) => [['sea', 'met'], ['sea', 'rel', 0.12], ['trust', 'y', 'hero', 0.3], ['bond', 'y', 'hero', 'friend', '{hero?приплыл|приплыла} из-за моря и всё {hero?рассказал|рассказала}', 0.7]].concat(c.two ? [['trust', 'x', 'hero', 0.15]] : []), say: 'Вы выходите от {y.gen}, когда петухи уже охрипли. Вас трижды накормили и один раз ударили по плечу, чтобы проверить, что вы настоящие' },
+    { id: 'b', label: 'Позвать {y.acc} домой, за море', then: 'Дом — это где свои. Или где корова.', do: [['sea', 'met']], roll: { or: ['{y} сядет в лодку', '{y} останется'], p: (S, c) => clamp(0.55 - 0.45 * c.head - 0.4 * c.kids + 0.2 * c.poor, 0.06, 0.85), win: [['sea', 'folk', 'y'], ['trust', 'y', 'hero', 0.25]], winSay: '{y} обводит глазами дом. «Лодка-то крепкая?» — и начинает складывать вещи', lose: [['trust', 'y', 'hero', 0.12], ['sea', 'rel', 0.05]], loseSay: '«Там ваш берег, — говорит {y}. — А здесь мой». И наливает вам ещё' } },
+    { id: 'c', label: 'Спросить, почему за вами никто не приплыл', then: 'Спросить можно один раз.', do: [['sea', 'met']], roll: { or: ['вам расскажут правду', 'спросят о том же'], p: (S, c) => 0.5 + 0.3 * c.rel, win: [['trust', 'y', 'hero', 0.2], ['sea', 'rel', 0.12]], winSay: 'Оказывается, они три года видели ваш дым и спорили, свои это или чужие. {y} проспорил{y?|а} корову', lose: [['trust', 'y', 'hero', -0.05]], loseSay: 'Вопрос висит над столом. «А вы почему?» — спрашивает {y}' } }
+  ],
+  def: 'a'
+});
+isleAdd({
+  key: 'isle.grave', who: 'l',
+  roles: { l: (S, c) => c.l, k: (S, c) => c.k || c.l },
+  make(S, c) { const K = S.sea.kin, kid = S.agents.find(m => (m.mother === K.y || m.father === K.y) && m.group === S.sea.g && m.age >= 12); return { ...isleBase0(S), ...c, k: kid ? kid.id : 0, kid: kid ? 1 : 0 }; },
+  title: 'Могила на мысу: {=yn}. Лицом к вашему острову',
+  why: (S, c) => ['{l} привёл{l?|а} вас сюда и отош{l?ёл|ла} в сторону', 'на камне вырезана лодка', c.kid && c.k !== c.l ? '{k} живёт у ручья. Это {k?сын|дочь} {=ygen}' : ''],
+  opts: [
+    { id: 'a', label: 'Посидеть здесь до темноты', then: 'Огонь на мысу сегодня зажжёте вы.', do: [['sea', 'met'], ['rest', 'hero', 0.06], ['sea', 'rel', 0.14], ['trust', 'l', 'hero', 0.08]], say: 'В сумерках приходят люди и молча садятся рядом. Огонь на мысу сегодня {you?зажигает|зажигаете} {hero}' },
+    { id: 'b', label: 'Взять домой горсть земли', then: 'Там есть кому её отдать.', do: [['sea', 'met'], ['sea', 'word', 'earth'], ['sea', 'rel', 0.06]], say: 'Земля лёгкая и сухая. Вы завязываете её в платок' },
+    { id: 'c', label: 'Пойти к {k.dat}', then: 'Родня — это и есть то, что осталось.', need: (S, c) => c.kid && c.k !== c.l, do: [['sea', 'met'], ['sea', 'word', 'child'], ['trust', 'k', 'hero', 0.25], ['bond', 'k', 'hero', 'friend', 'родня из-за моря', 0.6], ['sea', 'rel', 0.08]], say: '{k} открывает дверь, и вы видите знакомый подбородок. Дальше объяснять почти не пришлось' }
+  ],
+  def: 'a'
+});
+isleAdd({
+  key: 'isle.chief', who: 'l',
+  roles: { l: (S, c) => c.l, q: (S, c) => c.q || c.l },
+  make(S, c) { const g = isleG(S), L = S._a.get(g.leader), q = g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m.age >= 16 && m.age < 27 && !m.spouse && !S.sea.folk.includes(m.id)).sort((p, r) => (p.trust[L.id] || 0) - (r.trust[L.id] || 0) || p.id - r.id)[0]; return { ...isleBase0(S), ...c, q: q ? q.id : 0, hard: L.ambition > 0.6 ? 1 : 0, coop: L.coop, amb: L.ambition, tr: Math.min(10, Math.max(3, Math.floor(g.treasury * 0.15))), pact: S.sea.pact || '', room: S.sea.folk.length < 2 ? 1 : 0 }; },
+  title: (S, c) => (c.rel < -0.15 ? '{l} говорит с вами стоя' : '{l} сажает вас рядом с собой'),
+  why: (S, c) => [`в «${c.name}» ${c.n} ${pl(c.n, 'душа', 'души', 'душ')}, и хлеба ${c.hungry ? 'не хватит до весны' : 'хватает'}`, c.hard ? '{l} расспрашивает, сколько у вас людей и сколько топоров' : '{l} расспрашивает, чем у вас болеют и чем лечат', c.pact === 'guest' ? 'на поясе у {l.gen} нож, которым вы резали ладони' : ''],
+  opts: [
+    { id: 'a', label: 'Побрататься: гость одного берега — гость и другого', then: 'Так не говорят дважды.', need: (S, c) => c.pact !== 'guest', roll: { or: ['{l} согласится', '{l} откажет'], p: (S, c) => clamp(0.35 + 0.6 * c.rel + 0.25 * c.coop, 0.05, 0.95), win: [['sea', 'pact', 'guest'], ['sea', 'rel', 0.25], ['bond', 'l', 'hero', 'friend', 'побратались на два берега', 0.7], ['trust', 'l', 'hero', 0.2]], winSay: 'Вы режете ладони одним ножом. Теперь у вас два берега', lose: [['sea', 'rel', -0.03]], loseSay: '«Рано», — говорит {l}. Не «нет». «Рано»' } },
+    { id: 'b', label: 'Сговориться о торге: раз в год, лодка за лодкой', then: 'Зерно ходит и туда, где не любят.', need: (S, c) => !c.pact, roll: { or: ['ударите по рукам', '{l} не поверит'], p: (S, c) => clamp(0.6 + 0.4 * c.rel, 0.1, 0.95), win: [['sea', 'pact', 'trade'], ['sea', 'rel', 0.08], ['trust', 'l', 'hero', 0.08]], winSay: 'Уговор простой: огонь на мысу — значит, есть что менять', lose: [['sea', 'rel', -0.03]], loseSay: '{l} просит показать, что вы привезли. Потом просит показать всё' } },
+    { id: 'c', label: 'Попросить людей: тех, кому здесь тесно', then: 'Чужих рук не бывает лишних.', need: (S, c) => c.q && c.room, roll: { or: ['{q} поедет с вами', '{l} обидится'], p: (S, c) => clamp(0.3 + 0.5 * c.rel + 0.2 * c.hungry, 0.05, 0.9), win: [['sea', 'folk', 'q'], ['trust', 'q', 'hero', 0.2]], winSay: '«Берите {q.acc}, — говорит {l}. — {q?Он|Она} всё равно смотрит только на море»', lose: [['sea', 'rel', -0.1], ['trust', 'l', 'hero', -0.05]], loseSay: '{l} считает вслух, сколько у {l.gen} людей. Не сбивается' } },
+    { id: 'd', label: 'Намекнуть, что за вами придут ещё десять лодок', then: 'Лодка у вас одна. Но кто считал.', roll: { or: ['{l} откупится', '{l} засмеётся'], p: (S, c) => clamp(0.55 - 0.45 * c.amb + 0.1 * c.hungry, 0.08, 0.6), win: [['sea', 'goods', 'grain', '=tr'], ['sea', 'rel', -0.35], ['trust', 'l', 'hero', -0.25]], winSay: '{l} велит вынести мешки. Все молчат и смотрят, как вы их берёте', lose: [['sea', 'rel', -0.4], ['sea', 'left', 2], ['trust', 'l', 'hero', -0.3]], loseSay: '{l} смеётся {l?первым|первой}. Потом перестаёт. Вам советуют не дожидаться плохой погоды' } },
+    { id: 'e', label: 'Есть, пить и слушать', then: 'Иногда этого довольно.', do: [['rest', 'hero', 0.08], ['sea', 'rel', 0.06], ['trust', 'l', 'hero', 0.05]], say: '{l} рассказывает про первую зиму. Вы узнаёте свою' }
+  ],
+  def: 'e'
+});
+isleAdd({
+  key: 'isle.trade', who: 'm',
+  roles: { m: S => S.sea.who.trade },
+  make(S, c) { const D = S.sea.deal, W = SEA_GOODS[D.k]; return { ...isleBase0(S), ...c, kind: D.k, cn: D.n, v: D.v, v2: Math.max(1, Math.round(D.v * 0.7)), half: Math.max(1, Math.floor(D.n / 2)), acc: W[0], gen: W[1], fit: seaHoldLeft(S.sea) + D.v >= D.n ? 1 : 0 }; },
+  title: '{m} раскладывает на холстине {=acc}',
+  why: (S, c) => [`за всё просит ${fmtM(c.v)} зерна`, c.hungry ? 'про ваши мешки у колодца уже знают' : 'это цена для чужих. {m} этого не скрывает', c.grain < c.v ? `у вас в лодке ${fmtM(c.grain)}` : ''],
+  opts: [
+    { id: 'a', label: (S, c) => `Отдать ${fmtM(c.v)} зерна`, then: 'Обе стороны будут думать, что выгадали.', need: (S, c) => c.grain >= c.v && c.fit, do: [['sea', 'deal', '=cn', '=v'], ['sea', 'rel', 0.06], ['trust', 'm', 'hero', 0.08]], say: '{m} пересчитывает меры дважды и дважды выходит одинаково' },
+    { id: 'b', label: 'Торговаться', then: 'Это тоже способ познакомиться.', need: (S, c) => c.grain >= c.v2 && c.fit, roll: { or: ['сбросите треть', '{m} свернёт холстину'], p: (S, c, sc, a) => clamp(0.45 + 0.25 * c.rel + 0.2 * (a.skill - 0.5) + 0.15 * c.hungry, 0.15, 0.85), win: [['sea', 'deal', '=cn', '=v2'], ['trust', 'm', 'hero', 0.05]], winSay: 'Вы трижды уходите и трижды возвращаетесь. На четвёртый {m} машет рукой', lose: [['trust', 'm', 'hero', -0.03]], loseSay: '{m} сворачивает холстину. «Приходите, когда не жалко будет»' } },
+    { id: 'c', label: 'Отработать половину: чинить крыши', then: 'Руки у вас есть. День тоже.', do: (S, c) => [['tire', 'hero', 0.1], ['sea', 'left', 1], ['sea', 'goods', c.kind, '=half'], ['sea', 'rel', 0.1], ['trust', 'm', 'hero', 0.08]], say: 'К вечеру на трёх крышах ваша солома. {m} отсчитывает свою половину не глядя' },
+    { id: 'd', label: 'Посмотреть и уйти', then: 'Запомнить цену тоже полезно.', do: [], say: 'Вы трогаете край холстины и идёте дальше' }
+  ],
+  def: 'd'
+});
+isleAdd({
+  key: 'isle.bread', who: 'p',
+  roles: { p: S => S.sea.who.poor },
+  make(S, c) { const p = S._a.get(S.sea.who.poor); return { ...isleBase0(S), ...c, kids: (S.kids || []).some(k => k.mo === p.id || k.fa === p.id) ? 1 : 0 }; },
+  title: 'В доме {p.gen} не топят',
+  why: (S, c) => [c.kids ? 'дети сидят под одним одеялом и молчат. Это хуже, чем если бы плакали' : '{p} говорит, что {p?ему|ей} не холодно. Изо рта идёт пар', c.hungry ? 'голодно здесь у многих. Здесь — больше всех' : 'соседи знают и отводят глаза'],
+  opts: [
+    { id: 'a', label: 'Принести из лодки 3 меры зерна', then: 'Менять будет меньше. Спать будет легче.', need: (S, c) => c.grain >= 3, do: [['sea', 'pay', 3, 'p'], ['trust', 'p', 'hero', 0.4], ['bond', 'p', 'hero', 'debt', '{hero?накормил|накормила} нас в чужом доме', 0.7], ['sea', 'rel', 0.18]], say: '{p} не благодарит. {p?Он|Она} ставит воду на огонь, которого час назад не было' },
+    { id: 'b', label: 'Нарубить дров и заткнуть щели', then: 'Топор у вас с собой.', do: [['tire', 'hero', 0.12], ['trust', 'p', 'hero', 0.22], ['sea', 'rel', 0.1]], say: 'К вечеру из трубы идёт дым. На него оглядывается вся деревня' },
+    { id: 'c', label: 'Пройти мимо', then: 'Это чужая деревня.', do: [['sea', 'rel', -0.04]], say: 'Дым из этой трубы так и не пошёл. Вы это заметили. Вас тоже' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.leave', who: 'q',
+  roles: { q: S => S.sea.who.leave, l: (S, c) => c.l },
+  make(S, c) { const q = S._a.get(S.sea.who.leave), g = isleG(S), t = q.trust[g.leader] || 0; return { ...isleBase0(S), ...c, r: t < -0.05 ? 'row' : !S._a.has(q.mother) && !S._a.has(q.father) && q.born === 'child' ? 'alone' : q.wealth < 1.5 ? 'poor' : 'far', room: S.sea.folk.length < 2 ? 1 : 0 }; },
+  title: '{q} просится в вашу лодку',
+  why: (S, c) => [{ row: 'с {l.ins} {q} не {q?сошёлся|сошлась}, и это уже навсегда', alone: 'родных у {q.gen} здесь не осталось', poor: 'своего у {q.gen} — нож и рубаха', far: '{q} каждый вечер смотрит с мыса на ваш огонь' }[c.r], '{q} говорит тихо и оглядывается на дом {l.gen}'],
+  opts: [
+    { id: 'a', label: '«Приходи к лодке на рассвете»', then: '{l} узнает, когда считать будет поздно.', need: (S, c) => c.room, do: [['sea', 'folk', 'q'], ['trust', 'q', 'hero', 0.3], ['trust', 'l', 'hero', -0.12], ['sea', 'rel', -0.08]], say: '{q} уходит не попрощавшись. Через час на корме уже лежит узелок' },
+    { id: 'b', label: '«Поедешь, если {l} отпустит»', then: 'Честно. Для всех, кроме {q.gen}.', need: (S, c) => c.room, roll: { or: ['{l} отпустит', '{l} не отпустит'], p: (S, c) => clamp(0.45 + 0.5 * c.rel + 0.15 * c.hungry, 0.08, 0.92), win: [['sea', 'folk', 'q'], ['trust', 'q', 'hero', 0.2], ['trust', 'l', 'hero', 0.06]], winSay: '{l} долго молчит. «Пусть едет. Одним ртом меньше», — и отворачивается к стене', lose: [['trust', 'q', 'hero', -0.12], ['trust', 'l', 'hero', 0.04]], loseSay: '{l} говорит «нет» и смотрит при этом на вас. {q} вам больше не верит' } },
+    { id: 'c', label: '«Твой дом здесь»', then: 'Иногда это правда.', do: [['trust', 'q', 'hero', -0.15], ['trust', 'l', 'hero', 0.05]], say: '{q} кивает. Вечером видно, что {q?он|она} опять сидит на мысу' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.master', who: 'm',
+  roles: { m: S => S.sea.who.master },
+  make(S, c) { const m = S._a.get(S.sea.who.master); return { ...isleBase0(S), ...c, craft: S.sea.craft, how: SEA_CRAFT[S.sea.craft][1], who: SEA_CRAFT[S.sea.craft][0], free: m.spouse ? 0 : 1, poor: m.wealth < 2 ? 1 : 0, room: S.sea.folk.length < 2 ? 1 : 0 }; },
+  title: 'У {m.gen} всё делают не так, как у вас',
+  why: ['вы стоите у ограды и смотрите, {=how}', '«Что, криво?» — спрашивает {m} и не ждёт ответа'],
+  opts: [
+    { id: 'a', label: 'Закатать рукава и учиться', then: 'День за днём не гонится.', do: [['sea', 'left', 1], ['sea', 'learn', 0.45], ['trust', 'm', 'hero', 0.15], ['sea', 'rel', 0.05]], say: 'До обеда над вами смеются. После обеда {m} показывает второй раз, медленно' },
+    { id: 'b', label: 'Позвать {m.acc} к себе, за море', then: 'Там за такое дадут дом.', need: (S, c) => c.room, roll: { or: ['{m} согласится', '{m} засмеётся'], p: (S, c) => 0.12 + 0.25 * c.free + 0.25 * c.poor + 0.2 * c.hungry, win: [['sea', 'folk', 'm'], ['trust', 'm', 'hero', 0.2], ['sea', 'rel', -0.08]], winSay: '{m} молча снимает со стены инструмент. Стена сразу становится чужой', lose: [['trust', 'm', 'hero', 0.03]], loseSay: '«А здесь кто будет?» — смеётся {m} и даёт вам подержать топор. Топор хороший' } },
+    { id: 'c', label: 'Запомнить и уйти', then: 'Половину поймёте дома.', do: [['sea', 'learn', 0.15]], say: 'Вы рисуете на песке, чтобы не забыть. Прилив читает первым' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.woo', who: 'w',
+  roles: { w: S => S.sea.who.love },
+  title: '{w} спрашивает, далеко ли видно с вашего берега',
+  why: ['вечер, вода стоит', '{w} {w?пришёл|пришла} за водой. Ведро стоит пустое'],
+  opts: [
+    { id: 'a', label: 'Остаться до первых звёзд', then: 'Ведро подождёт.', do: [['sea', 'woo', 1], ['trust', 'w', 'hero', 0.25], ['trust', 'hero', 'w', 0.25], ['rest', 'hero', 0.04]], say: 'Говорите вы о чепухе. Ведро так и осталось пустым, и {w} {w?пошёл|пошла} домой с ним, как с полным' },
+    { id: 'b', label: 'Рассказать про свой дом честно: крыша течёт', then: 'Лучше узнать об этом сейчас.', do: [['sea', 'woo', 1], ['trust', 'hero', 'w', 0.2]], roll: { or: ['{w} рассмеётся', '{w} задумается'], p: () => 0.65, win: [['trust', 'w', 'hero', 0.38]], winSay: '{w} смеётся так, что оглядываются на другом конце деревни. «Наша тоже»', lose: [['trust', 'w', 'hero', 0.1]], loseSay: '{w} долго думает. «А стены?» Стены, говорите вы, целы' } },
+    { id: 'c', label: 'Пожелать доброй ночи', then: 'Вам через день в море.', do: [['trust', 'w', 'hero', -0.02]], say: 'Ведро наполняется быстро. Слишком быстро' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.woo2', who: 'w',
+  roles: { w: S => S.sea.wooId },
+  make(S, c) { const w = S._a.get(S.sea.wooId); return { ...isleBase0(S), ...c, t: w.trust[S.hero.id] || 0, own: S._a.has(w.mother) || S._a.has(w.father) ? 1 : 0, room: S.sea.folk.length < 2 ? 1 : 0 }; },
+  title: '{w} {w?пришёл|пришла} раньше вас',
+  why: (S, c) => ['ведра сегодня нет', c.own ? 'родные уже спрашивали, где {w?он был|она была} вчера' : 'дома {w.acc} никто не ждёт'],
+  opts: [
+    { id: 'a', label: 'Позвать с собой, за море', then: 'Другого раза может не быть.', need: (S, c) => c.room, roll: { or: ['{w} согласится', '{w} не решится'], p: (S, c) => clamp(0.2 + 0.95 * c.t - 0.12 * c.own, 0.08, 0.92), win: [['sea', 'folk', 'w', 'bride'], ['trust', 'w', 'hero', 0.3], ['trust', 'hero', 'w', 0.3], ['bond', 'w', 'hero', 'love', '{hero?приплыл|приплыла} за мной из-за моря', 0.8]], winSay: '«Я ещё вчера {w?собрался|собралась}», — говорит {w}. Узелок и правда стоит за камнем', lose: [['sea', 'woo', 2], ['trust', 'w', 'hero', 0.05]], loseSay: '«Не в этот раз», — говорит {w} и долго не убирает руку' } },
+    { id: 'b', label: 'Обещать вернуться через год', then: 'Здесь умеют ждать огня.', do: [['sea', 'promise', 'w'], ['sea', 'woo', 2], ['trust', 'w', 'hero', 0.2], ['bond', 'w', 'hero', 'love', '{hero?обещал|обещала} вернуться', 0.5]], say: '{w} отламывает половину гребня. Вторую половину отдаёт вам' },
+    { id: 'c', label: 'Ничего не обещать', then: 'Это честно и ничего не стоит.', do: [['sea', 'woo', 2], ['trust', 'w', 'hero', -0.08]], say: 'Вы сидите рядом, пока не гаснет огонь на мысу' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.again', who: 'y',
+  roles: { y: S => S.sea.kin.y, l: (S, c) => c.l },
+  make(S, c) { const K = S.sea.kin, y = S._a.get(K.y), g = isleG(S); return { ...isleBase0(S), ...c, own: K.own, xn: K.xn, xz: K.xs, xl: K.xl && !K.xg && !K.own ? 1 : 0, head: g.leader === y.id ? 1 : 0, kids: (S.kids || []).some(k => k.mo === y.id || k.fa === y.id) ? 1 : 0, poor: y.wealth < 2 ? 1 : 0, news: S.sea.news.slice(0, 2).map(e => e.text), room: S.sea.folk.length < 2 ? 1 : 0 }; },
+  title: '{y} {y?увидел|увидела} парус и уже {y?накрыл|накрыла} стол',
+  why: (S, c) => (c.news.length ? c.news.map((t, i) => (i ? t : `пока вас не было: ${t}`)) : ['«Ничего у нас не было, — говорит {y}. — И слава богам»']),
+  opts: [
+    { id: 'a', label: 'Есть и слушать новости до ночи', then: 'Чужие новости здесь уже свои.', do: [['trust', 'y', 'hero', 0.12], ['sea', 'rel', 0.06], ['rest', 'hero', 0.08]], say: 'К полуночи {hero} {you?знает|знаете}, кто с кем не разговаривает и из-за какой козы' },
+    { id: 'b', label: 'Позвать {y.acc} домой ещё раз', then: 'Вода камень точит.', need: (S, c) => c.room, roll: { or: ['{y} сядет в лодку', '{y} останется'], p: (S, c) => clamp(0.6 - 0.45 * c.head - 0.35 * c.kids + 0.2 * c.poor + 0.1 * c.hungry, 0.08, 0.88), win: [['sea', 'folk', 'y'], ['trust', 'y', 'hero', 0.2]], winSay: '«Я думал{y?|а} об этом всю зиму», — говорит {y} и гасит очаг', lose: [['trust', 'y', 'hero', 0.04]], loseSay: '«Спроси ещё через год», — смеётся {y}' } },
+    { id: 'c', label: 'Попросить {y.acc} замолвить слово перед {l.ins}', then: 'Своему здесь поверят быстрее.', need: (S, c) => !c.head, do: [['sea', 'rel', 0.22], ['trust', 'l', 'hero', 0.12]], say: 'Утром {l} здоровается с вами {l?первым|первой}. Спрашивать, что {l?ему|ей} сказали, вы не стали' },
+    { id: 'd', label: 'Передать слова: {=xn} ждёт', then: 'Ради этого можно было и доплыть.', need: (S, c) => c.xl, do: [['trust', 'y', 'hero', 0.2], ['bond', 'y', 'hero', 'friend', '{hero?возит|возит} вести через море', 0.4]], say: '{y} просит повторить. Потом просит показать, как именно это было сказано' }
+  ],
+  def: 'a'
+});
+isleAdd({
+  key: 'isle.promise', who: 'w',
+  roles: { w: S => S.sea.promise.id },
+  make(S, c) { const w = S._a.get(S.sea.promise.id); return { ...isleBase0(S), ...c, wed: w.spouse ? 1 : 0, own: S.sea.free ? 0 : 1, late: S.tick - S.sea.promise.t > 500 ? 1 : 0, room: S.sea.folk.length < 2 ? 1 : 0, y: seaYears(S.tick - S.sea.promise.t) }; },
+  title: (S, c) => (c.wed ? '{w} здоровается с вами, как со всеми' : '{w} стоит на мысу с половиной гребня в руке'),
+  why: (S, c) => (c.wed ? [`с вашего обещания прошло ${c.y}`, '{w} {w?женат|замужем}. Дом у них крепкий, у воды'] : [c.late ? `вы обещали через год. Прошло ${c.y}` : 'вы обещали через год и приплыли', '{w} не говорит, сколько раз {w?приходил|приходила} сюда']),
+  opts: [
+    { id: 'a', label: 'Достать свою половину', then: 'Они сойдутся. Гребни не врут.', need: (S, c) => !c.wed && !c.own && c.room, do: [['sea', 'folk', 'w', 'bride'], ['sea', 'promise', ''], ['trust', 'w', 'hero', 0.4], ['trust', 'hero', 'w', 0.3], ['sea', 'rel', 0.12]], say: 'Половины сходятся. {w} кладёт гребень в узелок, и узелок оказывается уже собран' },
+    { id: 'b', label: 'Сказать, что дома вас ждёт семья', then: 'Поздно. Но хуже было бы молчать.', need: (S, c) => !c.wed && c.own, do: [['sea', 'promise', ''], ['trust', 'w', 'hero', -0.45], ['sea', 'rel', -0.08]], say: '{w} кивает и бросает гребень в воду. Он не тонет. Это почему-то хуже всего' },
+    { id: 'c', label: 'Вернуть свою половину гребня', then: 'Пусть будет целый. Хотя бы гребень.', need: (S, c) => c.wed, do: [['sea', 'promise', ''], ['trust', 'w', 'hero', 0.15], ['sea', 'rel', 0.05]], say: '{w} берёт её и прячет в рукав. Больше об этом не говорят' },
+    { id: 'd', label: 'Попросить ещё год', then: 'Обещания от этого тоньше.', need: (S, c) => !c.wed, do: [['sea', 'promise', 'w'], ['trust', 'w', 'hero', -0.12]], say: '«Год», — повторяет {w}. Не спрашивает который' },
+    { id: 'e', label: 'Пройти мимо', then: 'Так тоже отвечают.', do: [['sea', 'promise', ''], ['trust', 'w', 'hero', -0.2]], say: '{w} смотрит вам вслед ровно столько, сколько прилично' }
+  ],
+  def: 'e'
+});
+isleAdd({
+  key: 'isle.cape', who: 'k',
+  roles: { k: S => S.sea.who.keeper },
+  title: 'С мыса виден ваш остров',
+  why: ['он меньше, чем вы думали', '{k} следит здесь за огнём и ни о чём не спрашивает'],
+  opts: [
+    { id: 'a', label: 'Зажечь огонь: пусть дома знают, что вы живы', then: 'Кто-нибудь там не спит.', do: [['sea', 'fire'], ['trust', 'k', 'hero', 0.06]], say: 'Через полчаса на том берегу загорается точка. Кто-то дома и правда не спит' },
+    { id: 'b', label: 'Спросить {k.acc}, что отсюда видно по ночам', then: 'Со стороны виднее.', do: [['trust', 'k', 'hero', 0.12], ['sea', 'rel', 0.07]], say: 'Оказывается, вы каждую осень жжёте листву. Здесь по вашему дыму считают годы' },
+    { id: 'c', label: 'Сидеть и смотреть', then: 'Из дома этого не увидеть.', do: [['rest', 'hero', 0.12]], say: 'Там сейчас доят коров. Отсюда это просто тишина' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.wrestle', who: 'b',
+  roles: { b: S => S.sea.who.strong, m: S => (S.guests.find(m => m.id !== S.hero.id) || {}).id },
+  title: '{b} ждёт в кругу и разминает плечи',
+  why: ['здесь так знакомятся', 'на вас поставили две меры. Против вас двадцать'],
+  opts: [
+    { id: 'a', label: 'Выйти в круг', then: 'Главное — встать потом самому.', do: [['tire', 'hero', 0.12]], roll: { or: ['положите {b.acc}', '{b} положит вас'], p: (S, c, sc, a) => clamp(0.12 + 0.5 * a.skill * a.energy + 0.15 * Math.min(1, (a.xp || {}).guard || 0) - (a.age > 42 ? 0.15 : 0) + (a.sex === S._a.get(sc.cast.b).sex ? 0.06 : 0), 0.08, 0.8), win: [['sea', 'rel', 0.18], ['trust', 'b', 'hero', 0.2], ['trustAll', '=vil', 'hero', 0.05]], winSay: '{b} лежит и смеётся. Потом вам показывают, где у них самое холодное пиво', lose: [['sea', 'rel', 0.06], ['trust', 'b', 'hero', 0.12]], loseSay: 'Небо здесь такое же, как дома. Вы успеваете его рассмотреть' } },
+    { id: 'b', label: 'Выставить за себя {m.acc}', then: '{m} давно косится на этот круг.', roll: { or: ['{m} устоит', '{b} устоит'], p: (S, c, sc) => { const m = S._a.get(sc.cast.m), b = S._a.get(sc.cast.b); return clamp(0.45 + 0.4 * (m.skill * m.energy - b.skill * 0.75), 0.12, 0.85); }, win: [['sea', 'rel', 0.12], ['trust', 'm', 'hero', 0.1]], winSay: '{m} держится, пока не надоедает всем. Засчитывают победу', lose: [['trust', 'm', 'hero', -0.04], ['sea', 'rel', 0.03]], loseSay: '{m} встаёт, отряхивается и просит больше так не делать' } },
+    { id: 'c', label: 'Сослаться на морскую болезнь', then: 'Почти правда.', do: [['sea', 'rel', -0.04]], say: 'Вам верят. Это хуже, чем если бы не поверили' }
+  ],
+  def: 'c'
+});
+isleAdd({
+  key: 'isle.judge', who: 'p', faces: 1,
+  roles: { p: S => S.sea.who.judge, q: S => S.sea.who.judge2 },
+  make(S, c) { const p = S._a.get(S.sea.who.judge), b = p.bonds[S.sea.who.judge2] || []; return { ...isleBase0(S), ...c, say: sceneQuote(b[3] || '') }; },
+  title: '{p} и {q} просят вас рассудить: вы здесь чужой',
+  why: (S, c) => [c.say ? `{p} помнит одно: ${c.say}` : 'с чего началось, оба помнят по-разному', 'свои уже все на чьей-то стороне'],
+  opts: [
+    { id: 'a', label: 'Правда у {p.gen}', then: 'Кто-то один сегодня уснёт спокойно.', do: [['trust', 'p', 'hero', 0.25], ['trust', 'q', 'hero', -0.25]], say: '{p} жмёт вам руку при всех. {q} уходит через огороды' },
+    { id: 'b', label: 'Правда у {q.gen}', then: 'Кто-то один сегодня уснёт спокойно.', do: [['trust', 'q', 'hero', 0.25], ['trust', 'p', 'hero', -0.25]], say: '{q} жмёт вам руку при всех. {p} уходит через огороды' },
+    { id: 'c', label: 'Помирить: я уплыву, а вам тут жить', then: 'Чужому такое иногда прощают.', roll: { or: ['помирятся', 'обидятся оба'], p: (S, c, sc, a) => clamp(0.42 + 0.35 * c.rel + 0.25 * (a.coop - 0.4), 0.12, 0.85), win: [['mend', 'p', 'q', '{hero?рассудил|рассудила} гость из-за моря'], ['trust', 'p', 'hero', 0.12], ['trust', 'q', 'hero', 0.12], ['sea', 'rel', 0.18]], winSay: 'Они долго молчат. Потом {p} двигается на скамье, и {q} садится', lose: [['trust', 'p', 'hero', -0.06], ['trust', 'q', 'hero', -0.06]], loseSay: 'Впервые за год они согласны друг с другом: вы ничего не поняли' } },
+    { id: 'd', label: 'Не лезть в чужое', then: 'Мудро. И скучно.', do: [], say: 'Вы разводите руками. Они спорят дальше, уже без вас' }
+  ],
+  def: 'd'
+});
+isleAdd({
+  key: 'isle.bye', who: 'l', faces: 1,
+  roles: { l: (S, c) => c.l },
+  make: (S, c) => ({ ...isleBase0(S), ...c, left: S.sea.left, folk: S.sea.folk.map(id => (S._a.get(id) || {}).name).filter(Boolean).join(' и '), two: S.sea.folk.length > 1 ? 1 : 0 }),
+  title: (S, c) => (c.rel < -0.15 ? '{l} смотрит, как вы грузитесь, и не помогает' : '{l} выходит проводить вас к лодке'),
+  why: (S, c) => [c.left > 0 ? 'ветер ровный. Можно выйти, можно и остаться' : 'погода ломается. Завтра волна уже не выпустит', c.folk ? `${c.folk} уже ${c.two ? 'сидят в лодке и держатся' : 'в лодке, держится'} за борт двумя руками` : '', c.rel > 0.4 ? 'детям разрешили зайти в воду, и они толкают борт' : ''],
+  opts: [
+    { id: 'a', label: 'Позвать их к себе: два огня — значит, ждём', then: 'Теперь на море смотрят с обеих сторон.', need: (S, c) => c.rel >= 0, do: [['sea', 'rel', 0.1], ['trust', 'l', 'hero', 0.08], ['sea', 'leave']], say: '{l} повторяет вслух: два огня. Дети тоже повторяют' },
+    { id: 'b', label: 'Оставить на берегу 2 меры зерна', then: 'Чтобы было о чём вспоминать.', need: (S, c) => c.grain >= 2, do: [['sea', 'pay', 2], ['sea', 'rel', 0.16], ['trust', 'l', 'hero', 0.08], ['sea', 'leave']], say: 'Мешок остаётся на песке. Его никто не трогает, пока вас видно' },
+    { id: 'c', label: 'Оттолкнуться и не оглядываться', then: 'Говорят, так плыть легче.', do: [['sea', 'leave']], say: 'Берег за спиной становится полоской, потом дымом' },
+    { id: 'd', label: 'Остаться до завтра', then: 'Не всё ещё сказано.', need: (S, c) => c.left > 0, do: [['rest', 'hero', 0.04]], say: '{l} пожимает плечами и велит топить баню' }
+  ],
+  def: 'c'
+});
+
+/* --- home --- */
+seaAdd({
+  key: 'sea.home', who: 'w', days: 4,
+  roles: { w: (S, c) => c.w },
+  make(S, c, a) {
+    const A = S.sea.after, g = a.group && S._g.get(a.group), K = S.sea.isles[0].kin, own = [a.spouse, K && K.x !== a.id && !A.crew.includes(K.x) ? K.x : 0, a.mother, a.father, g && g.leader].map(id => S._a.get(id)).find(m => m && m !== a && !A.crew.includes(m.id) && !A.came.includes(m.id) && m.group === a.group) || (g ? g.members : []).map(id => S._a.get(id)).find(m => m && m !== a && m.age >= 14 && !A.crew.includes(m.id)); if (!own) return null;
+    const G = Object.entries(A.goods || {}).filter(([, n]) => n >= 1), price = Math.round(G.reduce((s, [k, n]) => s + n * SEA_GOODS[k][2], 0) * 1.1), dead = S.stats.lostAtSea ? A.crew.filter(id => !S._a.has(id)) : [], names = A.came.map(id => S._a.get(id)).filter(Boolean).map(m => m.name);
+    return { w: own.id, days: S.tick - A.t + 0, been: seaDays(A.there + 2 * SEA_WAY), goods: G.length ? G.map(([k, n]) => `${SEA_GOODS[k][0]} (${Math.round(n)})`).join(', ') : '', price, each: Math.max(1, Math.round(price / (A.crew.length + 1))), crew: A.crew.filter(id => S._a.has(id)), vil: g ? g.members.filter(id => id !== a.id).slice(0, 40) : [], came: names.join(' и '), many: names.length > 1 ? 1 : 0, wife: own.id === a.spouse ? 1 : 0, empty: A.empty, dead: dead.length, fire: A.fire || 0 };
+  },
+  title: (S, c) => (c.wife ? '{w} заходит в воду по пояс, не дожидаясь, пока вы пристанете' : 'На берегу вся деревня. {w} машет обеими руками'),
+  why: (S, c) => [c.fire ? `вас не было ${c.been}` : `вас не было ${c.been}. Здесь уже делали вид, что не считают`, c.fire ? 'три ночи назад здесь видели ваш огонь. С тех пор на берегу кто-то дежурит' : '', c.came ? `на ${c.many ? 'новых' : 'чужое лицо'} смотрят во все глаза: ${c.came}` : '', c.goods ? `в лодке ${c.goods}` : c.empty ? 'на том берегу вас встретили пустые дома' : ''],
+  opts: [
+    { id: 'a', label: 'Отдать привезённое в общий запас', then: 'Плыли вы. А радоваться будут все.', need: (S, c, sc, a) => c.goods && a.group, do: [['sea', 'home', 'store'], ['trustAll', '=vil', 'hero', 0.07], ['rep', 'hero', 0.12]], say: 'Мешки и свёртки уходят по рукам. О {you?нём|вас} будут говорить до следующей лодки' },
+    { id: 'b', label: 'Разделить с теми, кто грёб', then: 'Поровну. Они это заслужили спинами.', need: (S, c) => c.goods && c.crew.length, do: [['sea', 'home', 'crew'], ['trustAll', '=crew', 'hero', 0.16]], say: 'Делите прямо на песке. Спорят только из вежливости' },
+    { id: 'c', label: 'Сменять по дворам на зерно', then: 'Заморское стоит дороже. Особенно в первый день.', need: (S, c) => c.goods, do: [['sea', 'home', 'sell'], ['rep', 'hero', -0.02]], say: 'К вечеру у {you?его|вашего} порога очередь. Каждый говорит, что дорого, и никто не уходит' },
+    { id: 'd', label: 'Рассказывать, пока не сядет голос', then: 'Половину придётся повторить.', need: (S, c) => !c.goods, do: [['rep', 'hero', 0.06], ['trustAll', '=vil', 'hero', 0.03]], say: 'К третьему разу волна становится выше мачты, даже если её не было' },
+    { id: 'e', label: 'Молча дойти до дома и лечь', then: 'Земля ещё качается.', need: (S, c) => !c.goods, do: [['rest', 'hero', 0.2], ['trust', 'w', 'hero', 0.04]], say: '{hero} {you?спит|спите} сутки. {w} всё это время никого не подпускает к двери' }
+  ],
+  def: (S, c) => (c.goods ? 'c' : 'd')
+});
+seaAdd({
+  key: 'sea.word', who: 'x', days: 5, follow: true,
+  when(S, a) { const Z = S.sea, A = Z && Z.after, K = Z && Z.isles[0].kin, x = K && S._a.get(K.x); if (!A || A.told || !(A.kinMet || A.kinGone) || !x || x === a || x.group !== a.group || A.crew.includes(x.id) || S.tick - A.t > 40) return null; const y = A.came.some(id => { const m = S._a.get(id); return m && m.over && m.over.id === K.y; }); if (y) { A.told = 1; return null; } return { x: x.id, ...seaKinWords(S, Z.isles[0]), gone: A.kinGone ? 1 : 0, earth: A.word === 'earth' ? 1 : 0, child: A.word === 'child' ? 1 : 0 }; },
+  roles: { x: (S, c) => c.x }, near: ['x'],
+  prep(S) { S.sea.after.told = 1; },
+  title: (S, c) => (c.gone ? '{x} приходит узнать про {=yacc}' : '{x} ходит вокруг вашего дома второй день'),
+  why: (S, c) => (c.gone ? ['{x} уже всё {x?понял|поняла}: вы не заговорили {x?с ним|с ней} первым на берегу', 'и всё равно {x?пришёл|пришла}'] : ['{x} пересчитал{x?|а} тех, кто вышел из лодки, дважды', 'спросить {x} не решается']),
+  opts: [
+    { id: 'a', label: (S, c) => (c.gone ? 'Сказать прямо' : 'Рассказать всё, до последней ложки на столе'), then: (S, c) => (c.gone ? 'Легче не будет ни от каких слов.' : '{x} запомнит каждое слово.'), do: [['trust', 'x', 'hero', 0.15], ['bond', 'x', 'hero', 'friend', '{hero?привёз|привезла} мне весть из-за моря', 0.5]], say: (S, c) => (c.gone ? '{x} долго смотрит в стол. Потом спрашивает, видно ли оттуда наш берег. Видно, говорите вы' : '{x} просит повторить про дом. Потом про огонь на мысу. Потом про дом') },
+    { id: 'b', label: (S, c) => (c.gone ? (c.earth ? 'Отдать платок с землёй' : 'Рассказать, кто остался') : '«Готовься. В следующий раз плывём вместе»'), then: (S, c) => (c.gone ? 'Это можно держать в руках.' : 'Слово не лодка, но тоже держит.'), need: (S, c) => !c.gone || c.earth || c.child, do: [['trust', 'x', 'hero', 0.22], ['bond', 'x', 'hero', 'friend', '{hero?привёз|привезла} мне весть из-за моря', 0.7], ['rep', 'hero', 0.03]], say: (S, c) => (c.gone ? (c.earth ? '{x} развязывает платок, нюхает землю и завязывает обратно. Уходит, держа его двумя руками' : '«Значит, родня есть», — говорит {x} и впервые за вечер садится') : '{x} кивает. Наутро у порога стоит сундук, с которым {x?он|она} приплыл{x?|а} сюда') },
+    { id: 'c', label: (S, c) => (c.gone ? 'Сказать, что {=yacc} не нашли' : 'Сказать, что там всё как у всех'), then: (S, c) => (c.gone ? 'Надежда — тоже еда. Но не хлеб.' : 'Коротко. Может, слишком.'), do: [['trust', 'x', 'hero', -0.05]], say: (S, c) => (c.gone ? '{x} благодарит. Вечером на вашем мысу опять горит костёр' : '{x} кивает и уходит. На пороге всё-таки оборачивается') }
+  ],
+  def: 'a'
+});
+
+/* --- what is happening, in plain words (58-scenes-plain) --- */
+Object.assign(SCENE_PLAIN, {
+  'sea.fire': 'За морем есть ещё один остров, и там живут люди: такие же, как вы, со своими домами и своей жизнью. Туда можно доплыть. Для этого нужна лодка, и строят её на берегу у вашей деревни. Сейчас решается только одно: начинать или нет.',
+  'voy.storm': 'Лодка попала в шторм. Груз тянет вниз, силы кончаются. Можно облегчить лодку, можно выстоять и рискнуть, можно лишиться паруса и плыть дольше.',
+  'voy.fog': 'В тумане не видно, куда плыть. Ошибётесь — потеряете день. {m} уверяет, что слышит берег. Знает ли {m?он|она} море, видно по {m?его|её} ремеслу.',
+  'voy.calm': 'Ветра нет, лодка стоит. Можно грести, можно ждать. Те, кто с вами в лодке, смотрят, как вы поступите.',
+  'voy.over': '{m} за бортом и может утонуть. Это решает случай, но от вашего выбора зависит, насколько он велик. Остальные в лодке запомнят, что вы сделали.',
+  'voy.stars': 'Спокойная ночь в море. Ничего не случится, но {m} хочет поговорить. От этого разговора вы можете стать ближе.',
+  'isle.shore': 'Вы приплыли на другой остров. Он живёт своей жизнью уже много лет, и от первой встречи зависит, как к вам отнесутся в эти дни: пустят ли в дома, станут ли торговать и договариваться.',
+  'isle.kin': 'Это {y}: лодку {y.gen} унёс шторм, и дома {y?его|её} давно оплакали. Можно просто поговорить, можно позвать {y?его|её} с собой: тогда {y} поселится в вашей деревне.',
+  'isle.grave': 'Человека, ради которого вы плыли, больше нет: {=yn} лежит здесь, на мысу. Можно побыть рядом, взять что-то на память или найти тех, кто остался.',
+  'isle.chief': 'Перед вами {l}, {l?старший|старшая} в этой деревне. С {l?ним|ней} можно заключить дружбу между двумя берегами, договориться о торговле, попросить людей или припугнуть. Согласие зависит от того, как к вам здесь относятся.',
+  'isle.trade': 'Здесь есть то, чего мало у вас дома: {=acc}. Менять можно на зерно, которое вы привезли в лодке. Дома вы решите, отдать это деревне, разделить или продать.',
+  'isle.bread': 'В этом доме голодно и холодно. Вас никто не просит. Если поможете, об этом узнает вся деревня, и {p} не забудет вас и через год.',
+  'isle.leave': '{q} хочет уплыть с вами и жить в вашей деревне. Место в лодке есть. Но {l} теряет человека, и увезти {q?его|её} без спроса значит испортить с {l?ним|ней} отношения.',
+  'isle.master': '{m} — {=who}, и умеет больше, чем умеете вы. Можно задержаться и научиться: это останется с вами. Можно позвать {m?его|её} к себе.',
+  'isle.woo': '{w?Он свободен|Она свободна}, вы тоже. Если проведёте вечер вместе, завтра сможете позвать {w?его|её} с собой за море.',
+  'isle.woo2': 'Вы можете позвать {w.acc} с собой. Согласится — дома сразу будет свадьба. Можно вместо этого обещать вернуться или уплыть без обещаний.',
+  'isle.again': 'Вы снова у {y.gen}. Можно просто побыть вместе, ещё раз позвать {y?его|её} к себе или попросить о помощи: слово своего человека здесь весит больше вашего.',
+  'isle.promise': (S, c) => (c.wed ? 'Вы обещали вернуться к {w.dat}, но прошло время, и у {w?него|неё} теперь своя семья. Осталось решить, как с этим попрощаться.' : 'В прошлый раз вы обещали {w.dat} вернуться, и {w} вас ждёт. Сдержите слово — дома будет свадьба. Можно отказаться или попросить подождать.'),
+  'isle.cape': 'Отсюда жгли тот самый огонь, который вы видели из дома. Можно подать знак своим: дома поймут, что вы живы, и будут ждать спокойнее.',
+  'isle.wrestle': 'Местный обычай: гостя испытывают в борьбе. Это не драка, никто не пострадает. Выйдете сами — вас станут уважать, даже если проиграете.',
+  'isle.judge': 'Два человека в этой деревне давно в ссоре и хотят, чтобы рассудил посторонний. Можно взять чью-то сторону или попробовать помирить. Помирите — вас запомнит вся деревня.',
+  'isle.bye': 'Пора домой. Всё, что вы здесь сделали, останется: на острове запомнят вас и ваши поступки. Как только отчалите, вернуться можно будет только в следующее плавание.',
+  'sea.home': 'Вы вернулись. Пока вас не было, дома шла своя жизнь. То, что вы привезли, теперь ваше, и вам решать, кому оно достанется.',
+  'sea.word': (S, c) => (c.gone ? '{x} ждал{x?|а} вестей о родном человеке за морем. Вы знаете, что его больше нет. Как сказать об этом, решать вам.' : '{x} ждёт рассказа о родном человеке за морем. Вы видели {=yacc} и говорили с {=yins}. Для {x.gen} это важнее всего, что вы привезли.')
+});
+for (const k of ['isle.shore', 'isle.kin']) PLAIN_READ.add(k); PLAIN_READ.add('isle.trade');
+
+/* --- for the checks: the fire, a ready boat, the other shore, at once --- */
+function seaStage(S, k) {
+  seaOpen(S); const Z = S.sea, I = Z.isles[0], a = S._a.get(S.hero.id); while (!isleWarm(S, I)) I.from -= 30; if (!I.key) { isleBase(S, I); I.dig = isleDigest(isleAt(S, I)); } if (!I.looked) { I.kin = seaKin(S, a, isleAt(S, I)); I.looked = 1; }
+  if (k === 'fire') { const c = seaFire(S, a); return c && sceneOpen(S, SCENES['sea.fire'], c, a); }
+  I.known = I.known || S.tick; seaPlan(S, a); if (k === 'build') return Z.boat; Z.boat.p = Z.boat.need; Z.st = 'ready'; return Z.boat;
+}
 /* ---------- «Тайны зимы»: what the player found out at night comes back in the year after the gathering ---------- */
 // Played by hand (2026-12-25): the winter against the chief was the best of three lives. The player had tracked the informer
 // through the snow, fed him lies and turned him, and his voice decided the gathering. Then the year after was empty: nobody
@@ -30071,6 +30457,424 @@ sceneAdd({
   ],
   def: 'e', days: 4
 });
+/* ---------- «За морем»: other islands, a boat of one's own, a visit there and back (docs/ROADMAP.md, этап 3) ----------
+   Another island is not a card with a name: it is a world of the same engine, settled by the boats that a storm parted
+   from ours. It lives beside this one, day for day, whether the hero sails there or not: people are born there, starve,
+   quarrel, choose chiefs. When he lands, he stands in that very world; his own goes on without him and he finds it so
+   when he comes back.
+   - S.sea exists only after the order «sea open» (the page of the campaign gives it): every other world is as it was.
+   - The text of another island is not a part of S: it is kept in ISLE_TEXT by a key that hangs on its content, S keeps the
+     key. serialize puts the texts into a save, serializeDay (the daily copy between the page and its worker) leaves them
+     out. ISLE_LIVE is the same island counted up to today; lost, it is counted again from the text, to the same day.
+   - Guests in another world are people of its S._a, but not of its S.agents: its life does not feed, marry or bury them;
+     what they do there goes through the doors of the scenes. Their ids are the ids of home with a minus.
+   - Chance here is dramaRoll. */
+const SEA_WARM = 90;      // days of the other island counted in one day here until it has caught up
+const SEA_OLD = 14;       // years: an island is settled no more than so long ago (it has to be counted from its first day)
+const SEA_CALM = 42;      // days a hero lives before he hears of the sea: first he chooses what he does in his first season
+const SEA_NEED = 60;      // evenings of one pair of hands in a boat
+const SEA_SEATS = 6;      // places in it
+const SEA_CREW = 4;       // so many he may take with him: one place stays empty for whoever comes back
+const SEA_HOLD = 24;      // measures of grain (or their weight) in the hold
+const SEA_WAY = 2;        // days there, days back
+const SEA_STAY = 5;       // so many things he can do on the other shore before the weather breaks
+const SEA_REST = 40;      // days between two voyages
+const SEA_KEEP = 10;      // texts of islands kept in memory
+const SEA_GOODS = { tools: ['инструмент', 'инструмента', 3], cloth: ['сукно', 'сукна', 2], iron: ['железо', 'железа', 4], salt: ['соль', 'соли', 3], grain: ['зерно', 'зерна', 1] };
+const ISLE_TEXT = new Map(), ISLE_LIVE = new Map();
+
+/* --- the texts of the islands --- */
+function isleKeep(texts) {
+  for (const k in texts || {}) { ISLE_TEXT.delete(k); ISLE_TEXT.set(k, texts[k]); }
+  for (const k of ISLE_TEXT.keys()) { if (ISLE_TEXT.size <= SEA_KEEP) break; ISLE_TEXT.delete(k); }
+}
+const isleKeys = S => { const Z = S.sea; return Z ? [...(Z.isles || []).map(I => I.key), ...(Z.home ? [Z.home.key, ...Z.home.keys] : [])].filter(Boolean) : []; };
+// the texts this world leans on; known: keys the other side has already (they are added to it)
+function isleTexts(S, known) {
+  const out = {}; let n = 0;
+  for (const k of isleKeys(S)) if (ISLE_TEXT.has(k) && !(known && known.has(k))) { out[k] = ISLE_TEXT.get(k); n++; if (known) known.add(k); }
+  return n ? out : null;
+}
+function isleStore(W) { const text = serializeDay(W), k = `${W.seed}:${W.tick}:${(hash32(text) >>> 0).toString(36)}`; isleKeep({ [k]: text }); return k; }
+
+/* --- an island beside ours --- */
+const isleOf = (S, id) => (S.sea && S.sea.isles || []).find(I => I.id === id) || null;
+const isleWant = (S, I) => Math.min(S.tick - I.t0, (S.tick - I.from) * SEA_WARM);
+const isleWarm = (S, I) => isleWant(S, I) >= S.tick - I.t0;
+// the boats that a storm parted from ours: the same homeland, the same sound of names, the same sky
+function isleNew(S, I) {
+  const h = (S.homelands || []).find(q => q.id === I.hl) || (S.homelands || [])[0], W = newWorld(I.seed, { ...S.startParams }, { climate: S.climate, homelands: 1, settlers: h && h.origin, kinland: h ? { name: h.name, syl: h.syl, origin: h.origin } : undefined });
+  return W;
+}
+function isleAt(S, I) {
+  const want = isleWant(S, I), lk = `${S.seed}:${I.seed}`; let L = ISLE_LIVE.get(lk);
+  if (!L || L.key !== I.key || L.w.tick > want) L = { key: I.key, w: I.key && ISLE_TEXT.has(I.key) ? restore(ISLE_TEXT.get(I.key)) : isleNew(S, I) };
+  while (L.w.tick < want) step(L.w);
+  ISLE_LIVE.delete(lk); ISLE_LIVE.set(lk, L); for (const k of ISLE_LIVE.keys()) { if (ISLE_LIVE.size <= 3) break; ISLE_LIVE.delete(k); }
+  return L.w;
+}
+// from now on it is counted from here
+function isleBase(S, I) { const W = isleAt(S, I); I.key = isleStore(W); I.baseT = S.tick; ISLE_LIVE.get(`${S.seed}:${I.seed}`).key = I.key; return W; }
+// what is known of it from afar: villages, people, bread
+function isleDigest(W) {
+  const V = W.groups.filter(g => g.home && !g.dead).sort((p, q) => q.members.length - p.members.length || p.id - q.id), n = popOf(W);
+  return { t: W.tick, n, v: V.length, name: V[0] ? V[0].name : '', g: V[0] ? V[0].id : 0, hungry: V[0] ? isleHungry(W, V[0]) : 0 };
+}
+const isleFood = (W, g) => (g.treasury + g.members.reduce((s, id) => s + Math.max(0, (W._a.get(id) || {}).wealth || 0), 0)) / Math.max(1, g.members.length);
+const isleHungry = (W, g) => (isleFood(W, g) < 3.5 ? 1 : 0);
+function isleDay(S) {
+  const Z = S.sea; if (Z.st === 'there') return; // he is on it himself: it goes on in the page
+  for (const I of Z.isles) {
+    if (!isleWarm(S, I)) { isleAt(S, I); continue; } // counted a season a day until it has caught up
+    if (!I.key) { isleBase(S, I); I.dig = isleDigest(isleAt(S, I)); }
+    else if (S.tick % 30 === 0) { const W = isleAt(S, I); I.dig = isleDigest(W); if (S.tick - I.baseT >= 360) isleBase(S, I); }
+    if (I.kin && I.kin.y) { if (S.tick % 30 === 0 && !isleAt(S, I)._a.has(I.kin.y)) I.kin.dead ||= S.tick; }
+  }
+}
+
+/* --- the one who was in those boats --- */
+// rel: what the one beyond the sea is to the one here, read from their years: a brother or sister, a child lost in the
+// storm, a father or a mother
+const SEA_REL = { sib: ['брат', 'сестра'], child: ['сын', 'дочь'], parent: ['отец', 'мать'] };
+const SEA_UNCLE = { sib: ['дядя', 'тётка'], child: ['брат', 'сестра'], parent: ['дед', 'бабка'] };
+function seaKin(S, a, W) {
+  const landed = m => m && m.homeland !== undefined && m.age >= 16, g = a.group && S._g.get(a.group);
+  const own = [a, S._a.get(a.mother), S._a.get(a.father), S._a.get(a.spouse)].filter(landed), near = (g ? g.members.map(id => S._a.get(id)) : []).filter(landed).sort((p, q) => q.age - p.age || p.id - q.id);
+  const there = W.agents.filter(landed), here = new Set(S.agents.map(m => m.name));
+  for (const x of [...new Set([...own, ...near])]) {
+    const y = there.filter(m => m.name !== x.name && !here.has(m.name)).map(m => { const d = m.age - x.age, rel = Math.abs(d) <= 15 ? 'sib' : d > 17 && d < 38 && x.mother == null ? 'parent' : d < -17 && d > -38 && m.mother == null ? 'child' : null; const gm = m.group && W._g.get(m.group); return { m, rel, v: (rel === 'sib' ? 2 : 1) + (gm && gm.leader === m.id ? 1.5 : 0) + (gm && gm.home ? 1 : 0) - Math.abs(d) / 40 }; })
+      .filter(q => q.rel && W._g.get(q.m.group)).sort((p, q) => q.v - p.v || p.m.id - q.m.id)[0];
+    if (y) return { x: x.id, y: y.m.id, rel: y.rel, name: y.m.name, sex: y.m.sex };
+  }
+  return null;
+}
+const seaYou = k => (k ? { name: k.name, sex: k.sex } : null);
+// how the one beyond the sea is called: by the one here («мой брат»), and to the hero («ваш дядя», «брат Вимира»)
+function seaKinWords(S, I) {
+  const K = I.kin, y = seaYou(K), a = S._a.get(S.hero.id), x = K && personOf(S, K.x); if (!K || !x) return {};
+  const i = y.sex === 'f' ? 1 : 0, w = SEA_REL[K.rel][i], own = K.x === a.id, par = K.x === a.mother || K.x === a.father, un = SEA_UNCLE[K.rel][i];
+  return { yn: y.name, ygen: nameCase(y, 'genitive'), yacc: nameCase(y, 'accusative'), ydat: nameCase(y, 'dative'), yins: nameCase(y, 'instrumental'), ysex: y.sex, rel: w, my: `${i ? 'моя' : 'мой'} ${w}`, own: own ? 1 : 0,
+    your: own ? `${i ? 'ваша' : 'ваш'} ${w}` : par ? `${i ? 'ваша' : 'ваш'} ${un}` : `${w} ${nameCase(x, 'genitive')}` };
+}
+
+/* --- where a boat may stand: a beach with open water before it, near the village --- */
+function seaShore(S, h, far = 460) {
+  const out = [], nets = S.groups.filter(g => g.home && !g.dead).map(g => launchPoint(S, g)).filter(Boolean); // the fishing boats and the pier have their own water
+  for (let c = 0; c < N * N; c++) {
+    if (S.ter[c] !== 'b' || S.occ[c]) continue;
+    const p = cellCenter(c), d = Math.hypot(p.x - h.x, p.y - h.y); if (d > far) continue;
+    for (const w of seaNeighbours(c)) {
+      if (S.ter[w] !== 's') continue;
+      const dx = Math.sign(cellCenter(w).x - p.x), dy = Math.sign(cellCenter(w).y - p.y); let open = 0, x = p.x + dx * CS, y = p.y + dy * CS;
+      while (x > 0 && y > 0 && x < 1000 && y < 1000 && S.ter[cellAt(x, y)] === 's') { open++; x += dx * CS; y += dy * CS; }
+      const edge = x <= 0 || y <= 0 || x >= 1000 || y >= 1000; // the open sea, not a bay
+      out.push({ x: p.x + dx * 4, y: p.y + dy * 4, dx, dy, water: w, v: d + (edge ? 0 : Math.max(60, 300 - open * 20)) + (nets.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 40) ? 240 : 0) });
+    }
+  }
+  out.sort((p, q) => p.v - q.v || p.water - q.water);
+  const hit = out.find(p => reach(S, h.x, h.y, p.x, p.y)); if (!hit) return far < 1400 ? seaShore(S, h, 1500) : null;
+  return { x: hit.x, y: hit.y, dx: hit.dx, dy: hit.dy, water: hit.water };
+}
+
+/* --- the order that opens the sea, and its every day --- */
+function seaOpen(S) {
+  if (S.sea || !S.hero) return;
+  const t0 = Math.max(0, Math.floor(S.tick / 360) - SEA_OLD) * 360;
+  const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group), hl = [a, ...[a && a.mother, a && a.father].map(id => S._a.get(id))].map(m => m && m.homeland).find(Boolean) || (g && g.homeland) || 1;
+  S.sea = { t: S.tick, st: 'calm', isles: [{ id: 1, seed: hash32(`${S.seed}|остров|1`), t0, hl, from: S.tick, key: null, baseT: 0, rel: 0, visits: 0 }], crew: [], boat: null, trip: null, wait: 0, n: 0 };
+}
+const seaAway = S => !!(S.sea && !S.sea.guest && S.sea.trip && S.sea.trip.hero === S.hero?.id && S.sea.st !== 'ready');
+const seaGuest = S => !!(S.sea && S.sea.guest);
+const seaAsk = S => (S.scenes ? S.scenes.open.find(sc => /^(voy|isle|sea)\./.test(sc.key)) : null) || null;
+function seaDay(S) {
+  const Z = S.sea; if (Z.guest) { guestDay(S); return; }
+  isleDay(S);
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return;
+  if (Z.st === 'calm' && !Z.isles[0].looked && Z.isles[0].key) { const I = Z.isles[0]; I.kin = seaKin(S, a, isleAt(S, I)); I.looked = 1; }
+  if (Z.boat && !seaAway(S)) Z.crew = Z.crew.filter(id => { const m = S._a.get(id); return m && m.group === a.group && !unfree(m); });
+  if (Z.st === 'build') seaBuild(S, a);
+  else if (Z.st === 'out' || Z.st === 'back') seaRoad(S, a);
+}
+
+/* --- the boat: evenings of those who are going, and trees from the nearest wood --- */
+const SEA_STEP = [[0.3, 'валят лес'], [0.75, 'гнут борта'], [1, 'ставят мачту'], [2, 'готова']];
+function seaPlan(S, a) {
+  const Z = S.sea, g = a.group && S._g.get(a.group), h = g && g.home ? g.home : a; if (Z.boat) { if (Z.st === 'calm' || Z.st === 'heard') Z.st = Z.boat.p >= Z.boat.need ? 'ready' : 'build'; return true; }
+  const P = seaShore(S, h); if (!P) return false;
+  Z.boat = { ...P, p: 0, need: SEA_NEED, t: S.tick, by: a.id }; Z.st = 'build'; Z.isles[0].known = Z.isles[0].known || S.tick; return true;
+}
+const seaFree = (S, m) => !!m && !unfree(m) && m.energy > 0.22 && !awayOf(S, m);
+const seaHand = m => 0.7 + 0.5 * Math.min(1, ((m.xp || {}).build || 0) + ((m.xp || {}).fish || 0) * 0.5) + (m.skill || 0.5) * 0.3;
+function seaBuild(S, a) {
+  const Z = S.sea, B = Z.boat, winter = seasonOf(S.tick, S.climate) === 0; let e = 0;
+  for (const m of [a, ...Z.crew.map(id => S._a.get(id))]) if (seaFree(S, m)) { e += seaHand(m); m.energy = clamp(m.energy - 0.004, 0.05, 1); if (S.tick % 4 === 0) (m.xp ||= {}).build = Math.min(1.5, (m.xp.build || 0) + 0.006); }
+  const g0 = a.group && S._g.get(a.group); if (g0) e += Math.min(1.2, g0.members.length * 0.03); // somebody always comes by with an axe
+  const was = B.p; B.p = Math.min(B.need, B.p + e * (winter ? 0.4 : 1));
+  if (was < B.need * 0.3) { // the trees are real: the wood by the beach grows thinner
+    let best = -1, bd = 260; for (let c = 0; c < N * N; c++) if (S.ter[c] === 'f') { const p = cellCenter(c), d = Math.hypot(p.x - B.x, p.y - B.y); if (d < bd && forestAvailable(S, c, false) > 0.5) { bd = d; best = c; } }
+    if (best >= 0) { const g = S._g.get(a.group); if (g) cutWood(S, g, best, e * 0.5, false); }
+  }
+  if (was < B.need * 0.3 && B.p >= B.need * 0.3) heroLife(S, 'sea', `${a.name} и ${fem(a, 'его', 'её')} люди закладывают на берегу лодку`, { who: [a.id, ...Z.crew], x: B.x, y: B.y, you: 'На берегу лежит киль вашей лодки. Дети уже спорят, как её назвать.' });
+  if (B.p >= B.need) { Z.st = 'ready'; B.done = S.tick; log(S, 'arc', `У ${nameCase(a, 'genitive')} готова морская лодка: таких на острове ещё не строили`, B.x, B.y, (S._g.get(a.group) || {}).hue || 0, { who: [a.id, ...Z.crew], gs: a.group ? [a.group] : [] }); }
+}
+
+/* --- who would go with him, and why not --- */
+const seaFear = (S, m) => (hash32(`море|${S.seed}|${m.id}`) >>> 0) % 7 === 0;
+function seaWill(S, a, m) {
+  const t = m.trust[a.id] || 0, b = (m.bonds && m.bonds[a.id] || [])[0], K = S.sea.isles[0].kin, g = S._g.get(m.group), small = (S.kids || []).some(k => (k.mo === m.id || k.fa === m.id) && S.tick - k.t < 360 * 3);
+  if (b === 'enemy' || b === 'rival') return { ok: false, why: 'с вами в одну лодку не сядет' };
+  if (g && g.leader === m.id) return { ok: false, why: 'деревню не оставит' };
+  if (m.age > 62 && !(K && K.x === m.id)) return { ok: false, why: 'говорит, что уже наплавался'.replace('наплавался', fem(m, 'наплавался', 'наплавалась')) };
+  if (!seaFree(S, m)) return { ok: false, why: awayOf(S, m) || 'еле на ногах' };
+  if (K && K.x === m.id) return { ok: true, why: `там ${m.sex === 'f' ? 'её' : 'его'} ${SEA_REL[K.rel][K.sex === 'f' ? 1 : 0]}` };
+  if (seaFear(S, m) && b !== 'sworn') return { ok: false, why: 'боится большой воды' };
+  if (S.sea.paid && S.sea.paid[m.id]) return { ok: true, why: 'вы заплатили вперёд' };
+  if (small && t < 0.5 && m.spouse !== a.id) return !m.spouse || t < -0.1 ? { ok: false, why: 'дома малые дети' } : { ok: true, pay: 3, why: 'пойдёт, если семье останется хлеб' };
+  if (m.spouse === a.id) return small ? { ok: false, why: 'останется с детьми' } : { ok: true, why: 'одного вас не отпустит'.replace('одного', fem(a, 'одного', 'одну')) };
+  if (b === 'sworn' || b === 'friend') return { ok: true, why: 'друг' };
+  if (b === 'debt') return { ok: true, why: 'в долгу перед вами' };
+  if (kin(m, a) && t > 0.1) return { ok: true, why: 'родня' };
+  if (t > 0.27) return { ok: true, why: 'верит вам' };
+  if (m.age < 30 && !m.spouse && m.ambition > 0.45 && t > -0.06) return { ok: true, why: 'хочет увидеть мир' };
+  if (((m.xp || {}).fish || 0) > 0.6 && t > 0.05) return { ok: true, why: 'море знает и любит' };
+  return t < -0.1 ? { ok: false, why: 'вам не доверяет' } : { ok: true, pay: 2, why: 'пойдёт за плату' };
+}
+const seaGift = m => { const x = m.xp || {}; return (x.fish || 0) > 0.5 ? 'знает море' : (x.guard || 0) > 0.7 || (x.war || 0) > 0.5 ? 'умеет драться' : (x.build || 0) > 0.85 || (x.craft || 0) > 0.7 ? 'мастер' : (m.coop || 0) > 0.68 ? 'сговорится с любым' : (m.skill || 0) > 0.78 ? 'быстро учится' : ''; };
+function seaMates(S, a) {
+  const g = a.group && S._g.get(a.group), ids = g ? g.members : S.hero.alone ? S.hero.alone.with : [];
+  return ids.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16).map(m => ({ id: m.id, on: S.sea.crew.includes(m.id) ? 1 : 0, gift: seaGift(m), ...seaWill(S, a, m) }))
+    .sort((p, q) => q.on - p.on || q.ok - p.ok || !!p.pay - !!q.pay || (S._a.get(q.id).trust[a.id] || 0) - (S._a.get(p.id).trust[a.id] || 0) || p.id - q.id);
+}
+function seaNo(S, a) {
+  const Z = S.sea, B = Z.boat, sick = a.energy < 0.3;
+  if (Z.st !== 'ready' || !B) return 'лодка ещё не готова';
+  if (seasonOf(S.tick, S.climate) === 0) return 'зимой в море не выходят';
+  if (S.tick < Z.wait) return `лодку конопатят после похода, ещё ${Z.wait - S.tick} ${pl(Z.wait - S.tick, 'день', 'дня', 'дней')}`;
+  if (S.weather && S.weather.kind === 'storm') return 'сегодня шторм';
+  if (sick) return 'вы еле держитесь на ногах'; if (awayOf(S, a)) return `вы ${awayOf(S, a)}`;
+  if (hgrOn(S)) return 'деревня голодает: сейчас вождь нужен дома';
+  if (tableOn(S) || mutOn(S)) return 'сначала закончите то, что начали дома';
+  if (!Z.crew.length) return 'одному такую лодку не увести: возьмите хоть кого-нибудь'.replace('одному', fem(a, 'одному', 'одной'));
+  return '';
+}
+
+/* --- the orders of the player --- */
+const SEA_OPS = ['open', 'plan', 'crew', 'sail', 'go', 'home'];
+function seaCmd(S, o) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a || o.by !== H.id) return { ok: false, why: 'это не ваш приказ' };
+  if (o.op === 'open') { seaOpen(S); return { ok: true }; }
+  const Z = S.sea; if (!Z) return { ok: false, why: 'за морем пусто' };
+  if (Z.guest) return o.op === 'go' ? guestGo(S, a, o.k) : o.op === 'home' ? guestHome(S) : { ok: false, why: 'вы на чужом берегу' };
+  if (seaAway(S)) return { ok: false, why: 'вы уже в море' };
+  if (o.op === 'plan') return Z.isles[0].known ? seaPlan(S, a) ? { ok: true } : { ok: false, why: 'на этом берегу лодку не спустить' } : { ok: false, why: 'о земле за морем ещё ничего не слышно' };
+  if (o.op === 'crew') {
+    const i = Z.crew.indexOf(o.id), m = S._a.get(o.id); if (i >= 0) { Z.crew.splice(i, 1); return { ok: true, off: 1 }; }
+    if (!m || m.group !== a.group || m === a) return { ok: false, why: 'такого человека рядом нет' };
+    if (Z.crew.length >= SEA_CREW) return { ok: false, why: 'в лодке больше нет места' };
+    const w = seaWill(S, a, m); if (!w.ok) return { ok: false, why: w.why }; if (w.pay) { if (a.wealth < w.pay + 1) return { ok: false, why: `просит ${fmtM(w.pay)} зерна, а столько у вас нет` }; a.wealth -= w.pay; m.wealth += w.pay; (Z.paid ||= {})[m.id] = S.tick; } Z.crew.push(m.id); bump(m, a, 0.02); return { ok: true };
+  }
+  if (o.op === 'sail') return seaSail(S, a, o.v || 0);
+  return { ok: false, why: 'так нельзя' };
+}
+function seaSail(S, a, v) {
+  const no = seaNo(S, a); if (no) return { ok: false, why: no };
+  const Z = S.sea, H = S.hero, I = Z.isles[0], g = S._g.get(a.group); v = Math.floor(clamp(v, 0, Math.min(SEA_HOLD, Math.max(0, a.wealth - 1)))); a.wealth -= v;
+  isleBase(S, I); // from today it is counted from here: the landing is quick
+  if (I.kin) { const y = isleAt(S, I)._a.get(I.kin.y); if (!y) I.kin.dead ||= S.tick; }
+  Z.st = 'out'; Z.n++; Z.trip = { hero: a.id, isle: I.id, t: S.tick, d: 0, days: SEA_WAY, crew: Z.crew.slice(), grain: v, goods: {}, folk: [], met: 0, log: [] };
+  // the questions of the village wait on the shore
+  const open = S.scenes ? S.scenes.open : []; Z.trip.held = { asks: H.asks || [], open: open.slice() }; H.asks = []; if (S.scenes) S.scenes.open = [];
+  for (const id of [a.id, ...Z.crew]) { const m = S._a.get(id); m.sea = S.tick; if (m.haul) { m.haul = false; m.load = 0; } }
+  log(S, 'arc', `${a.name} уходит в море: с ${fem(a, 'ним', 'ней')} ${Z.crew.map(id => S._a.get(id).name).join(', ')}`, Z.boat.x, Z.boat.y, g ? g.hue : 0, { who: [a.id, ...Z.crew], gs: g ? [g.id] : [] });
+  return { ok: true };
+}
+
+/* --- at sea: one day may be a story --- */
+function seaRoad(S, a) {
+  const Z = S.sea, T = Z.trip; if (seaAsk(S)) return; T.d++;
+  a.energy = clamp(a.energy - 0.01, 0.06, 1);
+  if (!T.met) { T.met = 1; const keys = ['voy.storm', 'voy.fog', 'voy.calm', 'voy.over', 'voy.stars'], c = { back: Z.st === 'back' ? 1 : 0 }; const list = keys.filter(k => !(Z.told || []).includes(k) && SCENES[k].fits(S, c, a)), k = dramaPick(S, `sea:road:${Z.n}:${Z.st}`, list.flatMap(q => Array(SCENES[q].w(S)).fill(q)));
+    if (k) { Z.told = [k, ...(Z.told || [])].slice(0, 3); if (sceneOpen(S, SCENES[k], SCENES[k].make(S, c, a), a)) return; } }
+  if (T.d >= T.days) { if (Z.st === 'out') Z.st = 'landing'; else seaLand(S, a); }
+}
+
+/* --- there: the same people, in another world --- */
+const guestId = id => -id;
+function guestBody(S, m, B, shift) {
+  const known = (B.strangers || {})[guestId(m.id)] || {}, flip = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [guestId(+k), v]));
+  return { id: guestId(m.id), guest: 1, face: m.face ?? m.id, name: m.name, sex: m.sex, age: m.age, life: m.life, skill: m.skill, ambition: m.ambition, coop: m.coop, norm: m.norm, energy: m.energy, wealth: 0, status: m.status, x: 0, y: 0,
+    group: null, boss: null, role: null, born: 'guest', joined: B.tick, tnode: null, xp: { ...m.xp }, spouse: null, mother: null, father: null, rep: 0, ref: 3, patron: null, res: 0, eff: 0,
+    trust: { ...flip(m.trust), ...(known.trust || {}) }, bonds: { ...flip(m.bonds), ...(known.bonds || {}) }, bio: [...(known.bio || []), [B.tick, 'move', 'Приплывает из-за моря']], wed: m.spouse ? 1 : 0, bornT: B.tick - m.age * 360 };
+}
+// he goes ashore: the world of the other island with him in it; his own is written down and waits (S goes on when he returns)
+function seaCross(S) {
+  const Z = S.sea; if (!Z || Z.st !== 'landing') return null;
+  const T = Z.trip, I = isleOf(S, T.isle), a = S._a.get(S.hero.id), B = restore(serializeDay(isleAt(S, I)));
+  Z.st = 'there'; const crew = T.crew.map(id => S._a.get(id)).filter(Boolean), K = I.kin;
+  const y = K && B._a.get(K.y), old = I.g && B._g.get(I.g), g = (old && old.home && !old.dead ? old : null) || (y && y.group && B._g.get(y.group) && B._g.get(y.group).home ? B._g.get(y.group) : null) || B.groups.filter(q => q.home && !q.dead).sort((p, q) => q.members.length - p.members.length || p.id - q.id)[0];
+  if (!g) { Z.st = 'back'; T.d = 0; T.empty = 1; return null; } // nobody lives there any more
+  const P = seaShore(B, g.home) || { x: g.home.x, y: g.home.y, dx: 0, dy: 1, water: null };
+  B.guests = [a, ...crew].map(m => guestBody(S, m, B)); index(B);
+  B.guests.forEach((m, i) => { m.x = P.x - P.dx * (8 + (i >> 1) * 5) + (i % 2 ? 5 : -5) * Math.abs(P.dy) * (i ? 1 : 0); m.y = P.y - P.dy * (8 + (i >> 1) * 5) + (i % 2 ? 5 : -5) * Math.abs(P.dx) * (i ? 1 : 0); });
+  B.hero = { id: guestId(a.id), since: B.tick, last: B.evId || 0, ev: {}, far: [], decide: 1, guest: 1 };
+  B.sea = { guest: 1, st: 'here', isle: I.id, g: g.id, at: P, t: B.tick, act: B.tick, left: SEA_STAY, grain: T.grain, goods: { ...T.goods }, folk: [], rel: I.rel || 0, lit: I.lit || 0, visits: I.visits || 0, pact: I.pact || '', promise: I.promise || null, done: {}, log: [], woo: 0, news: I.last ? isleNews(B, g, I.last - I.t0) : [],
+    kin: K ? { ...K, xg: crew.some(m => m.id === K.x) || a.id === K.x ? guestId(K.x) : 0, ...seaKinWords(S, I), xn: (personOf(S, K.x) || {}).name || '', xs: (personOf(S, K.x) || {}).sex || 'm', xl: S._a.has(K.x) ? 1 : 0 } : null, free: a.spouse ? 0 : 1, from: (S._g.get(a.group) || {}).name || '',
+    home: { key: isleStore(S), seed: S.seed, tick: S.tick, name: (S._g.get(a.group) || {}).name || '', keys: Z.isles.filter(q => q !== I).map(q => q.key).filter(Boolean) } };
+  delete B.scenes; const c = SCENES['isle.shore'].make(B, {}, B._a.get(B.hero.id)); sceneOpen(B, SCENES['isle.shore'], c, B._a.get(B.hero.id));
+  return B;
+}
+// back into the boat: what he leaves there stays there, what he takes home goes home; his own world lives the days he was away
+function seaReturn(B) {
+  const Z = B.sea; if (!Z || !Z.guest || Z.st !== 'leaving' || !ISLE_TEXT.has(Z.home.key)) return null;
+  const S = restore(ISLE_TEXT.get(Z.home.key)), A = S.sea, T = A.trip, I = isleOf(S, T.isle), days = B.tick - Z.t;
+  const body = Z.folk.map(id => B._a.get(id)).filter(Boolean).map(p => ({ id: p.id, face: p.face ?? p.id, name: p.name, sex: p.sex, age: p.age, life: p.life, skill: p.skill, ambition: p.ambition, coop: p.coop, norm: p.norm, energy: p.energy, xp: { ...p.xp }, bio: (p.bio || []).map(b => [b[0] + I.t0, b[1], b[2]]), trust: Object.fromEntries(B.guests.map(q => [-q.id, p.trust[q.id] || 0])), kin: Z.kin && Z.kin.y === p.id ? 1 : 0, bride: Z.bride === p.id ? 1 : 0, bornT: p.bornT !== undefined ? p.bornT + I.t0 : undefined }));
+  for (const p of body) { const m = B._a.get(p.id), g = m.group && B._g.get(m.group); log(B, 'emigr', `${m.name} уплывает за море${g ? ` из «${g.name}»` : ''} вместе с гостями`, m.x, m.y, g ? g.hue : 0, { who: [m.id], gs: g ? [g.id] : [] }); taleAside(B, `уплыть:${m.id}`, () => removeAgent(B, m, 'emigr')); }
+  B.strangers ||= {}; const back = B.guests.map(q => ({ id: -q.id, energy: q.energy, xp: q.xp, trust: q.trust, bonds: q.bonds, bio: q.bio }));
+  for (const q of B.guests) B.strangers[q.id] = { id: q.id, name: q.name, sex: q.sex, t: B.tick, trust: Object.fromEntries(Object.entries(q.trust).filter(([k]) => +k > 0)), bonds: Object.fromEntries(Object.entries(q.bonds).filter(([k]) => +k > 0)), bio: q.bio.slice(-12) };
+  delete B.guests; delete B.hero; delete B.sea; delete B.scenes; delete B.dayIntents; delete B.intentResults; index(B);
+  const key = isleStore(B), dig = isleDigest(B), hist = { ...Z, gname: (B._g.get(Z.g) || {}).name }; ISLE_LIVE.delete(`${S.seed}:${I.seed}`);
+  for (let d = 0; d < days; d++) advanceDay(S); // at home the days went by without him
+  Object.assign(I, { key, baseT: S.tick, dig, rel: hist.rel, visits: (I.visits || 0) + 1, pact: hist.pact, promise: hist.promise, name: hist.gname || dig.name, g: hist.g, last: S.tick, met: 1 }); if (I.kin && hist.kin) { I.kin.seen = hist.kin.met ? S.tick : I.kin.seen; I.kin.dead = hist.kin.gone ? S.tick : I.kin.dead; }
+  for (const q of back) { const m = S._a.get(q.id); if (!m) continue; m.energy = q.energy; for (const k in q.xp) if ((q.xp[k] || 0) > ((m.xp || {})[k] || 0)) (m.xp ||= {})[k] = q.xp[k];
+    for (const o of back) if (o !== q) { if (q.trust[-o.id] !== undefined) m.trust[o.id] = q.trust[-o.id]; if (q.bonds[-o.id]) (m.bonds ||= {})[o.id] = q.bonds[-o.id]; }
+    for (const b of q.bio.filter(b => b[1] !== 'move').slice(-3)) if (b[0] >= Z.t) bio(S, m, b[1], b[2]); }
+  Object.assign(T, { d: 0, met: 0, days: SEA_WAY, grain: Math.max(0, hist.grain), goods: hist.goods, folk: body, there: days, log: hist.log, kinMet: hist.kin && hist.kin.met ? 1 : 0, kinGone: hist.kin && hist.kin.gone ? 1 : 0, word: hist.word || '', fire: hist.fire || 0, gone: hist.lostCrew || [] });
+  A.st = 'back'; return S;
+}
+
+/* --- he is home --- */
+function seaPerson(S, p, a) {
+  const I = isleOf(S, S.sea.trip.isle), m = taleAside(S, `сюда:${p.id}`, () => spawn(S, 'sea', {})); Object.assign(m, { name: p.name, sex: p.sex, age: p.age, life: p.life, skill: p.skill, ambition: p.ambition, coop: p.coop, norm: p.norm, energy: p.energy, xp: p.xp, bio: [...p.bio.slice(-14), [S.tick, 'move', `Приплывает из-за моря в лодке ${nameCase(a, 'genitive')}`]], wealth: 1, x: a.x + 4, y: a.y + 3, over: { isle: I.id, id: p.id }, face: p.face }); if (p.bornT !== undefined) m.bornT = p.bornT;
+  for (const k in p.trust) if (S._a.has(+k)) { m.trust[k] = Math.max(0.2, p.trust[k]); bump(S._a.get(+k), m, 0.15); }
+  const g = a.group && S._g.get(a.group); if (g) join(S, m, g, g.leader);
+  if (p.kin && I.kin && S._a.has(I.kin.x)) { const x = S._a.get(I.kin.x); x.trust[m.id] = 0.8; m.trust[x.id] = 0.8; bond(S, x, m, 'friend', 'нашлись через море', 0.8, true); bond(S, m, x, 'friend', 'нашлись через море', 0.8, true); }
+  return m;
+}
+// what happened while he was away: the first news on the shore
+const seaNews = (S, t) => isleNews(S, S._g.get(S._a.get(S.hero.id).group), t);
+function isleNews(S, g, t) {
+  const W = { birth: 3, death: 4, marriage: 3, coup: 9, battle: 8, war: 7, raid: 6, fire: 6, boat: 5, theft: 3, plague: 9, famine: 7, exile: 6, case: 3, built: 3, house: 2, settle: 4, storm: 3 };
+  return S.events.filter(e => e.t > t && !e.secret && !e.minor && W[e.type] && (!g || (e.gs || []).includes(g.id) || W[e.type] >= 6)).sort((p, q) => W[q.type] - W[p.type] || q.t - p.t).slice(0, 4).map(e => ({ id: e.id, t: e.t, text: e.text }));
+}
+function seaLand(S, a) {
+  const Z = S.sea, H = S.hero, T = Z.trip, n = S.tick - T.t, held = T.held || { asks: [], open: [] };
+  for (const id of [a.id, ...T.crew]) { const m = S._a.get(id); if (m) { delete m.sea; m.x = Z.boat.x - Z.boat.dx * 10; m.y = Z.boat.y - Z.boat.dy * 10; m._travel = null; } }
+  // the questions that waited have as many days left as they had
+  for (const x of held.asks) x.until += n; H.asks = [...held.asks, ...(H.asks || [])]; if (held.open.length) sceneState(S).open.push(...held.open); delete T.held;
+  a.wealth += T.grain; T.kept = T.grain; Z.st = 'ready'; Z.wait = S.tick + SEA_REST; Z.paid = {}; Z.crew = T.crew.filter(id => S._a.has(id)); T.news = seaNews(S, T.t);
+  const came = T.folk.map(p => ({ p, m: seaPerson(S, p, a) })); T.came = came.map(q => q.m.id); T.folk = []; H.since = Math.min(H.since, S.tick);
+  const G = S._g.get(a.group), names = came.map(q => q.m.name);
+  log(S, 'arc', `${a.name} возвращается из-за моря${names.length ? `, с ${fem(a, 'ним', 'ней')} ${names.join(' и ')}` : ''}`, Z.boat.x, Z.boat.y, G ? G.hue : 0, { who: [a.id, ...T.crew, ...T.came], gs: G ? [G.id] : [] });
+  heroLife(S, 'sea', T.empty ? `${a.name} плавает за море и находит там пустые дома` : `${a.name} плавает за море, на остров «${isleOf(S, T.isle).name}», и возвращается`, { who: [a.id, ...T.crew, ...T.came], x: Z.boat.x, y: Z.boat.y, you: T.empty ? 'На том берегу вас встретили пустые дома и холодные очаги.' : `Вы были за морем, в «${isleOf(S, T.isle).name}».${T.kinMet ? ` Вы видели ${isleOf(S, T.isle).kin.name}: ${isleOf(S, T.isle).kin.sex === 'f' ? 'она жива' : 'он жив'}.` : T.kinGone ? ' Вы опоздали: там осталась только могила.' : ''}` });
+  const bride = came.find(q => q.p.bride); if (bride && !a.spouse && !bride.m.spouse) { const [f, m] = a.sex === 'f' ? [a, bride.m] : [bride.m, a]; if (f.sex !== m.sex) taleAside(S, `свадьба:${bride.m.id}`, () => marry(S, f, m)); }
+  Z.after = { t: S.tick, isle: T.isle, goods: T.goods, came: T.came, kinMet: T.kinMet, kinGone: T.kinGone, word: T.word, fire: T.fire || 0, there: T.there, crew: T.crew.slice(), news: T.news, empty: T.empty || 0, grain: T.grain, sent: T.sent }; Z.trip = null; Z.last = Z.after;
+  const c = SCENES['sea.home'].make(S, {}, a); if (c) sceneOpen(S, SCENES['sea.home'], c, a);
+}
+
+/* --- a day on the other shore --- */
+function guestDay(S) {
+  const Z = S.sea, a = S._a.get(S.hero.id), g = S._g.get(Z.g); if (Z.st !== 'here' || !a) return;
+  if (!seaAsk(S) && S.tick - Z.act > 1) { Z.left = Math.max(0, Z.left - 1); Z.act = S.tick; } // a day of waiting is a day
+  for (const m of S.guests) { m.age += 1 / 360; m.energy = clamp(m.energy + 0.02, 0.06, 1); }
+  if (Z.kin && !S._a.has(Z.kin.y)) Z.kin.gone = 1;
+  if (!g || g.dead) Z.left = 0; if (seaAsk(S)) { Z.act = S.tick; return; }
+  if (Z.left <= 0 && !(S.dayIntents || []).length) guestHome(S);
+}
+function guestAt(S, x, y) { S.guests.forEach((m, i) => { const w = i * 2.1 + 0.6; m.x = x + (i ? Math.cos(w) * 7 : 0); m.y = y + 5 + (i ? Math.sin(w) * 5 : 0); }); }
+function guestGo(S, a, k) {
+  const Z = S.sea, p = guestPlaces(S).find(q => q.k === k); if (!p) return { ok: false, why: 'там вас уже не ждут' }; if (seaAsk(S)) return { ok: false, why: 'сначала закончите начатое' };
+  const def = SCENES[p.scene], c = def.make(S, { g: Z.g }, a); if (!c) return { ok: false, why: 'там никого нет' };
+  guestAt(S, p.x, p.y); const sc = sceneOpen(S, def, { ...c, k }, a); if (!sc) return { ok: false, why: 'там никого нет' }; Z.done[k] = S.tick; Z.act = S.tick; Z.left = Math.max(0, Z.left - 1); return { ok: true };
+}
+function guestHome(S) {
+  const Z = S.sea, a = S._a.get(S.hero.id), def = SCENES['isle.bye']; if (Z.st !== 'here') return { ok: false, why: 'вы уже в лодке' }; if (seaAsk(S)) return { ok: false, why: 'сначала закончите начатое' };
+  guestAt(S, Z.at.x - Z.at.dx * 8, Z.at.y - Z.at.dy * 8 - 5); const c = def.make(S, { g: Z.g }, a), sc = c && sceneOpen(S, def, c, a); if (!sc) Z.st = 'leaving'; return { ok: true };
+}
+// where he may go today: each place is a real house of this village and a real reason
+function guestPlaces(S) {
+  const Z = S.sea, g = Z && Z.guest && S._g.get(Z.g), a = g && S._a.get(S.hero.id); if (!g || g.dead || !a || Z.st !== 'here') return []; const out = [], home = m => { const h = m && houseOf(g, m.house); return h ? { x: h.x, y: h.y } : { x: g.home.x + ((m ? m.id : 0) * 7) % 17 - 8, y: g.home.y + ((m ? m.id : 0) * 11) % 15 - 7 }; };
+  const add = (k, scene, m, text, at) => { if (!Z.done[k] && m) out.push({ k, scene, id: m.id, text, ...(at || home(m)) }); }, busy = new Set([...Z.folk, ...(Z.kin ? [Z.kin.y] : [])]), L = S._a.get(g.leader), P = guestPick(S, g, busy);
+  const K = Z.kin, y = K && S._a.get(K.y); if (y && y.group === g.id && !Z.folk.includes(y.id)) add('kin', K.seen ? 'isle.again' : 'isle.kin', y, `${K.own ? K.your[0].toUpperCase() + K.your.slice(1) : 'Дом'} ${K.own ? '' : K.ygen}`.trim()); else if (K && !y) add('grave', 'isle.grave', L, `Могила ${K.ygen}`, { x: Z.at.x - Z.at.dx * 26 - Z.at.dy * 24, y: Z.at.y - Z.at.dy * 26 - Z.at.dx * 24 });
+  const cape = { x: Z.at.x - Z.at.dx * 26 + Z.at.dy * 24, y: Z.at.y - Z.at.dy * 26 + Z.at.dx * 24 }, w = Z.promise && S._a.get(Z.promise.id); if (w && w.group === g.id && !Z.folk.includes(w.id)) add('promise', 'isle.promise', w, w.spouse ? w.name : `${w.name} ждёт`);
+  add('chief', 'isle.chief', L, 'Дом старшего'); if (P.trade) add('trade', 'isle.trade', P.trade.m, 'Торг у колодца', { x: g.home.x + 6, y: g.home.y + 8 });
+  if (P.poor) add('bread', 'isle.bread', P.poor, 'Дом, где не топят'); if (P.leave) add('leave', 'isle.leave', P.leave, `${P.leave.name} ищет вас`); if (P.master) add('master', 'isle.master', P.master, 'У мастера'); if (P.judge) add('judge', 'isle.judge', P.judge, 'Спор у колодца', { x: g.home.x - 9, y: g.home.y + 5 });
+  if (P.strong) add('strong', 'isle.wrestle', P.strong, 'Круг за домами', { x: g.home.x + 16, y: g.home.y - 9 }); if (P.keeper) add('cape', 'isle.cape', P.keeper, 'Мыс, где жгут огонь', cape);
+  if (Z.free && P.love) { if (!Z.woo) add('woo', 'isle.woo', P.love, 'Вечер у воды'); else if (Z.woo === 1) { const w = S._a.get(Z.wooId); if (w && !Z.folk.includes(w.id)) add('woo2', 'isle.woo2', w, `${w.name} ждёт`); } }
+  return out;
+}
+// the people of the day, the same all the visit long: one for one reason
+function guestPick(S, g, busy) {
+  const Z = S.sea, W = Z.who || (Z.who = {}), L = S._a.get(g.leader), hero = S._a.get(S.hero.id), ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m.age >= 16 && !busy.has(m.id) && !unfree(m)), alive = id => { const m = S._a.get(id); return m && m.group === g.id && !Z.folk.includes(id) ? m : null; };
+  const small = m => (S.kids || []).some(k => k.mo === m.id || k.fa === m.id), free = () => { const t = new Set(Object.values(W)); return ms.filter(m => !t.has(m.id)); };
+  if (W.t !== undefined) return { trade: alive(W.trade) && Z.deal && { m: alive(W.trade), ...Z.deal }, poor: alive(W.poor), leave: alive(W.leave), master: alive(W.master), love: alive(W.love), judge: alive(W.judge) && alive(W.judge2), strong: alive(W.strong), keeper: alive(W.keeper) };
+  W.t = 1; const n = g.members.length, h = hero.age;
+  if (Z.free) { const love = free().filter(m => m.sex !== hero.sex && !m.spouse && m.age >= 17 && Math.abs(m.age - h) < 14 && m.age < 46).sort((p, q) => Math.abs(p.age - h) - Math.abs(q.age - h) || p.id - q.id)[0]; if (love) W.love = love.id; }
+  const leave = free().filter(m => m.age < 34 && !small(m) && !m.spouse).map(m => ({ m, v: (L ? -(m.trust[L.id] || 0) : 0) + m.ambition * 0.6 + (m.wealth < 1 ? 0.5 : 0) + (S._a.has(m.mother) || S._a.has(m.father) ? 0 : 0.3) })).sort((p, q) => q.v - p.v || p.m.id - q.m.id)[0]; if (leave && leave.v > 0.2) W.leave = leave.m.id;
+  const master = free().map(m => { const x = m.xp || {}, k = ['build', 'craft', 'fish', 'farm', 'wood'].sort((p, q) => (x[q] || 0) - (x[p] || 0))[0]; return { m, k, v: (x[k] || 0) + (k === 'build' || k === 'craft' ? 0.3 : 0) - ((hero.xp || {})[k] || 0) }; }).sort((p, q) => q.v - p.v || p.m.id - q.m.id)[0]; if (master && master.v > 0.25) { W.master = master.m.id; Z.craft = master.k; }
+  const poor = free().filter(m => m.wealth < 2 && (small(m) || m.age > 50)).sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0] || (isleHungry(S, g) ? free().sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0] : null); if (poor) W.poor = poor.id;
+  const rich = Object.keys(SEA_GOODS).filter(k => k !== 'grain').map(k => ({ k, n: k === 'tools' ? g.tools || 0 : g[k] || 0 })).map(q => ({ ...q, spare: q.n - (q.k === 'tools' ? n * 0.4 : q.k === 'cloth' ? n * 0.4 : 1) })).filter(q => q.spare >= 2).sort((p, q) => q.spare * SEA_GOODS[q.k][2] - p.spare * SEA_GOODS[p.k][2])[0], seller = free().sort((p, q) => ((q.xp || {}).trade || 0) + q.coop * 0.2 - ((p.xp || {}).trade || 0) - p.coop * 0.2 || p.id - q.id)[0];
+  if (rich && seller) { W.trade = seller.id; const q = Math.max(1, Math.min(6, Math.floor(rich.spare))); Z.deal = { k: rich.k, n: q, v: Math.max(2, Math.round(q * SEA_GOODS[rich.k][2] * (isleHungry(S, g) ? 0.55 : 0.9))) }; }
+  for (const m of free()) { const f = Object.entries(m.bonds || {}).find(([id, b]) => (b[0] === 'enemy' || b[0] === 'rival') && free().some(q => q.id === +id)); if (f) { W.judge = m.id; W.judge2 = +f[0]; break; } }
+  const strong = free().filter(m => m.age < 46 && m.age >= 18).sort((p, q) => ((q.xp || {}).guard || 0) + q.skill - ((p.xp || {}).guard || 0) - p.skill || p.id - q.id)[0]; if (strong) W.strong = strong.id;
+  const keeper = free().sort((p, q) => q.age - p.age || p.id - q.id)[0]; if (keeper) W.keeper = keeper.id;
+  return guestPick(S, g, busy);
+}
+function seaHoldLeft(Z) { return SEA_HOLD - Z.grain - Object.values(Z.goods).reduce((s, n) => s + n, 0); }
+
+/* --- the door of the scenes: ['sea', mode, x, y] --- */
+function seaDo(S, sc, mode, x, y) {
+  const Z = S.sea, c = sc.c, a = S._a.get(S.hero.id), P = r => scenePerson(S, sc, r), T = Z.trip; if (!Z || !a) return;
+  if (mode === 'plan') { Z.isles[0].known = Z.isles[0].known || S.tick; seaPlan(S, a); if (x) Z.isles[0].lit = 1; }
+  else if (mode === 'later') { Z.isles[0].known = Z.isles[0].known || S.tick; Z.st = Z.st === 'calm' ? 'heard' : Z.st; }
+  else if (mode === 'rel') Z.rel = clamp((Z.rel || 0) + x, -1, 1);
+  else if (mode === 'pay') { const v = Math.min(Z.guest ? Z.grain : T.grain, sceneVal(sc, x)); if (Z.guest) Z.grain -= v; else T.grain -= v; if (y) { const m = P(y); if (m) m.wealth += v; } else if (Z.guest) { const g = S._g.get(Z.g); if (g) g.treasury += v; } }
+  else if (mode === 'throw') { T.grain = Math.floor(T.grain * (1 - x)); for (const k in T.goods) T.goods[k] = Math.floor(T.goods[k] * (1 - x)); }
+  else if (mode === 'slow') T.days += x;
+  else if (mode === 'goods') { const n = sceneVal(sc, y), g = S._g.get(Z.g); Z.goods[x] = (Z.goods[x] || 0) + n; if (g && x !== 'grain') g[x] = Math.max(0, (g[x] || 0) - n); }
+  else if (mode === 'deal') { const n = Math.min(sceneVal(sc, x), seaHoldLeft(Z) + sceneVal(sc, y)), v = Math.min(Z.grain, sceneVal(sc, y)), g = S._g.get(Z.g); Z.grain -= v; g.treasury += v; Z.goods[c.kind] = (Z.goods[c.kind] || 0) + n; g[c.kind] = Math.max(0, (g[c.kind] || 0) - n); }
+  else if (mode === 'folk') { const m = P(x); if (m && !Z.folk.includes(m.id) && Z.folk.length < 2) { Z.folk.push(m.id); if (y === 'bride') Z.bride = m.id; } }
+  else if (mode === 'met') { if (Z.kin) Z.kin.met = 1; }
+  else if (mode === 'word') Z.word = x;
+  else if (mode === 'fire') Z.fire = 1;
+  else if (mode === 'pact') Z.pact = x;
+  else if (mode === 'promise') Z.promise = !x ? null : { id: P(x).id, name: P(x).name, sex: P(x).sex, t: S.tick };
+  else if (mode === 'woo') { Z.woo = x; if (P('w')) Z.wooId = P('w').id; }
+  else if (mode === 'left') Z.left = Math.max(0, Z.left - x);
+  else if (mode === 'learn') { const k = Z.craft || c.craft; (a.xp ||= {})[k] = Math.min(1.6, (a.xp[k] || 0) + x); bio(S, a, 'met', `Учится за морем: ${SEA_CRAFT[k][1]}`); }
+  else if (mode === 'leave') Z.st = 'leaving';
+  else if (mode === 'home') { if (Z.guest) return; const g = S._g.get(a.group), G = Z.after.goods || {}; if (x === 'store' && g) for (const k in G) g[k === 'grain' ? 'treasury' : k] = (g[k === 'grain' ? 'treasury' : k] || 0) + G[k]; if (x === 'sell') a.wealth += c.price; if (x === 'crew') { for (const id of Z.after.crew) { const m = S._a.get(id); if (m) m.wealth += c.each; } a.wealth += c.each; } Z.after.goods = {}; }
+  else if (mode === 'drown') { const m = P(x); if (m) { T.crew = T.crew.filter(id => id !== m.id); Z.crew = Z.crew.filter(id => id !== m.id); (T.gone ||= []).push(m.id); taleAside(S, `утонул:${m.id}`, () => removeAgent(S, m, 'lostAtSea')); } }
+}
+const SEA_CRAFT = { build: ['плотник', 'как здесь ставят срубы'], craft: ['ремесленник', 'как здесь правят железо и сукно'], fish: ['рыбак', 'как здесь ходят за большой рыбой'], farm: ['пахарь', 'как здесь держат поле'], wood: ['лесоруб', 'как здесь валят лес'] };
+// what the answer will do, for the card (58-scenes-plain)
+function seaGives(S, sc, e, add) {
+  const Z = S.sea, [, m, x, y] = e, v = q => sceneVal(sc, q), hold = Z && (Z.guest ? Z.grain : Z.trip ? Z.trip.grain : 0);
+  if (m === 'pay') { const n = Math.min(hold, v(x)); if (n > 0) add(`−${fmtM(n)} зерна из лодки`, 'pay'); }
+  else if (m === 'throw') add(x > 0.6 ? 'груз пропадёт почти весь' : 'часть груза пропадёт', 'pay');
+  else if (m === 'slow') add(`в море на ${x} ${pl(x, 'день', 'дня', 'дней')} дольше`, 'pay');
+  else if (m === 'rel') add(x > 0 ? 'на том берегу к вам станут теплее' : 'на том берегу вас запомнят недобро', x > 0 ? 'good' : 'bad');
+  else if (m === 'folk') add(`${S._a.get(sc.cast[x]).name} сядет в вашу лодку`, 'good');
+  else if (m === 'deal') { add(`−${fmtM(v(y))} зерна из лодки`, 'pay'); add(`+${v(x)} ${SEA_GOODS[sc.c.kind][1]}`, 'gain'); }
+  else if (m === 'goods') add(`+${v(y)} ${SEA_GOODS[x][1]}`, 'gain');
+  else if (m === 'left') add(x > 1 ? 'времени здесь почти не останется' : 'на другое времени станет меньше', 'pay');
+  else if (m === 'learn') add('вы научитесь новому', 'good');
+  else if (m === 'plan') add('на берегу начнут строить лодку', 'good');
+  else if (m === 'pact') add(x === 'guest' ? 'два берега станут друзьями' : 'два берега станут торговать', 'good');
+  else if (m === 'promise') { if (x) add('вы дадите обещание', 'word'); }
+  else if (m === 'fire') add('дома узнают, что вы живы', 'good');
+  else if (m === 'home') { if (x === 'store') add('всё привезённое уйдёт в общий запас', 'pay'); else if (x === 'sell') add(`+${fmtM(sc.c.price)} зерна`, 'gain'); else if (x === 'crew') add(`каждому по ${fmtM(sc.c.each)} зерна`, 'gain'); }
+}
+
+/* --- for the page --- */
+function seaView(S) {
+  const Z = S.sea, H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!Z || !a) return null;
+  if (Z.guest) return { guest: 1, st: Z.st, left: Z.left, stay: SEA_STAY, lead: (S._g.get(Z.g) || {}).leader, g: Z.g, name: (S._g.get(Z.g) || {}).name || '', at: Z.at, grain: Z.grain, goods: Z.goods, hold: SEA_HOLD, folk: Z.folk.slice(), places: seaAsk(S) ? [] : guestPlaces(S), kin: Z.kin, rel: Z.rel, home: Z.home.name, ask: !!seaAsk(S) };
+  const I = Z.isles[0], B = Z.boat, away = seaAway(S), p = B ? B.p / B.need : 0, g1 = a.group && S._g.get(a.group), spot = B || I.known || I.key ? B || seaShore(S, g1 && g1.home ? g1.home : a) : null;
+  const g0 = a.group && S._g.get(a.group), pace = B && Z.st === 'build' ? ([a, ...Z.crew.map(id => S._a.get(id))].filter(m => seaFree(S, m)).reduce((s, m) => s + seaHand(m), 0) + (g0 ? Math.min(1.2, g0.members.length * 0.03) : 0)) * (seasonOf(S.tick, S.climate) === 0 ? 0.4 : 1) : 0;
+  return { st: Z.st, away, known: I.known || 0, kin: I.kin ? { ...seaKinWords(S, I), x: I.kin.x, dead: I.kin.seen || I.kin.dead && I.met ? I.kin.dead || 0 : 0, seen: I.kin.seen || 0 } : null, isle: { name: I.name || '', met: I.met || 0, visits: I.visits || 0, rel: I.rel || 0, pact: I.pact || '', lit: I.lit || 0, last: I.last || 0, n: I.met && I.dig ? I.dig.n : 0, hungry: I.met && I.dig ? I.dig.hungry : 0 },
+    spot: spot ? { x: spot.x, y: spot.y, dx: spot.dx, dy: spot.dy } : null,
+    boat: B ? { x: B.x, y: B.y, dx: B.dx, dy: B.dy, water: B.water, p, step: SEA_STEP.find(q => p < q[0])[1], left: pace > 0 ? Math.ceil((B.need - B.p) / pace) : 0, done: p >= 1 } : null, crew: Z.crew.slice(), seats: SEA_CREW, hold: Math.floor(clamp(a.wealth - 1, 0, SEA_HOLD)), wait: Math.max(0, Z.wait - S.tick), no: B ? seaNo(S, a) : '', trip: Z.trip ? { d: Z.trip.d, days: Z.trip.days, crew: Z.trip.crew.slice(), grain: Z.trip.grain, goods: Z.trip.goods, folk: Z.trip.folk.map(q => q.name) } : null, after: Z.after || null, ask: !!seaAsk(S) };
+}
 /* ---------- Случаи сезона: что бывает, пока герой занят своим делом (модель m83) ---------- */
 // The author played «Дело на сезон»: «the direction is right, but it is all too crude, too little variety». A season was
 // one choice and one line of result. Now, while the hero does his season's work, things happen to him — not invented
@@ -37326,6 +38130,7 @@ const HERO_CMD = {
   kinbread: { args: { by: 'id', to: 'id' }, run: (S, o) => spendCmd(S, o, 'kinbread') },
   wed: { args: { by: 'id', to: 'id' }, run: (S, o) => spendCmd(S, o, 'wed') },
   dole: { args: { by: 'id', v: 'num' }, run: (S, o) => spendCmd(S, o, 'dole') },
+  sea: { args: { by: 'num', op: SEA_OPS, id: 'id', v: 'num', k: 'text' }, run: (S, o) => seaCmd(S, o) }, // «За морем» (58-sea); by: a guest's id has a minus
   near: { args: { by: 'id', id: 'id' }, run: (S, o) => nearCmd(S, o) }, // «Соседи»: he goes where something has happened (58-neighbours)
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
@@ -37551,13 +38356,15 @@ function step(S, plans) {
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
-  if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
-  if (S.hero) aloneDay(S); // 58-alone: a life without a village
-  if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
-  if (S.hero && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
-  if (S.hero) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
-  if (S.hero) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
-  if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
+  const here = S.hero && !(S.sea && (seaAway(S) || seaGuest(S))); // «За морем» (58-sea): while he is away nobody at home asks him anything
+  if (here) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (here) aloneDay(S); // 58-alone: a life without a village
+  if (here) byeDay(S); // 58-farewell: who has come back, who is no longer here
+  if (here && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
+  if (here) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
+  if (here) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
+  if (S.sea) seaDay(S); // the islands beside ours, the boat, the voyage, the days on another shore
+  if (here && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
 }
@@ -37584,6 +38391,7 @@ function move(S, plans, light, season, traders, directedFisher) {
   const fishing = planRiverFishing(S, light, directedFisher), sea = planSeaFishing(S, light, plans);
   for (let i = 0; i < A.length; i++) {
     const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
+    if (a.sea) { a._travel = null; a._workBlocked = true; continue; } // 58-sea: beyond the sea with the hero
     if (car) traders.push(a);
     if (voyage) {
       const { route } = voyage;
@@ -37982,6 +38790,7 @@ function lifecycle(S, season) {
     const heat = a.shel && gq ? gq.heat || 0 : 0;
     if (winter) a.energy += a.shel ? -0.0004 + heat * (a.hut ? 0.0006 : 0.0008) : -0.0008;
     a.energy = clamp(a.energy, 0, 1);
+    if (a.sea) continue; // 58-sea: what becomes of him is told there
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {
@@ -38047,7 +38856,7 @@ function inflow(S) {
 function monthly(S) {
   const P = S.params, decay = 0.01 + 0.07 * (1 - P.memory);
   for (const a of S.agents) {
-    for (const k in a.trust) { const v = a.trust[k] * (1 - decay); if ((v < 0.02 && v > -0.02) || !S._a.has(+k)) delete a.trust[k]; else a.trust[k] = v; }
+    for (const k in a.trust) { const v = a.trust[k] * (1 - decay); if ((v < 0.02 && v > -0.02) || !S._a.has(+k) && +k >= 0) delete a.trust[k]; else a.trust[k] = v; }
     a.status *= 0.97; a.intr = (a.intr || 0) * 0.85;
     if (a.wealth > 10) { const gg = a.group && S._g.get(a.group); if (!gg || !gg.coin) a.wealth -= (a.wealth - 10) * 0.02; }
     if (a.wealth > 30) { const sp = (a.wealth - 30) * 0.03, gg = a.group && S._g.get(a.group); a.wealth -= sp; if (gg) gg.treasury += sp * 0.5; }
@@ -38896,11 +39705,15 @@ function shock(S, kind) {
   }
 }
 
-function serialize(S) {
+function serializeDay(S) { // the daily copy: without the texts of other islands (58-sea)
   return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : k === 'trailGround' ? packTrailGround(v) : v);
 }
+function serialize(S) {
+  const texts = S.sea ? isleTexts(S) : null; if (!texts) return serializeDay(S);
+  S.isleTexts = texts; try { return serializeDay(S); } finally { delete S.isleTexts; }
+}
 function restore(str) {
-  const S = JSON.parse(str); index(S);
+  const S = JSON.parse(str); if (S.isleTexts) { isleKeep(S.isleTexts); delete S.isleTexts; } index(S);
   S.wind ||= newWind(S);
   if (!S.forest) forestInit(S);
   S.forestStools ??= {};
@@ -38931,7 +39744,7 @@ function restore(str) {
   return S;
 }
 
-return { strollCan, strollView, strollMind, strollCalls, strollCmd, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

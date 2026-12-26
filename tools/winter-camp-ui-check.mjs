@@ -18,7 +18,7 @@ const days = (page, n) => page.evaluate(async n => { const to = window.__lab().t
 const plan = async (page, name) => { for (let i = 0; i < 120; i++) { if (await page.evaluate(() => { if (window.__labWinter.stage() === 'plan') return true; document.getElementById('focus').hidden = true; return false; })) return; await page.waitForTimeout(250); } assert.fail(`${name}: страница зимы не пришла`); };
 async function run(name, { opt, place, id, play, seed }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = [], whim = die(seed); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000);
-  await page.addInitScript(f => { window.__winterFast = f; }, shots ? 'full' : 'rough');
+  await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; }, shots ? 'full' : 'rough');
   await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(750); await page.screenshot({ path: `${shots}/${name}-${String(n++).padStart(2, '0')}-${k}.png` }); } };
   const click = async sel => { const b = page.locator(sel).first(); await b.scrollIntoViewIfNeeded(); await b.click({ timeout: 20000 }); };
@@ -72,7 +72,7 @@ async function run(name, { opt, place, id, play, seed }) {
 // a third way: from the chief's own card; the winter is saved in the middle and opened again; then the hero thinks better of it
 async function quit(name, { opt, place, id }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000);
-  await page.addInitScript(f => { window.__winterFast = f; }, shots ? 'full' : 'rough'); const url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)), click = sel => page.locator(sel).first().click({ timeout: 20000 });
+  await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; }, shots ? 'full' : 'rough'); const url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)), click = sel => page.locator(sel).first().click({ timeout: 20000 });
   await page.goto(url); await page.waitForSelector('[data-ts=winter]', { state: 'visible', timeout: 90000 });
   await page.evaluate(i => window.__labWinter.start(i), place); await page.waitForFunction(() => window.__labWinter.stage() === 'who', null, { timeout: 90000 });
   await page.evaluate(async i => { window.__labWinter.leave(); document.body.classList.add('drawer-closed'); document.body.classList.remove('camp-setup'); window.__labHero(i); window.__labPause(); }, id);
