@@ -7,7 +7,7 @@
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', dusk: 'Успеть', hungry: 'Голодная зима', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', dusk: 'Успеть', hungry: 'Голодная зима', hold: 'Удержать власть', free: 'Ваша воля', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measG = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'меры', 'мер', 'мер') : 'меры'}`; }; // «до одной меры»
@@ -41,6 +41,10 @@ function aimWork(S, a, opt, label) {
 function aimOf(S, key, a, g) {
   const H = S.hero, P = heroPower(S), out = { key, title: aimTitle(key, a), block: '', who: [], acts: [] };
   const push = x => { if (x && out.acts.length < 3) out.acts.push(x); };
+  if (key === 'free') { // nothing presses him
+    out.goal = 'Главное сделано: дом, семья, своё место в деревне'; out.block = 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.'; push({ k: 'open', label: 'Мой герой' });
+    return out;
+  }
   if (key === 'water') {
     const sp = a.spouse && S._a.get(a.spouse);
     const home = !!sp || kidsOf(S, a) > 0; // one who is alone has no family to lead away
@@ -147,7 +151,7 @@ function aimOf(S, key, a, g) {
     out.goal = `Встать во главе «${g.name}» вместо ${nameCase(S._a.get(P.L), 'genitive')}`;
     // «Зима против вождя» (58-winter-camp): where a spring gathering is held, the place is won in winter
     const C = winterCan(S), camp = C && C.fit ? C : null;
-    if (P.cool && !camp) { out.block = `После недавнего переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}.`; return out; }
+    if (P.cool && !camp) { out.block = `${ucFirst(P.coolWhy)}.`; return out; }
     const waver = G.list.find(x => x.side === 'waver' && x.swayBy === 'vouch') || G.list.find(x => x.side === 'waver' && x.sway);
     const fol = G.list.find(x => x.side === 'follow');
     const wf = waver && waver.swayBy === 'need' && F && F.list.find(x => x.id === waver.id && x.need);
@@ -282,6 +286,12 @@ function feedHelps(S, a, g = S._g.get(a.group)) {
 function feedLabel(S, a) { const n = (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id).length; return `Кормить детей из своего запаса: ${fmtM(n * 0.33 * 12)} в год`; }
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
 const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
+// has the player himself reached for the chief's place: chosen the aim, gone round the yards, given his word to the gathering, or
+// spent a winter on it. The game does not decide it for him
+function powerWill(S) {
+  const H = S.hero, g = (S._a.get(H.id) || {}).group;
+  return H.aim === 'power' || !!(H.task && H.task.k === 'canvass') || !!(H.habit && H.habit.k === 'canvass') || !!(H.winters || []).length || (H.promises || []).some(p => p.g === g);
+}
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
@@ -304,20 +314,24 @@ function heroAim(S, pick) {
   if (r && r.live !== 'own') open.push('roof');
   if (!a.spouse && a.age >= WED_AGE && !wedFirst) open.push('spouse');
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
-  if (power && !mate) open.push('power');
+  const will = power && !mate && powerWill(S);
+  if (will) open.push('power');
   if (R && !R.quiet && R.you && !mutOn(S) && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (dry && !wayOut) open.push('water');
-  if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
+  // the chief's place is an aim only for one who has chosen it. For the rest it is the last tab, and never the first thing on
+  // the screen: a man who lives in peace with his chief is not told that his life is about throwing him down
+  if (power && !will) { if (!open.length) open.push('free'); open.push('power'); }
   if (g.leader === a.id && !elderOn(S) && (elderCan(S) || H.head && !H.head.end)) open.push('elder'); // the great aim of a chief is seen from the first day, with what is still missing
-  if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
+  if (!open.length) return { ...aimOf(S, 'free', a, g), open: [], threats: aimThreats(S, a, g, null) };
   let key = pick && open.includes(pick) ? pick : open[0];
   let out = aimOf(S, key, a, g);
   // разбор 5: a wedding with nobody to court on the whole island stood first for years with no deed (up to 58 months
   // in the measure): it goes last, and what can be done comes first; the tab stays
-  if (key === 'spouse' && pick !== 'spouse' && !out.acts.length && open.length > 1) {
-    open.push(open.splice(open.indexOf('spouse'), 1)[0]); key = open[0]; out = aimOf(S, key, a, g);
+  // (nor does the chief's place take the first one's seat unasked)
+  if (key === 'spouse' && pick !== 'spouse' && !out.acts.length && open.some(k => k !== 'spouse' && (k !== 'power' || will))) {
+    open.splice(open.indexOf('spouse'), 1); if (!will && open.at(-1) === 'power') open.splice(-1, 0, 'spouse'); else open.push('spouse'); key = open[0]; out = aimOf(S, key, a, g);
   }
   out.open = open.map(k => ({ key: k, title: aimTitle(k, a) }));
   out.threats = aimThreats(S, a, g, key);

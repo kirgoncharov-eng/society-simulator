@@ -71,7 +71,7 @@ function habitChange(S, a, g, Hb, opts) {
   }
   if (k === 'canvass') {
     if (!has('canvass')) return ['done', 'собирать своих больше не против кого'];
-    const P = heroPower(S); if (P && P.L && P.frac > P.need) return ['ready', `за вас уже ${P.n} из ${P.of} — этого хватит, чтобы взять власть`];
+    const P = heroPower(S); if (P && P.L && !P.cool && P.frac > P.need) return ['ready', `за вас уже ${P.n} из ${P.of} — этого хватит, чтобы взять власть`];
   }
   if (k === 'field' && !has('field') && seasonOf(S.tick, S.climate) !== 0) return ['done', 'своего поля больше нет'];
   if (!has(k) && !(k === 'field' && seasonOf(S.tick, S.climate) === 0)) return ['done', `${HABIT_WORK[k] || 'это дело'} больше нельзя`];

@@ -138,7 +138,7 @@ function commonCmd(S, a, g, o) {
   if (at && c.fell) at.fell = 1;
   if (at && ['bath', 'granary', 'workshop'].includes(k)) at.entrance = raiseFace(at, K.fp[1] / 2 + 1);
   const R = raiseState(S), ask = commonAsks(S, a, g).find(x => x.k === k);
-  const V = commonVotes(S, g, k), B = S.hero.build = { k, t: S.tick, g: g.id, ...(at && { at }) }, x = at || commonLine(S, g, k) || g.home;
+  const V = commonVotes(S, g, k), B = S.hero.build = { k, t: S.tick, g: g.id, hand: 1, ...(at && { at }) }, x = at || commonLine(S, g, k) || g.home;
   orderBuild(S, a, g, B); const O = orderOpen(S, y => y.n === B.o); if (O) O.at = { x: x.x, y: x.y, n: '⌂', word: line ? 'где укажет место' : 'где вы указали' };
   for (const i of c.against) { const m = S._a.get(i); if (m) bump(m, a, -0.05); }
   // what can be begun at once is begun at once: the elders' day is not waited for

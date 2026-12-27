@@ -13,7 +13,7 @@ let bad = 0; const fail = s => { if (bad++ < 12) console.log('  ОШИБКА', s
 const { play } = winterPlayers(SIM, fail), broken = t => /undefined|NaN|\{[а-яA-Z]|\[[а-яА-Я]+\||<[а-я]+\|/.test(t);
 const run = (S, n) => { for (let i = 0; i < n; i++) SIM.step(S); }, spring = (S, st) => (S.oaths || []).filter(o => o.k === 'spring' && (!st || o.st === st));
 const rate = {}, kinds = {}, no = {}, end = {}, add = (m, k, win) => { const x = m[k] || (m[k] = [0, 0]); x[0]++; x[1] += win; };
-let held = 0, kept = 0, homes = 0, splits = 0, wins = 0, words = 0;
+let said = 0, tried = 0, held = 0, kept = 0, homes = 0, splits = 0, wins = 0, words = 0;
 for (const seed of SEEDS) {
   const S = SIM.newWorld(seed, {});
   while (S.tick < 360 * 9) {
@@ -33,6 +33,8 @@ for (const seed of SEEDS) {
       // a neighbour's question that waits aside does not hold the winter up and is still there after it
       const other = can.find(m => m !== a), ASK = { id: 900001, k: 'lodge', side: true, t: T.tick, until: T.tick + 9, title: 'Проверка: просьба сбоку', why: [], def: 'b', opts: [['a', 'Да', ''], ['b', 'Нет', '']], who: (other || a).id };
       { const Q = SIM.restore(SIM.serialize(T)); (Q.hero.asks ||= []).push({ ...ASK }); if (!SIM.winterBegin(Q).ok) fail(`${at}: просьба сбоку не пустила зиму`); else { if ((Q.hero.asks || []).length) fail(`${at}: просьбы не убраны на время зимы`); SIM.winterQuit(Q); const b = (Q.hero.asks || []).find(x => x.id === ASK.id); if (!b || b.until <= Q.tick) fail(`${at}: просьба сбоку пропала за зиму`); else held++; } }
+      // «Хлеба мало» is said only where the bread of the whole village does not last till the warm days, counted by mouths
+      if (c.kind.key === 'hungry') { const q = T._g.get(g.id), ms = q.members.map(i => T._a.get(i)).filter(Boolean), have = q.treasury + ms.reduce((s, m) => s + Math.max(0, m.wealth), 0); if (have > ms.length * 0.033 * 200) fail(`${at}: «хлеба мало», а его ${Math.round(have)} мер на ${ms.length}`); }
       const P = SIM.restore(SIM.serialize(T)); SIM.winterBegin(P); const v0 = SIM.winterView(P);
       if (v0.need !== c.need || v0.of !== c.of || v0.for !== c.start || v0.grain !== c.grain || v0.kind.key !== c.kind.key) fail(`${at}: на странице одно, а зима другая`);
       const v = play(T, { camp: 1 }, name, die(seed * 31 + g.id * 7 + y), true); if (!v) continue;
@@ -48,6 +50,12 @@ for (const seed of SEEDS) {
         if (w.length) { run(T, 95); for (const o of w) if (o.st === 'open') fail(`${at}: срок обещания прошёл, а оно висит`); }
       } else if (e.how === 'loss') {
         if (G && G.leader === a.id) fail(`${at}: проиграл, а вождь`);
+        // what the great gathering has decided is not undone by one button in the same spring, however many stand with him
+        if (G && !e.exiled) { const Q = SIM.restore(SIM.serialize(T)); for (const i of G.members) if (i !== a.id && i !== G.leader) { const m = Q._a.get(i); m.trust[a.id] = 1; m.trust[G.leader] = -1; m.patron = null; }
+          const A = SIM.heroAim(Q, 'power'), P1 = SIM.heroPower(Q); tried++; if (P1.frac > P1.need) said++; if (!P1.cool || !/сход уже решил/.test(P1.coolWhy)) fail(`${at}: проиграл сход, а спор за место открыт`);
+          if (A.acts.some(x => x.cmd === 'challenge') || /можно и не ждать/.test(A.note || '')) fail(`${at}: проиграл сход, а «Моё дело» зовёт выйти против вождя`);
+          SIM.queueDayIntent(Q, { id: 'again', day: Q.tick, revision: 1, kind: 'challenge', args: { by: a.id } }); SIM.step(Q); const r = (Q.intentResults.again || {}).result; if (!r || r.ok) fail(`${at}: проиграл сход и сверг вождя кнопкой`);
+          const w = Q.hero.winters.at(-1); Q.tick = w.t + 331; if (/сход уже решил/.test((SIM.heroPower(Q) || {}).coolWhy || '')) fail(`${at}: через год сход всё ещё «уже решил»`); }
         if (e.split) { splits++; const q = SIM.winterSplit(T); if (!q.ok) { fail(`${at}: увести своих не вышло: ${q.why}`); continue; } if (SIM.winterSplit(T).ok) fail(`${at}: увёл дважды`); if (splits % 3 === 0) { run(T, 75); const o = T._g.get(q.g); homes += !!(o && o.home); } else homes++; }
         else if (e.exiled && G) fail(`${at}: изгнан, а живёт в деревне`);
       }
@@ -91,7 +99,16 @@ const show = m => Object.entries(m).map(([k, [n, w]]) => `${k} ${Math.round(100 
 console.log(`зим ${N}, побед ${Math.round(100 * W / N)}%: ${show(rate)}`); console.log(`по видам: ${show(kinds)}`);
 console.log(`концы: ${Object.entries(end).map(([k, n]) => `${k} ${n}`).join(', ')}; обещаний у ${wins} победителей ${words}, исполнено ${kept}; увели своих ${splits}, осели ${homes}; просьб дождались конца зимы ${held}`);
 console.log('отказы: ' + Object.entries(no).sort((p, q) => q[1] - p[1]).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(' | '));
+console.log(`после проигранного схода: пробовали выйти ${tried}, из них с большинством ${said}, вышло 0`); if (said < 10) fail('выход после проигранного схода не проверен');
 if (held < 50) fail('просьбы сбоку почти не проверены'); if (N < 100) fail('зим слишком мало для вывода'); if (W / N < 0.35 || W / N > 0.75) fail('думающий игрок побеждает слишком редко или слишком часто');
+{ // the chief's place is nobody's aim until he has reached for it: a neighbour at peace with the chief is not called, and it is his last tab
+  let calm = 0, foe = 0; for (const seed of [6, 27, 555]) { const S = SIM.newWorld(seed, {}); run(S, 1111); const str = SIM.serialize(S);
+    for (const g of S.groups) { const id = g.home && !g.dead && g.members.find(i => i !== g.leader && S._a.get(i).age > 20 && S._a.get(i).spouse !== g.leader); if (!id) continue; const T = SIM.restore(str); SIM.setHero(T, id); T.hero.decide = true; const a = T._a.get(id), L = T._a.get(g.leader), at = `${seed}/${g.id}/${id}`;
+      if (a.bonds) delete a.bonds[L.id]; if (L.bonds) delete L.bonds[id]; const c = SIM.winterCan(T); if (!c || !c.fit || !('call' in c) || c.wkey === 'gone') continue; calm++; if (c.call) fail(`${at}: мирного соседа зовут против вождя`);
+      const A = SIM.heroAim(T); if (A.key === 'power') fail(`${at}: место вождя стоит целью, хотя игрок его не выбирал`); if (A.open.at(-1).key !== 'power') fail(`${at}: до места вождя не добраться: ${A.open.map(o => o.key)}`); if (SIM.heroAim(T, 'power').key !== 'power') fail(`${at}: вкладка «Место вождя» не открывается`);
+      T.hero.aim = 'power'; if (!SIM.winterCan(T).call || SIM.heroAim(T, 'power').key !== 'power') fail(`${at}: выбрал место вождя, а игра не зовёт`); delete T.hero.aim;
+      (L.bonds ||= {})[id] = ['enemy', 1000, 0.6]; if (!SIM.winterCan(T).call) fail(`${at}: вождь ему враг, а зима не зовёт`); else foe++; } }
+  console.log(`не рвались к власти: ${calm}, со ссорой позвали ${foe}`); if (calm < 5) fail('мирные соседи не проверены'); }
 { // unasked, the page waits three months after another decision; but no decision, whenever it came, takes the whole winter away
   const S = SIM.newWorld(5000, {}); while (S.tick < 400) SIM.step(S); const h = S.agents.find(m => { if (!m.group || m.age < 18 || m.age > 40) return 0; const g = S._g.get(m.group); if (!g.home || g.leader === m.id) return 0; const T = SIM.restore(SIM.serialize(S)); SIM.setHero(T, m.id); T.hero.decide = true; const c = SIM.winterCan(T); return c && c.fit; }); SIM.setHero(S, h.id); S.hero.decide = true;
   const wait = t => { const was = S.tick; S.tick = t; const c = SIM.winterCan(S); S.tick = was; return c.wait; }, gap = (t, w) => { const was = S.tick; S.tick = t; S.hero.stopW = w; const c = SIM.winterCan(S); S.tick = was; delete S.hero.stopW; return c.gap; }; let from = S.tick; while (!wait(from)) from++; from += wait(from); let to = from; while (!wait(to)) to++;

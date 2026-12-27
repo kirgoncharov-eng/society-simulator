@@ -25,7 +25,7 @@ function wncGap(S, wait) {
 // the pause is not spent on them just before the great thing
 function wncEve(S) {
   if (S.tick - (S.hero.since || 0) > 420 || (S.hero.winters || []).length) return false;
-  const w = wncWait(S); if (!w || w > 75) return false; const c = winterCan(S); return !!(c && c.fit);
+  const w = wncWait(S); if (!w || w > 75) return false; const c = winterCan(S); return !!(c && c.fit && c.call);
 }
 // who has a voice: every grown-up; in a big village the eleven of most weight (and the two families, who are always there)
 function wnVoices(S, g, me, L) {
@@ -36,11 +36,19 @@ function wnVoices(S, g, me, L) {
   }
   return out.sort((p, q) => p.id - q.id);
 }
+// will the bread of the village — the common store and every yard's own — last till the warm days? Counted by mouths and days,
+// as «Голодная зима» counts it (58-hungry), not by a number that sounds small: with twenty measures a head, which used to be
+// called hunger here, one eats for a year and a half
+function wncBread(S, g) {
+  const day = S.tick % 360, warm = hgrWarm(S, S.tick) % 360, left = day < warm ? warm - day : 360 - day + warm;
+  const have = Math.max(0, g.treasury) + g.members.reduce((s, id) => { const m = wnA(S, id); return s + (m ? Math.max(0, m.wealth) : 0); }, 0);
+  return { have, need: hgrEaters(S, g).reduce((s, e) => s + e.need, 0) * left, left };
+}
 // the winters this village may have now, the most telling first, each with its reason
 function wncKinds(S, g, L) {
-  const out = [], ms = g.members.map(id => wnA(S, id)).filter(Boolean), food = (g.treasury + ms.reduce((s, m) => s + m.wealth, 0)) / Math.max(1, ms.length), he = fem(L, 'он', 'она');
+  const out = [], B = wncBread(S, g), he = fem(L, 'он', 'она');
   if (g.sick || L.age >= 46) out.push(['sick', g.sick ? `В деревне мор, и ${L.name} ${fem(L, 'слёг', 'слегла')} одн${fem(L, 'им', 'ой')} из первых.` : `${nameCase(L, 'dative')} ${yrs(Math.floor(L.age))}. С первым снегом ${he} ${fem(L, 'слёг', 'слегла')} и пока не ${fem(L, 'встал', 'встала')}.`]);
-  if (food < 20) out.push(['hungry', 'Хлеба в деревне мало, до весны на всех не хватит.']);
+  if (B.have < B.need) out.push(['hungry', 'Хлеба в деревне мало, до весны на всех не хватит.']);
   if (L.coop < 0.34) out.push(['fist', `${L.name} не из тех, кто уговаривает.`]);
   if (g.legit >= 0.88) out.push(['loved', `${nameCase(L, 'accusative')} в деревне любят.`]);
   if ((hash32(`снег|${S.seed}|${Math.floor((S.tick + 30) / 360)}`) >>> 0) % 3 === 0) out.push(['snow', 'Снег лёг рано и сразу по пояс.']);
@@ -89,6 +97,9 @@ function winterCan(S) {
   const K = wncKinds(S, g, L), k = K.find(q => !last || q[0] !== last.kind) || K[0];
   x.kind = { key: k[0], ...WN_KIND[k[0]] }; x.because = k[1];
   const whys = Object.keys(WN_WHY).filter(w => !last || w !== last.why), own0 = wncOwn(S, a, L); x.wkey = own0 && !T.some(w => w.L === L.id && w.why === own0) ? own0 : whys[(hash32(`повод|${S.seed}|${a.id}|${T.length}`) >>> 0) % whys.length];
+  // may the page come unasked: he has reached for the place himself, or the chief has truly given him cause. A friend of the chief,
+  // or one who has nothing against him, is not called to throw him down; the way in stays in «Моё дело» and on the chief's card
+  x.call = powerWill(S) || ['foe', 'gone', 'river'].includes(own0);
   const ret = vs.find(m => m.patron === L.id), W0 = { me: a.id, L: L.id, sex: a.sex, Lsex: L.sex };
   x.told = wnT(S, wnWhy(x.wkey)(L, ret), L, W0);
   x.again = last && last.L === L.id && last.how !== 'win' ? 1 : 0; // he has tried it before: the chief is on his guard from the first day

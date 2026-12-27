@@ -354,6 +354,15 @@ function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }
 // - a split: with three or more who stand with him in a village of eight, he leads them off to found a village.
 const FEAST_COOL = 90;
 const feastCost = g => Math.round((2 + 0.6 * Math.max(0, g.members.length - 1)) * 10) / 10;
+// why nobody will talk of a new chief now, and for how many days: after a coup, and after a great gathering that the hero has
+// lost to this very chief (58-winter-camp): what eight weeks of winter have decided, one button does not undo in spring
+const LOST_SAID = 330; // from the beginning of the lost winter: till the next one may be begun
+function powerCool(S, g, L) {
+  const T = S.hero.winters || [], w = T[T.length - 1], days = d => `${Math.ceil(d)} ${pl(Math.ceil(d), 'день', 'дня', 'дней')}`;
+  const coup = Math.max(0, (g.coupCool || 0) - S.tick), lost = w && w.how === 'loss' && w.L === L.id ? Math.max(0, w.t + LOST_SAID - S.tick) : 0;
+  return lost > coup ? { cool: lost, coolWhy: `большой сход уже решил: вождь — ${L.name}. Заново спорить об этом не станут ещё ${days(lost)}` }
+    : { cool: coup, coolWhy: coup ? `после недавнего переворота деревня не пойдёт за новым ещё ${days(coup)}` : '' };
+}
 function heroPower(S) {
   const a = heroDeciding(S); if (!a) return null;
   const g = a.group && S._g.get(a.group);
@@ -362,8 +371,8 @@ function heroPower(S) {
   if (!L || L === a) return { leader: true, n: g.members.length };
   const cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
   const sup = supportOf(S, L, a, cur).concat(vouchFollowers(S, g, L, a, cur, supportOf(S, L, a, cur))), of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur); // КМ10.2: those who follow a voucher
-  const cool = Math.max(0, (g.coupCool || 0) - S.tick), fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick);
-  return { L: L.id, Lname: L.name, sup: sup.map(m => m.id), n: sup.length, of, need: Math.min(1, need), frac: sup.length / of, cool,
+  const { cool, coolWhy } = powerCool(S, g, L), fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick);
+  return { L: L.id, Lname: L.name, sup: sup.map(m => m.id), n: sup.length, of, need: Math.min(1, need), frac: sup.length / of, cool, coolWhy,
     feast: feastCost(g), feastWait: fc, canSplit: sup.length >= 3 && g.members.length >= 8, rets: cur.filter(m => m.patron === L.id).length };
 }
 function feastCmd(S, o) {
@@ -385,7 +394,7 @@ function challengeCmd(S, o) {
   const a = S._a.get(o.by), P = heroPower(S);
   if (!a || !deciding(S, a)) return { ok: false, why: 'выйти против вождя может только сам герой' };
   if (!P || !P.L) return { ok: false, why: P && P.leader ? 'вы и так во главе' : 'нет своей деревни' };
-  if (P.cool) return { ok: false, why: 'после недавнего переворота деревня не пойдёт за новым' };
+  if (P.cool) return { ok: false, why: P.coolWhy };
   const g = S._g.get(a.group), L = S._a.get(P.L), cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
   const sup0 = supportOf(S, L, a, cur), fol = vouchFollowers(S, g, L, a, cur, sup0), sup = sup0.concat(fol), St = S.stats.asks || (S.stats.asks = {}); // КМ10.2
   if (fol.length) St.vouchCount = (St.vouchCount || 0) + fol.length;
