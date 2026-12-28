@@ -28,6 +28,9 @@ function heroLearn(S, H, id, t, how) {
   H.ev[id] = [t, how];
   if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (how === 'told' && ev && ev.secret && H.decide) paceTell(S, id, false); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
 }
+// a secret of his own doing: he is guilty of it, or it is his own word or evening told to nobody else. It is no news to him,
+// and the page does not stop to say «вам рассказали»
+const ownSecret = (ev, a) => (ev.guilty || []).includes(a.id) || ev.secret === 'confidence' && (ev.author === a.id || (ev.who || [])[0] === a.id);
 // the end of every day: what the hero came to know today
 function heroDay(S) {
   const H = S.hero, a = S._a.get(H.id);
@@ -35,7 +38,7 @@ function heroDay(S) {
   const g = a.group && S._g.get(a.group);
   for (let id = H.last + 1; id <= (S.evId || 0); id++) {
     const ev = eventById(S, id); if (!ev) continue;
-    if (ev.secret) { if (ev.know && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, (ev.guilty || []).includes(a.id) ? 'self' : 'told'); continue; }
+    if (ev.secret) { if (ev.know && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, ownSecret(ev, a) ? 'self' : 'told'); continue; }
     const how = heroSees(S, a, ev);
     if (H.decide && paceClaims(S, a, ev)) paceTell(S, id, /^(battle|ransom|exile)$/.test(ev.type));
     if (how) heroLearn(S, H, id, S.tick, how);

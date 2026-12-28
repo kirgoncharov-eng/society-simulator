@@ -174,6 +174,7 @@ const CAMP_MODALS = (() => {
     if (t <= -0.15) return { label: who.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };
     if (t >= 0.25) return { label: 'Доверяет вам', tone: 'good', mood: 'friend' };
     if (who.role === 'leader' && who.group === h.group) return { label: 'Глава вашей деревни', tone: 'gold', mood: 'neutral' };
+    const sea = SIM.seaWord(S, who); if (sea) return { label: sea.label, tone: 'neutral', mood: 'neutral' }; // from over the sea: not a neighbour
     return { label: who.group === h.group ? 'Из вашей общины' : 'Из соседей', tone: 'neutral', mood: 'neutral' };
   }
 
@@ -187,7 +188,7 @@ const CAMP_MODALS = (() => {
   function personRoleLine(a) {
     if (!a) return '';
     const g = a.group != null && S._g.get(a.group);
-    const role = !g ? 'Одиночка' : a.role === 'leader' ? `Вождь «${g.name}»` : a.role === 'retainer' ? 'Дружинник' : a.role === 'priest' ? 'Жрец' : `${a.sex === 'f' ? 'Общинница' : 'Общинник'} «${g.name}»`;
+    const sea = !g && SIM.seaWord(S, a), role = sea && sea.role ? sea.role : !g ? 'Одиночка' : a.role === 'leader' ? `Вождь «${g.name}»` : a.role === 'retainer' ? 'Дружинник' : a.role === 'priest' ? 'Жрец' : `${a.sex === 'f' ? 'Общинница' : 'Общинник'} «${g.name}»`;
     return `${role}, ${typeof yearsW === 'function' ? yearsW(a.age) : Math.floor(a.age) + ' л.'}`;
   }
 

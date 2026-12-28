@@ -51,7 +51,8 @@ function pacedAsk(S, x) {
   if (x.k === 'scene' || x.own) return;
   const kind = PACE_GRAVE.has(x.k) ? 'grave' : PACE_MUST.has(x.k) ? 'turn' : 'plain';
   if (x.side) { if ((paceStill(S) || x.fresh) && paceMay(S, 'plain')) { delete x.side; delete x.council; x.until = Math.min(x.until, S.tick + 12); } return; }
-  if (paceMay(S, kind) || x.k === 'oath' || x.k === 'fall') return; // a word whose day has come waits for nobody
+  if (x.k === 'season' && paceYear(S) >= PACE_ROOM && !paceStill(S)) {} // a year already full: his work goes on as it went, and the question waits on the council's page
+  else if (paceMay(S, kind) || x.k === 'oath' || x.k === 'fall') return; // a word whose day has come waits for nobody
   x.side = 1; x.until = Math.max(x.until, S.tick + (x.k === 'season' ? PACE_WAIT * 2 : PACE_WAIT));
 }
 const STOP_GAP = 90;             // days after a stop (the season's council aside) without a chance stop of the season's work (a fresh track, a blizzard)

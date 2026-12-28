@@ -44,7 +44,7 @@ function duskSpite(why, who) {
   let t = String(why || '').replace(/^враг рода: /, '').replace(/\s+(?:в|из)?\s*«[^»]*»/g, '').replace(/: .*$/, '').trim(); const f = (m, w) => fem(who, m, w);
   if (/^держится за власть/.test(t)) t = f('держался', 'держалась') + ' за место вождя'; else if (/^метит на/.test(t)) t = `${f('метил', 'метила')} на место вождя`;
   else if (/^забирает себе/.test(t)) t = `${f('забирал', 'забирала')} себе слишком много общего`; else if (/^хочет /.test(t)) t = '';
-  return /^[а-яё]+(?:л|ла|лся|лась)(?: |$)/.test(t) ? { you: `Ты ${t}`, he: t } : { you: '', he: '' };
+  return /^[а-яё]+(?:л|ла|лся|лась)(?: |$)/.test(t) ? { you: `Ты ${t}`, he: t.replace(/(^|\s)меня(?=\s|$)/g, '$1вас').replace(/(^|\s)мне(?=\s|$)/g, '$1вам').replace(/(^|\s)мной(?=\s|$)/g, '$1вами') } : { you: '', he: '' }; // he: told to the hero, whose own grudge it is
 }
 // the ill feeling between them, the one that counts: his own grudge against the hero first
 function duskFoe(a, m) {

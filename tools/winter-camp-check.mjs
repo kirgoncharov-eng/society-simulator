@@ -69,13 +69,26 @@ for (const seed of SEEDS) {
   run(T, 330); const c = SIM.winterCan(T); if (c && c.kind && c.kind.key === T.hero.winters[0].kind) fail('две одинаковые зимы подряд'); }
 // the insult remembers what was between them: a friend, an old foe, a debt, a night by the river; the page and the table say the same
 { const S = SIM.newWorld(6, {}); run(S, 1111); SIM.setHero(S, 37); S.hero.decide = true; const str = SIM.serialize(S), told = new Set();
+  const calm = T => { const g = T._g.get(T._a.get(T.hero.id).group); g.take = 0.1; g.tyr = null; g.lostT = 0; g.lord = null; g.treasury += 400; for (const id of g.members) T._a.get(id).res = 0; };
   const put = (p, q, k) => { p.bonds = p.bonds || {}; if (k) p.bonds[q.id] = [k, 1000, 0.6]; else delete p.bonds[q.id]; };
   for (const [key, mine, his, river] of [['friend', 'friend', 'friend'], ['foe', '', 'enemy'], ['owe', 'debt', ''], ['debt', '', 'debt'], ['river', '', 'friend', 1]]) for (const [x, y] of ['mf', 'fm']) {
     const T = SIM.restore(str), a = T._a.get(37), L = T._a.get(T._g.get(a.group).leader); a.sex = x; L.sex = y; put(a, L, mine); put(L, a, his); if (river) T.hero.river = { by: a.id, id: L.id, t: T.tick - 300 };
+    if (key === 'friend') calm(T);
     const c = SIM.winterCan(T); if (!c || c.wkey !== key) { fail(`повод «${key}»: выбран «${c && c.wkey}»`); continue; } if (broken(c.told) || !c.told.includes(L.name.slice(0, 3))) fail(`повод «${key}»: ${c.told}`); told.add(c.told);
     const r = SIM.winterBegin(T); if (!r.ok || SIM.winterView(T).why !== c.told) fail(`повод «${key}» на столе другой`);
   }
   if (told.size !== 10) fail(`поводы повторяются: ${told.size} из 10`); }
+// the cause is never made up: whoever presses the button is told only what is so in his village that very day; a strip by
+// the brook, a seat by the fire or a raid nobody has heard of are the short game's, not his. What the chief offered he gives
+{ const why = {}, share = [0, 0]; for (const seed of [6, 27, 555, 77, 900, 1234]) { const S = SIM.newWorld(seed, {}); for (const day of [743, 1463, 2543]) { run(S, day - S.tick); const str = SIM.serialize(S); for (const g0 of S.groups) { if (!g0.home || g0.dead) continue; for (const id of g0.members.filter(i => i !== g0.leader && S._a.get(i).age > 20).slice(0, 3)) {
+  const T = SIM.restore(str); SIM.setHero(T, id); T.hero.decide = true; const c = SIM.winterCan(T); if (!c || !c.told) continue; const g = T._g.get(g0.id), a = T._a.get(id), L = T._a.get(g.leader), at = `${seed}/${g.id}/${id} д${day}`, k = c.wkey, b = (p, q) => ((p.bonds || {})[q.id] || [])[0], ill = x => x === 'enemy' || x === 'rival'; why[k] = (why[k] || 0) + 1;
+    if (broken(c.told) || /полос|набег|меня\b/.test(c.told)) fail(`${at}: повод выдуман: ${c.told}`);
+    const so = { foe: ill(b(a, L)) || ill(b(L, a)), owe: b(a, L) === 'debt', debt: b(L, a) === 'debt', friend: ['friend', 'sworn'].some(q => q === b(a, L) || q === b(L, a)), river: !!T.hero.river, gone: true, tyr: g.tyr && g.tyr.L === L.id, share: g.take > 0.18 && c.told.includes(['', '', 'две', 'три', 'четыре', 'пять', 'шесть'][Math.min(6, Math.max(2, Math.round(g.take * 10)))]),
+      sore: g.members.map(i => T._a.get(i)).filter(m => m && m !== a && m !== L && m.res > 0.55).filter(m => c.told.includes(m.name)).length >= 2, lost: g.lostT && T.tick - g.lostT < 1080 && (g.since || 0) < g.lostT, lord: g.lord && c.told.includes(T._g.get(g.lord).name), lean: c.kind.key === 'hungry' || /Хлеба до весны/.test(c.told), own: !ill(b(a, L)) && !(g.take > 0.18) }[k];
+    if (!so) fail(`${at}: повод «${k}» не из жизни: ${c.told}`);
+    if (k === 'share' && c.ok && share[0] < 6) { SIM.winterBegin(T); const W = T.hero.winter, t0 = g.take; W.ev = { k: 'offer', who: 0 }; W.ph = 'event'; const r = SIM.winterAct(T, { op: 'sell' }); share[0]++; if (r.ok && g.take < t0 * 0.7 + 0.01) share[1]++; }
+  } } } }
+  console.log(`поводы: ${JSON.stringify(why)}; уступил и убавил долю ${share[1]} из ${share[0]}`); if (Object.keys(why).length < 4 || !why.own) fail('поводы не проверены'); if (share[1] !== share[0]) fail('обещал убавить долю и не убавил'); }
 // grain borrowed in a hungry winter is owed in spring, whoever won
 { let owed = 0; for (const seed of [6, 27, 555]) { const S = SIM.newWorld(seed, {}); run(S, 1111); for (const g of S.groups) { const id = g.home && !g.dead && g.members.find(i => i !== g.leader && S._a.get(i).age > 20); if (!id) continue;
   const T = SIM.restore(SIM.serialize(S)); SIM.setHero(T, id); T.hero.decide = true; const c = SIM.winterCan(T); if (!c || !c.ok) continue; SIM.winterBegin(T); T.hero.winter.kind = 'hungry';
@@ -93,7 +106,7 @@ for (const seed of SEEDS) {
     for (const i in W.P) { const p = W.P[i], m = T._a.get(+i), hid = p.sec && p.sec.k === 'hoard'; if (p.lock) continue; if (hid && m.wealth < 8) fail(`${at}: ${m.name} прячет шесть мешков, а зерна ${m.wealth.toFixed(1)}`);
       if (p.w === 'bread') { C.bread++; if (p.full) C.full++; else if (hid) C.liar++; else if (m.wealth >= 8) fail(`${at}: ${m.name} жалуется на голод, а зерна ${m.wealth.toFixed(1)}`); if (Object.values(W.P).some(q => !q.lock && q.w !== 'bread' && q !== p && T._a.get(+Object.keys(W.P).find(k => W.P[k] === q)).wealth < m.wealth - 0.01 && !(T._a.get(+Object.keys(W.P).find(k => W.P[k] === q)).debt > 0))) fail(`${at}: хлеба просит не самый бедный: ${m.name}`); }
       if (p.w === 'just') { C.just++; const e = (m.bonds || {})[p.wx]; if (e && ['enemy', 'rival'].includes(e[0])) C.foe++; if (p.wx === +i || !p.wx) fail(`${at}: обидчик не назван`); } }
-    W.ev = { k: 'offer', who: 0 }; W.ph = 'event'; const t = SIM.winterView(T).event.text, want = { land: 'Полоса', foe: 'Полоса', friend: 'Полоса', shame: 'Место у огня', owe: 'Место у огня', debt: 'Место у огня', river: 'Место у огня', blood: 'В набег', gone: 'кто ушёл' }[W.why]; C.offer++; if (!t.includes(want)) fail(`${at}: повод «${W.why}», а вождь предлагает: ${t}`); } }
+    W.ev = { k: 'offer', who: 0 }; W.ph = 'event'; const t = SIM.winterView(T).event.text, want = { foe: 'Старое забудем', friend: 'друзья', owe: 'Место у огня', debt: 'Место у огня', river: 'Место у огня', gone: 'кто ушёл', share: 'долю я убавлю', tyr: 'В голод', sore: 'помирюсь', lost: 'Про войну', lord: 'Насчёт дани', lean: 'Хлеб будем делить', own: 'будут слушать' }[W.why]; C.offer++; if (!t.includes(want)) fail(`${at}: повод «${W.why}», а вождь предлагает: ${t}`); } }
   console.log(`люди: ${JSON.stringify(C)}`); if (C.again < 6 || !C.full || !C.bread) fail('нрав и желания не проверены'); }
 const show = m => Object.entries(m).map(([k, [n, w]]) => `${k} ${Math.round(100 * w / n)}% (${n})`).join(', '), N = Object.values(rate).reduce((s, x) => s + x[0], 0), W = Object.values(rate).reduce((s, x) => s + x[1], 0);
 console.log(`зим ${N}, побед ${Math.round(100 * W / N)}%: ${show(rate)}`); console.log(`по видам: ${show(kinds)}`);

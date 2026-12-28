@@ -137,6 +137,13 @@ function seaOpen(S) {
 }
 const seaAway = S => !!(S.sea && !S.sea.guest && S.sea.trip && S.sea.trip.hero === S.hero?.id && S.sea.st !== 'ready');
 const seaGuest = S => !!(S.sea && S.sea.guest);
+// who this person is to the hero when the sea has brought them together: a guest from over it is no neighbour (the page asks)
+function seaWord(S, m) {
+  const Z = S.sea; if (!Z || !m) return null;
+  if (Z.guest) return m.guest ? { label: 'Из вашей лодки', role: 'В гостях, как и вы' } : { label: fem(m, 'Здешний', 'Здешняя'), role: '' };
+  if (!m.guest) return null; const V = Z.sail; if (V && V.k === 'drift') return { label: 'Вынесло на берег', role: 'Откуда, пока не понять' };
+  const name = V && (V.with && !V.ids.includes(m.id) ? V.with.name : V.name); return { label: `${fem(m, 'Приплыл', 'Приплыла')} из-за моря`, role: name ? `«${name}», за морем` : 'Из-за моря' };
+}
 const seaAsk = S => (S.scenes ? S.scenes.open.find(sc => /^(voy|isle|sea|sail)\./.test(sc.key)) : null) || null;
 function seaDay(S) {
   const Z = S.sea; if (Z.guest) { guestDay(S); return; }

@@ -38,10 +38,11 @@ const chronOn = S => !!(S.hero && !S.noChronicler);
 
 /* --- 0. the one budget of stops --- */
 const PACE_DAYS = 30, PACE_MONTH = 3;  // any thirty days: three stops at most
-const PACE_YEAR = 9, PACE_ROOM = 6;    // any 360 days: nine; the last three places are kept for the turns of great chapters. Trouble is not counted here: a hungry winter must not leave the rest of the year dumb
+const PACE_YEAR = 9, PACE_ROOM = 6, PACE_ROOM1 = 4;    // any 360 days: nine; the last three places are kept for the turns of great chapters. Trouble is not counted here: a hungry winter must not leave the rest of the year dumb. ROOM1: in the first year of a life, when every season asks too
 const PACE_APART = 12;                 // days between a stop and one that could have waited
 const PACE_STILL = 75;                 // so long without a stop: what comes now is asked aloud, and what waits aside is brought up
 const PACE_LONE = 45;                  // …for one who lives without a village
+const PACE_FULL = 115;                 // …for one whose year has had its nine already
 const PACE_SOON = 8;                   // …when it has waited aside a week already: he has seen it and let it be
 const PACE_WAIT = 10;                  // days at least that a thing put aside by the budget waits there
 const PACE_SIDE = 3, PACE_SIDE_YEAR = 14; // and what waits aside is not a heap either: requests that nobody has to make
@@ -65,13 +66,13 @@ function paceMay(S, kind) {
   const m = paceCount(S, PACE_DAYS), y = paceYear(S);
   const gap = S.tick - paceLast(S); if (gap >= paceLong(S)) return true; // a silence like that comes four times a year at most: no other ceiling is needed
   if (kind === 'turn') return m < PACE_MONTH && y < PACE_YEAR;
-  return m < (paceChapter(S) ? 1 : PACE_MONTH - 1) && gap >= PACE_APART && y < PACE_ROOM;
+  return m < (paceChapter(S) ? 1 : PACE_MONTH - 1) && gap >= PACE_APART && y < (S.tick - (S.hero.since || 0) < 360 ? PACE_ROOM1 : PACE_ROOM);
 }
 // the house is in mourning: silence is right then
 const paceMourns = S => !!(S.chron && S.chron.grief.length && S.tick - S.chron.grief[S.chron.grief.length - 1].t < CHRON_QUIET);
 // a long silence: the clock has not stopped for two and a half months, and nothing great is going on
 // (by one's own fire or in a camp on the road there are few voices, and what they say is not put aside for so long)
-const paceLong = S => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); return g && g.home ? PACE_STILL : PACE_LONE; };
+const paceLong = S => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); return paceYear(S) >= PACE_YEAR ? PACE_FULL : g && g.home ? PACE_STILL : PACE_LONE; };
 const paceStill = S => chronOn(S) && !!S.hero.decide && !S.hero.dead && !paceMourns(S) && !tableOn(S) && S.tick - paceLast(S) >= paceLong(S);
 // …and the longer it lasts, the sooner a thing that has been before may come again (a share of its usual rest)
 const paceEase = S => (!paceStill(S) ? 1 : S.tick - paceLast(S) < PACE_STILL + 20 ? 0.5 : 0.12);

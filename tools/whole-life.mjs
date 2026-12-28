@@ -10,6 +10,9 @@
 // останавливается (49-life). «Девять дней» приходят сами и считаются. Не остановка: вопрос сбоку и
 // то, что игрок начал сам («Пять вечеров», зима, море, соседи).
 // «Беды» — смерть и болезнь близких, война, пожар, голод: у них нет потолка, их число печатается отдельно.
+// «Вы решили → Дальше»: сколько ответов показали итог карточкой, которая сама держит часы: всего и из них на обычных ответах
+// (не повороты: H.last1.turn). В сборке без heroPace такая карточка шла за каждым ответом, кроме сбоку, сезона, рук и места.
+// Стройка деревни: вождь ставит на карте; житель раз в сезон зовёт сход, если деревне чего-то не хватает.
 // The player: answers with a die of his own (warm: kind effects first; bold: risk first), courts by «Пять вечеров», looks for
 // the thief nine days, spends a winter against the chief, builds and sails, goes to neighbours, walks out twice a month,
 // raises houses, and follows «Моё дело». After death the grown child goes on, till the years are over.
@@ -19,6 +22,7 @@ import { resolve } from 'node:path';
 import { winterPlayers, move, die } from './winter-players.mjs';
 import { nineMove } from './nine-players.mjs';
 import { courtingPlayers } from './courting-players.mjs';
+import { mapOrder } from './by-map.mjs';
 const A = process.argv.slice(2), SIM = createRequire(import.meta.url)(resolve(((A.find(x => x.startsWith('--sim=')) || '').slice(6)) || new URL('../dist/sim.cjs', import.meta.url).pathname)), [N = 6, YEARS = 45] = A.filter(x => /^\d+$/.test(x)).map(Number), READ = A.includes('--read'), SHORT = +((A.find(x => x.startsWith('--life=')) || '').slice(7) || 0), SEED = +((A.find(x => x.startsWith('--seed=')) || '').slice(7) || 5000), WHO = process.env.WHO || 'young', WAY = process.env.WAY || 'warm';
 const { choose } = courtingPlayers(SIM), pick = (R, l) => l[Math.floor(R() * l.length)], year = t => Math.floor(t / 360), SEAS = ['зима', 'весна', 'лето', 'осень'], at = S => `${year(S.tick)} г., ${SEAS[SIM.seasonOf(S.tick, S.climate)]}`;
 const LINE = new Set(['sea', 'grown', 'built', 'word', 'farewell', 'near', 'call', 'elder']); // told by a line over the map (49-life)
@@ -34,17 +38,17 @@ function claims(S, a, e) {
 // trouble has no ceiling: death and illness of kin, war, fire, hunger
 const GRAVE = d => /^(brink|kid|war|threat|fall)$/.test(d.k) || d.k === 'семья' && d.did === 'death' || d.k === 'событие' && /^(battle|ransom|exile)$/.test(d.did) || /^(hungry\.|swan\.(fire|murrain)|woods\.storm|alone\.(first|hunger|winter|wolf)|sail\.raid|elder\.raid)/.test(d.key || '');
 // what he has begun himself is a table of his own, not a stop
-const OWN = new Set(['пять вечеров', 'девять дней', 'зима', 'море', 'прогулка', 'моё дело', 'соседи', 'успеть', 'у костра', 'починка']);
+const OWN = new Set(['стройка', 'пять вечеров', 'девять дней', 'зима', 'море', 'прогулка', 'моё дело', 'соседи', 'успеть', 'у костра', 'починка']);
 const first = { young: a => a.age >= 18 && a.age < 27 && !a.spouse, family: a => a.age >= 20 && a.age < 36 && a.spouse, chief: a => a.role === 'leader', old: a => a.age >= 44 && a.age < 58 };
 
 export function wholeLife(seed, years = YEARS, way = WAY, who = WHO) {
   let S = SIM.newWorld(seed, {}); for (let d = 0; d < 6; d++) SIM.step(S); // they have landed
   const pool = S.agents.filter(a => a.group && first[who](a)).sort((p, q) => p.id - q.id); let h = pool[seed % Math.max(1, pool.length)] || S.agents.filter(a => a.age >= 18 && a.age < 30)[0]; if (!h) return null;
   if (SHORT) { h.age = Math.max(h.age, 47); h.life = h.age + SHORT; } // a shorter road to the last year: for looking at old age
-  SIM.setHero(S, h.id); const R = die(seed * 31 + 7), L = { seed, days: [], years: {}, heirs: 0, end: 0, err: [], wealth: [], roles: {}, misses: {} }; let n = 0, t0 = S.tick;
+  SIM.setHero(S, h.id); const R = die(seed * 31 + 7), L = { seed, days: [], years: {}, heirs: 0, end: 0, err: [], wealth: [], roles: {}, misses: {}, next: { all: 0, plain: 0, turns: {} }, idea: { months: 0, could: 0, sent: 0, yes: 0, stands: 0, chief: 0 } }; let n = 0, t0 = S.tick;
   const send = (kind, args) => { const id = `w${++n}`; return SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }) ? id : null; };
-  const own = new Set(); // the scenes he has opened himself: he went there
-  const note = (k, title, did = '', out = '', stop = 1) => L.days.push({ t: S.tick, at: at(S), age: S.hero && S._a.get(S.hero.id) ? Math.floor(S._a.get(S.hero.id).age) : 0, k, title, did, out: String(out || '').slice(0, 260), stop });
+  const own = new Set(), met = new Set(); // the scenes he has opened himself: he went there; a question put off and asked again next day is one stop
+  const note = (k, title, did = '', out = '', stop = 1) => L.days.push({ t: S.tick, at: at(S), age: S.hero && S._a.get(S.hero.id) ? Math.floor(S._a.get(S.hero.id).age) : 0, k, title, did, out: String(out || '').slice(0, 260), stop, n: ((S._g.get((S._a.get((S.hero || {}).id) || {}).group) || {}).members || []).length });
   const step = () => { SIM.step(S); };
   const order = (kind, args) => { const id = send(kind, { by: S.hero.id, ...args }); if (!id) return { ok: false, why: 'не принято' }; const was = new Set(((S.scenes || {}).open || []).map(q => q.ask)); step(); for (const q of (S.scenes || {}).open || []) if (!was.has(q.ask)) own.add(q.ask); return (S.intentResults[id] || {}).result || { ok: false, why: '?' }; };
   const tone = x => { const E = Array.isArray(x[3]) ? x[3] : []; return E.reduce((s, e) => s + ({ good: 1, gain: 1, bad: -1.4, pay: -0.3, risk: way === 'bold' ? 0.8 : -0.2 }[e.tone || e[1]] || 0), 0); };
@@ -55,11 +59,11 @@ export function wholeLife(seed, years = YEARS, way = WAY, who = WHO) {
       if (x.k === 'season') o = O.find(q => q[0] === 'roof') || (R() < 0.6 ? O.find(q => q[0] === x.def) : pick(R, O)) || O[0];
       else o = way === 'any' ? pick(R, O) : O.map(q => [q, tone(q) + R() * 1.6]).sort((p, q) => q[1] - p[1])[0][0];
       if (x.k === 'scene' && x.side && x.left > 12 && R() < 0.8) continue; // what waits aside waits a little
-      const id = send('answer', { ask: x.id, opt: o[0], keep: x.k === 'season' }); if (!id) continue; did++; const T = { t: S.tick, k: x.k, title: x.title, did: o[1], side: x.side ? 1 : 0, id }; asked.push(T); note(x.k === 'scene' ? 'сцена' : x.k, x.title, o[1], '', own.has(x.id) && (x.k !== 'scene' || /^(near|dusk|isle|voy)\./.test(((S.scenes || {}).open || []).find(q => q.ask === x.id)?.key || '')) ? 2 : x.side ? 0 : 1); T.row = L.days[L.days.length - 1]; const sc = S.scenes && S.scenes.open.find(q => q.ask === x.id); if (sc) { T.row.key = sc.key; T.row.why = x.why; }
+      const id = send('answer', { ask: x.id, opt: o[0], keep: x.k === 'season' }); if (!id) continue; did++; const T = { t: S.tick, k: x.k, title: x.title, did: o[1], side: x.side ? 1 : 0, id }; asked.push(T); note(x.k === 'scene' ? 'сцена' : x.k, x.title, o[1], '', own.has(x.id) && (x.k !== 'scene' || /^(near\.(grief|build|court|sit)$|(dusk|isle|voy)\.)/.test(((S.scenes || {}).open || []).find(q => q.ask === x.id)?.key || '')) ? 2 : x.side || met.has(x.id) ? 0 : 1); met.add(x.id); T.row = L.days[L.days.length - 1]; const sc = S.scenes && S.scenes.open.find(q => q.ask === x.id); if (sc) { T.row.key = sc.key; T.row.why = x.why; }
     } return did;
   }
   const asked = [];
-  function told() { while (asked.length) { const T = asked.shift(), r = (S.intentResults || {})[T.id]; if (r && r.result) { T.row.out = String(r.result.said || r.result.why || '').slice(0, 260); if (!r.result.ok) L.misses[`${T.k}: ${r.result.why}`] = (L.misses[`${T.k}: ${r.result.why}`] || 0) + 1; } } }
+  function told() { while (asked.length) { const T = asked.shift(), r = (S.intentResults || {})[T.id]; if (r && r.result) { const last = S.hero && S.hero.last1, turn = SIM.heroPace ? last && last.turn : !T.side && !/^(season|hands|place)$/.test(T.k); if (turn && !T.side) { L.next.all++; if (SIM.heroPace) L.next.turns[last.turn] = (L.next.turns[last.turn] || 0) + 1; else L.next.plain++; } T.row.out = String(r.result.said || r.result.why || '').slice(0, 260); if (!r.result.ok) L.misses[`${T.k}: ${r.result.why}`] = (L.misses[`${T.k}: ${r.result.why}`] || 0) + 1; } } }
   function winter() {
     const c = SIM.winterCan(S); if (!c || !c.ok || R() < 0.5) return; const w = SIM.winterBegin(S); if (!w.ok) return; note('зима', `Зима против вождя: ${c.Lname}`); const row = L.days[L.days.length - 1], name = pick(R, ['clever', 'honest', 'fear', 'tongue']);
     for (let i = 0; i < 90; i++) { const v = SIM.winterView(S); if (!v || v.ph === 'end') { row.out = v && v.end ? `${v.end.how || ''} ${v.end.title || ''}` : ''; break; } let q; if (v.ph === 'over') { for (let d = 0; d < 7; d++) step(); q = SIM.winterWeek(S); } else if (v.ph === 'vote') q = SIM.winterFinish(S); else q = SIM.winterAct(S, move(v, R, name)); if (!q || !q.ok) { L.err.push(`зима: ${q && q.why}`); SIM.winterQuit(S); break; } }
@@ -81,8 +85,15 @@ export function wholeLife(seed, years = YEARS, way = WAY, who = WHO) {
   }
   function aim() {
     const M0 = SIM.heroAim(S); if (!M0 || !M0.acts) return; const keys = (M0.open || []).map(o => o.key), M = keys.length > 1 ? SIM.heroAim(S, pick(R, keys)) : M0, X = (M.acts || []).filter(x => x.k === 'cmd' || x.k === 'sure' || x.k === 'work'), x = X[0]; L.roles[M0.key] = (L.roles[M0.key] || 0) + 1; if (!x) return;
-    if (x.k === 'work') { const T = S.hero.task, id = send('work', { by: S.hero.id, since: T ? T.t || T.since || 0 : 0, opt: x.opt }); if (id) step(); return; } if (x.cmd === 'court') return woo(); if (x.cmd === 'move' || x.cmd === 'asylum') return;
+    if (x.k === 'work') { const T = S.hero.task, id = send('work', { by: S.hero.id, since: T ? T.t || T.since || 0 : 0, opt: x.opt }); if (id) step(); return; } if (x.cmd === 'court') return woo(); if (x.cmd === 'move' || x.cmd === 'asylum') return; if (x.cmd === 'place' && SIM.heroPace) return build(); // on the map
     const arg = x.arg; let args = arg == null ? {} : x.cmd === 'promise' ? { k: arg } : x.cmd === 'chief' ? { k: arg } : { to: +arg }; if (x.cmd === 'favor') { const f = ((SIM.heroFavors(S) || {}).list || []).find(q => q.id === +arg); if (!f || !f.need) return; args = { to: f.id, need: f.need.k }; } const r = order(x.cmd, args); note('моё дело', x.label, M.title, r.ok ? r.said || 'сделано' : `нет: ${r.why}`, 0);
+  }
+  // the village's works: a chief orders on the map, a villager speaks at the gathering once a season with a log or two of his own
+  function build() {
+    const V = SIM.heroRaise && SIM.heroRaise(S), c = V && V.common; if (!c) return; if (!c.folk) { if (c.order || R() < 0.4) return; const o = c.kinds.some(x => x.ask && !x.no) && mapOrder(SIM, S); if (o) { const r = order('raise', o); if (r.ok) { L.idea.chief++; note('стройка', o.k, 'вождь', r.said || '', 0); } } return; }
+    L.idea.months++; if (c.order || !SIM.proposeVoice) return; const X = c.kinds.filter(x => !x.no).sort((p, q) => !!q.ask - !!p.ask)[0], o = X && mapOrder(SIM, S, X.k); if (!o) return; L.idea.could++;
+    if (S.tick - (L.idea.t ?? -1e9) < 90 || !X.ask && R() < 0.7) return; if (S._a.get(S.hero.id).wealth > 8) o.grain = 1; const v = SIM.proposeVoice(S, o.k, o.x, o.y, o.ang, { grain: o.grain || 0 }); if (!v || !v.pass && R() < 0.6) return;
+    L.idea.t = S.tick; const r = order('raise', o); if (!r.ok) return; L.idea.sent++; if (r.pass) L.idea.yes++; note('стройка', o.k, 'на сходе', r.said || '', 0);
   }
   const fam = () => { const p = Object.keys((S.hero && S.hero.mem) || {}).filter(k => +k < 0).map(k => S.hero.mem[k]); return p; };
   const softPage = p => (S.hero.soft || []).some(id => (S.hero.mem || {})[id] === p);
@@ -93,9 +104,12 @@ export function wholeLife(seed, years = YEARS, way = WAY, who = WHO) {
     }
     if (S.tick === t0) { send('decide', { on: true }); send('sea', { by: S.hero.id, op: 'open' }); }
     const a = S._a.get(S.hero.id), quiet = !SIM.tableOn(S); if (S.tick % 90 === 0) L.wealth.push([year(S.tick), Math.round(a.wealth)]);
-    if (quiet) { if (!S.sea && S.tick % 60 === 0) send('sea', { by: S.hero.id, op: 'open' }); nine(); if (S.hero && !S.hero.dead) winter(); if (S.hero && !S.hero.dead && S.tick % 40 === 7) woo(); if (S.hero && !S.hero.dead && S.sea && !S.sea.guest && S.tick % 9 === 0) sail(); }
+    if (SIM.nineView(S) && SIM.nineView(S).ph === 'new') nine(); // the thief's nights come by themselves and take the table at once: till Фаза А this player never saw them
+    if (!S.hero || S.hero.dead) continue;
+    if (quiet) { if (!S.sea && S.tick % 60 === 0) send('sea', { by: S.hero.id, op: 'open' }); if (S.hero && !S.hero.dead) winter(); if (S.hero && !S.hero.dead && S.tick % 40 === 7) woo(); if (S.hero && !S.hero.dead && S.sea && !S.sea.guest && S.tick % 9 === 0) sail(); }
     if (!S.hero || S.hero.dead) continue;
     if (quiet && S.hero.dusk && S.tick % 4 === 0) { const M = SIM.heroAim(S, 'dusk'), l = M && (M.rows || []).filter(x => x.act && x.act.cmd === 'dusk'); if (l && l.length) { const x = pick(R, l), r = order('dusk', { id: x.act.arg }); note('успеть', `${x.name}: ${x.word}`, x.act.label, r.ok ? r.said || '' : r.why, 0); if (!S.hero || S.hero.dead) continue; } }
+    if (quiet && S.tick % 30 === 12) { build(); if (S.hero && S.hero.prop) L.idea.stands = (S.hero.prop.stands || []).length; if (!S.hero || S.hero.dead) continue; }
     if (quiet && S.tick % 11 === 0) aim(); if (!S.hero || S.hero.dead) continue;
     if (quiet && S.tick % 5 === 0) { const V = SIM.heroNear(S), o = V && V.open.find(q => !q.no); if (o && R() < 0.6) { const r = order('near', { id: o.id }); note('соседи', o.text, 'пойти', r.ok ? '' : r.why, 0); } }
     if (quiet && S.tick % 15 === 3 && SIM.strollCan(S).ok) { const c = SIM.strollCalls(S)[0]; if (c) { const V = SIM.strollView(S, c.id), op = V && pick(R, ['talk', 'help', 'talk']); const r = V && SIM.strollCmd(S, { by: S.hero.id, to: c.id, op, minute: 700 }); if (r) note('прогулка', c.why || c.topic, op, r.said || r.why || '', 0); } }
@@ -112,7 +126,7 @@ export function rhythm(L) {
   const T = [...day.values()].sort((p, q) => p.t - q.t), Y = Math.max(1, Math.round((L.end - L.t0) / 360)), years = Array(Y).fill(0), calm = Array(Y).fill(0), side = Array(Y).fill(0); for (const x of T) { const y = Math.min(Y - 1, Math.floor((x.t - L.t0) / 360)); years[y]++; if (!x.grave) calm[y]++; }
   for (const d of L.days) if (d.stop === 0 && !OWN.has(d.k) && !/^(семья|событие)$/.test(d.k)) side[Math.min(Y - 1, Math.floor((d.t - L.t0) / 360))]++;
   const month = l => l.reduce((m, x, i) => Math.max(m, l.slice(i).filter(y => y.t - x.t < 30).length), 0), own = L.days.filter(d => OWN.has(d.k) && /^(пять вечеров|девять дней|зима|море)$/.test(d.k)), at = [L.t0, ...T.map(x => x.t), L.end].sort((p, q) => p - q), all = [L.t0, ...T.map(x => x.t), ...own.map(d => d.t), L.end].sort((p, q) => p - q), gap = l => l.reduce((m, t, i) => i ? Math.max(m, t - l[i - 1]) : 0, 0);
-  return { years, calm, side, gap: gap(at), gapOwn: gap(all), month: month(T), monthCalm: month(T.filter(x => !x.grave)), graves: T.filter(x => x.grave).length, first: L.days.filter(d => d.t - L.t0 < 360 && d.k === 'сцена').map(d => [d.t - L.t0, d.key, d.title, d.stop]) };
+  return { stops: T.map(x => [x.t - L.t0, x.grave ? 1 : 0, x.l[0].n]), years, calm, side, gap: gap(at), gapOwn: gap(all), month: month(T), monthCalm: month(T.filter(x => !x.grave)), graves: T.filter(x => x.grave).length, first: L.days.filter(d => d.t - L.t0 < 360 && d.k === 'сцена').map(d => [d.t - L.t0, d.key, d.title, d.stop]) };
 }
 const med = l => { const q = l.slice().sort((x, y) => x - y); return q.length % 2 ? q[q.length >> 1] : (q[q.length / 2 - 1] + q[q.length / 2]) / 2; };
 

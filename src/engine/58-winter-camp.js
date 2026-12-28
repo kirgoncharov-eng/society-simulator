@@ -64,6 +64,25 @@ function wncOwn(S, a, L) {
   if ([mine, his].some(b => b === 'enemy' || b === 'rival')) return 'foe';
   return mine === 'debt' ? 'owe' : his === 'debt' ? 'debt' : [mine, his].some(b => b === 'friend' || b === 'sworn') ? 'friend' : '';
 }
+// Why he stands up against the chief: only what is so. First what is between the two of them, then what is wrong in the
+// village, and where nothing is, his own will. The same cause does not serve twice against the same chief. x: the facts
+const WNC_CUT = ['', 'одну', 'две', 'три', 'четыре', 'пять', 'шесть'], WNC_SHARE = 0.18, WNC_SORE = 0.55, WNC_LOST = 1080, WNC_LONG = 360;
+function wncReal(S, a, g, L, T) {
+  const own0 = wncOwn(S, a, L), x = {}, out = [], us = g.since || 0; if (own0 && own0 !== 'friend') out.push(own0);
+  if (own0 === 'foe') { const f = duskFoe(a, L); if (f) { x.mine = f.mine; x.he = f.he; x.you = f.you; x.long = S.tick - f.t >= WNC_LONG ? 1 : 0; } }
+  if (g.tyr && g.tyr.L === L.id && S.tick - g.tyr.t < 3600) out.push('tyr');
+  const sore = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m) && !kin(m, L) && (m.res || 0) > WNC_SORE).sort((p, q) => q.res - p.res || p.id - q.id);
+  if (g.lostT && S.tick - g.lostT < WNC_LOST && us < g.lostT) out.push('lost');
+  if (g.lord && S._g.get(g.lord)) { out.push('lord'); x.lord = S._g.get(g.lord).name; }
+  // the everyday troubles are nearly everywhere: which of the true ones is named first differs from life to life
+  const day = []; { const B = wncBread(S, g); if (B.have < B.need) day.push('lean'); }
+  if (sore.length >= 2) { const n = sore.length - 3, N = sore.map(m => m.name); day.push('sore'); x.names = n < 0 ? `${N[0]} и ${N[1]}` : n === 0 ? `${N[0]}, ${N[1]} и ${N[2]}` : `${N[0]}, ${N[1]}, ${N[2]} и ${n === 1 ? 'кое-кто ещё' : n < 5 ? `ещё ${['', '', 'двое', 'трое', 'четверо'][n]}` : 'многие ещё'}`; }
+  if (g.take > WNC_SHARE) { day.push('share'); x.cut = WNC_CUT[clamp(Math.round(g.take * 10), 2, 6)]; }
+  const h = day.length ? (hash32(`повод|${S.seed}|${a.id}|${T.length}`) >>> 0) % day.length : 0; out.push(...day.slice(h), ...day.slice(0, h));
+  if (own0 === 'friend') out.push(own0);
+  if (T.some(w => w.L === L.id && w.how !== 'win')) x.again = 1; if ((a.trust[L.id] || 0) < -0.05 || (a.res || 0) > 0.35) x.cold = 1;
+  return { own0, x, key: out.find(k => !T.some(w => w.L === L.id && w.why === k)) || 'own' };
+}
 // In his own village the wants are dealt by what the people are, not by lot: the hungry asks for bread, the one who owes
 // the chief wants to be quit of him, the wronged wants justice against the very one he quarrels with. So the player who
 // knows his neighbours guesses right before he asks. How many of each there are stays as dealt, and so does the balance.
@@ -96,12 +115,12 @@ function winterCan(S) {
   x.grain = clamp(Math.floor(a.wealth / 2), 0, WNC_GRAIN);
   const K = wncKinds(S, g, L), k = K.find(q => !last || q[0] !== last.kind) || K[0];
   x.kind = { key: k[0], ...WN_KIND[k[0]] }; x.because = k[1];
-  const whys = Object.keys(WN_WHY).filter(w => !last || w !== last.why), own0 = wncOwn(S, a, L); x.wkey = own0 && !T.some(w => w.L === L.id && w.why === own0) ? own0 : whys[(hash32(`повод|${S.seed}|${a.id}|${T.length}`) >>> 0) % whys.length];
+  const Y = wncReal(S, a, g, L, T), own0 = Y.own0; x.wkey = Y.key;
   // may the page come unasked: he has reached for the place himself, or the chief has truly given him cause. A friend of the chief,
   // or one who has nothing against him, is not called to throw him down; the way in stays in «Моё дело» and on the chief's card
   x.call = powerWill(S) || ['foe', 'gone', 'river'].includes(own0);
   const ret = vs.find(m => m.patron === L.id), W0 = { me: a.id, L: L.id, sex: a.sex, Lsex: L.sex };
-  x.told = wnT(S, wnWhy(x.wkey)(L, ret), L, W0);
+  x.told = wnT(S, wnWhy(x.wkey)(L, ret, Y.x), L, W0);
   x.again = last && last.L === L.id && last.how !== 'win' ? 1 : 0; // he has tried it before: the chief is on his guard from the first day
   x.win = 'Вы станете вождём. Кому что обещали, тем придётся отдать до лета.';
   x.lose = `${L.name} вам этого не забудет. Если за вас встанут хотя бы ${WNC_NUM[wncSplit(x.need)] || wncSplit(x.need)}, вы сможете увести их и поставить свою деревню. Если меньше троих, вас могут выгнать.`;
@@ -125,7 +144,7 @@ function winterBegin(S) {
   const c = winterCan(S); if (!c || !c.ok) return { ok: false, why: (c && c.why) || 'сейчас это не начать' };
   const T = S.hero.winters || (S.hero.winters = []), a = wnA(S, S.hero.id), deal = (hash32(`зима|${S.seed}|${c.g}`) >>> 0) % 600 + T.length;
   const H = S.hero, held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() };
-  const r = winterStart(S, { camp: 1, g: c.g, hero: a.id, deal, kind: c.kind.key, warm: c.warm, grain: c.grain, why: c.wkey, sus: c.again ? 2 : 0 });
+  const r = winterStart(S, { camp: 1, g: c.g, hero: a.id, deal, kind: c.kind.key, warm: c.warm, grain: c.grain, why: c.wkey, told: c.told, sus: c.again ? 2 : 0 });
   if (!r.ok) return r;
   paceNote(S); // a great chapter begins: the other stops of the month make room for it
   if (held.asks.length) H.held = held; H.asks = [];
@@ -160,6 +179,13 @@ function winterQuit(S) {
 }
 // how many must stand up for the loser to leave with them: one short of a victory; with fewer than three he may be driven out
 const wncSplit = need => Math.max(3, need - 1);
+// he took the chief's offer: what was offered is given, as far as it is the chief's to give
+function wncAmends(S, W, a, L) {
+  const g = S._g.get(W.g), k = W.why; if (!g || g.leader !== L.id) return;
+  if (k === 'share') g.take = Math.max(0.1, g.take * 0.6);
+  else if (k === 'foe') { for (const [p, q] of [[a, L], [L, a]]) { const b = bondOf(p, q); if (b && BOND_W[b[0]] < 0) delete p.bonds[q.id]; } }
+  else if (k === 'sore') for (const id of g.members) { const m = wnA(S, id); if (m && (m.res || 0) > WNC_SORE) m.res -= 0.15; }
+}
 /* --- after the gathering, only in the campaign --- */
 function wncEnd(S, W, how, yes, after, ev) {
   const a = wnA(S, W.me), L = wnA(S, W.L), g = S._g.get(W.g), T = S.hero && S.hero.winters, x = {}; if (T && T.length) T[T.length - 1].how = how;
