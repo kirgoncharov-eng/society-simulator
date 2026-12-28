@@ -69,6 +69,7 @@ function chiefBuilds(S, g) {
   for (let i = out.length - 1; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + i) >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
   return out.filter(k => k === 'field' || chiefSite(S, g, k)).slice(0, 2);
 }
+const chiefHeld = (S, g) => { const B = S.hero && S.hero.build; return B && B.hand && !B.begun && B.g === g.id ? B.k : null; };
 const buildNeed = (g, k) => { const K = BUILD_KINDS[k]; return k === 'field' || !K ? 0 : (K.wood || 0); };
 // jobs: what the chief ordered is begun first, once the timber is in (it waits for the thaw like any building)
 function heroBuildSite(S, g) {
@@ -135,8 +136,10 @@ function roleOptions(S, a, g) {
   if (R.includes('chief')) {
     const un = unhappy(S, g);
     opts.push(['rule', 'Править: держать порядок', `Разбирать ссоры, следить за работой, говорить с недовольными. Сейчас недовольных ${un} из ${n - 1}.`]);
-    const bs = chiefBuilds(S, g); data.build = bs;
-    const HB = S.hero.build, pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
+    // what he has laid out on the map himself (58-town-raise) the council does not put another building in place of: it may only be
+    // gone on with. He takes his word back where he gave it: «Строить»
+    const HB = S.hero.build, held = chiefHeld(S, g), bs = chiefBuilds(S, g).filter(k => !held || k === held); data.build = bs;
+    const pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
     const priced = data.priced = []; // совет при цене: the options whose price is said
     const say = (o, P) => { if (P.length) priced.push(o); return priceSay(P); }; // o: what is chosen (b:<kind>, raid:<id>, peace:<id>)
     bs.forEach((k, i) => {
@@ -180,8 +183,9 @@ function rolePick(S, a, g, x, opt, T) {
   if (opt === 'rule') { T.un0 = unhappy(S, g); return null; }
   if (opt === 'build' || opt === 'build2') {
     const k = (x.build || [])[opt === 'build2' ? 1 : 0]; if (!k || g.leader !== a.id) return 'Поздно: вы больше не глава';
+    const held = chiefHeld(S, g); if (held && held !== k) return `Место под ${BUILD_ACC[held]} вы уже выбрали на карте. Передумали — откажитесь от стройки там же, в «Строить»`; // a council called before he laid it out
     const prev = H.build; H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k;
-    if (prev && !prev.begun && prev.k === k && prev.g === g.id && prev.at) H.build.at = prev.at; // the same order again keeps its place
+    if (prev && !prev.begun && prev.k === k && prev.g === g.id && prev.at) { H.build.at = prev.at; if (prev.hand) H.build.hand = 1; } // the same order again keeps its place
     orderBuild(S, a, g, H.build); // КМ9.1
     askPlace(S, a, g, H.build); // КМ9.2: where it goes
     return null;

@@ -63,7 +63,7 @@ function deedActs(S, c, m) {
   if (P && P.L === m.id && G && g.members.length >= 4) {
     const C = winterCan(S); if (C && C.fit) add({ k: 'winter', label: 'Собрать деревню против вождя', ok: C.ok, sub: `Восемь недель до схода. Нужны ${C.need} из ${C.of}`, why: C.why });
     add({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', ok: !P.cool, risky: !G.win,
-      sub: `За вас ${G.n} из ${G.of}, нужно ${G.needN}${G.win ? ': власть ваша' : ': сейчас проиграете'}`, why: P.cool ? `после переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}` : '' });
+      sub: `За вас ${G.n} из ${G.of}, нужно ${G.needN}${G.win ? ': власть ваша' : ': сейчас проиграете'}`, why: P.coolWhy });
   }
   // a feast warms the whole village: on the card of the leader, of a waver, of the pretender and of those who lean to him
   const warmTo = (P && P.L === m.id) || (gx && gx.side === 'waver') || (R && !R.quiet && R.you && (R.ch === m.id || (R.yards || []).some(y => y.id === m.id)));

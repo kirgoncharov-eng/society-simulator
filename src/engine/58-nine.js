@@ -24,11 +24,13 @@ function nineCast(S, a, v, ask) { // ask — only «is it possible»: no die is 
   const foes = l.filter(q => q[0] !== pal).sort((p, q) => q[1] - p[1]).slice(0, 3).map(q => q[0]), sus = [pal, ...foes], rest = own.filter(m => !sus.includes(m) && m.age >= 18);
   const w = rest.sort((p, q) => q.age - p.age || p.id - q.id)[0]; return w ? { sus, pal, w, rest: rest.filter(m => m !== w) } : null;
 }
-// may it begin now? kind: barn (needs grain), beat (needs somebody dear), kin (a real death, called by nineGrief)
+// a barn is burnt only to one who has a barn: a store-room by the house (54-yards) or his own larder (58-raise)
+const nineBarn = a => !!a.store && a.wealth >= 6;
+// may it begin now? kind: barn (needs a barn and grain in it), beat (needs somebody dear), kin (a real death, called by nineGrief)
 function nineCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), H = S.hero; if (!a || !g || !g.home || g.leader === a.id || a.age < 17 || tableOn(S)) return null;
   const last = (H.nines || [])[(H.nines || []).length - 1]; if (last && S.tick - last.t < NINE_COOL) return null;
-  const dear = nineDear(S, a); return a.wealth >= 6 && nineCast(S, a, null, 1) || dear && nineCast(S, a, dear, 1) ? { ok: true } : null; // the beaten one is no suspect: in a small village that may leave too few
+  const dear = nineDear(S, a); return nineBarn(a) && nineCast(S, a, null, 1) || dear && nineCast(S, a, dear, 1) ? { ok: true } : null; // the beaten one is no suspect: in a small village that may leave too few
 }
 const nineDear = (S, a) => { const g = S._g.get(a.group), l = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.id !== g.leader); return l.filter(m => m.id === a.spouse || kin(m, a) || (a.trust[m.id] || 0) > 0.35).sort((p, q) => (q.id === a.spouse) - (p.id === a.spouse) || (a.trust[q.id] || 0) - (a.trust[p.id] || 0) || p.id - q.id)[0] || null; };
 
@@ -57,7 +59,7 @@ function nineFacts(S, a, m) {
 function nineBegin(S, o = {}) {
   if (!nineCan(S)) return { ok: false, why: 'сейчас это не может начаться' };
   const H = S.hero, a = S._a.get(H.id), g = S._g.get(a.group), n = (H.nines || []).length, R = q => dramaRoll(S, `nine:${a.id}:${n}:${S.tick}:${q}`), D = (q, l) => l[Math.floor(R(q) * l.length)];
-  const dear = nineDear(S, a), kinds = [...(a.wealth >= 6 ? ['barn'] : []), ...(dear && nineCast(S, a, dear, 1) ? ['beat'] : [])], kind = o.dead ? 'kin' : kinds.includes(o.kind) ? o.kind : D('kind', kinds); if (!kind) return { ok: false, why: 'нечего терять' };
+  const dear = nineDear(S, a), kinds = [...(nineBarn(a) ? ['barn'] : []), ...(dear && nineCast(S, a, dear, 1) ? ['beat'] : [])], kind = o.dead ? 'kin' : kinds.includes(o.kind) ? o.kind : D('kind', kinds); if (!kind) return { ok: false, why: 'нечего терять' };
   const v = kind === 'beat' ? dear : null, T = nineCast(S, a, v); if (!T) return { ok: false, why: 'слишком мало людей' };
   const past = (H.nines || []).map(q => q.twist), all = ['plain', 'plant', 'shield', 'friend', 'tried'].filter(q => q !== past[past.length - 1]), twist = all.includes(o.twist) ? o.twist : D('twist', all);
   const mix = (l, q) => l.map(m => [R(q), m]).sort((p, r) => p[0] - r[0]).map(r => r[1]), sus = mix(T.sus, 'mix');

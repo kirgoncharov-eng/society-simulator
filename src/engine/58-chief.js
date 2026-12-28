@@ -109,9 +109,9 @@ function chiefCan(S, a, g, applying = false) {
   if (chiefWhyNot(S, a, g, applying)) return [];
   const T = S.hero.task, out = [], n = g.members.length;
   // one building at a time (58-roles: S.hero.build): a new one in place of one not begun says so
-  const HB = S.hero.build && S.hero.build.g === g.id && !S.hero.build.begun ? S.hero.build : null;
+  const HB = S.hero.build && S.hero.build.g === g.id && !S.hero.build.begun ? S.hero.build : null, held = chiefHeld(S, g); // held: laid out on the map by himself
   for (const x of chiefNeeds(S, a, g)) {
-    if (x.build && !(T.k === 'build' && T.bk === x.k)) out.push({ k: x.k, label: `Затеять ${BUILD_ACC[x.k]}${HB ? ` вместо ${CHIEF_GEN[HB.k]}` : ''}`, sub: [x.text, chiefWood(g, x.k), ...chiefPrice(S, a, g, x.k)].filter(Boolean).join('; ') });
+    if (x.build && !(T.k === 'build' && T.bk === x.k) && (!held || held === x.k)) out.push({ k: x.k, label: `Затеять ${BUILD_ACC[x.k]}${HB ? ` вместо ${CHIEF_GEN[HB.k]}` : ''}`, sub: [x.text, chiefWood(g, x.k), ...chiefPrice(S, a, g, x.k)].filter(Boolean).join('; ') });
   }
   const P = peaceTarget(S, g);
   if (P && T.k !== 'peace') { const h = S.hostility[key(g.id, P.id)] || 0; out.push({ k: 'peace', label: h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, sub: [`дары из общего амбара — до ${measG(chiefGift(g))}`, ...chiefPrice(S, a, g, 'peace')].join('; ') }); }

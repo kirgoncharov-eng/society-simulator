@@ -8,7 +8,8 @@ import { ninePlay, nineMove, die } from './nine-players.mjs';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs'), NS = +(process.argv[2] || 3), NH = +(process.argv[3] || 5), T0 = Date.now(), errs = {};
 const fail = s => { const k = String(s).slice(0, 170); errs[k] = (errs[k] || 0) + 1; }, NAMES = ['careful', 'marks', 'hasty', 'trusting', 'rough', 'random'], rate = {}, truth = {}, ends = {}, kinds = {};
 const add = (o, k, w) => { const x = o[k] || (o[k] = [0, 0]); x[0]++; x[1] += w; }, pc = q => q[1] / q[0], broken = /undefined|NaN|\[object|[{\[<][^{}\[\]<>«»"]*\||\|[^{}\[\]<>"]*[}\]>]/, TW = ['plain', 'plant', 'shield', 'friend', 'tried'];
-const start = (str, id, o) => { const S = SIM.restore(str); SIM.setHero(S, id); S.hero.decide = 1; return [S, SIM.nineBegin(S, o || {})]; };
+// a barn burns only to one who has a barn: here every hero has one, and that it does not burn without one is checked below
+const start = (str, id, o) => { const S = SIM.restore(str); SIM.setHero(S, id); S.hero.decide = 1; if (!(o && o.bare)) S._a.get(id).store = true; return [S, SIM.nineBegin(S, o || {})]; };
 let games = 0, sample = null;
 const hopes = [0, 0];
 for (const seed of [6, 27, 555, 4999, 12910].slice(0, NS)) {
@@ -33,6 +34,9 @@ for (const seed of [6, 27, 555, 4999, 12910].slice(0, NS)) {
       }
     }
   }
+}
+{ // no barn — no fire in it, however much grain he has and whatever is asked for
+  const [str, id] = sample; const T = SIM.restore(str); T._a.get(id).store = false; T._a.get(id).wealth = 40; const [S, q] = start(SIM.serialize(T), id, { kind: 'barn', bare: 1 }); if (q.ok && S.hero.nine.kind === 'barn') fail('сгорел амбар, которого нет');
 }
 { // the same deeds give the same end, a save in the middle changes nothing, the world's dice stand still while he looks
   const [str, id] = sample, run = cut => { let [S] = start(str, id, { kind: 'barn', twist: 'plant' }); const R = die(5); for (let i = 0; i < 60; i++) { const v = SIM.nineView(S); if (v.ph === 'end') return JSON.stringify(v.end); if (v.ph === 'over') { SIM.step(S); SIM.nineNext(S); if (cut && v.day === 4) S = SIM.restore(SIM.serialize(S)); continue; } const r0 = S.rng; SIM.nineAct(S, nineMove(v, 'careful', R)); if (SIM.nineView(S).ph !== 'end' && S.rng !== r0) fail('дело сдвинуло кости мира'); } return ''; };

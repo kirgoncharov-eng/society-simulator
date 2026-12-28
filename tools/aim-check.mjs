@@ -86,7 +86,7 @@ function check(S, a, seed, tot) {
     for (const id of A.who || []) assert.ok(S._a.has(id), `${at} ${A.key}: names the dead ${id}`);
     if (A.key !== 'road' && A.key !== 'free') assert.ok(A.open.some(o => o.key === A.key), `${at}: «${A.key}» is not among the open aims`);
     // 2. the numbers are the engine's
-    if (A.key === 'power' && !/переворота/.test(A.block)) {
+    if (A.key === 'power' && !/переворота|сход уже решил/.test(A.block)) {
       const G = SIM.heroGathering(S), C = SIM.winterCan(S);
       // «Зима против вождя»: where the place is won in winter the card speaks of it — with the very numbers its page will show
       if (C && C.fit) {

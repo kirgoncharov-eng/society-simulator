@@ -6,7 +6,7 @@
 //   rule answers it;
 // - an event opened over a question gives the question back when it is closed; «Esc» leaves the question in «На уме»;
 // - the hero's own wedding opens its card within two days;
-// - the winter against the chief calls in the first winter it can be begun.
+// - the winter against the chief calls in the first winter it can be begun one who has chosen the chief's place for his aim.
 // node tools/fast-run-check.mjs   (около минуты; нужен playwright)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -23,6 +23,7 @@ async function life(seed) {
   let late = null, idle = 0, t = -1;
   for (let i = 0; i < 700; i++) {
     const q = await look(); if (q.dead) break; out.end = q.t;
+    if (!out.aim && !q.focus) out.aim = await page.evaluate(() => { const b = document.querySelector('[data-aim-key=power]'); if (b) b.click(); return b ? window.__lab().tick : 0; }); // nobody is called who has not chosen it
     for (const x of q.asks) if (!seen.has(x.id)) seen.set(x.id, { ...x, last: 0 });
     if (q.open != null) { const x = seen.get(q.open); if (x) { x.at = x.at ?? q.t; if (x.until - q.t <= 1) x.last = 1; } }
     // the rule has answered a question of one's own: had it come back?

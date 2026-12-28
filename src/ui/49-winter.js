@@ -90,10 +90,8 @@ function winCampSplit() {
   winLive();
 }
 document.addEventListener('click', ev => { const t = ev.target.closest && ev.target.closest('[data-winter-open]'); if (t && !t.disabled && S) winCampOpen(); });
-// the player whose aim is the chief's place is called on the first day the winter may be begun: every year if he has
-// chosen that aim himself, once in a life if the game has only put it first
-// the page comes by itself once in a life, in the first winter after the first year, whatever the hero is busy with: the best a
-// winter has to offer must not lie behind a tab. One who has picked this aim is called every winter; the rest find it in «Моё дело»
+// the page comes by itself once in a life, in the first winter after the first year, and only to one who has a cause (c.call: he has
+// gathered people, or is at odds with the chief). One who has picked this aim is called every winter; the rest find it in «Моё дело»
 const WIN_CALLED = 'sto-zim.called', WIN_FIRST = 270;
 const winCalled = k => { if (!WIN.called.size) try { for (const x of JSON.parse(localStorage.getItem(WIN_CALLED)) || []) WIN.called.add(x); } catch (e) {} return WIN.called.has(k); };
 const winCallNote = k => { winCalled(k); WIN.called.add(k); try { localStorage.setItem(WIN_CALLED, JSON.stringify([...WIN.called].slice(-60))); } catch (e) {} };
@@ -105,7 +103,7 @@ function winCampPicked() { if (S && S.hero) winCallNote(winCampKey(winCampYear()
 function winCampSoon() {
   if (WIN.on || !S || !S.hero || S.hero.dead || typeof SIM.winterCan !== 'function' || S.hero.winter && S.hero.winter.ph !== 'end') return Infinity;
   const own = S.hero.aim === 'power'; if (winCalled(winCampKey(own ? winCampYear() : 'раз')) || !own && S.tick < WIN_FIRST - 30) return Infinity;
-  const c = SIM.winterCan(S); if (!c || !c.fit) return Infinity;
+  const c = SIM.winterCan(S); if (!c || !c.fit || !own && !c.call) return Infinity;
   return Math.max(c.wait, own ? 0 : c.gap) || 3;
 }
 function winCampCall() {
@@ -113,7 +111,7 @@ function winCampCall() {
   if (document.body.classList.contains('title-screen') || document.querySelector('#focus:not([hidden])')) return;
   const look = `${S.seed}:${S.hero.id}:${S.tick}:${(S.hero.asks || []).length}:${S.hero.aim || ''}`; if (WIN.look === look) return; WIN.look = look;
   const own = S.hero.aim === 'power', key = winCampKey(own ? winCampYear() : 'раз'); if (winCalled(key) || !own && S.tick < WIN_FIRST) return;
-  const c = SIM.winterCan(S); if (!c || !c.ok || !own && c.gap) return; // unasked, it never comes on the heels of another decision: a wedding, an illness
+  const c = SIM.winterCan(S); if (!c || !c.ok || !own && (!c.call || c.gap)) return; // unasked, it never comes on the heels of another decision: a wedding, an illness
   winCallNote(key); winCampPicked(); winCampOpen();
 }
 
