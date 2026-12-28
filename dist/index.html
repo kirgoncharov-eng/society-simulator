@@ -35450,7 +35450,7 @@ sceneAdd({
 
 /* 9. A small camp or a poor village: one pot for all? */
 sceneAdd({
-  key: 'camp.pot', road: true, ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.7, pKey: c => c.sk,
+  key: 'camp.pot', road: true, ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.4, pKey: c => c.sk,
   when(S, a) {
     if (!yardDay(S, 'camp.pot') || a.wealth < 3) return null;
     const g = yardGroup(S, a); if (!g || g.members.length < 2 || (g.home && g.members.length > 9)) return null;
@@ -52405,7 +52405,7 @@ function paintRaiseSite3D(p, st) {
 }
 function raiseGeo3D(kind, st, look) {
   const p = yardPaint3D(THREE, formRoll3D('raise ' + kind));
-  if (st) paintRaiseSite3D(p, st); else p.at(0, 0, 0, 0, () => RAISE_FORMS[kind](p, look), RAISE_SCALE[kind] || 1);
+  if (st) paintRaiseSite3D(p, st); else p.at(0, 0, 0, 0, () => (RAISE_FORMS[kind] || RAISE_FORMS.larder)(p, look), RAISE_SCALE[kind] || 1); // a kind added elsewhere without a form of its own is still a house, not an error
   return p.finish();
 }
 
@@ -68651,11 +68651,13 @@ const RAISE_ICON = {
   bath: '<path d="M9 21V11.5h22V21M6 12.5L20 4l14 8.5M17 21v-6h6v6M27 7.6V4M27 2.4c1.6-1 1.4-2 .2-2.4M9 15h8M23 15h8M9 18h8M23 18h8"/>',
   field: '<path d="M4 20h32M7 16h26M10 12h20M13 8h14M9 20L15 6M20 20V6M31 20L25 6"/>',
   fboat: '<path d="M5 13h30l-5 7H10zM20 13V2M20 3l9 8H20M3 21.5h34"/>',
+  tavern: '<path d="M7 21V10h22v11M4 11L18 2.5 32 11M14 21v-6h6v6M29 13h6M34 13v3.4M32 16.6h4v3.6h-4zM36 17.4h1.6v2H36M10 14h2.6M22.6 14h3"/>',
   larder: '<path d="M10 17V9h20v8zM7 10L20 2l13 8M12 17v4M20 17v4M28 17v4M17.5 17v-5h5v5M10 13h7M23 13h7"/>'
 };
 // the two that are not buildings: ploughed land with its furrows and pegs, and a boat drawn up on the bank
 Object.assign(RAISE_FORMS, {
   field(p) { const W = YARD_WOOD, soil = 0x7a5a3c; for (let i = 0; i < 11; i++) { const z = -7.5 + i * 1.5; p.loft([-10, -5, 0, 5, 10].map((x, j) => [[x, 0.05 + 0.03 * Math.sin(i * 2 + j), z], 0.62, 0.3]), 'earth', p.vary(soil, 0.1), { seg: 6 }); for (let j = 0; j < 16; j++) p.leaf([-9.4 + j * 1.25, 0.28, z + 0.1 * Math.sin(j * 3)], j * 2.4 + i, 0.55, 0.06, 0.9, 0.5, 'blade', p.vary(0x8fa650, 0.14)); } for (const x of [-10.8, 10.8]) for (const z of [-8.6, 8.6]) p.rod([x, -0.2, z], [x, 1.5, z], 0.1, 'log1', W.cut, { seg: 6 }); },
+  tavern(p) { VILLAGE_FORMS.gallery(p, 10, 5, 'plank', 'tavern'); }, // «Своё дело»: the same house as 25-inn-crafts puts on the ground
   fboat(p) { p.at(0, 0.55, 0, 0, () => LAND_FORMS.hull(p), 0.6); for (const x of [-2.6, 2.6]) p.log([x, 0.1, -1.9], [x, 0.1, 1.9], 0.2, YARD_WOOD.log, { seg: 7 }); }
 });
 const raiseSvg = k => { const t = raiseThumb(k); return t ? `<img src="${t}" alt="">` : `<svg viewBox="0 0 40 22" aria-hidden="true">${RAISE_ICON[k] || ''}</svg>`; };

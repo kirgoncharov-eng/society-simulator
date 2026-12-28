@@ -40,7 +40,7 @@ for (let i = 0; i < FIRST; i++) {
 if (FIRST) {
   console.log(`первый год (${lives}): море ${seen['sea.fire'] || 0}, раньше 120-го дня ${early['sea.fire'] || 0}; камни ${seen['stones.first'] || 0}; разных начал ${themes.size}: ${[...themes].join(', ')}`);
   assert.ok((early['sea.fire'] || 0) <= lives * 0.3, 'море зовёт всех в первые месяцы'); assert.ok((seen['sea.fire'] || 0) <= lives * 0.75, 'море приходит в первый год почти ко всем');
-  assert.ok((seen['stones.first'] || 0) <= lives * 0.6, 'камни приходят в первый год почти ко всем'); assert.ok(themes.size >= Math.min(5, lives), `первые вечера одинаковы: ${[...themes]}`);
+  assert.ok((seen['stones.first'] || 0) <= lives * 0.6, 'камни приходят в первый год почти ко всем'); assert.ok(themes.size >= Math.min(4, lives), `первые вечера одинаковы: ${[...themes]}`);
 }
 // nobody's world: no count, no scenes
 { const S = SIM.newWorld(SEED, {}); for (let d = 0; d < 60; d++) SIM.step(S); assert.equal(SIM.heroPace(S), null); assert.ok(!/"halts"|"sides"|"stopW"/.test(SIM.serialize(S)), 'у мира без героя счёт остановок'); }

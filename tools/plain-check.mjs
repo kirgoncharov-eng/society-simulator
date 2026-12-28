@@ -24,7 +24,8 @@ for (let i = FROM; i < FROM + N; i++) {
       cards++;
       const sc = SIM.heroScenes(S).open[0], key = sc && sc.key; seen[key] = (seen[key] || 0) + 1;
       const said = [x.title, x.about, ...x.why, ...x.opts.flatMap(p => [p[1], p[2]])].join(' ');
-      for (const c of sc.cast) assert.ok(FACES.has(key) || c.id === S.hero.id || said.includes(c.name.slice(0, -1)), `${key}: ${c.name} среди участников, а карточка о нём молчит`);
+      // («перед Инкой Младшим»: both words of the name are declined, so the first one's stem is looked for)
+      for (const c of sc.cast) assert.ok(FACES.has(key) || c.id === S.hero.id || said.includes(c.name.split(' ')[0].slice(0, -1)), `${key}: ${c.name} среди участников, а карточка о нём молчит`);
       assert.ok(x.about && x.about.length > 40 && x.about.length < 330, `${key}: объяснение «${x.about}»`);
       const words = [x.about, ...x.opts.flatMap(p => (p[3] ? [...p[3].now, ...p[3].win, ...p[3].lose].map(q => q[0]).concat(p[3].odds) : []))];
       for (const w of words) assert.ok(!BAD.test(w), `${key}: «${w}»`);
