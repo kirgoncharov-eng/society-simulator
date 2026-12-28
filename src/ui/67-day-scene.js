@@ -1677,27 +1677,34 @@ const DAY_SCENE = (() => {
     const rs = heroRoofStats();
     const parts = [];
     const shownIds = new Set();
-    const placedPins = [];
+    const placedPins = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(6).slice() : [];
 
     const wPin = plate.clientWidth || window.innerWidth || 1000;
     const hPin = plate.clientHeight || window.innerHeight || 700;
     const isNarrow = wPin <= 760;
-    const topSafe = isNarrow ? 144 : 124;
+    const topSafe = isNarrow ? 144 : 108;
     const botSafe = isNarrow ? 210 : 112;
     const clampX = (x, bw) => {
       const half = Math.min((bw || 180) * 0.5 + 10, wPin * 0.5 - 12);
       return Math.max(half, Math.min(wPin - half, x));
     };
-    const tryPlace = (rawX, cy, labelLen, isHero) => {
-      if (cy < (isHero ? (isNarrow ? 116 : 64) : topSafe) || cy > hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe)) return null;
+    const tryPlace = (rawX, rawY, labelLen, isHero) => {
+      const minY = isHero ? (isNarrow ? 104 : 58) : topSafe;
+      const maxY = hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe);
+      if (rawY < minY - 24 || rawY > maxY + 24) return null;
       const bw = Math.min(isNarrow ? Math.min(250, wPin - 24) : 260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
       const cx = clampX(rawX, bw);
-      const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
-      for (const r of placedPins) {
-        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return null;
+      const offsets = isHero ? [0, -32, 32] : [0, -32, 32, -62, 62];
+      for (const dy of offsets) {
+        const cy = rawY + dy;
+        if (cy < minY || cy > maxY) continue;
+        const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
+        if (!placedPins.some(r => x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6)) {
+          placedPins.push({ x1, y1, x2, y2 });
+          return { x: cx, y: cy };
+        }
       }
-      placedPins.push({ x1, y1, x2, y2 });
-      return cx;
+      return null;
     };
 
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
@@ -1706,10 +1713,10 @@ const DAY_SCENE = (() => {
       const hsp = hp && projectWorld(hp.x, hp.y, headLift3D(9.2));
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
-        const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
-        if (hx != null) {
+        const hPos = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
+        if (hPos) {
           shownIds.add(h.id);
-          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
+          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hPos.x.toFixed(0)}px;top:${hPos.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b>${heroSub ? `<span>${esc(heroSub)}</span>` : ''}
           </button>`);
         }
@@ -1727,11 +1734,11 @@ const DAY_SCENE = (() => {
       const sub = capFirst(neighbourReturnWork(c.a.id)) || (isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
         : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле'));
-      const sx = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
-      if (sx == null) continue;
+      const pos = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
+      if (!pos) continue;
       shownIds.add(c.a.id);
       neighborShown++;
-      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
+      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
       </button>`);
     }
@@ -1744,14 +1751,14 @@ const DAY_SCENE = (() => {
         const p = personPos(item.a.id);
         const sp = p && projectWorld(p.x, p.y, headLift3D(7.6));
         if (!sp) continue;
-        const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
-        if (sx == null) continue;
+        const pos = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
+        if (!pos) continue;
         shownIds.add(item.a.id);
         neighborShown++;
         const markHtml = item.badge
           ? `<i class="ds-pin-badge">${item.badge}</i>`
           : '<i class="ds-pin-dot"></i>';
-        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px" title="Открыть карточку жителя">
+        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="Открыть карточку жителя">
           ${markHtml}<b>${esc(item.a.name)}</b><span>${esc(item.sub)}</span>
         </button>`);
       }
@@ -1822,6 +1829,7 @@ const DAY_SCENE = (() => {
     st.shownPinIds = shownIds;
     wrap.hidden = parts.length === 0;
     wrap.innerHTML = parts.join('');
+    if (typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.resolve) PIN_LAYOUT.resolve(true);
 
     // Keep the inspect pop anchored nicely near the inspected neighbor or forest spot
     positionInspectPop();

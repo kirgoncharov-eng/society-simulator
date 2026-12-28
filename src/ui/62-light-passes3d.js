@@ -52,7 +52,7 @@ function initLightPasses3D(T) {
         dd = dot(v, v); f = max(0.0, 1.0 - dd / 210.0);
         wide += f * f * max(0.0, dot(v, n) - 0.25 - d * 0.0012) / (dd + 2.0) * 6.2;
       }
-      gl_FragColor = vec4(clamp(1.0 - small / 7.0 * 1.35, 0.0, 1.0), clamp(1.0 - wide / 7.0 * 1.15, 0.0, 1.0), 1.0, clamp(d / 3000.0, 0.0, 1.0));
+      gl_FragColor = vec4(clamp(1.0 - small / 7.0 * 1.35, 0.28, 1.0), clamp(1.0 - wide / 7.0 * 1.15, 0.34, 1.0), 1.0, clamp(d / 3000.0, 0.0, 1.0));
     }`);
   // Eight-bit distance is too coarse to keep edges, so the smoothing reads the depth itself.
   P.softMat = pass({ tShade: { value: P.shade.texture }, tDepth: { value: V3.postRT.depthTexture }, uTexel: { value: new T.Vector2(1, 1) }, uNear: { value: 2 }, uFar: { value: 6200 } }, `

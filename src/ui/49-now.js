@@ -87,10 +87,11 @@ function nowSit(el, n) {
   const card = $('campHeroCard'), r = card && card.getBoundingClientRect(), h0 = r && r.height ? Math.round(innerHeight - r.top) : 16;
   // on a narrow screen the clock's buttons lie on the hero's card too: first they, then the windows
   const dock = innerWidth <= 900 && $('campTimeDock'), h = h0 + (dock && dock.offsetHeight ? dock.offsetHeight + 8 : 0), d = `${h0 + 8}px`;
-  const a = `${h + 8}px`, b = `${h + 8 + (n ? el.offsetHeight + 8 : 0)}px`, st = document.body.style;
+  const a = `${h + 8}px`, b = `${h + 8 + (n ? el.offsetHeight + 8 : 0)}px`, ht = `${h0 + 10}px`, st = document.body.style;
   if (st.getPropertyValue('--now-a') !== a) st.setProperty('--now-a', a);
   if (st.getPropertyValue('--now-b') !== b) st.setProperty('--now-b', b);
   if (st.getPropertyValue('--dock-a') !== d) st.setProperty('--dock-a', d);
+  if (st.getPropertyValue('--hero-top') !== ht) st.setProperty('--hero-top', ht);
   // …and «Моё дело» stands under the village's name and what is written below it
   if (innerWidth <= 900 && $('campTop')) {
     const t = `${Math.round($('campTop').getBoundingClientRect().bottom) + 6}px`;
@@ -106,7 +107,7 @@ function nowSit(el, n) {
   // above or below them moves in the same frame, not at the next look a quarter of a second later
   if (typeof ResizeObserver === 'undefined') return;
   NOW.sizes ??= new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }); NOW.sized ??= new WeakSet();
-  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
+  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim'), $('campEconomy')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
 }
 // a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
 setInterval(() => {
