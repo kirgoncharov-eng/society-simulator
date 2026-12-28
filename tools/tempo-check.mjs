@@ -35,8 +35,8 @@ try {
   const dock = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#campTimeDock button')].map(b => b.innerText.trim()).filter(t => !t.startsWith('Выйти к своим')) /* the stroll's own button, only where the 3D village is */, disc: !!document.querySelector('#campTimeDock .ctd-disc') }));
   assert.deepEqual(dock, { btns: ['Пауза', 'Идти', 'До следующей сцены'], disc: false }, 'ИВ3: на панели времени три кнопки, без круга и «Прожить день»');
   // a question answered in the village shows its outcome there (49-stage) with the panels away: «Дальше», as the player does
-  // (an ordinary outcome stops nothing since Фаза А: the days run on, and the next question may be there already)
-  const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); const q = window.__labStage(); return !q.on && !window.__labCame.open() || q.phase === 'ask' && !!document.querySelector('#focus:not([hidden]) [data-ask-opt]'); })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
+  // (an ordinary outcome stops nothing since Фаза А: the days run on, and the next question or a birth in the family may be there already)
+  const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); const q = window.__labStage(); return !q.on && !window.__labCame.open() || q.phase === 'ask' && !document.getElementById('focus').hidden; })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
   // the dock is redrawn with the next refresh: on a slow page the button may come a few frames later
   // and the page of the winter against the chief, which comes by itself once in a life and hides the dock, is answered «Ещё не время»
   // and a card played in the village (a child is born) hides the dock too: it is closed or answered first, as the player does
@@ -169,7 +169,7 @@ try {
     if (Math.floor(v.tick / 360) > Math.floor(s0.tick / 360)) assert.match(v.note, /позади/, 'годы прошли, а письма нет');
     await p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt], #focus [data-work-pick]'); if (b) b.click(); else document.getElementById('focus').hidden = true; });
     await p.waitForTimeout(1200); await stageOver();
-    await p.evaluate(() => { document.querySelector('#focus:not([hidden]) [data-cm-close]')?.click(); document.getElementById('focus').hidden = true; window.__labTempo.play(); });
+    await p.evaluate(() => { document.querySelector('#focus:not([hidden]) :is([data-cm-close],#cmEvX)')?.click(); document.getElementById('focus').hidden = true; window.__labTempo.play(); });
   }
   for (const r of ffRuns) console.log(`  до следующей сцены: ${r}`);
 
