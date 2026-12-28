@@ -120,7 +120,7 @@ function duskOpen(S, a, C, it, bed) {
   if (it.k === 'child') { c.half = yardNum(Math.max(0, a.wealth / 2)); c.halfT = fmtM(c.half); c.cold = (m.trust[a.id] || 0) < 0.15 ? 1 : 0; }
   if (it.k === 'gone') { const K = duskKids(S, a).find(k => k !== m); c.K = K ? K.id : 0; c.Ks = duskKids(S, a).filter(k => k !== m).map(k => k.id); c.hg = a.group; }
   if (it.k === 'after') { const x = duskAfter(S, a, g); if (!x) { duskDone(S, C, it, 'late', 'none'); return null; } Object.assign(c, x); c.folk = g.members.filter(id => id !== a.id && id !== x.A && id !== x.B); }
-  const sc = sceneOpen(S, def, c, a); if (sc) { sc.work = 1; it.sc = sc.id; } return sc;
+  const sc = sceneOpen(S, def, c, a, 1); if (sc) { sc.work = 1; it.sc = sc.id; } return sc;
 }
 
 /* --- the end draws near --- */

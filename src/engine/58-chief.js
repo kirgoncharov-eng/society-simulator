@@ -100,7 +100,6 @@ function chiefWhyNot(S, a, g, applying = false) {
   if (a.war || a.car || unfree(a)) return 'сейчас вы не вольны распоряжаться';
   if (['case', 'season', 'war', 'hands'].some(k => askOpen(S, k, old))) return 'сначала ответьте на открытый вопрос';
   if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key) return 'завтра новый сезон: тогда и решите на совете';
-  if (T.k === 'build' && H.build && H.build.begun) return `${BUILD_NOM[H.build.k]} уже строится: сезон отдан стройке`;
   if (T.k === 'raid' && T.war) return 'войско уже в походе';
   return '';
 }
@@ -108,11 +107,6 @@ function chiefWhyNot(S, a, g, applying = false) {
 function chiefCan(S, a, g, applying = false) {
   if (chiefWhyNot(S, a, g, applying)) return [];
   const T = S.hero.task, out = [], n = g.members.length;
-  // one building at a time (58-roles: S.hero.build): a new one in place of one not begun says so
-  const HB = S.hero.build && S.hero.build.g === g.id && !S.hero.build.begun ? S.hero.build : null, held = chiefHeld(S, g); // held: laid out on the map by himself
-  for (const x of chiefNeeds(S, a, g)) {
-    if (x.build && !(T.k === 'build' && T.bk === x.k) && (!held || held === x.k)) out.push({ k: x.k, label: `Затеять ${BUILD_ACC[x.k]}${HB ? ` вместо ${CHIEF_GEN[HB.k]}` : ''}`, sub: [x.text, chiefWood(g, x.k), ...chiefPrice(S, a, g, x.k)].filter(Boolean).join('; ') });
-  }
   const P = peaceTarget(S, g);
   if (P && T.k !== 'peace') { const h = S.hostility[key(g.id, P.id)] || 0; out.push({ k: 'peace', label: h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, sub: [`дары из общего амбара — до ${measG(chiefGift(g))}`, ...chiefPrice(S, a, g, 'peace')].join('; ') }); }
   const R = raidTarget(S, g, applying ? 0.85 : 1);
@@ -166,7 +160,7 @@ function chiefPrice(S, a, g, k) {
     const R = raidTarget(S, g), nb = warband(S, g).length, h = R ? S.hostility[key(g.id, R.id)] || 0 : 0;
     if (R) out.push(`уйдут ${nb} ${pl(nb, 'воин', 'воина', 'воинов')}, кто-то может не вернуться; ${h >= 0.12 ? `вражда с «${R.name}» станет злее` : `«${R.name}» станет врагом надолго`}`);
   }
-  if (T && T.key === seasonKey(S) && OWN_DROP[T.k]) out.push(`своё дело сезона — ${OWN_DROP[T.k]} — бросите`);
+  if (!BUILD_NOM[k] && T && T.key === seasonKey(S) && OWN_DROP[T.k]) out.push(`своё дело сезона — ${OWN_DROP[T.k]} — бросите`);
   return out.filter(Boolean);
 }
 const chiefGift = g => Math.round(Math.min(4, Math.max(1, g.treasury * 0.08), Math.max(0, g.treasury) * 0.3) * 10) / 10;
@@ -178,20 +172,19 @@ function chiefGive(S, a, g) {
 }
 
 /* --- the orders --- */
-// change the season's work now: o.k — a building's kind, or rule / raid / peace / retinue
+// change the season's work now: o.k — rule / raid / peace / retinue (what is to be built is set down on the map: 58-town-raise)
 function chiefCmd(S, o) {
   const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (BUILD_NOM[o.k]) return { ok: false, why: 'место под постройку выбирают на карте: «Строить»' };
   const no = chiefWhyNot(S, a, g, true); if (no) return { ok: false, why: no };
-  // somebody may leave or die in the night after the button was pressed: a village of eight does not lose its bath for that
-  const c = chiefCan(S, a, g, true).find(x => x.k === o.k) || (BUILD_NOM[o.k] && chiefBuildNeed(S, g, o.k, 2)); if (!c) return { ok: false, why: 'это сейчас не затеять' };
+  const c = chiefCan(S, a, g, true).find(x => x.k === o.k); if (!c) return { ok: false, why: 'это сейчас не затеять' };
   H.asks = (H.asks || []).filter(x => !(x.k === 'case' && x.t >= S.tick)); // the turn of the work he leaves goes with it
-  const old = H.task, build = !!BUILD_NOM[o.k];
+  const old = H.task;
   const x = { s: old.s };
-  if (build) x.build = [o.k];
   if (o.k === 'raid') x.raid = raidTarget(S, g, 0.85)?.id;
   if (o.k === 'peace') { const P = peaceTarget(S, g); x.peace = P && P.id; x.gift = chiefGift(g); }
   if (o.k === 'retinue') x.ret = retinuePicks(S, g, a).map(m => m.id);
-  const r = seasonPick(S, a, x, build ? 'build' : o.k, (why, ok) => ({ ok: ok !== false, why }));
+  const r = seasonPick(S, a, x, o.k, (why, ok) => ({ ok: ok !== false, why }));
   if (!r.ok) return r;
   // the old season's order that was not begun is off, and says why (a building is replaced by orderBuild itself)
   if (old.o && old.o !== H.task.o) { const O = orderOpen(S, y => y.n === old.o); if (O) orderSet(S, O, 'off', `вы сменили дело: ${lcFirst(c.label)}`, 'changed'); }
@@ -241,8 +234,8 @@ function chiefAim(S, a, g, out, push) {
   const ruling = T && T.key === seasonKey(S) && T.k === 'rule';
   let now = !T || T.key !== seasonKey(S) ? 'дело на сезон ещё не выбрано' : ruling ? `правите, недовольных ${unhappy(S, g)} из ${n - 1}` : roleTail(S, a, g, T).replace(/^([^:]{2,30}): /, '$1 — ') || CHIEF_DOING[T.k] || 'своё дело на сезон';
   // a building he ordered earlier goes on while he does another thing: it is said too
-  const B = H.build && H.build.g === g.id && !(T && T.k === 'build' && T.bk === H.build.k) ? H.build : null;
-  if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(roleTail(S, a, g, { k: 'build', bk: B.k }).replace(/^[^:]*: /, '')) || 'ждёт'}`;
+  const B = H.build && H.build.g === g.id ? H.build : null;
+  if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(buildTail(S, g, B).replace(/^[^:]*: /, '')) || 'ждёт'}`;
   // his own roof: a chief in a shalash is seen by all (разбор 3)
   const r = heroRoof(S), rb = r && r.build;
   if (r && r.live !== 'own') {
@@ -283,14 +276,16 @@ function chiefAim(S, a, g, out, push) {
   }
   const can = chiefCan(S, a, g), why = chiefWhyNot(S, a, g), give = chiefGive(S, a, g);
   // the deed that answers what the village waits for first
-  // a building already ordered and waiting is not undone first thing: another one in its place comes last, if at all
-  const swap = x => !!BUILD_NOM[x.k] && !!(H.build && H.build.g === g.id && !H.build.begun);
-  const first = top && (top.build ? can.find(x => x.k === top.k && !swap(x)) : top.k === 'peace' ? can.find(x => x.k === 'peace') : null);
+  // what is to be built has one door: «Строить» on the map, with the very thing the village waits for in hand (Фаза А). While
+  // one building is on its way the next is not talked of
+  const raise = !B && need.find(x => x.build && !commonNo(S, a, g, x.k)), first = top && top.k === 'peace' ? can.find(x => x.k === 'peace') : null;
+  const raiseAct = x => push({ k: 'cmd', cmd: 'place', arg: x.k, label: `Выбрать место: ${BUILD_NOM[x.k]}. ${ucFirst([x.text, chiefWood(g, x.k), ...chiefPrice(S, a, g, x.k)].filter(Boolean).join('; '))}` });
   if (top && top.k === 'bread' && give) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
   // what they grumble at first is his own share: he can take less, and that lasts longer than a feast
   if (sore && g.take > 0.18 && (H.share || 'mid') !== 'low' && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
   if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` }); }
   if (first) push({ k: 'cmd', cmd: 'chief', arg: first.k, label: `${first.label}: ${first.sub}` });
+  if (raise && top.build) raiseAct(raise);
   const fold = need.some(x => x.k === 'fade') ? chiefFold(S, a, g) : null;
   if (fold && out.acts.length < 2) push({ k: 'cmd', cmd: 'fold', arg: fold.o.id, label: foldLabel(fold) });
   const home = chiefHome(S, a, g); if (home) push({ k: 'cmd', cmd: 'home', label: chiefHomeLabel(home) });
@@ -299,11 +294,10 @@ function chiefAim(S, a, g, out, push) {
   const haul = chiefHaul(S, a, g); if (haul) push({ k: 'cmd', cmd: 'haul', label: haulLabel(haul) });
   if (top && top.k === 'unrest' && T && T.k !== 'rule') { const r = can.find(x => x.k === 'rule'); if (r) push({ k: 'cmd', cmd: 'chief', arg: 'rule', label: r.label }); }
   // what else he could set going now, and the grain he has
-  for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !swap(x) && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
+  if (raise && !top.build && out.acts.length < 2) raiseAct(raise);
+  for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
   if (give && !out.acts.some(y => y.cmd === 'give') && a.wealth >= 3 * CHIEF_GIVE_MIN) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
   if (vira && vira.ok && !F0.kill && out.acts.length < 3 && !out.acts.some(y => y.cmd === 'vira')) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
-  const sw = top && top.build && can.find(x => x.k === top.k && swap(x));
-  if (sw && out.acts.length < 3) push({ k: 'cmd', cmd: 'chief', arg: sw.k, label: `${sw.label}: ${sw.sub}` });
   if (!out.acts.length) out.note = why ? `${ucFirst(why)}.` : 'Затеять сейчас нечего: на совете нового сезона будет из чего выбрать.';
   return out;
 }

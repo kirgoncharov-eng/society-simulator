@@ -19,19 +19,16 @@ const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.
 function askOpen(S, k, pred) { for (const x of (S.hero && S.hero.asks) || []) if (x.k === k && (!pred || pred(x))) return x; return null; }
 function askRefused(S, k, who) { const t = S.hero && S.hero.no && S.hero.no[k + ':' + (who || 0)]; return t !== undefined && S.tick - t < ASK_COOL; }
 function askNo(S, k, who) { (S.hero.no || (S.hero.no = {}))[k + ':' + (who || 0)] = S.tick; }
-// how many times within a year the clock has stopped for him: a question, a birth, a death (not the season's council)
-function heroHalt(S) { const H = S.hero; H.halts = (H.halts || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick); }
+// how many times within a year the clock has stopped for him: a question, the season's council, a birth, a death (58-chronicler paceNote)
 const heroHalts = S => (S.hero.halts || []).filter(t => S.tick - t < 360).length;
 // a question to the hero: why it comes (a chronicle line if there is one), the options and what the rule would do
 function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
-  askSide(S, x);
-  if (!x.side) {
-    H.stopT = S.tick;
-    if (x.k !== 'season') { H.stopW = S.tick; heroHalt(S); } // without the season's council, which comes in its own time
-  }
+  askSide(S, x); pacedAsk(S, x);
+  if (x.side) paceNote(S, 1);
+  else if (!x.own) { if (x.k !== 'season') H.stopW = S.tick; paceNote(S, 0, x.grave || PACE_GRAVE.has(x.k)); } // stopW: without the season's council, which comes in its own time; own: he has gone there himself, nothing has stopped him
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -45,10 +42,18 @@ function ask(S, k, o) {
 // neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
 // «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
 // does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
-const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss', 'place']);
-const PLACE_KNOWN = 2;           // so many times a chief is stopped to choose a place for one kind of building (docs/playtest/review-9.md)
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
 const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
 const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15, place: 10 }; // days aside; the rest wait for the council of the season
+// the budget of stops (58-chronicler): what may not stop the clock today waits aside, with days enough to be seen there; and
+// when the clock has not stopped for long, what would have waited aside is asked aloud. A scene has asked already (scenePace)
+function pacedAsk(S, x) {
+  if (x.k === 'scene' || x.own) return;
+  const kind = PACE_GRAVE.has(x.k) ? 'grave' : PACE_MUST.has(x.k) ? 'turn' : 'plain';
+  if (x.side) { if ((paceStill(S) || x.fresh) && paceMay(S, 'plain')) { delete x.side; delete x.council; x.until = Math.min(x.until, S.tick + 12); } return; }
+  if (paceMay(S, kind) || x.k === 'oath' || x.k === 'fall') return; // a word whose day has come waits for nobody
+  x.side = 1; x.until = Math.max(x.until, S.tick + (x.k === 'season' ? PACE_WAIT * 2 : PACE_WAIT));
+}
 const STOP_GAP = 90;             // days after a stop (the season's council aside) without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
@@ -58,7 +63,6 @@ function askSide(S, x) {
     if (x.days) x.until = S.tick + x.days;
     return;
   }
-  if (x.k === 'place' && ((S.hero.placed || {})[x.bk] || 0) < PLACE_KNOWN) return; // where to build stops the clock until he has chosen twice; then it waits aside, and unanswered it falls to the elders
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);
@@ -228,7 +232,8 @@ function askExpire(S) {
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
-  const was = x.k === 'season' ? null : goalCount(S, a), r = askAnswer(S, a, x, opt, late), H = S.hero; // the season's own work counts itself
+  const was = x.k === 'season' ? null : goalCount(S, a), T = turnLook(S, a, x), r = askAnswer(S, a, x, opt, late), H = S.hero; // the season's own work counts itself
+  const turn = H && H.last1 && x.k !== 'season' && turnWord(S, a, x, T); if (turn) H.last1.turn = turn; // the page holds the clock only for these (58-chronicler)
   const step = was && H && !H.dead && S._a.has(a.id) && goalStep(was, goalCount(S, a)); if (step && H.last1) H.last1.goal = step;
   return r;
 }
@@ -241,7 +246,7 @@ function askAnswer(S, a, x, opt, late) {
   if (x.k === 'scene') return sceneResolve(S, a, x, opt, late, said); // Ш2 (58-scene)
   if (x.k === 'season') return seasonPick(S, a, x, opt, said); // m82
   if (x.k === 'case') return caseResolve(S, a, x, opt, said); // m83
-  if (x.k === 'place') return placeResolve(S, a, x, opt, late, said); // КМ9.2
+  if (x.k === 'place') return said(''); // a save from before Фаза А: the place is chosen on the map now
   if (x.k === 'hands') return handsResolve(S, a, x, opt, late, said); // КМ9.3
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5

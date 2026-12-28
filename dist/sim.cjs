@@ -13155,9 +13155,9 @@ const feudOn = (m, B) => !!B && !!m.feud && !m.feud.done && m.feud.g === B.id;
 
 // one voter: the score (yes above 0) and the reasons that moved him, strongest first
 function assentVote(S, g, m, kind, o) {
-  const L = S._a.get(g.leader), r = [];
+  const L = o.by || S._a.get(g.leader), r = []; // o.by: a villager's word, not the chief's (58-propose)
   const add = (v, why) => { if (v) r.push([v, why]); };
-  if (L && m !== L) add(0.3 * ((m.trust && m.trust[L.id]) || 0), (m.trust && m.trust[L.id] || 0) > 0 ? 'верят вождю' : 'не верят вождю');
+  if (L && m !== L) add((o.by ? 0.5 : 0.3) * ((m.trust && m.trust[L.id]) || 0), `${(m.trust && m.trust[L.id] || 0) > 0 ? 'верят' : 'не верят'} ${o.by ? 'вам' : 'вождю'}`);
   const B = o.B;
   if (kind === 'raid') {
     add(-0.12, 'война — это смерти');
@@ -13198,22 +13198,23 @@ function assentVote(S, g, m, kind, o) {
     else if (k === 'thing') add(g.gov === 'assembly' ? 0.4 : 0.1, 'место схода нужно всем');
     else commonVote(S, g, m, k, add); // 58-town-raise
   }
+  if (o.more) o.more(m, add);
   const s = r.reduce((t, [v]) => t + v, 0);
   return { s, why: r.filter(([v]) => (s > 0) === (v > 0)).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0])).map(([, w]) => w) };
 }
 // the gathering: who is for and against and why (the chief who puts it is for it)
 function assentCount(S, g, kind, o) {
-  const L = S._a.get(g.leader), yes = [], no = [], forW = {}, agW = {};
+  const L = o.by || S._a.get(g.leader), yes = [], no = [], forW = {}, agW = {}, said = {};
   const hard = [];
   for (const m of assentVoters(S, g)) {
     if (m === L) { yes.push(m); continue; }
     const v = assentVote(S, g, m, kind, o), W = v.s > 0 ? forW : agW;
     (v.s > 0 ? yes : no).push(m);
     if (v.s < ASSENT_HARD) hard.push(m);
-    if (v.why[0]) W[v.why[0]] = (W[v.why[0]] || 0) + 1;
+    if (v.why[0]) { W[v.why[0]] = (W[v.why[0]] || 0) + 1; said[m.id] = v.why[0]; }
   }
   const top = W => Object.entries(W).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 3);
-  return { yes, no, hard, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
+  return { yes, no, hard, said, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
 }
 const assentWhy = W => W.map(([w, c]) => `${w} (${c})`).join('; ');
 const ASSENT_ACC = { workshop: 'мастерскую', mill: 'мельницу', tavern: 'корчму', tower: 'дозорную вышку', chapel: 'часовню у дороги', bath: 'баню', smithy: 'кузню' };
@@ -13253,7 +13254,7 @@ function assent(S, g, kind, o) {
 }
 // beginSite: a big building in a village with a veche is begun only if the gathering agrees
 function assentBuild(S, g, site) {
-  if (!site || !ASSENT_BIG.has(site.kind) || site.repair || !g.members) return true;
+  if (!site || !ASSENT_BIG.has(site.kind) || site.repair || site.agreed || !g.members) return true; // agreed: the gathering has said yes already (58-propose)
   return assent(S, g, 'build', { k: site.kind });
 }
 // the rights of the chief of g, in words (the hero's tab)
@@ -13330,12 +13331,13 @@ function builtFor(S, g, b) {
   const kinOf = id => id === a.id ? 'self' : id === a.spouse ? 'spouse' : id === a.father || id === a.mother ? 'parent' : S.agents.some(c => c.id === id && (c.father === a.id || c.mother === a.id)) ? 'child' : null;
   const O = (H.orders || []).find(O => O.k === 'build' && O.g === g.id && O.bk === b.kind && O.begun != null && b.built >= O.begun && b.built <= (O.end || S.tick));
   const ruled = (H.ruled || []).some(r => r.g === g.id && b.built >= r.from && b.built <= r.to);
-  const k = own != null ? kinOf(own) : null;
+  const k = own != null ? kinOf(own) : null, folk = b.folk === a.id || O && O.folk; // the gathering took it up from him (58-propose)
   if (k === 'self') out.mine = `${yours} ${word}`;
   else if (k === 'spouse' || k === 'parent' || k === 'child') out.mine = `${word} вашей семьи`;
+  else if (folk) out.mine = `${word} — по вашему почину`;
   else if (O) out.mine = `${word} — по вашему слову`; // approvedBy is only the head of the day: not «your word»
   else if (ruled) out.mine = `${word} — при вас`;
-  const how = `${put} в ${y}${O ? ' по вашему слову' : ''}${ruled ? ', когда вы были главой' : ''}`;
+  const how = `${put} в ${y}${folk ? ' по вашему почину' : O ? ' по вашему слову' : ''}${ruled ? ', когда вы были главой' : ''}`;
   out.line = `${capW(out.mine && !out.mine.startsWith(word) ? out.mine : word)}: ${how}${b.state && b.state !== 'standing' ? `; теперь ${{ f: { worn: 'обветшала', burned: 'сгорела' }, n: { worn: 'обветшало', burned: 'сгорело' }, p: { worn: 'обветшали', burned: 'сгорели' } }[gn]?.[b.state] || out.state}` : ''}${b.mends ? `, чинили ${b.mends} ${pl(b.mends, 'раз', 'раза', 'раз')}` : ''}`;
   return out;
 }
@@ -13832,7 +13834,6 @@ function chiefWhyNot(S, a, g, applying = false) {
   if (a.war || a.car || unfree(a)) return 'сейчас вы не вольны распоряжаться';
   if (['case', 'season', 'war', 'hands'].some(k => askOpen(S, k, old))) return 'сначала ответьте на открытый вопрос';
   if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key) return 'завтра новый сезон: тогда и решите на совете';
-  if (T.k === 'build' && H.build && H.build.begun) return `${BUILD_NOM[H.build.k]} уже строится: сезон отдан стройке`;
   if (T.k === 'raid' && T.war) return 'войско уже в походе';
   return '';
 }
@@ -13840,11 +13841,6 @@ function chiefWhyNot(S, a, g, applying = false) {
 function chiefCan(S, a, g, applying = false) {
   if (chiefWhyNot(S, a, g, applying)) return [];
   const T = S.hero.task, out = [], n = g.members.length;
-  // one building at a time (58-roles: S.hero.build): a new one in place of one not begun says so
-  const HB = S.hero.build && S.hero.build.g === g.id && !S.hero.build.begun ? S.hero.build : null, held = chiefHeld(S, g); // held: laid out on the map by himself
-  for (const x of chiefNeeds(S, a, g)) {
-    if (x.build && !(T.k === 'build' && T.bk === x.k) && (!held || held === x.k)) out.push({ k: x.k, label: `Затеять ${BUILD_ACC[x.k]}${HB ? ` вместо ${CHIEF_GEN[HB.k]}` : ''}`, sub: [x.text, chiefWood(g, x.k), ...chiefPrice(S, a, g, x.k)].filter(Boolean).join('; ') });
-  }
   const P = peaceTarget(S, g);
   if (P && T.k !== 'peace') { const h = S.hostility[key(g.id, P.id)] || 0; out.push({ k: 'peace', label: h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, sub: [`дары из общего амбара — до ${measG(chiefGift(g))}`, ...chiefPrice(S, a, g, 'peace')].join('; ') }); }
   const R = raidTarget(S, g, applying ? 0.85 : 1);
@@ -13898,7 +13894,7 @@ function chiefPrice(S, a, g, k) {
     const R = raidTarget(S, g), nb = warband(S, g).length, h = R ? S.hostility[key(g.id, R.id)] || 0 : 0;
     if (R) out.push(`уйдут ${nb} ${pl(nb, 'воин', 'воина', 'воинов')}, кто-то может не вернуться; ${h >= 0.12 ? `вражда с «${R.name}» станет злее` : `«${R.name}» станет врагом надолго`}`);
   }
-  if (T && T.key === seasonKey(S) && OWN_DROP[T.k]) out.push(`своё дело сезона — ${OWN_DROP[T.k]} — бросите`);
+  if (!BUILD_NOM[k] && T && T.key === seasonKey(S) && OWN_DROP[T.k]) out.push(`своё дело сезона — ${OWN_DROP[T.k]} — бросите`);
   return out.filter(Boolean);
 }
 const chiefGift = g => Math.round(Math.min(4, Math.max(1, g.treasury * 0.08), Math.max(0, g.treasury) * 0.3) * 10) / 10;
@@ -13910,20 +13906,19 @@ function chiefGive(S, a, g) {
 }
 
 /* --- the orders --- */
-// change the season's work now: o.k — a building's kind, or rule / raid / peace / retinue
+// change the season's work now: o.k — rule / raid / peace / retinue (what is to be built is set down on the map: 58-town-raise)
 function chiefCmd(S, o) {
   const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (BUILD_NOM[o.k]) return { ok: false, why: 'место под постройку выбирают на карте: «Строить»' };
   const no = chiefWhyNot(S, a, g, true); if (no) return { ok: false, why: no };
-  // somebody may leave or die in the night after the button was pressed: a village of eight does not lose its bath for that
-  const c = chiefCan(S, a, g, true).find(x => x.k === o.k) || (BUILD_NOM[o.k] && chiefBuildNeed(S, g, o.k, 2)); if (!c) return { ok: false, why: 'это сейчас не затеять' };
+  const c = chiefCan(S, a, g, true).find(x => x.k === o.k); if (!c) return { ok: false, why: 'это сейчас не затеять' };
   H.asks = (H.asks || []).filter(x => !(x.k === 'case' && x.t >= S.tick)); // the turn of the work he leaves goes with it
-  const old = H.task, build = !!BUILD_NOM[o.k];
+  const old = H.task;
   const x = { s: old.s };
-  if (build) x.build = [o.k];
   if (o.k === 'raid') x.raid = raidTarget(S, g, 0.85)?.id;
   if (o.k === 'peace') { const P = peaceTarget(S, g); x.peace = P && P.id; x.gift = chiefGift(g); }
   if (o.k === 'retinue') x.ret = retinuePicks(S, g, a).map(m => m.id);
-  const r = seasonPick(S, a, x, build ? 'build' : o.k, (why, ok) => ({ ok: ok !== false, why }));
+  const r = seasonPick(S, a, x, o.k, (why, ok) => ({ ok: ok !== false, why }));
   if (!r.ok) return r;
   // the old season's order that was not begun is off, and says why (a building is replaced by orderBuild itself)
   if (old.o && old.o !== H.task.o) { const O = orderOpen(S, y => y.n === old.o); if (O) orderSet(S, O, 'off', `вы сменили дело: ${lcFirst(c.label)}`, 'changed'); }
@@ -13973,8 +13968,8 @@ function chiefAim(S, a, g, out, push) {
   const ruling = T && T.key === seasonKey(S) && T.k === 'rule';
   let now = !T || T.key !== seasonKey(S) ? 'дело на сезон ещё не выбрано' : ruling ? `правите, недовольных ${unhappy(S, g)} из ${n - 1}` : roleTail(S, a, g, T).replace(/^([^:]{2,30}): /, '$1 — ') || CHIEF_DOING[T.k] || 'своё дело на сезон';
   // a building he ordered earlier goes on while he does another thing: it is said too
-  const B = H.build && H.build.g === g.id && !(T && T.k === 'build' && T.bk === H.build.k) ? H.build : null;
-  if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(roleTail(S, a, g, { k: 'build', bk: B.k }).replace(/^[^:]*: /, '')) || 'ждёт'}`;
+  const B = H.build && H.build.g === g.id ? H.build : null;
+  if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(buildTail(S, g, B).replace(/^[^:]*: /, '')) || 'ждёт'}`;
   // his own roof: a chief in a shalash is seen by all (разбор 3)
   const r = heroRoof(S), rb = r && r.build;
   if (r && r.live !== 'own') {
@@ -14015,14 +14010,16 @@ function chiefAim(S, a, g, out, push) {
   }
   const can = chiefCan(S, a, g), why = chiefWhyNot(S, a, g), give = chiefGive(S, a, g);
   // the deed that answers what the village waits for first
-  // a building already ordered and waiting is not undone first thing: another one in its place comes last, if at all
-  const swap = x => !!BUILD_NOM[x.k] && !!(H.build && H.build.g === g.id && !H.build.begun);
-  const first = top && (top.build ? can.find(x => x.k === top.k && !swap(x)) : top.k === 'peace' ? can.find(x => x.k === 'peace') : null);
+  // what is to be built has one door: «Строить» on the map, with the very thing the village waits for in hand (Фаза А). While
+  // one building is on its way the next is not talked of
+  const raise = !B && need.find(x => x.build && !commonNo(S, a, g, x.k)), first = top && top.k === 'peace' ? can.find(x => x.k === 'peace') : null;
+  const raiseAct = x => push({ k: 'cmd', cmd: 'place', arg: x.k, label: `Выбрать место: ${BUILD_NOM[x.k]}. ${ucFirst([x.text, chiefWood(g, x.k), ...chiefPrice(S, a, g, x.k)].filter(Boolean).join('; '))}` });
   if (top && top.k === 'bread' && give) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
   // what they grumble at first is his own share: he can take less, and that lasts longer than a feast
   if (sore && g.take > 0.18 && (H.share || 'mid') !== 'low' && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
   if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})` }); }
   if (first) push({ k: 'cmd', cmd: 'chief', arg: first.k, label: `${first.label}: ${first.sub}` });
+  if (raise && top.build) raiseAct(raise);
   const fold = need.some(x => x.k === 'fade') ? chiefFold(S, a, g) : null;
   if (fold && out.acts.length < 2) push({ k: 'cmd', cmd: 'fold', arg: fold.o.id, label: foldLabel(fold) });
   const home = chiefHome(S, a, g); if (home) push({ k: 'cmd', cmd: 'home', label: chiefHomeLabel(home) });
@@ -14031,11 +14028,10 @@ function chiefAim(S, a, g, out, push) {
   const haul = chiefHaul(S, a, g); if (haul) push({ k: 'cmd', cmd: 'haul', label: haulLabel(haul) });
   if (top && top.k === 'unrest' && T && T.k !== 'rule') { const r = can.find(x => x.k === 'rule'); if (r) push({ k: 'cmd', cmd: 'chief', arg: 'rule', label: r.label }); }
   // what else he could set going now, and the grain he has
-  for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !swap(x) && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
+  if (raise && !top.build && out.acts.length < 2) raiseAct(raise);
+  for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
   if (give && !out.acts.some(y => y.cmd === 'give') && a.wealth >= 3 * CHIEF_GIVE_MIN) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
   if (vira && vira.ok && !F0.kill && out.acts.length < 3 && !out.acts.some(y => y.cmd === 'vira')) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
-  const sw = top && top.build && can.find(x => x.k === top.k && swap(x));
-  if (sw && out.acts.length < 3) push({ k: 'cmd', cmd: 'chief', arg: sw.k, label: `${sw.label}: ${sw.sub}` });
   if (!out.acts.length) out.note = why ? `${ucFirst(why)}.` : 'Затеять сейчас нечего: на совете нового сезона будет из чего выбрать.';
   return out;
 }
@@ -14401,19 +14397,16 @@ const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.
 function askOpen(S, k, pred) { for (const x of (S.hero && S.hero.asks) || []) if (x.k === k && (!pred || pred(x))) return x; return null; }
 function askRefused(S, k, who) { const t = S.hero && S.hero.no && S.hero.no[k + ':' + (who || 0)]; return t !== undefined && S.tick - t < ASK_COOL; }
 function askNo(S, k, who) { (S.hero.no || (S.hero.no = {}))[k + ':' + (who || 0)] = S.tick; }
-// how many times within a year the clock has stopped for him: a question, a birth, a death (not the season's council)
-function heroHalt(S) { const H = S.hero; H.halts = (H.halts || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick); }
+// how many times within a year the clock has stopped for him: a question, the season's council, a birth, a death (58-chronicler paceNote)
 const heroHalts = S => (S.hero.halts || []).filter(t => S.tick - t < 360).length;
 // a question to the hero: why it comes (a chronicle line if there is one), the options and what the rule would do
 function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
-  askSide(S, x);
-  if (!x.side) {
-    H.stopT = S.tick;
-    if (x.k !== 'season') { H.stopW = S.tick; heroHalt(S); } // without the season's council, which comes in its own time
-  }
+  askSide(S, x); pacedAsk(S, x);
+  if (x.side) paceNote(S, 1);
+  else if (!x.own) { if (x.k !== 'season') H.stopW = S.tick; paceNote(S, 0, x.grave || PACE_GRAVE.has(x.k)); } // stopW: without the season's council, which comes in its own time; own: he has gone there himself, nothing has stopped him
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -14427,10 +14420,18 @@ function ask(S, k, o) {
 // neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
 // «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
 // does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
-const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss', 'place']);
-const PLACE_KNOWN = 2;           // so many times a chief is stopped to choose a place for one kind of building (docs/playtest/review-9.md)
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
 const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
 const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15, place: 10 }; // days aside; the rest wait for the council of the season
+// the budget of stops (58-chronicler): what may not stop the clock today waits aside, with days enough to be seen there; and
+// when the clock has not stopped for long, what would have waited aside is asked aloud. A scene has asked already (scenePace)
+function pacedAsk(S, x) {
+  if (x.k === 'scene' || x.own) return;
+  const kind = PACE_GRAVE.has(x.k) ? 'grave' : PACE_MUST.has(x.k) ? 'turn' : 'plain';
+  if (x.side) { if ((paceStill(S) || x.fresh) && paceMay(S, 'plain')) { delete x.side; delete x.council; x.until = Math.min(x.until, S.tick + 12); } return; }
+  if (paceMay(S, kind) || x.k === 'oath' || x.k === 'fall') return; // a word whose day has come waits for nobody
+  x.side = 1; x.until = Math.max(x.until, S.tick + (x.k === 'season' ? PACE_WAIT * 2 : PACE_WAIT));
+}
 const STOP_GAP = 90;             // days after a stop (the season's council aside) without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
@@ -14440,7 +14441,6 @@ function askSide(S, x) {
     if (x.days) x.until = S.tick + x.days;
     return;
   }
-  if (x.k === 'place' && ((S.hero.placed || {})[x.bk] || 0) < PLACE_KNOWN) return; // where to build stops the clock until he has chosen twice; then it waits aside, and unanswered it falls to the elders
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);
@@ -14610,7 +14610,8 @@ function askExpire(S) {
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
-  const was = x.k === 'season' ? null : goalCount(S, a), r = askAnswer(S, a, x, opt, late), H = S.hero; // the season's own work counts itself
+  const was = x.k === 'season' ? null : goalCount(S, a), T = turnLook(S, a, x), r = askAnswer(S, a, x, opt, late), H = S.hero; // the season's own work counts itself
+  const turn = H && H.last1 && x.k !== 'season' && turnWord(S, a, x, T); if (turn) H.last1.turn = turn; // the page holds the clock only for these (58-chronicler)
   const step = was && H && !H.dead && S._a.has(a.id) && goalStep(was, goalCount(S, a)); if (step && H.last1) H.last1.goal = step;
   return r;
 }
@@ -14623,7 +14624,7 @@ function askAnswer(S, a, x, opt, late) {
   if (x.k === 'scene') return sceneResolve(S, a, x, opt, late, said); // Ш2 (58-scene)
   if (x.k === 'season') return seasonPick(S, a, x, opt, said); // m82
   if (x.k === 'case') return caseResolve(S, a, x, opt, said); // m83
-  if (x.k === 'place') return placeResolve(S, a, x, opt, late, said); // КМ9.2
+  if (x.k === 'place') return said(''); // a save from before Фаза А: the place is chosen on the map now
   if (x.k === 'hands') return handsResolve(S, a, x, opt, late, said); // КМ9.3
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
@@ -14825,6 +14826,11 @@ function splitOff(S, a, g, L, sup, why) {
 /* ---------- Ш6 «Летописец»: ритм сцен, голос хроники, чёрные лебеди (docs/CAMPAIGN_V2.md, «Изюминки» 6 и 9) ---------- */
 // The chronicler is the hand that keeps the drama of a hero's life in measure. It writes nothing for a world without a
 // hero (мир без героя не меняется), and everything it keeps lives in S.chron, made on the hero's first day.
+// 0. The one budget of stops (Фаза А, paceMay below): whoever wants to stop the clock — a question, a scene, a tale, a boat
+//    at the shore, the season's work and its council, a chapter's evening, a page of the family — asks here first. Any
+//    thirty days hold three stops, any year nine; only trouble (death, illness, war, fire, hunger) comes unasked. What may
+//    not stop the clock waits aside. And the other way round: after two and a half months without a stop the next thing
+//    that has to do with the hero's own work, house, debts and people is asked aloud (paceStill).
 // 1. The rhythm (chronPace, read by scenesDay): the village's own requests (ambient scenes) are held
 //    - for CHRON_QUIET days after a heavy turn: a word of the hero broken, a hidden roll lost, a death in his family —
 //      after a hard fork a quiet season;
@@ -14854,6 +14860,127 @@ const SWAN_WAIT = 20;               // a swan's scene that never came: the swan 
 const SEASON_INS = ['Зимой', 'Весной', 'Летом', 'Осенью'];
 
 const chronOn = S => !!(S.hero && !S.noChronicler);
+
+/* --- 0. the one budget of stops --- */
+const PACE_DAYS = 30, PACE_MONTH = 3;  // any thirty days: three stops at most
+const PACE_YEAR = 9, PACE_ROOM = 6;    // any 360 days: nine; the last three places are kept for the turns of great chapters. Trouble is not counted here: a hungry winter must not leave the rest of the year dumb
+const PACE_APART = 12;                 // days between a stop and one that could have waited
+const PACE_STILL = 75;                 // so long without a stop: what comes now is asked aloud, and what waits aside is brought up
+const PACE_LONE = 45;                  // …for one who lives without a village
+const PACE_SOON = 8;                   // …when it has waited aside a week already: he has seen it and let it be
+const PACE_WAIT = 10;                  // days at least that a thing put aside by the budget waits there
+const PACE_SIDE = 3, PACE_SIDE_YEAR = 14; // and what waits aside is not a heap either: requests that nobody has to make
+// trouble asks nobody: it stops the clock whatever the month was
+const PACE_GRAVE = new Set(['brink', 'kid', 'war', 'threat', 'fall']);
+const PACE_GRAVE_KEY = /^(swan\.(fire|murrain)|woods\.storm|alone\.(first|hunger|winter|wolf)|sail\.raid|elder\.raid|hungry\.(?!go$)|dusk\.|isle\.|voy\.)/;
+// the beginning, the crossroads and the end of a great chapter. Everything between them is an evening of it: it waits aside, and
+// the same roads and doors stand in «Моё дело»
+const PACE_TURN_KEY = /^(elder\.(meet|won|lost|tie|call)|mut\.(sign|meet|won)|crown\.what|call\.come|sail\.(first|drift|guest)|sea\.|swan\.|alone\.|feast\.boast)/; // (a feast is once a year, and the cup does not wait till next week)
+const PACE_STEP_KEY = /^(elder|mut|hungry|hand|call|sail)\./;
+const PACE_MUST = new Set(['oath', 'exile', 'hered', 'wed', 'will', 'band', 'season', 'pledge', 'feud']); // a turn of his own life
+const paceCount = (S, days) => ((S.hero && S.hero.halts) || []).filter(t => S.tick - t < days).length;
+const paceYear = S => { const H = S.hero, G = new Set(H.graves || []); return (H.halts || []).filter(t => S.tick - t < 360 && !G.has(t)).length; };
+// a great chapter is under way: two of the month's three places are kept for its turns
+const paceChapter = S => elderOn(S) || mutOn(S) || hgrOn(S);
+const paceLast = S => { const H = S.hero, L = H.halts || []; return L.length ? L[L.length - 1] : H.since || 0; };
+const paceKind = (S, key, c) => (PACE_GRAVE_KEY.test(key) ? 'grave' : PACE_TURN_KEY.test(key) || key === 'elder.go' && c && c.first ? 'turn' : 'plain');
+// may the clock be stopped today for a thing of this kind: 'grave' | 'turn' | 'plain'
+function paceMay(S, kind) {
+  if (!chronOn(S) || kind === 'grave' || S.sea && (seaAway(S) || seaGuest(S))) return true; // on a voyage every hour is his own
+  const m = paceCount(S, PACE_DAYS), y = paceYear(S);
+  const gap = S.tick - paceLast(S); if (gap >= paceLong(S)) return true; // a silence like that comes four times a year at most: no other ceiling is needed
+  if (kind === 'turn') return m < PACE_MONTH && y < PACE_YEAR;
+  return m < (paceChapter(S) ? 1 : PACE_MONTH - 1) && gap >= PACE_APART && y < PACE_ROOM;
+}
+// the house is in mourning: silence is right then
+const paceMourns = S => !!(S.chron && S.chron.grief.length && S.tick - S.chron.grief[S.chron.grief.length - 1].t < CHRON_QUIET);
+// a long silence: the clock has not stopped for two and a half months, and nothing great is going on
+// (by one's own fire or in a camp on the road there are few voices, and what they say is not put aside for so long)
+const paceLong = S => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); return g && g.home ? PACE_STILL : PACE_LONE; };
+const paceStill = S => chronOn(S) && !!S.hero.decide && !S.hero.dead && !paceMourns(S) && !tableOn(S) && S.tick - paceLast(S) >= paceLong(S);
+// …and the longer it lasts, the sooner a thing that has been before may come again (a share of its usual rest)
+const paceEase = S => (!paceStill(S) ? 1 : S.tick - paceLast(S) < PACE_STILL + 20 ? 0.5 : 0.12);
+// The first months of a life speak of the work he has chosen (Фаза А). They used to be the same evenings for a hunter, a
+// builder and a ploughman; now until his own work has spoken twice — or four months have passed — what the village asks
+// anybody about waits, and the season's own case comes soon and aloud
+const PACE_YOUNG = 120, PACE_YOUNG_N = 2;
+const WORK_SCENE = {
+  roof: /^(near\.(build|hands)|yard\.threshold|woods\.storm)/, hunt: /^(woods\.|tempt\.hoard)/, field: /^(stray\.|ties\.(store|borrow)|ryad\.)/, serve: /^(store\.|ties\.store|vouch\.)/,
+  canvass: /^(power\.|crown\.|well\.talk|mut\.sign)/, court: /^(heart\.|yard\.parent|near\.court)/, help: /^(near\.|debt\.|ties\.)/, rule: /^(store\.|court\.|power\.|crown\.)/, learn: /^near\./
+};
+const paceYoung = S => { const H = S.hero; return chronOn(S) && !H.dead && !!H.task && !!WORK_SCENE[H.task.k] && S.tick - (H.since || 0) < PACE_YOUNG && (H.workN || 0) < PACE_YOUNG_N; };
+const paceOwnWork = (S, key) => !!(S.hero.task && WORK_SCENE[S.hero.task.k] && WORK_SCENE[S.hero.task.k].test(key));
+// is there room aside for one more request that nobody has to make
+const paceSide = S => { if (!chronOn(S)) return true; const L = (S.hero.sides || []).filter(t => S.tick - t < 360); return L.length < PACE_SIDE_YEAR && L.filter(t => S.tick - t < PACE_DAYS).length < PACE_SIDE; };
+// the clock stops (halt) or something is put aside (side): counted in one place
+function paceNote(S, side, grave) {
+  const H = S.hero; if (grave) H.graves = (H.graves || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick);
+  const k = side ? 'sides' : 'halts'; H[k] = (H[k] || []).filter(t => S.tick - t < 360 && (side || t !== S.tick)).concat(S.tick);
+  if (!side) H.stopT = S.tick;
+}
+// an event of the world the page stops for (49-life lifeClaims: the family's weddings and quarrels, his stand against the chief,
+// his village's war, a secret he was told): it takes its place in the budget too
+const PACE_WARD = /опекун|взять .*детей|к себе осиротевш/;
+function paceClaims(S, a, ev) {
+  const H = S.hero, ids = [...(ev.who || []), ...(ev.author ? [ev.author] : []), ...(ev.against || [])], me = ids.includes(a.id), L = H.last1;
+  if (ev.type === 'case' && ev.court && /(^|\. )Вы решаете /.test(ev.text || '')) return false;
+  if (ev.type === 'marriage' && me) return false; // he has said yes himself: the wedding is what came of it
+  const N = H.nine; if (N && (ev.type === 'case' || ev.type === 'exile') && ev.t >= N.t0 && ev.t <= N.at) return false;
+  if (ev.type === 'marriage' || ev.type === 'case') return ids.some(id => { const m = S._a.get(id); return m && (m === a || m.id === a.spouse || m.mother === a.id || m.father === a.id); });
+  const W = H.winter; if (W && W.camp && ev.t >= W.t0 && ev.t <= W.t0 + 90 && (ev.type === 'coup' || ev.type === 'exile')) return false;
+  if (ev.type === 'coup') return (ev.who || [])[0] === a.id;
+  if (ev.type === 'exile') return me;
+  if (ev.type === 'ransom' && L && /^(war|threat)$/.test(L.k) && !L.late && ev.t - L.t < 3) return false;
+  if (ev.type === 'battle' || ev.type === 'ransom') return me || !!a.group && (ev.gs || []).slice(0, 2).includes(a.group) && !ev.causes;
+  return ev.type === 'rite' && me && PACE_WARD.test(ev.text || '');
+}
+// …and if there is no place left, it comes as a letter (the page asks H.soft before it stops, 49-choice): a wedding of a grown
+// daughter in a month that has had its three is good news to read, not a fourth halt. Death and war stop the clock always
+function paceTell(S, id, grave) {
+  if (grave || paceMay(S, 'turn')) { paceNote(S, 0, grave); return true; }
+  const H = S.hero; H.soft = [...(H.soft || []), id].slice(-24); return false;
+}
+/* --- what came of an answer: a word in passing, or a turn of life --- */
+// An answer has its price and its thanks, and they are told while the days go on (the page: 49-came). The clock stands still
+// for the outcome only where life has turned: somebody has died, somebody is driven out or has gone, the village has another
+// chief, a great chapter begins or ends, or a gamble has cost him a good part of what he had. Told in one word (H.last1.turn).
+const TURN_KEY = /^(elder\.(won|lost|tie)|mut\.(meet|won)|hungry\.(rain|open|spring)|dusk\.(bed|eve)|sea\.home)$/, TURN_ASK = new Set(['brink', 'war', 'threat', 'exile', 'fall', 'hered']);
+const TURN_LOSS = 6, TURN_SHARE = 0.35; // a heavy loss: so many measures and such a share of his grain
+function turnLook(S, a, x) {
+  const sc = x.k === 'scene' && S.scenes && S.scenes.open.find(q => q.id === x.scene), g = a.group && S._g.get(a.group);
+  return { key: sc ? sc.key : '', sc, w: a.wealth, g: a.group, L: g ? g.leader : 0, ids: [...new Set([a.spouse, x.who, x.w2, x.f, x.m, ...(sc ? Object.values(sc.cast) : []), ...S.agents.filter(m => m.mother === a.id || m.father === a.id).map(m => m.id)])].filter(id => id != null && S._a.has(id)), free: !a.captive };
+}
+function turnWord(S, a, x, T) {
+  if (!S._a.has(a.id) || S.hero.dead || T.ids.some(id => !S._a.has(id))) return 'death';
+  const g = a.group && S._g.get(a.group);
+  if (T.g !== a.group || T.free && a.captive) return 'exile';
+  if (g && T.L && g.leader !== T.L) return 'power';
+  if (TURN_ASK.has(x.k)) return x.k === 'exile' ? 'exile' : x.k === 'brink' ? 'death' : 'power';
+  if (TURN_KEY.test(T.key)) return 'chapter';
+  const lost = T.w - a.wealth; if (T.sc && T.sc.roll && !T.sc.roll.win && lost >= TURN_LOSS && lost >= T.w * TURN_SHARE) return 'loss';
+  return '';
+}
+// how near a waiting question is to what the hero lives by now: his work, what is being built, his debts, his own people
+function paceNear(S, a, x) {
+  if (x.k === 'hands' || x.k === 'boss') return 4;                                   // his building
+  if (x.k === 'case') return 4;                                                      // the work of his season
+  if (x.k === 'ryadIn' || x.k === 'pledge') return 3;                                // grain and debts
+  const sc = x.k === 'scene' && S.scenes && S.scenes.open.find(q => q.ask === x.id), who = sc ? Object.values(sc.cast) : [x.who];
+  const own = who.map(id => S._a.get(id)).filter(Boolean).reduce((n, m) => Math.max(n, m.id === a.spouse || kin(m, a) ? 3 : bondOf(a, m) || bondOf(m, a) ? 2 : 0), 0);
+  return own + (sc && sc.work ? 2 : 0) + (sc && (SCENES[sc.key] || {}).tale ? 1 : 0);
+}
+// the silence has lasted: the nearest of what waits aside is brought up, and the clock stops for it
+function paceRaise(S, a) {
+  if (!paceStill(S) || !paceMay(S, 'plain')) return false;
+  const L = (S.hero.asks || []).filter(x => x.side && S.tick - x.t >= PACE_SOON && x.until - S.tick >= 1).map(x => [x, paceNear(S, a, x)]).sort((p, q) => q[1] - p[1] || p[0].until - q[0].until || p[0].id - q[0].id);
+  if (!L.length) return false;
+  const x = L[0][0]; delete x.side; delete x.council; x.raised = 1; x.until = Math.max(x.until, S.tick + 4); S.hero.stopW = S.tick; paceNote(S); return true;
+}
+// for the page and the checks: how the year stands
+function heroPace(S) {
+  if (!S.hero) return null; const on = chronOn(S);
+  return { on, soft: (S.hero.soft || []).slice(), month: paceCount(S, PACE_DAYS), year: paceYear(S), quiet: S.tick - paceLast(S), room: on ? paceMay(S, 'turn') : true, still: on && paceStill(S), top: [PACE_MONTH, PACE_YEAR, PACE_STILL] };
+}
 function chronState(S, a) {
   return S.chron || (S.chron = { sk: seasonKey(S), lines: [], swans: [], heavy: -1e9, last: -1e9, swan: null, grief: [], snap: chronSnap(S, a) });
 }
@@ -14866,6 +14993,7 @@ function chronPace(S, a) {
   const C = S.chron, Z = S.scenes, t = S.tick;
   if (C.swan) return { hold: 'swan', thirst: false };
   if (t - C.heavy < CHRON_QUIET) return { hold: 'quiet', thirst: false };
+  if (paceStill(S)) return { hold: '', thirst: true }; // a silence that has lasted too long is broken by whoever has something to say
   if (Z && Z.done.filter(sc => t - sc.t < CHRON_DENSE).length + Z.open.length >= 2) return { hold: 'dense', thirst: false };
   // a tale around the hero needs room for its steps (Ш8): the village asks less while it goes
   if (Z && Z.done.filter(sc => t - sc.t < 360 && !sc.work).length + Z.open.length >= CHRON_YEAR - taleRoom(S)) return { hold: 'full', thirst: false };
@@ -16518,7 +16646,7 @@ function duskOpen(S, a, C, it, bed) {
   if (it.k === 'child') { c.half = yardNum(Math.max(0, a.wealth / 2)); c.halfT = fmtM(c.half); c.cold = (m.trust[a.id] || 0) < 0.15 ? 1 : 0; }
   if (it.k === 'gone') { const K = duskKids(S, a).find(k => k !== m); c.K = K ? K.id : 0; c.Ks = duskKids(S, a).filter(k => k !== m).map(k => k.id); c.hg = a.group; }
   if (it.k === 'after') { const x = duskAfter(S, a, g); if (!x) { duskDone(S, C, it, 'late', 'none'); return null; } Object.assign(c, x); c.folk = g.members.filter(id => id !== a.id && id !== x.A && id !== x.B); }
-  const sc = sceneOpen(S, def, c, a); if (sc) { sc.work = 1; it.sc = sc.id; } return sc;
+  const sc = sceneOpen(S, def, c, a, 1); if (sc) { sc.work = 1; it.sc = sc.id; } return sc;
 }
 
 /* --- the end draws near --- */
@@ -18986,10 +19114,11 @@ const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);
 // the chronicle. His memory is a copy: it never keeps an event in the world's archive, because the archive feeds the
 // world's own decisions (precedents, legends), and a hero who only looks must not change the world.
 const KNOW_KEEP = new Set(['self', 'told', 'deal', 'kin']);
+// (a secret he was told is a page of its own, and takes its place in the budget of stops: 58-chronicler paceTell)
 function heroLearn(S, H, id, t, how) {
   if (H.ev[id]) return;
   H.ev[id] = [t, how];
-  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
+  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (how === 'told' && ev && ev.secret && H.decide) paceTell(S, id, false); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
 }
 // the end of every day: what the hero came to know today
 function heroDay(S) {
@@ -19000,6 +19129,7 @@ function heroDay(S) {
     const ev = eventById(S, id); if (!ev) continue;
     if (ev.secret) { if (ev.know && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, (ev.guilty || []).includes(a.id) ? 'self' : 'told'); continue; }
     const how = heroSees(S, a, ev);
+    if (H.decide && paceClaims(S, a, ev)) paceTell(S, id, /^(battle|ransom|exile)$/.test(ev.type));
     if (how) heroLearn(S, H, id, S.tick, how);
     else if (!ev.quiet && ev.x !== undefined) {
       // news of another community walks to him; a quiet small deed never does
@@ -19032,9 +19162,10 @@ function heroDay(S) {
 // сын», the page an heir turns over years later says whose. The ids are negative, so they never meet the world's event ids; the page reads
 // them through the same memory as the events he took part in. Every hook is behind S.hero and draws no random number.
 const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь', frost: 'мороз: не вышел из метели' };
+const LIFE_SOFT = new Set(['sea', 'grown', 'built', 'word', 'farewell', 'near', 'call', 'elder']); // told by a line, never by a stop (the page: 49-life LIFE_LINE)
 function heroLife(S, type, text, o) {
   const H = S.hero; if (!H || H.dead) return;
-  const id = H.lifeId = (H.lifeId || 0) - 1; heroHalt(S);
+  const id = H.lifeId = (H.lifeId || 0) - 1; if (!LIFE_SOFT.has(type) || o.back) paceTell(S, id, type === 'death'); // a line over the map stops nothing, and is not counted as if it had
   H.ev[id] = [S.tick, 'self'];
   const m = (H.mem || (H.mem = {}))[id] = Object.assign({ t: S.tick, type, text, why: '' }, o);
   for (const k in m) if (m[k] === undefined) delete m[k]; // a save keeps the same page
@@ -19796,7 +19927,7 @@ function nearCmd(S, o) {
   const a = heroDeciding(S), N = a && S.hero.near, x = N && N.open.find(q => q.id === o.id); if (!a || a.id !== o.by) return { ok: false, why: 'это решает сам герой' };
   if (!x) return { ok: false, why: 'поздно: там управились без вас' };
   const no = nearWhy(S, a, x); if (no) return { ok: false, why: no };
-  const def = SCENES[`near.${x.k}`], sc = sceneOpen(S, def, nearCtx(S, a, x), a); if (!sc) return { ok: false, why: 'поздно: там управились без вас' };
+  const def = SCENES[`near.${x.k}`], sc = sceneOpen(S, def, nearCtx(S, a, x), a, 1); if (!sc) return { ok: false, why: 'поздно: там управились без вас' };
   sc.work = 1; N.open.splice(N.open.indexOf(x), 1); if (x.k === 'court') S.scenes.mem[`court:${x.ev}`] = 1; // the loser has been heard: he does not come by himself (58-scenes-mir)
   const St = S.stats.near || (S.stats.near = { go: 0, miss: 0, back: 0 }); St.go++; St[x.k] = (St[x.k] || 0) + 1;
   return { ok: true, scene: sc.id };
@@ -20165,7 +20296,7 @@ function nineBegin(S, o = {}) {
   const foul = mix(['hush', 'rumor', 'sack'], 'pl'), run = R('run') < 0.45 ? c.id : red.id, sq = R('sack') < 0.4 && twist !== 'tried' ? c.id : D('sq', sus.filter(m => m !== c)).id;
   W.plans = ['calm', 'snow', ...foul, R('fl') < 0.6 ? 'flee' : 'calm', 'calm']; W.run = run; W.sq = sq; if (R('early') < 0.4) [W.plans[0], W.plans[1]] = ['snow', 'calm'];
   const held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() }; if (held.asks.length) H.held = held; H.asks = [];
-  (H.nines || (H.nines = [])).push({ t: S.tick, kind, twist, how: '' }); W.plan = W.plans[0]; H.stopT = S.tick;
+  (H.nines || (H.nines = [])).push({ t: S.tick, kind, twist, how: '' }); W.plan = W.plans[0]; if (o.wait) paceNote(S); else H.stopT = S.tick; // wait: it has come to him unasked, and the page has stopped the clock
   // the world knows of it at once: the chronicle, his life, and the one who lies there
   const x = nineX(S, W, 0), text = kind === 'barn' ? `Ночью у ${wG(a)} сгорел амбар: дверь подпёрли снаружи` : kind === 'beat' ? `${wA(v)} находят утром без памяти: ${fem(v, 'его', 'её')} ударили` : `${a.name} не верит, что ${o.dead.name} ${fem(o.dead, 'умер сам', 'умерла сама')}`;
   const ev = note(S, 'case', text, a.x, a.y, g.hue, { who: [a.id, ...(v ? [v.id] : [])], gs: [g.id] }); bio(S, a, 'case', kind === 'barn' ? `Ночью сожгли амбар: пропало ${fmtM(lost)} зерна` : kind === 'beat' ? `Ночью ударили ${wA(v)}` : `Узнаёт: ${x.whom.replace('кто убил', 'кто-то убил')}`, ev.id);
@@ -20183,7 +20314,7 @@ function nineComes(S) {
   const H = S.hero, a = heroDeciding(S), age = S.tick - H.since; if (!a || !a.group || age < NINE_AGE / 2) return;
   const G = H.grief, sad = G && S.tick - G.t >= 4 && S.tick - G.t <= 14 && dramaRoll(S, `nine:grief:${G.id}`) < 0.5, due = !sad && age >= NINE_AGE && (S.tick + a.id * 7) % 30 === 0 && dramaRoll(S, `nine:come:${a.id}:${S.tick}`) < NINE_ODDS;
   if (!sad && !due || a.captive || (H.asks || []).some(q => !q.side) || (H.woo && S.tick - H.woo.at < 60) || (H.winter && S.tick - (H.winter.at || H.winter.t0 || 0) < 60)) return;
-  const g = S._g.get(a.group); if (!g || g.sick || !nineCan(S)) return;
+  const g = S._g.get(a.group); if (!g || g.sick || !paceMay(S, 'plain') || !nineCan(S)) return;
   nineBegin(S, { wait: 1, ...(sad ? { dead: G, how: G.how } : {}) });
 }
 function nineX(S, W, qid, more) {
@@ -21090,7 +21221,7 @@ function orderBuild(S, a, g, B) {
   // the same building ordered again: the old order goes on, and its history says it was repeated
   if (old && old.bk === B.k && old.g === g.id) { B.o = old.n; old.h.push([S.tick, old.st, 'вы повторили распоряжение']); if (old.h.length > ORD_HIST) old.h.shift(); old.rep = (old.rep || 0) + 1; old.ch = S.tick; return old; }
   if (old) orderSet(S, old, 'off', `заменено: вы велели ставить ${BUILD_ACC[B.k]}`, 'replaced');
-  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k, ...(ASSENT_BIG.has(B.k) && g.wantH !== undefined && livingHouses(g).length < g.wantH && { homeless: 1 }) }); // КМ10.3: begun while families have no roof
+  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k, ...(B.folk && { folk: 1 }), ...(ASSENT_BIG.has(B.k) && g.wantH !== undefined && livingHouses(g).length < g.wantH && { homeless: 1 }) }); // КМ10.3: begun while families have no roof
   B.o = O.n;
   orderBuildDay(S, a, g, O);
   return O;
@@ -21103,13 +21234,15 @@ function orderBuildTry(S, g, B, site, ok) {
   O.begun = S.tick; O.site = g.site && g.site.id; O.c = g.site && g.site.c; O.fb0 = g.fboats || 0;
   orderSet(S, O, 'work', `начали в ${ordYear(S.tick)}${O.at && B.at ? `, ${O.at.word}` : ''}`, 'begun');
 }
+// «солеварня» → «солеварню», «дозорная вышка» → «дозорную вышку»: the adjectives and the first noun, no farther
+const accWord = w => { let done = 0; return w.split(' ').map(p => { if (done) return p; if (/(ая|яя)$/.test(p)) return p.replace(/ая$/, 'ую').replace(/яя$/, 'юю'); done = 1; return p.replace(/а$/, 'у').replace(/я$/, 'ю'); }).join(' '); };
 const siteWord = (S, st) => {
   if (!st) return '';
   if (st.kind === 'house') { const h = st.forH && S._a.get(st.forH); return h ? `избу ${nameCase(h, 'dative')}` : 'избу'; }
   if (st.kind === 'field') return 'новое поле';
   if (st.kind === 'clear') return 'росчисть под поле';
   if (BUILD_ACC[st.kind]) return BUILD_ACC[st.kind];
-  const K = BUILD_KINDS[st.kind]; return K && K.word ? K.word : 'другую стройку';
+  const K = BUILD_KINDS[st.kind]; return K && K.word ? accWord(K.word) : 'другую стройку';
 };
 // the village an order was given in is gone: emptied, merged into another, or on the move
 function goneWhy(S, a, O) {
@@ -21168,10 +21301,12 @@ function builtNow(S, g, O) {
 function orderBuilt(S, a, g, O, ok) {
   const H = S.hero; if (H.build && H.build.o === O.n) H.build = null;
   if (!a || !H.decide || a.group !== g.id) return;
-  const w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — по вашему слову` : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
-  heroLife(S, 'built', `${w.replace(' — по вашему слову', '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `велено в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
+  if (ok && O.folk) proposeDone(S, a, g, O);
+  const by = O.folk ? 'по вашему почину' : 'по вашему слову', w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — ${by}` : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
+  heroLife(S, 'built', `${w.replace(` — ${by}`, '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `${O.folk ? 'решено на сходе' : 'велено'} в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
 }
 function orderBuildDay(S, a, g, O) {
+  if (O.folk && !O.begun && S.hero.build && S.hero.build.o === O.n) { const h = S._g.get(O.g); if (h && h.home && !h.dead && commonOne(O.bk) && commonStands(h, O.bk)) { proposeBack(S, a, h, O); return orderSet(S, O, 'off', 'деревня поставила раньше и без вас', 'stands'); } }
   const og = S._g.get(O.g);
   if (!og || !og.home || og.dead) return orderSet(S, O, 'off', goneWhy(S, a, O), 'gone');
   if (O.begun) {
@@ -21189,7 +21324,7 @@ function orderBuildDay(S, a, g, O) {
   }
   const B = S.hero.build;
   if (!a) return orderSet(S, O, 'off', 'вас не стало: распоряжение никто не исполнил', 'dead');
-  if (og.leader !== a.id) { const L = S._a.get(og.leader); return orderSet(S, O, 'off', `вы больше не глава${L ? `: теперь решает ${L.name}` : ''}`, 'notchief'); }
+  if (og.leader !== a.id && !O.folk) { const L = S._a.get(og.leader); return orderSet(S, O, 'off', `вы больше не глава${L ? `: теперь решает ${L.name}` : ''}`, 'notchief'); }
   if (!B || B.o !== O.n) return orderSet(S, O, 'off', 'распоряжение снято', 'lost');
   const [why, rk] = buildWait(S, og, O);
   return orderSet(S, O, 'wait', why, rk);
@@ -21304,7 +21439,7 @@ function ordersDay(S) {
 /* --- for the page --- */
 function heroOrders(S) {
   const H = S.hero; if (!H) return null;
-  const v = O => ({ n: O.n, k: O.k, t: O.t, what: O.what, rep: O.rep || 0, st: O.st, stWord: O.k === 'share' && O.st === 'work' ? 'в силе' : ORD_ST[O.st], why: O.why, end: O.end, late: O.late ? 1 : 0, at: O.at || null, lost: O.lost ? 1 : 0, hands: O.hands || null, boss: O.boss ? O.boss.name : null, ch: O.ch || O.t, h: O.h.map(([t, st, why]) => ({ t, st, why })) });
+  const v = O => ({ n: O.n, k: O.k, t: O.t, folk: O.folk || 0, what: O.what, rep: O.rep || 0, st: O.st, stWord: O.k === 'share' && O.st === 'work' ? 'в силе' : ORD_ST[O.st], why: O.why, end: O.end, late: O.late ? 1 : 0, at: O.at || null, lost: O.lost ? 1 : 0, hands: O.hands || null, boss: O.boss ? O.boss.name : null, ch: O.ch || O.t, h: O.h.map(([t, st, why]) => ({ t, st, why })) });
   const all = (H.orders || []).map(v), open = all.filter(O => O.end == null).reverse(), closed = all.filter(O => O.end != null).sort((p, q) => q.end - p.end || q.n - p.n);
   // the line for the goal bar: the open order whose state changed last, or one that has just ended
   const fresh = closed.find(O => S.tick - O.end <= 20), top = fresh || open.slice().sort((p, q) => q.ch - p.ch || q.n - p.n)[0] || null;
@@ -21832,26 +21967,18 @@ function pastView(S, id) {
   const P = pastOf(S, a, m);
   return { said: P.length ? P[0].said : '', list: P.map(p => ({ k: p.k, tone: p.tone, fact: p.fact, when: seasonAgo(S, p.t), ev: p.ev || null })) };
 }
-/* ---------- КМ9.2 Место выбирает игрок: где ставить то, что велел глава ---------- */
-// Astra: «as chief I want to see on the map where the building goes and who carries what from where». A chief who orders
-// a granary, a bath, a workshop, a tower, a shrine or a new field is offered two or three places the village's own rule
-// allows (placeBy with many, fieldSpots — the same filters and scores, read only), each with its price in words: how far
-// from the middle of the village, from timber and from water, whose field it stands by, how good the soil is. The places
-// are marked on the map. If he does not choose, the village builds where its rule would (the place is chosen when the
-// building is begun, as before). A place chosen and then taken by the time the timber is in: the journal says so and the
-// building goes where the rule puts it.
-// Only the hero who decides is asked; a world without a playing hero does not change.
-
-const PLACE_KINDS = new Set(['field', 'granary', 'tower', 'workshop', 'bath', 'shrine']);
-const PLACE_N = 3;
-const STEPS = 16;                // steps in a world unit (a cell of 20 units is 240 m, about 1.35 steps to a metre)
-const stepsW = d => { const s = Math.max(50, Math.round(d * STEPS / 50) * 50); return `${s} ${pl(s, 'шаг', 'шага', 'шагов')}`; };
+/* ---------- КМ9.2 Место выбирает игрок: земля под то, что велел глава ---------- */
+// Astra: «as chief I want to see on the map where the building goes and who carries what from where». For a while the
+// village offered three numbered places in a card; now there is one way to build (Фаза А, docs/HERO.md): the chief sets the
+// building down on the ground himself (58-town-raise, «Строить»), and this file keeps what stands behind it: the open land
+// a field may take, and the place he chose — held till the building is begun, and said aloud in the journal if the ground
+// is taken by then (the building goes where the village's rule puts it).
 const COMPASS = ['к востоку', 'к юго-востоку', 'к югу', 'к юго-западу', 'к западу', 'к северо-западу', 'к северу', 'к северо-востоку'];
 const compassOf = (g, p) => COMPASS[((Math.round(Math.atan2(p.y - g.home.y, p.x - g.home.x) / (Math.PI / 4)) % 8) + 8) % 8];
 
 /* --- the places --- */
 // the open land fieldSpot would weigh, best first, the same filters and value, and its strip fits; read only
-function fieldSpots(S, g, n) {
+function fieldSpots(S, g, n, apart = PLACE_APART) {
   if (seasonOf(S.tick, S.climate) === 0) return [];
   const layout = villageLayout(S, g), hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N), all = [];
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
@@ -21873,64 +22000,14 @@ function fieldSpots(S, g, n) {
   const out = [];
   for (const o of all) {
     if (out.length >= n) break;
-    if (out.some(s => dist(s, o) < PLACE_APART)) continue;
+    if (out.some(s => dist(s, o) < apart)) continue;
     const shape = fieldStrip(S, o.c, o, o.strip.angle, o.strip.yard, layout.type);
     if (fieldFits(S, g, o, shape)) out.push({ kind: 'field', x: o.x, y: o.y, c: o.c, fert: o.t === 'r' ? 1 : 0.6, prog: 0, need: 40, strip: shape, ford: o.ford ? 1 : 0 });
   }
   return out;
 }
-function placeSpots(S, g, k) {
-  if (!PLACE_KINDS.has(k) || !g.home) return [];
-  if (k === 'field') return fieldSpots(S, g, PLACE_N);
-  return placeBy(S, g, k, g.home, PLACE_N) || [];
-}
-// the price of a place, in words
-function placeWords(S, g, k, p) {
-  const out = [], fc = nearestForest(S, p, g, false);
-  out.push(`до середины деревни ${stepsW(dist(p, g.home))}`);
-  if (fc != null && k !== 'field') out.push(`до строевого леса ${stepsW(dist(p, cellCenter(fc)))}`);
-  let w = riverDist(S, p.x, p.y);
-  for (const b of g._buildingViews.well || []) if (!b.dry) w = Math.min(w, dist(p, b));
-  for (const sp of S.springs || []) if (!sp.dry) w = Math.min(w, dist(p, sp));
-  if (w < 400 && k !== 'field') out.push(`до воды ${stepsW(w)}`);
-  const f = g.fields.filter(x => x.c !== p.c).reduce((b, x) => (!b || dist(x, p) < dist(b, p) ? x : b), null), O = f && f.owner && S._a.get(f.owner);
-  if (k === 'granary' && f) out.push(`до ближнего поля ${stepsW(dist(p, f))}`);
-  else if (f && dist(f, p) < 30) out.push(O ? `рядом поле ${nameCase(O, 'genitive')}` : 'рядом общее поле');
-  if (k === 'workshop' && g.stoneCell != null) out.push(`до камня ${stepsW(dist(p, cellCenter(g.stoneCell)))}`);
-  if (k === 'field') { out.push(p.fert >= 1 ? 'земля жирная, пойменная' : 'земля средняя, луговая'); if (p.ford) out.push('пахарям ходить вброд'); }
-  return out;
-}
-function placeLabel(S, g, p) {
-  const d = dist(p, g.home);
-  return d < 24 ? 'у самой середины деревни' : `${compassOf(g, p)} от середины${riverDist(S, p.x, p.y) < 40 ? ', у реки' : ''}`;
-}
-
-/* --- the question, when the chief has ordered --- */
-function askPlace(S, a, g, B) {
-  if (!deciding(S, a) || !PLACE_KINDS.has(B.k) || B.at || askOpen(S, 'place')) return;
-  const ps = placeSpots(S, g, B.k); if (ps.length < 2) return; // one place or none: nothing to choose
-  const keys = ['a', 'b', 'c'], opts = [], spots = [];
-  ps.forEach((p, i) => {
-    opts.push([keys[i], `${i + 1}. ${ucFirst(placeLabel(S, g, p))}`, `${ucFirst(placeWords(S, g, B.k, p).join('; '))}.${i ? '' : ' Так решили бы старшие.'}`]);
-    spots.push({ opt: keys[i], n: i + 1, x: Math.round(p.x), y: Math.round(p.y) });
-  });
-  ask(S, 'place', {
-    g2: g.id, o: B.o, bk: B.k, def: 'a', spots, sites: ps,
-    title: `Где ставить ${BUILD_ACC[B.k]}?`,
-    why: [`места отмечены на карте цифрами ${ps.map((_, i) => i + 1).join(', ')}`, B.k === 'field' ? 'поле займут, как только оттает и дойдут руки' : 'место держат до начала стройки; займут его раньше — поставят, где решат старшие', 'не выберете — поставят, где решат старшие'],
-    opts
-  });
-}
-function placeResolve(S, a, x, opt, late, said) {
-  const B = S.hero.build, g = S._g.get(x.g2), i = ['a', 'b', 'c'].indexOf(opt), p = x.sites && x.sites[i];
-  if (!B || B.o !== x.o || B.begun || !g || !g.home) return said('Поздно: стройку уже начали или отменили', false);
-  if (late) return said('Место выберут старшие');
-  if (!p) return said('Такого места нет', false);
-  B.at = p; const Pl = S.hero.placed || (S.hero.placed = {}); Pl[B.k] = (Pl[B.k] || 0) + 1;
-  const O = orderOpen(S, o => o.n === B.o), word = placeLabel(S, g, p);
-  if (O) { O.at = { x: p.x, y: p.y, n: i + 1, word }; O.h.push([S.tick, O.st, `место выбрано: ${word}`]); if (O.h.length > ORD_HIST) O.h.shift(); O.ch = S.tick; }
-  return said(`${ucFirst(BUILD_NOM[B.k])} поставят на месте ${i + 1}: ${word}`);
-}
+// where it is, in a word, for the journal
+const placeLabel = (S, g, p) => (dist(p, g.home) < 24 ? 'у самой середины деревни' : `${compassOf(g, p)} от середины${riverDist(S, p.x, p.y) < 40 ? ', у реки' : ''}`);
 
 /* --- heroBuildSite: the chosen place, if it is still free --- */
 function placeTake(S, g, B) {
@@ -22076,6 +22153,146 @@ function promiseRefuge(S, g, m) {
     if (d < bd) { bd = d; best = o; }
   }
   return best;
+}
+/* ---------- «Предложить деревне»: a villager asks the gathering for a common building (docs/HERO.md, Фаза А) ---------- */
+// The chief builds by his word (58-town-raise). Everybody else could only watch where the well went. Here one who is not
+// the chief comes to the gathering with a building the village lacks and with the very spot for it. The same ghost, the
+// same ground rules; the same voters with the same reasons as for a chief's big building (58-assent), but it is his own
+// word that they weigh: do they trust him, do they need it, whose windows does it smoke into, does he bring timber or
+// feed the builders. Where there is a veche the majority decides, elsewhere the chief does, looking at the people and at
+// his own quarrel with the hero. No dice: whoever is for and against is named before he speaks, so he may bring more
+// timber first. What he puts in is taken only when they agree, and comes back whole if the work never begins.
+// An agreed building is S.hero.build with folk: 1: the same timber, queue, journal and hands as a chief's order.
+const PROPOSE_K = ['well', 'granary', 'drybarn', 'smokehouse', 'loom', 'workshop', 'market', 'bridge', 'bath'];
+const PROPOSE_REST = 30;         // after a refusal the same thing is not brought up again so soon
+const PROPOSE_AGE = 16;
+const PROPOSE_MIND = { bath: 'дым в окна', market: 'шум и возы под окнами', smokehouse: 'дым в окна', drybarn: 'огонь под боком' };
+// grain that feeds those who build it, to the end
+const proposeFeed = k => clamp(Math.round((BUILD_KINDS[k].need || 40) / 10), 3, 8);
+const proposeState = S => S.hero.prop || (S.hero.prop = { n: 0, rest: {}, list: [] });
+
+// why he may not bring it up at all
+function proposeNo(S, a, g, k) {
+  if (!PROPOSE_K.includes(k)) return 'об этом решает вождь';
+  if (a.age < PROPOSE_AGE) return 'на сходе говорят с шестнадцати лет';
+  const B = S.hero.build; if (B && B.g === g.id && !B.begun) return `деревня уже взялась за ваш почин: ${BUILD_NOM[B.k]}`;
+  if (g.site && g.site.kind === k && commonOne(k)) return 'уже строят';
+  const no = commonBar(S, a, g, k); if (no) return no;
+  const r = S.hero.prop && S.hero.prop.rest[k], left = r === undefined ? 0 : r + PROPOSE_REST - S.tick;
+  return left > 0 ? `об этом уже говорили: вернитесь через ${raiseDays(left)}` : '';
+}
+// what he can put in, and what he does: no more than he has, and a little grain stays at home
+function proposePut(S, a, o) {
+  const n = v => (Number.isFinite(v) ? Math.max(0, v) : 0);
+  return { logs: Math.round(Math.min(n(o.logs), S.hero.logs || 0) * 10) / 10, grain: Math.round(Math.min(n(o.grain), Math.max(0, a.wealth - 2)) * 10) / 10 };
+}
+// the gathering, voice by voice. c: what the ground says (commonCheck), P: what he puts in
+function proposeCount(S, a, g, k, c, P) {
+  const need = Math.max(1, buildNeed(g, k)), ask = COMMON_ASK[k] && COMMON_ASK[k](S, a, g), L = S._a.get(g.leader), logs = Math.min(1, P.logs / need), fed = Math.min(1, P.grain / proposeFeed(k));
+  const own = (m, add) => {
+    if (ask) add(0.05 + 0.3 * ask[0], ask[1]); else add(-0.3, 'жили и без этого');
+    if (g.wood < need && logs < 1) add(-0.2 * (1 - logs), 'лес нужен на избы');
+    if (logs > 0) add(0.45 * logs, logs > 0.95 ? 'лес весь ваш' : 'часть леса ваша');
+    if (fed > 0) add(0.45 * fed, 'строителей кормите вы');
+    if (kin(m, a)) add(0.25, 'вы родня');
+    if (c.glad.includes(m.id)) add(0.35, 'им туда ближе');
+    if (c.against.includes(m.id)) add(-0.8, PROPOSE_MIND[k] || 'под самыми окнами');
+  };
+  const C = assentCount(S, g, 'build', { k, by: a, more: own }), veche = g.gov === 'assembly' || !L;
+  const out = { yes: C.yes, no: C.no, said: C.said, ask, veche, L: L && L !== a ? L : null, chief: null, pass: C.yes.length > C.no.length };
+  if (out.L) {
+    const T = S.hero.task, rest = C.yes.length + C.no.length - 2, pop = rest > 0 ? (C.yes.filter(m => m !== L && m !== a).length - C.no.filter(m => m !== L).length) / rest : 0;
+    const V = assentVote(S, g, L, 'build', { k, by: a, more(m, add) {
+      own(m, add);
+      if (!veche && Math.abs(pop) > 0.15) add(0.4 * pop, pop > 0 ? 'люди просят' : 'люди против');
+      if (T && T.k === 'canvass' || mutOn(S)) add(-0.6, 'вы собираете людей против него');
+      if (!veche) add(-0.12, 'рук и так не хватает');
+    } });
+    out.chief = { id: L.id, ok: V.s > 0, why: V.why };
+    if (!veche) out.pass = V.s > 0;
+  }
+  return out;
+}
+// the voices by what they say, the most said first, each with names
+function proposeSides(S, C, a) {
+  const side = l => { const W = new Map(); for (const m of l) { if (m === a) continue; const w = C.said[m.id] || 'просто так'; if (!W.has(w)) W.set(w, []); W.get(w).push(m); }
+    return [...W].sort((p, q) => q[1].length - p[1].length || (p[0] < q[0] ? -1 : 1)).map(([why, ms]) => ({ why, n: ms.length, ids: ms.map(m => m.id), names: ms.slice(0, 3).map(m => m.name) })); };
+  return { yes: C.yes.filter(m => m !== a).length, no: C.no.length, for: side(C.yes), against: side(C.no) };
+}
+const PROPOSE_YES = { trust: ['верят вам', 'Раз ты говоришь, значит, надо'], logs: ['лес весь ваш', 'Лес твой, руки наши. Ставьте'], half: ['часть леса ваша', 'С лесом поможешь, а руки найдём'], fed: ['строителей кормите вы', 'Кто кормит, тому и строят'], folk: ['люди просят', 'Все хотят, а мне поперёк идти?'], kin: ['вы родня', 'Своим не отказываю'] };
+// what the chief says to him, or the people where they decide themselves
+function proposeWord(S, a, g, C) {
+  const L = C.L, c = C.chief, w = c && c.why[0] || '';
+  if (C.veche || !L) { const top = proposeSides(S, C, a)[C.pass ? 'for' : 'against'][0]; return `${C.pass ? 'Сход согласен' : 'Сход против'}: ${C.yes.length} за, ${C.no.length} против.${top ? ` ${ucFirst(top.why)}.` : ''}`; }
+  const f = Object.values(PROPOSE_YES).find(x => x[0] === w), ask = c.ok && C.ask && w === 'верят вам' ? C.ask[1] : '';
+  return c.ok ? `${L.name} кивает: «${ask ? `Правда твоя: ${ask}. Ставьте` : f ? f[1] : 'Дело нужное. Ставьте'}».` : `${L.name} качает головой: «${PROPOSE_NO[w] || `Нет. ${ucFirst(w || 'не время')}`}».`;
+}
+const PROPOSE_NO = { 'амбар пуст — не до стройки': 'Амбар пуст. Сперва хлеб, потом стройка', 'сперва избы: живут по чужим углам': 'Люди живут по чужим углам. Сперва избы', 'не верят вам': 'Тебе я не верю. Сперва покажи себя', 'люди против': 'Люди не хотят. Через них не пойду',
+  'вы собираете людей против него': 'Сперва перестань водить людей против меня', 'лес нужен на избы': 'Лес нужен на избы. Привезёшь брёвна, тогда поговорим', 'стройка — тяжкий труд': 'Рук и так не хватает. Не сейчас', 'рук и так не хватает': 'Рук и так не хватает. Не сейчас', 'жили и без этого': 'Деды без этого жили, и мы проживём', 'врага не видно — зачем стены': 'Врага не видно. Зачем' };
+
+// for the page: how it would go with this spot and this much put in; a look, the world stays as it was
+function proposeVoice(S, k, x, y, angle = 0, put = {}) {
+  const V = raiseHero(S); if (V.why || V.g.leader === V.a.id) return null;
+  const { a, g } = V, c = commonCheck(S, k, x, y, angle); if (!c.ok) return null;
+  const P = proposePut(S, a, put), C = proposeCount(S, a, g, k, c, P), s = proposeSides(S, C, a);
+  return { ...s, pass: C.pass, veche: C.veche ? 1 : 0, chief: C.chief && { ...C.chief, name: C.L.name, why: C.chief.why.slice(0, 2) }, word: proposeWord(S, a, g, C), put: P };
+}
+/* --- the word at the gathering --- */
+function proposeCmd(S, a, g, o) {
+  if (o.op === 'stop') {
+    const B = S.hero.build; if (!B || !B.folk) return { ok: false, why: 'деревня ничего не строит по вашему почину' };
+    if (B.begun) return { ok: false, why: 'начатое не бросают: люди обидятся' };
+    const O = orderOpen(S, x => x.n === B.o), back = proposeBack(S, a, g, O); if (O) orderSet(S, O, 'off', 'вы взяли своё слово назад', 'dropped'); S.hero.build = null;
+    return { ok: true, said: `Вы взяли слово назад. Колышки выдернули.${back}`, x: a.x, y: a.y };
+  }
+  if (o.op !== 'start') return { ok: false, why: 'велеть деревне может только вождь' };
+  const k = o.k, c = commonCheck(S, k, o.x, o.y, o.ang || 0); if (!c.ok) return { ok: false, why: c.why };
+  const R = proposeState(S), P = proposePut(S, a, o), C = proposeCount(S, a, g, k, c, P), word = proposeWord(S, a, g, C), what = BUILD_ACC[k], at = c.line ? commonLine(S, g, k) || g.home : { x: o.x, y: o.y }, tops = l => proposeSides(S, C, a)[l].slice(0, 3).map(w => [w.why, w.n]);
+  R.n++; (g.votes || (g.votes = [])).push({ t: S.tick, kind: 'build', what: BUILD_NOM[k], yes: C.yes.length, no: C.no.length, gov: C.veche ? 'veche' : 'chief', forW: tops('for'), agW: tops('against'), pass: C.pass ? 1 : 0, by: a.id }); if (g.votes.length > ASSENT_KEEP) g.votes.shift();
+  for (const i of c.against) { const m = S._a.get(i); if (m) bump(m, a, -0.04); }
+  const why = sent([C.chief && !C.veche ? `${C.L.name}: ${C.chief.why[0] || (C.pass ? 'дело нужное' : 'не время')}` : '', C.yes.length > 1 ? `за: ${assentWhy(tops('for')) || 'немногие'}` : '', C.no.length ? `против: ${assentWhy(tops('against'))}` : ''].filter(Boolean));
+  R.list.push({ k, t: S.tick, ok: C.pass ? 1 : 0, g: g.id }); if (R.list.length > 24) R.list.shift();
+  if (!C.pass) {
+    R.rest[k] = S.tick;
+    log(S, 'gov', `В «${g.name}» отказались ставить ${what}: ${fem(a, 'предлагал', 'предлагала')} ${a.name}`, at.x, at.y, g.hue, { why, who: [a.id, C.L && C.L.id].filter(Boolean), gs: [g.id] });
+    return { ok: true, tone: 0, pass: 0, x: at.x, y: at.y, said: `${word}${P.logs || P.grain ? ' Ваше осталось у вас.' : ''}` };
+  }
+  if (P.logs) { S.hero.logs -= P.logs; g.wood += P.logs; } if (P.grain) { a.wealth -= P.grain; g.treasury += P.grain; }
+  const B = S.hero.build = { k, t: S.tick, g: g.id, hand: 1, folk: 1, ...(!c.line && { at: commonSite(S, k, o, c) }) };
+  orderBuild(S, a, g, B); const O = orderOpen(S, y => y.n === B.o);
+  if (O) Object.assign(O, { at: { x: at.x, y: at.y, n: '⌂', word: c.line ? 'где укажет место' : placeLabel(S, g, at) }, ...((P.logs || P.grain) && { put: P }) });
+  log(S, 'gov', `В «${g.name}» решили ставить ${what}: ${fem(a, 'предложил', 'предложила')} ${a.name}`, at.x, at.y, g.hue, { why, who: [a.id, C.L && C.L.id].filter(Boolean), gs: [g.id] });
+  a.status = (a.status || 0) + 0.2; a.rep = clamp((a.rep || 0) + 0.02, -1, 1);
+  if (!g.site) { heroBuildSite(S, g); if (B.begun) jobs(S, g, false); }
+  return { ok: true, tone: 1, pass: 1, x: at.x, y: at.y, said: `${word} ${B.begun ? 'Рубить начали сегодня.' : `${ucFirst(buildWait(S, g, O || { bk: k })[0])}.`}` };
+}
+// the work never began: what he put in comes back, as much of it as the village still has
+function proposeBack(S, a, g, O) {
+  const P = O && O.put; if (!P || !a || !g || g.dead) return ''; delete O.put;
+  const logs = Math.min(P.logs, g.wood || 0), grain = Math.min(P.grain, Math.max(0, g.treasury)); g.wood -= logs; g.treasury -= grain; S.hero.logs = (S.hero.logs || 0) + logs; a.wealth += grain;
+  const l = [logs >= 0.1 ? raiseLogs(logs) : '', grain >= 0.1 ? `${fmtM(grain)} зерна` : ''].filter(Boolean); return l.length ? ` Вам вернули ${l.join(' и ')}.` : '';
+}
+// it stands: the village knows whose thought it was (orderBuilt, 58-orders)
+function proposeDone(S, a, g, O) {
+  const b = g.builds.filter(x => x.kind === O.bk && x.built >= O.begun).pop(); if (b) b.folk = a.id;
+  a.status = (a.status || 0) + 0.8; a.rep = clamp((a.rep || 0) + 0.06, -1, 1);
+  for (const id of g.members) { const m = S._a.get(id); if (m && m !== a) bump(m, a, 0.05); }
+  const at = b || O.at || g.home, ev = log(S, 'tech', `${ucFirst(BUILD_DONE[O.bk])} в «${g.name}» — по почину ${nameCase(a, 'genitive')}`, at.x, at.y, g.hue, { who: [a.id], gs: [g.id], why: sent([`${fem(a, 'предложил', 'предложила')} на сходе и ${fem(a, 'сам выбрал', 'сама выбрала')} место`, O.put ? `${fem(a, 'вложил', 'вложила')} ${[O.put.logs ? raiseLogs(O.put.logs) : '', O.put.grain ? `${fmtM(O.put.grain)} зерна` : ''].filter(Boolean).join(' и ')}` : '']) });
+  bio(S, a, 'house', `По ${fem(a, 'его', 'её')} почину в «${g.name}» поставили ${BUILD_ACC[O.bk]}`, ev.id); if (b) b.ev = ev.id;
+  const R = proposeState(S); R.stands = (R.stands || []).concat({ k: O.bk, g: g.id, t: S.tick, bid: b ? b.id : null }).slice(-12);
+}
+// the sheet of one who is not the chief: what the village lacks, and what he has to put in
+function proposeView(S, a, g) {
+  const asks = commonAsks(S, a, g, proposeNo), kinds = [];
+  for (const k of PROPOSE_K) {
+    const no = proposeNo(S, a, g, k); if (commonHid(S, a, g, k) || /^(уже стоит|уже строят|колодцев хватает|об этом решает)/.test(no)) continue;
+    const need = buildNeed(g, k), K = BUILD_KINDS[k], give = COMMON[k].give, q = asks.find(x => x.k === k);
+    kinds.push({ k, word: ucFirst(BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, feed: proposeFeed(k), votes: '', pass: 1,
+      cost: `${need ? raiseLogs(need) : 'Брёвен не нужно'}${K.stone ? ` и камня ${K.stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}` });
+  }
+  const L = S._a.get(g.leader), stands = ((S.hero.prop || {}).stands || []).filter(x => x.g === g.id).map(x => g.builds.find(b => b.id === x.bid && b.state !== 'ruin')).filter(Boolean);
+  return { folk: 1, kinds, mood: '', who: g.gov === 'assembly' || !L ? 'Решает сход: большинство голосов.' : `Решает ${L.name}, но людей ${fem(L, 'он', 'она')} слышит.`, have: { logs: Math.floor((S.hero.logs || 0) * 10) / 10, grain: Math.floor(Math.max(0, a.wealth - 2)) }, order: commonOrder(S, g),
+    stands: stands.map(b => ({ bid: b.id, k: b.kind, common: 1, word: ucFirst(buildWordOf(b)), x: b.x, y: b.y, line: `${ucFirst(builtGender(buildWordOf(b)) === 'f' ? 'поставлена' : builtGender(buildWordOf(b)) === 'n' ? 'поставлено' : 'поставлен')} по вашему почину в ${yearW(b.built || 0)}.`, acts: [] })) };
 }
 /* ---------- «Строю сам»: living with what the hero has raised (58-raise.js) ---------- */
 // A building changes three things. Who comes: the women of the nearest yards to his well, the children and in the evening
@@ -22670,16 +22887,6 @@ const CHIEF_K = ['rule', 'build', 'raid', 'peace', 'retinue'];
 const SHARE_LVL = { low: 0.05, high: 0.4 };
 const RET_GIFT = 1.5;            // grain a chief gives a new retainer to set him up
 const RAID_PREP = 15;            // days to gather and arm the band before the question «go?»
-const BUILD_WHY = {
-  field: 'Новое поле: больше хлеба с будущей жатвы. Если чистой земли нет — расчищают лес.',
-  granary: 'Амбар: хлеб лежит дольше, запас на зиму больше.',
-  palisade: 'Частокол: набегу труднее взять деревню.',
-  tower: 'Дозорная вышка: врасплох не застанут.',
-  workshop: 'Мастерская: орудия, а с ними и урожай.',
-  bath: 'Баня: хворых меньше.',
-  shrine: 'Святилище: деревня крепче держится вместе.',
-  fboat: 'Лодка: рыбаки кормят деревню.'
-};
 const BUILD_ACC = { field: 'новое поле', granary: 'амбар', palisade: 'частокол', tower: 'дозорную вышку', workshop: 'мастерскую', bath: 'баню', shrine: 'святилище', fboat: 'лодку' };
 const BUILD_NOM = { field: 'новое поле', granary: 'амбар', palisade: 'частокол', tower: 'дозорная вышка', workshop: 'мастерская', bath: 'баня', shrine: 'святилище', fboat: 'лодка' };
 const roleSkillJob = j => ['farm', 'wood', 'build', 'stone', 'craft', 'gather', 'hay'].includes(j);
@@ -22704,36 +22911,20 @@ function chiefSite(S, g, k) {
   if (k === 'bath') { const t = placeBy(S, g, 'tower'); return placeBy(S, g, 'bath') || (t && { ...t, kind: 'bath', need: BUILD_KINDS.bath.need }); }
   return placeBy(S, g, k);
 }
-function chiefBuilds(S, g) {
-  const n = g.members.length, out = [];
-  if (g.fields.length < Math.ceil(n / 2.2) + 1 && seasonOf(S.tick, S.climate) !== 0) out.push('field');
-  if (!g.granary && n >= 4) out.push('granary');
-  if (!g.walls && g.houses.length >= 3 && (g.threat || 0) > 0.2) out.push('palisade');
-  if (!fortOf(g, 'tower') && (g.threat || 0) > 0.3) out.push('tower');
-  if (!g.workshop && g.stoneCell != null && n >= 5) out.push('workshop');
-  if (!buildOf(g, 'bath') && n >= 8) out.push('bath');
-  if (!g.shrine && n >= 6) out.push('shrine');
-  if ((g.landing || g.shoreAt) && (g.fboats || 0) < Math.ceil(n / 6)) out.push('fboat');
-  // Дело вождя: the order is shuffled by the day and the village, not by the world's dice — the hero's sheet and
-  // «Моё дело» read these offers, and a read must not move the world (a chief on the hunt could shift it before)
-  let h = (S.tick * 2654435761 + g.id * 40503) >>> 0;
-  for (let i = out.length - 1; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + i) >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
-  return out.filter(k => k === 'field' || chiefSite(S, g, k)).slice(0, 2);
-}
-const chiefHeld = (S, g) => { const B = S.hero && S.hero.build; return B && B.hand && !B.begun && B.g === g.id ? B.k : null; };
 const buildNeed = (g, k) => { const K = BUILD_KINDS[k]; return k === 'field' || !K ? 0 : (K.wood || 0); };
 // jobs: what the chief ordered is begun first, once the timber is in (it waits for the thaw like any building)
 function heroBuildSite(S, g) {
   const B = S.hero.build, a = heroDeciding(S);
-  if (!a || B.begun || B.g !== g.id || g.leader !== a.id) return false;
+  if (!a || B.begun || B.g !== g.id || g.leader !== a.id && !B.folk) return false; // folk: the gathering took it up from a villager (58-propose)
   const mine = B.at ? placeTake(S, g, B) : null; // КМ9.2: the place the chief chose, if it is still free
   const site = mine || chiefSite(S, g, B.k);
+  if (site && B.folk) site.agreed = 1;
   if (!site) { orderBuildTry(S, g, B, null, false); return false; } // КМ9.1: why it was not begun goes into the journal
   if (B.k === 'field') g.site = site;
   else if (!beginSite(S, g, site)) { if (mine && placeGround(S, g, site)) placeLost(S, B, 'место заняли'); orderBuildTry(S, g, B, site, false); return false; }
   B.begun = S.tick; B.site = g.site && g.site.id;
   orderBuildTry(S, g, B, site, true);
-  B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
+  if (!B.folk) B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
   return true;
 }
 // a workshop is of stone too: what is short is said on the card, and it is carried in for the ordered one as the timber is
@@ -22787,17 +22978,11 @@ function roleOptions(S, a, g) {
   if (R.includes('chief')) {
     const un = unhappy(S, g);
     opts.push(['rule', 'Править: держать порядок', `Разбирать ссоры, следить за работой, говорить с недовольными. Сейчас недовольных ${un} из ${n - 1}.`]);
-    // what he has laid out on the map himself (58-town-raise) the council does not put another building in place of: it may only be
-    // gone on with. He takes his word back where he gave it: «Строить»
-    const HB = S.hero.build, held = chiefHeld(S, g), bs = chiefBuilds(S, g).filter(k => !held || k === held); data.build = bs;
-    const pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
+    // what the village waits for him to raise: said at the council, and built in one place only, «Строить» on the map (58-town-raise)
+    const HB = S.hero.build && S.hero.build.g === g.id ? S.hero.build : null, wait = HB ? [] : chiefNeeds(S, a, g).filter(x => x.build && !commonNo(S, a, g, x.k)).slice(0, 2);
+    if (wait.length) { data.wait = wait[0].k; opts.push(['build', 'Строить: выбрать место на карте', `Деревня ждёт: ${wait.map(x => x.text).join('; ')}. Править будете как прежде, а где ставить, укажете сами.`]); }
     const priced = data.priced = []; // совет при цене: the options whose price is said
     const say = (o, P) => { if (P.length) priced.push(o); return priceSay(P); }; // o: what is chosen (b:<kind>, raid:<id>, peace:<id>)
-    bs.forEach((k, i) => {
-      const need = buildNeed(g, k);
-      if (pend && pend.bk !== k) priced.push('b:' + k); // the word he gave before is dropped: that is a price too
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${stoneShort(g, k) ? ` Камня ${stoneShort(g, k)}: сначала наносят.` : ''}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
-    });
     const B = raidTarget(S, g);
     if (B && n >= 5) {
       const h = S.hostility[key(g.id, B.id)] || 0, nb = warband(S, g).length; data.raid = B.id;
@@ -22832,15 +23017,6 @@ function roleOptions(S, a, g) {
 function rolePick(S, a, g, x, opt, T) {
   const H = S.hero;
   if (opt === 'rule') { T.un0 = unhappy(S, g); return null; }
-  if (opt === 'build' || opt === 'build2') {
-    const k = (x.build || [])[opt === 'build2' ? 1 : 0]; if (!k || g.leader !== a.id) return 'Поздно: вы больше не глава';
-    const held = chiefHeld(S, g); if (held && held !== k) return `Место под ${BUILD_ACC[held]} вы уже выбрали на карте. Передумали — откажитесь от стройки там же, в «Строить»`; // a council called before he laid it out
-    const prev = H.build; H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k;
-    if (prev && !prev.begun && prev.k === k && prev.g === g.id && prev.at) { H.build.at = prev.at; if (prev.hand) H.build.hand = 1; } // the same order again keeps its place
-    orderBuild(S, a, g, H.build); // КМ9.1
-    askPlace(S, a, g, H.build); // КМ9.2: where it goes
-    return null;
-  }
   if (opt === 'raid') { const B = S._g.get(x.raid); if (!B || !B.home || B.dead) return 'Поздно: идти некуда'; T.g2 = B.id; return null; }
   if (opt === 'peace') {
     const B = S._g.get(x.peace); if (!B || !B.home || B.dead) return 'Поздно: мириться не с кем';
@@ -22915,20 +23091,6 @@ function roleEnd(S, a, g, T, lines) {
   if (T.k === 'rule') {
     const un = g ? unhappy(S, g) : 0;
     lines.push(un < (T.un0 || 0) ? `в деревне спокойнее: недовольных ${un}, было ${T.un0}` : un > (T.un0 || 0) ? `недовольных прибавилось: ${un}, было ${T.un0 || 0}` : `порядок держится: недовольных ${un}`);
-  } else if (T.k === 'build') {
-    const B = H.build, k = T.bk;
-    if (B && B.k === k && B.begun) {
-      const st = g && g.site && g.site.id === B.site ? g.site : null;
-      lines.push(st && st.need ? `${BUILD_NOM[k]}: стройка идёт, готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `вы затеяли ${BUILD_ACC[k]} — ${k === 'field' ? 'поле готово к пахоте' : 'поставили'}`);
-      H.build = null;
-    } else if (B && B.k === k) {
-      const need = g ? buildNeed(g, k) : 0;
-      const ot = orderTail(S, B.o); // КМ9.1: the journal's reason
-      if (ot) lines.push(ot); else lines.push(g && g.wood < need ? `${BUILD_NOM[k]}: брёвен ${Math.floor(g.wood)} из ${need}, ждут леса` : T.s === 0 ? `${BUILD_NOM[k]}: начнут, как сойдёт мороз` : `${BUILD_NOM[k]}: пока не начали — ждут очереди`);
-    } else {
-      const O = lastBuild(S, k); // it ended within the season: the order has already left his hands (58-orders, orderBuilt)
-      lines.push(O && O.st === 'done' ? `${BUILD_DONE[k]} — по вашему слову` : O && O.rk === 'left' ? O.why : 'ваше распоряжение о стройке отменено');
-    }
   } else if (T.k === 'raid') {
     if (!T.war && !(T.notes || []).length) lines.push(T.off ? 'вы отложили поход' : 'поход не собрался');
   } else if (T.k === 'peace') {
@@ -23116,16 +23278,14 @@ function heroRoles(S) {
   return v;
 }
 // what a role's season has come to so far, for the goal bar
-const lastBuild = (S, k) => ((S.hero && S.hero.orders) || []).filter(O => O.k === 'build' && O.bk === k).pop() || null;
+function buildTail(S, g, B) {
+  const ot = orderTail(S, B.o); if (ot) return ot; // КМ9.1: the journal's reason
+  if (B.begun) { const st = g.site && g.site.id === B.site ? g.site : null; return st && st.need ? `${BUILD_NOM[B.k]}: готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `${BUILD_NOM[B.k]}: начали`; }
+  const need = buildNeed(g, B.k); return g.wood < need ? `${BUILD_NOM[B.k]}: брёвен ${Math.floor(g.wood)} из ${need}` : `${BUILD_NOM[B.k]}: скоро начнут`;
+}
 function roleTail(S, a, g, T) {
   if (!g) return '';
   if (T.k === 'rule') return `недовольных ${unhappy(S, g)} из ${g.members.length - 1}`;
-  if (T.k === 'build') {
-    const B = S.hero.build; if (!B || B.k !== T.bk) { const O = lastBuild(S, T.bk); return O && O.st === 'done' ? BUILD_DONE[T.bk] : ''; }
-    const ot = orderTail(S, B.o); if (ot) return ot; // КМ9.1: the journal's reason
-    if (B.begun) { const st = g.site && g.site.id === B.site ? g.site : null; return st && st.need ? `${BUILD_NOM[B.k]}: готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `${BUILD_NOM[B.k]}: начали`; }
-    const need = buildNeed(g, B.k); return g.wood < need ? `${BUILD_NOM[B.k]}: брёвен ${Math.floor(g.wood)} из ${need}` : `${BUILD_NOM[B.k]}: скоро начнут`;
-  }
   if (T.k === 'raid') {
     const B = S._g.get(T.g2);
     if (T.war) { const w = S.wars.find(x => x.id === T.war); return w && w.phase === 'march' ? `войско идёт на «${B ? B.name : ''}»` : (T.notes || []).slice(-1)[0] || 'войско вернулось'; }
@@ -24062,7 +24222,6 @@ function dealsOf(S, who, all) {
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
-const SCENE_FULL = 4;               // so many times has the clock stopped for him within a year: the rest waits aside
 const SCENE_WAIT = 30;              // days a scene that can wait stays aside (sceneNow)
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
@@ -24176,10 +24335,12 @@ function scenesDay(S) {
   // eight questions a year are a life; more are a queue. What follows from his own great deed (def.over: the chief he has put
   // down) waits neither for the year nor for a neighbour's quiet request that lies unanswered on the page's list
   // over: 1 (what villages decide between them, 58-scenes-hand) passes a neighbour's request, but not the year's eighth question
-  const full = chronOn(S) && taleYear(S) >= CHRON_TOP, busy = Z && Z.open.length > 0 || full;
+  const still = paceStill(S); // the clock has not stopped for two and a half months: neither a full year nor a pause holds anybody then
+  if (still && paceRaise(S, a)) return; // …and first of all what already waits aside is brought up (58-chronicler)
+  const full = chronOn(S) && !still && taleYear(S) >= CHRON_TOP, busy = Z && Z.open.length > 0 || full;
   if (busy && Z && Z.open.some(sc => (SCENES[sc.key] || {}).over)) return;
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
-  const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
+  const young = paceYoung(S), onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
@@ -24188,10 +24349,12 @@ function scenesDay(S) {
     if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
-    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
-    if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (still && def.ambient ? paceEase(S) : thirst && def.cool < 720 ? 0.5 : 1)) continue;
+    if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold || !paceSide(S) && !still)) continue;
+    if (young && def.ambient && !paceOwnWork(S, key)) continue; // the first months are about the work he has chosen (58-chronicler paceYoung)
     const c = def.when(S, a);
     if (!c) continue;
+    if (scenePace(S, def, c) === 'later') continue; // it cannot wait aside, and the month is full: it comes in a quieter week, if it is still true then
     if (def.p !== undefined && !(thirst && !def.pKey)) {
       // a scene that may or may not come: with pKey the die is thrown once for that thing (one vow), not every day
       const pk = def.pKey ? `p:${key}:${def.pKey(c)}` : null, M = sceneState(S).mem;
@@ -24199,23 +24362,33 @@ function scenesDay(S) {
       else if (pk && !M[pk] && thirst && !(`${pk}:thirst` in M)) M[pk] = (M[`${pk}:thirst`] = dramaRoll(S, `${pk}:thirst`) < def.p ? 1 : 0); // Ш6: a long silence gives the thing one more chance
       if (pk ? !M[pk] : dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     }
-    if (sceneOpen(S, def, c, a)) return;
+    if (sceneOpen(S, def, c, a)) { if (young && paceOwnWork(S, key)) H.workN = (H.workN || 0) + 1; return; }
   }
 }
-// «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
-// a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
-// unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
+// «Меньше остановок»: does this scene stop the clock? It would like to if it is over by tomorrow (days: 1 or 2), is marked
+// now, or is the next moment of a thing the player himself has just taken up (follow); after a long silence any scene would.
+// Whether it may is the budget's to say (58-chronicler paceMay). The rest waits aside: SCENE_WAIT days on the page's list of
+// what waits for his word; an evening of a chapter (PACE_STEP_KEY) its own days, for the chapter does not stand still.
 function sceneNow(S, def, c) {
+  if (paceStill(S)) return true;
   if (typeof def.now === 'function') return !!def.now(S, c); // it stops the clock in a calm year and waits aside in a crowded one
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   if ((def.days || ASK_DAYS.scene) > 8) return false; // what can wait for more than a week waits aside, whatever came the day before
-  if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside
   const p = def.follow && S.scenes && S.scenes.done[0];
   if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
 }
+// 'now' — the clock stops; 'aside' — it waits; 'later' — it could not wait and may not stop: not today
+function scenePace(S, def, c) {
+  const kind = paceKind(S, def.key, c);
+  if (kind === 'grave' && (def.now || (def.days || ASK_DAYS.scene) <= 2)) return 'now';
+  if (!sceneNow(S, def, c)) return 'aside';
+  if (paceMay(S, kind)) return 'now';
+  return (def.days || ASK_DAYS.scene) <= 2 && !PACE_STEP_KEY.test(def.key) ? 'later' : 'aside';
+}
 // cast the roles, check the world, ask the hero
-function sceneOpen(S, def, c, a) {
+// own: the hero has gone there by his own order (58-neighbours, 58-dusk): the card opens and nothing has stopped him
+function sceneOpen(S, def, c, a, own) {
   const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
   if (def.private) sc.privateTo = a.id;
   for (const role in def.roles || {}) {
@@ -24239,10 +24412,10 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def, c);
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = own || scenePace(S, def, c) !== 'aside', step = !now && PACE_STEP_KEY.test(def.key);
   if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
-    ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
+    ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + (step ? Math.max(PACE_WAIT, def.days || ASK_DAYS.scene) : SCENE_WAIT), side: 1 }), ...(own && { own: 1 }), ...(now && !own && paceKind(S, def.key, c) === 'grave' && { grave: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   sceneHide(S, sc, def, x);
   Z.open.push(sc);
@@ -28923,7 +29096,7 @@ function seaFire(S, a) {
 }
 seaAdd({
   key: 'sea.fire', who: 'x', days: 5, now: S => heroHalts(S) < 3 && S.tick - (S.hero.since || 0) > 240, // the first months are full as they are: the fire burns over the shore of the map and waits till he looks; later, in a calm year, it wakes him
-  when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && !(S.hero.asks || []).some(q => q.k === 'season') && (S.tick - (S.hero.stopT ?? -1e9) >= 20 || S.tick - S.hero.since > 240) && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
+  when(S, a) { const Z = S.sea; return Z && Z.st === 'calm' && Z.isles[0].key && Z.isles[0].looked && S.tick - (S.hero.since || 0) >= SEA_CALM && S.tick - Z.t >= seaWait(S, a) && !(S.hero.asks || []).some(q => q.k === 'season') && (S.tick - (S.hero.stopT ?? -1e9) >= 20 || S.tick - S.hero.since > 240) && !(S.weather && /storm|rain|snow|fog/.test(S.weather.kind)) && a.group && (S._g.get(a.group) || {}).home ? seaFire(S, a) : null; },
   roles: { x: (S, c) => c.x },
   title: (S, c) => (c.own ? 'За морем горит огонь' : '{x} будит вас среди ночи: за морем горит огонь'),
   why: (S, c) => ['огонь стоит на месте и не гаснет. Это не корабль, это берег', c.late ? `${c.ago} назад с вашей родины вышли ещё лодки. Сюда они не дошли` : 'когда ваши плыли сюда, шторм увёл в темноту половину лодок', c.kin ? (c.own ? `в одной из них ${c.was} ${c.your}, {=yn}` : c.him ? `«Там ${c.was} ${c.my}, {=yn}, — говорит {x}. — Я уже всех похоронил{x?|а}»` : `в одной из них ${c.was} {=yn}, ${c.your}`) : 'их оплакали и больше о них не говорили'],
@@ -29585,11 +29758,19 @@ const stonesNb = (S, a, skip) => { const g = S._g.get(a.group); return mirAdults
 // what moved last since the number the hero knows, and whose word it was
 const stonesNews = Z => (Z.seenT == null ? null : Z.hist.find(h => h.t > Z.seenT) || null);
 
+// Фаза А: the talk of the hill begins with the hero: he has been there himself (or passed by it) — or, much later, somebody
+// brings the talk home. It used to come to every life on the same spring evening.
+const STONES_WALK = 12, STONES_TALK = 400, STONES_LATE = 700;
+function stonesHeard(S, Z) {
+  const F = (S.hero.found || {})['p' + Z.p]; if (F != null && S.tick - F >= STONES_WALK) return true;
+  return S.tick - Z.t >= STONES_TALK + hash01(hash32(`${S.seed}|холм с камнями|${Z.t}`)) * STONES_LATE;
+}
+
 /* 1. The number does not come out */
 sceneAdd({
   key: 'stones.first', ambient: true, who: 'nb', near: ['nb'], at: stonesPos,
   when(S, a) {
-    const Z = stonesAt(0, 150)(S, a); if (!Z) return null;
+    const Z = stonesAt(0, 30)(S, a); if (!Z || !stonesHeard(S, Z)) return null;
     const p = placeById(S, Z.p), ids = stonesNb(S, a, [Z.keeper]).sort((x, y) => x.age - y.age || x.id - y.id).slice(0, 4).map(m => m.id);
     return ids.length ? { ids, place: p.name, n: stoneW(Z.n), other: stoneW(Z.n - 1), holes: stoneHoles(Z.n), dir: FIND_DIR[(Math.round(Math.atan2(p.y - lookFrom(S, a).y, p.x - lookFrom(S, a).x) / (Math.PI / 4)) + 8) % 8], km: kmW(Math.hypot(p.x - lookFrom(S, a).x, p.y - lookFrom(S, a).y)) } : null;
   },
@@ -30966,7 +31147,7 @@ sceneVoices('woods.guests', [
 // coming all at once or in the same order in every life, each has its own twenty days in every sixty (yardDay), and the
 // die of drama says once a season whether it comes (yardSk). After a long silence the die is thrown once more (thirst).
 // In a list of scenes they come last (the file's name): a word's own scenes, the feast and the swans go before them.
-const yardDay = (S, key) => (S.tick + (hash32(key) >>> 0) % 60) % 60 < 20;
+const yardDay = (S, key) => (S.tick + (hash32(`${S.seed}|${key}`) >>> 0) % 60) % 60 < 20; // (by the island: with the key alone every life of every island had the same calendar)
 const yardSk = (S, x) => `${seasonKey(S)}:${x}`;
 const yardGroup = (S, a) => { const g = a.group && S._g.get(a.group); return g && !g.dead ? g : null; };
 const yardSpouse = (S, a) => { const p = a.spouse && S._a.get(a.spouse); return p && p.group === a.group && !unfree(p) ? p : null; };
@@ -31227,7 +31408,7 @@ sceneAdd({
   when(S, a) {
     if (!yardDay(S, 'yard.sworn')) return null;
     const g = yardGroup(S, a); if (!g || Object.values(a.bonds || {}).filter(b => b[0] === 'sworn').length >= 2) return null;
-    const b = mirAdults(S, g, a).filter(m => m.sex === a.sex && !kin(m, a) && Math.abs(m.age - a.age) <= 15 && trustOf(S, m, a) >= 0.25 && (bondOf(m, a) || [])[0] !== 'sworn' && !echoMem(S, `sworn:${m.id}`)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0];
+    const b = mirAdults(S, g, a).filter(m => m.sex === a.sex && !kin(m, a) && Math.abs(m.age - a.age) <= 15 && trustOf(S, m, a) >= (S.tick - (S.hero.since || 0) < 360 ? 0.45 : 0.25) && (bondOf(m, a) || [])[0] !== 'sworn' && !echoMem(S, `sworn:${m.id}`)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0];
     if (!b) return null;
     // his enemies come with him: that is the price of a brother
     const foe = Object.entries(b.bonds || {}).filter(([id, x]) => +id !== a.id && (x[0] === 'enemy' || x[0] === 'rival') && S._a.has(+id) && S._a.get(+id).group === g.id).sort((x, y) => y[1][2] - x[1][2] || x[0] - y[0])[0];
@@ -31640,7 +31821,7 @@ function sailDay(S, a) {
   const Z = S.sea, V = Z.sail; if (V) { if (seaAsk(S)) { V.busy = S.tick; return; } if (S.tick - V.busy < 2) return; if (V.next) { const def = SCENES[V.next], C = def.make(S, {}, a); V.next = ''; V.busy = S.tick; if (C && sceneOpen(S, def, C, a)) return; } sailGone(S); return; }
   for (const I of Z.isles) if (I.need && S.tick > I.need.until) { I.need = null; I.rel = clamp((I.rel || 0) - 0.3, -1, 1); I.broke = S.tick; } // his word was not kept: they waited
   if (S.tick % 4 || seaAsk(S) || S.tick - (Z.sailT ?? -1e9) < SAIL_GAP || seasonOf(S.tick, S.climate) === 0 || S.weather && /storm|fog/.test(S.weather.kind)) return;
-  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL, list = [];
+  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL && !paceStill(S) || !paceMay(S, 'turn'), list = [];
   for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (I.far ? k !== 'seek' && k !== 'raid' && k !== 'feud' && !farTalks(S, I) : SAILS[k].far === 1) continue; if (hard && !SAILS[k].hungry || full && k !== 'raid') continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
   if (!list.length || dramaRoll(S, `sail:when:${S.tick >> 2}`) > 0.16) return;
   const [k, I, c] = dramaPick(S, `sail:who:${S.tick}`, list); sailIn(S, a, k, I, c);
@@ -31747,6 +31928,15 @@ function sailStage(S, k, I = k === 'seek' ? farOf(S) : S.sea.isles[0]) {
 const SEA_WARM = 90;      // days of the other island counted in one day here until it has caught up
 const SEA_OLD = 14;       // years: an island is settled no more than so long ago (it has to be counted from its first day)
 const SEA_CALM = 42;      // days a hero lives before he hears of the sea: first he chooses what he does in his first season
+const SEA_FROM = 120, SEA_TILL = 690; // Фаза А: and the day of the fire is not the same for every life: somewhere in the first two years…
+// …sooner for one who looks at the water: he fishes, his village lives by the sea and has a pier or boats, he has walked along the shore
+function seaWait(S, a) {
+  const Z = S.sea, H = S.hero, g = a.group && S._g.get(a.group); let d = SEA_FROM + hash01(hash32(`${S.seed}|огонь за морем|${Z.t}`)) * (SEA_TILL - SEA_FROM), by = 1;
+  if (a.job === 'fish' || ((a.xp || {}).fish || 0) > 0.35) by *= 0.5;
+  if (g && (g.landing || g.shoreAt)) by *= (g.fboats || 0) || (g.builds || []).some(b => b.kind === 'pier' && b.state !== 'ruin') ? 0.65 : 0.85;
+  if (Object.keys(H.found || {}).some(k => { const p = k[0] === 'p' && placeById(S, +k.slice(1)); return p && p.kind === 'sea'; })) by *= 0.7;
+  return Math.max(SEA_CALM, d * by);
+}
 const SEA_NEED = 60;      // evenings of one pair of hands in a boat
 const SEA_SEATS = 6;      // places in it
 const SEA_CREW = 4;       // so many he may take with him: one place stays empty for whoever comes back
@@ -32386,15 +32576,15 @@ const CASES = {
     bump(L, a, -0.1); if (n) a.rep = Math.max(-1, (a.rep || 0) - 0.03); return `вы не послушали старосту ${acc(L)}`;
   } },
   /* ---- working for the village ---- */
-  dispute: { on: ['serve', 'canvass', 'rule', 'elder'], cool: 720, make(S, a, g, T) {
+  dispute: { on: ['serve', 'canvass', 'rule', 'elder', 'field'], cool: 720, make(S, a, g, T) {
     const ms = caseAdults(S, g, a).filter(m => m.id !== g.leader); if (ms.length < 3) return null;
     let best = null, bv = 9;
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
-    const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(dramaRoll(S, 'case') * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
+    const [p, q] = best, Q = quarrelsNow(S, g).filter(x => T.k !== 'field' || x.crop); if (!Q.length) return null; const what = Q[Math.floor(dramaRoll(S, 'case') * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
     const home = [p, q].find(m => homeWord(a, m)), then = (w, l) => (home === w ? `Дома будет мир. А ${l.name} скажет всем, что своих вы не судите.` : home === l ? `Деревня такое помнит долго. ${l.name} тоже.` : `${w.name} станет вам другом, ${l.name} обидится.`);
     return { who: p.id, w2: q.id, quarrel: what.t, title: `${p.name} и ${q.name} спорят ${what.t}`, def: 'c',
-      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : (w => w[0].toLowerCase() + w.slice(1))(headWord(a, S._a.get(g.leader))) + ' велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
+      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : T.k === 'field' ? 'вы пашете рядом, и оба зовут вас в свидетели' : (w => w[0].toLowerCase() + w.slice(1))(headWord(a, S._a.get(g.leader))) + ' велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
       opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, then(p, q)], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, then(q, p)],
         ['c', 'Помирить', `${ucFirst(plainOdds(Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)))}. Если помирите, вас зауважает вся деревня. Если нет, оба будут недовольны.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -32426,8 +32616,9 @@ const CASES = {
   // the word he is sent with depends on how the two villages live now: a threat, a plea for grain, or a look round
   errand: { on: ['serve'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 500), L = S._a.get(g.leader); if (!o || !L || L === a) return null;
+    if (S.tick - (S.hero.since || 0) < 360 && hostOf(S, g, o) <= 0.2 && ((L.trust[a.id] || 0) < 0.2 || hash01(hash32(`${S.seed}|поручение`)) < 0.55)) return null; // in his first year a chief sends to strangers only one he trusts already — and not every chief
     const own = ownAmong(S, a, o.members, 1)[0], h = hostOf(S, g, o), L2 = S._a.get(o.leader), per = q => q.treasury / Math.max(1, q.members.length); // his own people live there: it is not a strange village
-    const msg = h > 0.2 ? 'threat' : per(g) < 3 && per(o) > 6 ? 'beg' : S.hero.errand === 'look' ? 'gift' : 'look', G = (now, odds, win, lose, yes, no) => ({ now, odds: odds || '', win: win || [], lose: lose || [], ...(yes && { yes, no }) });
+    const msg = h > 0.2 ? 'threat' : per(g) < 3 && per(o) > 6 ? 'beg' : S.hero.errand === 'look' || S.hero.errand !== 'gift' && dramaRoll(S, `errand:${o.id}`) < 0.5 ? 'gift' : 'look', G = (now, odds, win, lose, yes, no) => ({ now, odds: odds || '', win: win || [], lose: lose || [], ...(yes && { yes, no }) });
     const v = Math.min(20, Math.round(o.treasury * 0.12)), pb = clamp(0.4 + 0.6 * (L2 ? L2.trust[a.id] || 0 : 0) + (own ? 0.12 : 0) + 0.2 * (a.rep || 0), 0.15, 0.85), more = [`${L.name} станет доверять вам больше`, 'good'], less = [`${L.name} станет доверять вам меньше`, 'bad'];
     const opts = msg === 'threat' ? [['a', 'Передать слово в слово', 'Вы только вестник. Встретят вас всё равно как хозяина этих слов.', G([more, ['деревни станут враждебнее', 'bad']])],
       ['c', 'Передать то же самое, но по-людски', `Может выйти мир. А может выйти разговор с ${ins(L)}.`, G([], plainOdds(0.6, ['обойдётся', 'раскроется']), [['вражда между деревнями утихнет', 'good'], more], [less, ['вражда немного утихнет', 'good']], 'обойдётся', 'раскроется')]]
@@ -32558,32 +32749,36 @@ const CASES = {
 };
 const sexW0 = (a, m, f) => (a.sex === 'f' ? f : m);
 
+const caseOwn = (c, T) => (CASES[c].on === 'any' || !CASES[c].on.includes(T.k) ? 2 : c === 'errand' ? 1 : 0); // an errand is anybody's too: every second life began with one
 // a case during the season: drawn from what can happen to this hero now
 function seasonCase(S, a, g, T) {
   if (hgrHard(S)) return; // the hungry winter has its own thieves and its own beggars (58-scenes-hungry)
   if (tableOn(S)) return; // while the winter against the chief (or the evenings, or the nine days) goes on no question is put to him: it would be lost unheard (59-day-intents)
-  if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP) return;
+  const still = paceStill(S), ease = paceEase(S), young = paceYoung(S); // a long silence, or the first months of a life: his own work is what speaks first (58-chronicler)
+  if (askOpen(S, 'case') || askOpen(S, 'season') || !still && ((T.cases || 0) >= CASE_MAX || !paceSide(S)) || S.tick - (T.caseT ?? T.t) < (still ? CASE_GAP / 3 : young ? CASE_GAP / 2 : CASE_GAP)) return;
   const dry = !T.cases && S.tick - T.t >= CASE_DRY; // half a season and nothing told: it does not wait for luck any more
-  if (dramaRoll(S, 'case') > (dry ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < CASE_LAST) return;
+  if (!still && dramaRoll(S, 'case') > (dry || young ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < (still ? 2 : CASE_LAST)) return;
   const can = [];
   const seen = S.hero.caseT || (S.hero.caseT = {});
-  for (const [c, C] of Object.entries(CASES)) if ((C.on === 'any' || C.on.includes(T.k)) && !(seen[c] !== undefined && S.tick - seen[c] < (C.cool || CASE_COOL))) can.push(c);
+  for (const [c, C] of Object.entries(CASES)) if ((C.on === 'any' || C.on.includes(T.k)) && !(seen[c] !== undefined && S.tick - seen[c] < (C.cool || CASE_COOL) * ease)) can.push(c);
   // try them in a random order; the first that fits the village as it is now
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(dramaRoll(S, 'case') * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   can.sort((p, q) => (seen[p] === undefined ? 0 : 1) - (seen[q] === undefined ? 0 : 1)); // what this life has not seen yet comes first
+  if (young) can.sort((p, q) => caseOwn(p, T) - caseOwn(q, T)); // …and in the first months what comes of his own work, not what may come to anybody
   for (const c of can) {
-    if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
+    if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; if (young) S.hero.workN = (S.hero.workN || 0) + 1; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
-    if (q.urgent && (S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) continue; // time has just stopped for him: chance does not stop it again so soon
+    if (q.urgent && (!paceMay(S, 'plain') || S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) continue; // time has just stopped for him: chance does not stop it again so soon
     // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
     const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
-    if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;
+    if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME * ease) continue;
     if (whoK) { same[whoK] = S.tick; for (const k in same) if (S.tick - same[k] >= CASE_SAME) delete same[k]; }
     T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick;
-    ask(S, 'case', Object.assign(q, { c }));
+    const own = young && caseOwn(c, T) < 2; if (own) S.hero.workN = (S.hero.workN || 0) + 1;
+    ask(S, 'case', Object.assign(q, { c, ...(own && { fresh: 1 }) })); // fresh: the first word of his own work is said aloud, not left on the list (58-choice pacedAsk)
     return;
   }
-  T.caseT = S.tick - (dry ? CASE_GAP - 6 : 0); // nothing fits: wait another gap
+  T.caseT = S.tick - (still ? CASE_GAP / 3 - 3 : dry ? CASE_GAP - 6 : 0); // nothing fits: wait another gap
 }
 function caseResolve(S, a, x, opt, said) {
   if (x.c === 'winterStay') return answerWinter(S, a, x, opt, said);
@@ -32929,6 +33124,7 @@ function quietSeason(S, a, g) {
 function seasonPick(S, a, x, opt, said) {
   const H = S.hero, g = a.group && S._g.get(a.group);
   if (!g || !g.home) return said('Поздно: вы не в деревне', false);
+  if (opt === 'build' || opt === 'build2') opt = 'rule'; // «Строить» at the council: he rules on, and the place is shown on the map (49-raise)
   const T = { k: opt === 'help2' ? 'help' : opt, s: x.s, key: H.seasonAsked, t: S.tick, w0: a.wealth, got: 0, days: 0, logs0: H.logs || 0, st0: a.status };
   if (opt === 'hostWork') {
     const lodging = currentLodging(S, a, g);
@@ -33052,6 +33248,9 @@ function seasonDay(S) {
   wordDay(S); // «Слово героя»: the word goes on after him too (58-word)
   const H = S.hero, a = heroDeciding(S);
   if (!a) return;
+  // a save from before Фаза А: a season of building was a season of ruling with an order in hand, and the place is no question any more
+  if (H.task && H.task.k === 'build') H.task.k = a.htask = 'rule';
+  if (H.asks && H.asks.some(x => x.k === 'place')) H.asks = H.asks.filter(x => x.k !== 'place');
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
   if (a.spouse && g && g.home) heroHouseKeep(S, g, a);
@@ -34024,6 +34223,7 @@ function strollLine(S, a, m, k) {
 //   log: [{ t, text, you?, ev, me }] (you: the same words to the player), ev, end, endT, far }
 const TALES = {};                   // key -> definition
 const TALE_FIRST = 60;              // days of a hero's life before the first tale may begin (an heir: half of it)
+const TALE_SPREAD = 150;            // …and up to so many more, by the life: the first tale does not begin on the same evening on every island (Фаза А)
 const TALE_GAP = 330;               // days between the beginnings of two tales around the hero
 const TALE_OPEN = 2;                // tales around the hero at once
 const TALE_AGAIN = 360 * 9;         // years before the same tale comes to the same line again
@@ -34184,7 +34384,7 @@ function taleTick(S, T, a) {
   if (s.check) { const r = s.check(S, T, a); if (r) return taleRun(S, T, r); }
   if (S.tick < T.due) return;
   const ask = s.scene && !T.far && !T.asked && a.group === T.g;
-  if (ask && !T.up && (s.scene.now || s.scene.days <= 2) && (T.log.some(l => l.me) || heroHalts(S) >= TALE_FULL)) return taleRun(S, T, s.alone(S, T, a)); // he was asked and let it go its own way (or the year is full): it does not stop the clock, he hears how it ended
+  if (ask && !T.up && (s.scene.now || s.scene.days <= 2) && (T.log.some(l => l.me) || heroHalts(S) >= TALE_FULL && !paceStill(S) || !paceMay(S, 'plain'))) return taleRun(S, T, s.alone(S, T, a)); // he was asked and let it go its own way (or the year is full): it does not stop the clock, he hears how it ended
   const year = ask ? taleYear(S) : 0;
   if (ask && (year >= CHRON_TOP || year > CHRON_YEAR && !s.scene.follow && !s.hot)) { // a full year is not a queue
     if (s.skip) return taleRun(S, T, s.alone(S, T, a));
@@ -34195,6 +34395,8 @@ function taleTick(S, T, a) {
 }
 const taleYear = S => (S.scenes ? S.scenes.done.filter(sc => S.tick - sc.t < 360).length + S.scenes.open.length : 0);
 const taleFind = (S, def, g, a, far) => { const f = def.find(S, g, a, far); return f && !taleTwins(S, Object.values(f.cast)) ? f : null; };
+// Фаза А: in the first year of a line only some of the tales are about, and not the same ones for every life
+const taleDie = (S, k) => hash01(hash32(`${S.seed}|сказ|${k}`)), taleEarly = (S, k) => S.tick - (S.hero.since || 0) >= 360 || (S.hero.line || []).length > 0 || taleDie(S, k) < 0.55;
 // a pattern in the world that asks to be told: around the hero, and now and then in another village
 function taleSeek(S, a) {
   const Z = taleState(S), H = S.hero, near = Z.open.filter(T => !T.far), heir = (H.line || []).length > 0;
@@ -34203,7 +34405,7 @@ function taleSeek(S, a) {
     for (const k in TALES) {
       const def = TALES[k], u = Z.used[k];
       if (far ? !def.far || S.tick - ((Z.used[`far:${k}`] || {}).t ?? -1e9) < 2160 : u && S.tick - u.t < (def.again || TALE_AGAIN)) continue;
-      if (Z.open.some(T => T.k === k && !T.far === !far)) continue;
+      if (Z.open.some(T => T.k === k && !T.far === !far) || !far && !taleEarly(S, k)) continue;
       const f = taleFind(S, def, g, a, far); if (!f) continue;
       L.push([def, f, (def.w || 1) * (f.s || 1) / (1 + (far || !u ? 0 : u.n))]);
     }
@@ -34211,7 +34413,7 @@ function taleSeek(S, a) {
   };
   const pick = (L, key) => { let r = dramaRoll(S, key) * L.reduce((s, x) => s + x[2], 0); for (const x of L) { r -= x[2]; if (r <= 0) return x; } return L[L.length - 1]; };
   const g = a.group && S._g.get(a.group), hold = chronPace(S, a).hold;
-  if (g && !g.dead && near.length < TALE_OPEN && S.tick - (H.since || 0) >= (heir ? TALE_FIRST / 2 : TALE_FIRST) && S.tick - Z.last >= TALE_GAP * (1 + near.length) && hold !== 'quiet' && hold !== 'swan' && taleYear(S) < CHRON_YEAR - 1) {
+  if (g && !g.dead && near.length < TALE_OPEN && S.tick - (H.since || 0) >= (heir ? TALE_FIRST / 2 : TALE_FIRST + taleDie(S, 'начало') * TALE_SPREAD) && S.tick - Z.last >= TALE_GAP * (1 + near.length) && hold !== 'quiet' && hold !== 'swan' && taleYear(S) < CHRON_YEAR - 1) {
     const L = fit(g, 0);
     if (L.length && dramaRoll(S, `tale:begin:${S.tick}`) < 0.5) { const x = pick(L, `tale:pick:${S.tick}`); taleStart(S, x[0], x[1], g, 0); }
   }
@@ -36643,14 +36845,16 @@ const COMMON = {
   tower: { give: 'С вышки видно, кто идёт. Врасплох вас не застанут.' },
   palisade: { give: 'Кольцо из кольев вокруг дворов. Набегу труднее, гостям тоже.' },
   bridge: { give: 'Другой берег станет своим. И никто больше не утонет на броде.' },
-  shrine: { give: 'Деревня крепче держится вместе. Один из ваших станет жрецом.' }
+  shrine: { give: 'Деревня крепче держится вместе. Один из ваших станет жрецом.' },
+  field: { give: 'Хлеба на зиму будет больше. Поднимают поле все свободные руки.' },
+  fboat: { give: 'Рыбаки кормят деревню и тогда, когда на поле пусто.' }
 };
 const COMMON_K = Object.keys(COMMON);
 const RAISE_ALL = [...new Set([...RAISE_K, ...COMMON_K])];
 const RAISE_ACTS = ['steam', 'listen', 'eve', 'lend', 'open', 'say', 'watch', 'fair'];
 // Who asks for it and why (the heaviest first), and under which heading it stands in the sheet.
 const COMMON_SECT = { bread: 'Хлеб и ремесло', folk: 'Люди', faith: 'Вера и память', guard: 'Защита и дорога' };
-const COMMON_IN = { well: 'folk', bath: 'folk', granary: 'bread', market: 'bread', workshop: 'bread', thing: 'folk', tower: 'guard', palisade: 'guard', bridge: 'guard', shrine: 'faith' };
+const COMMON_IN = { well: 'folk', bath: 'folk', granary: 'bread', market: 'bread', workshop: 'bread', thing: 'folk', tower: 'guard', palisade: 'guard', bridge: 'guard', shrine: 'faith', field: 'bread', fboat: 'bread' };
 const COMMON_ASK = {
   well: (S, a, g) => (g.wNeed || 0) > 0 && !(g._buildingViews.well || []).some(b => !b.dry) ? [0.7, 'за водой далеко'] : null,
   granary: (S, a, g) => !g.granary && g.treasury > g.members.length * 4 ? [0.6, 'хлеб сыреет в ямах'] : null,
@@ -36660,6 +36864,8 @@ const COMMON_ASK = {
   shrine: (S, a, g) => g.trauma > 0 && !g.shrine ? [0.6, 'после беды хочется помолиться'] : null,
   bath: (S, a, g) => g.members.length >= 10 ? [0.2, 'помыться негде'] : null
 };
+// what the village waits for from its chief by «Моё дело» and the council (58-chief chiefBuildNeed) is asked for here too
+for (const k of CHIEF_BUILD_ORDER) { const own = COMMON_ASK[k]; COMMON_ASK[k] = (S, a, g) => { const x = own && own(S, a, g); if (x) return x; const why = (k === 'field' || k === 'fboat') && barnRich(g) ? '' : chiefBuildNeed(S, g, k); return why ? [k === 'field' ? 0.55 : 0.15, why.split(/[;:] /)[0]] : null; }; }
 // The later files (58-town-works, 58-town-spirit) bring kinds of their own, each with all it needs in one place:
 // give, sect, K (the BUILD_KINDS record), acc/nom/gen/done/good, big (a matter for the gathering), rest,
 // hide(S,a,g) — not of this faith or custom, so not shown; no(S,a,g) — why not at all; look(S,a,g,p,C) — what is good and bad about a place, or a string: why not here;
@@ -36673,8 +36879,8 @@ function commonAdd(k, X) {
 }
 const commonVote = (S, g, m, k, add) => { const X = COMMON_X[k]; if (X && X.vote) X.vote(S, g, m, add); else add(0.25, 'деревне польза'); };
 // what the village itself asks for: two things at most, each with its reason
-function commonAsks(S, a, g) {
-  const out = []; for (const k of COMMON_K) { const f = COMMON_ASK[k]; if (!f || commonNo(S, a, g, k)) continue; const x = f(S, a, g); if (x) out.push({ k, v: x[0], why: x[1] }); }
+function commonAsks(S, a, g, bar = commonNo) {
+  const out = []; for (const k of COMMON_K) { const f = COMMON_ASK[k]; if (!f || bar(S, a, g, k)) continue; const x = f(S, a, g); if (x) out.push({ k, v: x[0], why: x[1] }); }
   return out.sort((p, q) => q.v - p.v || (p.k < q.k ? -1 : 1)).slice(0, 2);
 }
 const COMMON_FAR = 170;          // as far from the middle of the village as its people will walk
@@ -36685,14 +36891,21 @@ const commonStands = (g, k) => (k === 'palisade' ? (g.walls ? g.builds.find(b =>
 const commonHid = (S, a, g, k) => { const X = COMMON_X[k]; return !!(X && X.hide && X.hide(S, a, g)); };
 // why it may not be ordered at all
 function commonNo(S, a, g, k) {
-  if (g.leader !== a.id) return 'велеть деревне может только вождь';
+  return g.leader !== a.id ? 'велеть деревне может только вождь' : commonBar(S, a, g, k);
+}
+COMMON_LINE.add('fboat'); // a boat is let down where the others lie
+const commonMay = (S, a, g, k) => (g.leader === a.id ? commonNo : proposeNo)(S, a, g, k); // his order, or his word at the gathering (58-propose)
+// …whoever asks for it: the same for the chief's order and for a villager's word at the gathering (58-propose)
+function commonBar(S, a, g, k) {
   if (commonHid(S, a, g, k)) return 'в вашей деревне такого не ставят';
   const away = awayOf(S, a); if (away) return `вы не дома: ${away}`;
   if (S.hero.build && S.hero.build.begun) return `деревня строит ${BUILD_ACC[S.hero.build.k] || 'начатое'}: по одной стройке разом`;
-  if (commonOne(k) && commonStands(g, k)) return 'уже стоит';
+  if (commonOne(k) && k !== 'field' && commonStands(g, k)) return 'уже стоит';
   if (k === 'well' && g.builds.filter(b => b.kind === 'well' && b.state !== 'ruin' && !b.dry).length >= 1 + Math.floor(g.members.length / 12)) return 'колодцев хватает';
   if (k === 'workshop' && g.stoneCell == null) return 'камня рядом нет: мастерить не из чего';
   if (k === 'bridge' && !S.river) return 'реки рядом нет';
+  if (k === 'field') { if (seasonOf(S.tick, S.climate) === 0) return 'земля мёрзлая: поле поднимают с весны'; if (g.fields.length >= Math.ceil(g.members.length / 2.2) + 1) return 'полей хватает: пахать больше некому'; }
+  if (k === 'fboat') { if (!g.landing && !g.shoreAt) return 'берега рядом нет'; if ((g.fboats || 0) >= Math.ceil(g.members.length / 6)) return 'лодок хватает'; }
   if (k === 'market' && g.members.length < 6) return 'деревня мала: на торг никто не поедет';
   const X = COMMON_X[k], no = X && X.no && X.no(S, a, g); if (no) return no;
   const vt = g.veto && g.veto['build:' + k]; if (vt && vt.until > S.tick) return `вече против: ${vt.why}`;
@@ -36704,6 +36917,16 @@ function commonLine(S, g, k) {
   let M = LINE_SEEN.get(S); if (!M || M.tick !== S.tick || M.ev !== g.builds.length) LINE_SEEN.set(S, M = { tick: S.tick, ev: g.builds.length });
   const id = `${g.id}:${k}`; if (M[id] === undefined) M[id] = chiefSiteSee(S, g, k) || null; return M[id];
 }
+// the open land near the village that would make a field, read once a day
+const FIELD_SEEN = new WeakMap(), FIELD_NEAR = 24;
+function fieldLand(S, g) { let M = FIELD_SEEN.get(S); const id = `${S.tick}:${g.id}:${g.fields.length}:${g.builds.length}`; if (!M || M.id !== id) FIELD_SEEN.set(S, M = { id, L: fieldSpots(S, g, 40, 18) }); return M.L; }
+function fieldLook(S, g, p) {
+  const L = fieldLand(S, g); if (!L.length) { const st = commonLine(S, g, 'field'); return st ? { ok: true, line: 1, good: [], bad: ['чистой земли рядом нет: сперва здесь срубят лес'], against: [], glad: [] } : { ok: false, why: 'негде: рядом нет ни чистой земли, ни леса под росчисть' }; }
+  const q = L.reduce((b, x) => (!b || dist(x, p) < dist(b, p) ? x : b), null); if (dist(q, p) > FIELD_NEAR) return { ok: false, why: dist(p, g.home) > COMMON_FAR + 20 ? 'слишком далеко от деревни: туда не находишься' : 'здесь поля не поднять: ищите чистую землю' };
+  const f = g.fields.reduce((b, x) => (!b || dist(x, q) < dist(b, q) ? x : b), null), d = dist(q, g.home), good = [], bad = [];
+  (q.fert >= 1 ? good : bad).push(q.fert >= 1 ? 'земля жирная, пойменная' : 'земля средняя, луговая'); if (f && dist(f, q) < 30) good.push('рядом старое поле: пахать сподручно'); (d < 110 ? good : bad).push(d < 110 ? 'недалеко от изб' : 'ходить далеко'); if (q.ford) bad.push('пахарям ходить вброд');
+  return { ok: true, snap: { x: q.x, y: q.y, angle: q.strip ? q.strip.angle || 0 : 0 }, site: q, good, bad, against: [], glad: [] };
+}
 function commonVotes(S, g, k) {
   if (!ASSENT_BIG.has(k)) return null;
   const c = assentCount(S, g, 'build', { k }), rule = g.gov === 'assembly';
@@ -36711,9 +36934,10 @@ function commonVotes(S, g, k) {
 }
 function commonCheck(S, k, x, y, angle = 0) {
   const V = raiseHero(S); if (V.why || !COMMON[k] || ![x, y, angle].every(Number.isFinite)) return { ok: false, why: V.why || 'так не построить' };
-  const { a, g } = V, no = commonNo(S, a, g, k); if (no) return { ok: false, why: no };
+  const { a, g } = V, no = commonMay(S, a, g, k); if (no) return { ok: false, why: no };
   const good = [], bad = [], against = [], glad = [], p = { x, y, angle };
-  if (COMMON_LINE.has(k)) { const st = commonLine(S, g, k); if (!st) return { ok: false, why: k === 'bridge' ? 'перекинуть негде: берега крутые или мост уже близко' : 'врага, от которого городиться, пока нет' }; good.push(k === 'bridge' ? 'здесь берега ближе всего' : `${st.layout.posts} кольев, ворот ${st.layout.gates.length}`); return { ok: true, line: 1, good, bad, against, glad }; }
+  if (k === 'field') return fieldLook(S, g, p);
+  if (COMMON_LINE.has(k)) { const st = commonLine(S, g, k); if (!st) return { ok: false, why: k === 'fboat' ? 'спустить негде: удобного берега нет' : k === 'bridge' ? 'перекинуть негде: берега крутые или мост уже близко' : 'врага, от которого городиться, пока нет' }; good.push(k === 'fboat' ? 'у самой воды, где и другие лодки' : k === 'bridge' ? 'здесь берега ближе всего' : `${st.layout.posts} кольев, ворот ${st.layout.gates.length}`); return { ok: true, line: 1, good, bad, against, glad }; }
   const K = BUILD_KINDS[k], F = {}, why = raiseGround(S, g, null, K, p, g.home, COMMON_FAR, 'слишком далеко от деревни: туда не находишься', F); if (why) return { ok: false, why };
   const homes = livingHouses(g).filter(o => o.owner && S._a.has(o.owner)), d = dist(p, g.home), X = COMMON_X[k];
   if (X) {
@@ -36735,10 +36959,11 @@ function commonCheck(S, k, x, y, angle = 0) {
 }
 function commonSpot(S, k) {
   const V = raiseHero(S); if (V.why || !COMMON[k]) return null; const { g } = V;
+  if (k === 'field') { if (commonMay(S, V.a, g, k)) return null; const q = fieldLand(S, g)[0], st = q || commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: q && q.strip && q.strip.angle || 0 } : null; }
   if (COMMON_LINE.has(k)) { const st = commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: st.angle || 0 } : null; }
   const plan = g.plan, ang0 = plan ? Math.atan2(plan.uy, plan.ux) : 0; let best = null, bv = -1e9;
   for (let r = 14; r <= 134; r += 8) for (let i = 0; i < 16; i++) {
-    const t = ang0 + i * Math.PI / 8, x = Math.round((g.home.x + Math.cos(t) * r) * 10) / 10, y = Math.round((g.home.y + Math.sin(t) * r) * 10) / 10, c = commonCheck(S, k, x, y, ang0); if (!c.ok) { if (r === 14 && i === 0 && commonNo(S, V.a, g, k)) return null; continue; }
+    const t = ang0 + i * Math.PI / 8, x = Math.round((g.home.x + Math.cos(t) * r) * 10) / 10, y = Math.round((g.home.y + Math.sin(t) * r) * 10) / 10, c = commonCheck(S, k, x, y, ang0); if (!c.ok) { if (r === 14 && i === 0 && commonMay(S, V.a, g, k)) return null; continue; }
     const by = Math.min(99, ...g.builds.filter(b => b.state !== 'ruin' && b.footprint).map(b => Math.hypot(b.x - x, b.y - y) - b.footprint.width / 2)) - BUILD_KINDS[k].fp[0] / 2, v = -r * 0.25 - (by < 7 ? 7 - by : 0) - (c.fell ? 12 : 0) + c.good.length * 9 - c.bad.length * 8 - c.against.length * 7 + c.glad.length; if (v > bv) { bv = v; best = { x, y, angle: ang0 }; }
   }
   // its door looks at the village, not at the wood
@@ -36747,18 +36972,24 @@ function commonSpot(S, k) {
 }
 
 /* --- the order --- */
+// the place as the village's builders will take it (58-place placeTake)
+function commonSite(S, k, o, c) {
+  if (c.site) return JSON.parse(JSON.stringify(c.site));
+  const K = BUILD_KINDS[k], at = { kind: k, x: o.x, y: o.y, angle: o.ang || 0, prog: 0, need: k === 'well' && wellOk(S, o.x, o.y) < 0.5 ? K.deepNeed : K.need };
+  if (c.fell) at.fell = 1;
+  if (['bath', 'granary', 'workshop'].includes(k)) at.entrance = raiseFace(at, K.fp[1] / 2 + 1);
+  return at;
+}
 function commonCmd(S, a, g, o) {
-  if (g.leader !== a.id) return { ok: false, why: 'велеть деревне может только вождь' };
+  if (g.leader !== a.id) return proposeCmd(S, a, g, o);
   if (o.op === 'use') return commonUse(S, a, g, o);
   if (o.op === 'stop') { const B = S.hero.build; if (!B || B.begun) return { ok: false, why: 'начатое не бросают: люди обидятся' }; const O = orderOpen(S, x => x.n === B.o); if (O) orderSet(S, O, 'off', 'вы передумали', 'dropped'); S.hero.build = null; return { ok: true, said: 'Вы передумали. Колышки выдернули.', x: a.x, y: a.y }; }
   if (o.op !== 'start') return { ok: false, why: 'нет такого дела' };
   const k = o.k, c = commonCheck(S, k, o.x, o.y, o.ang || 0); if (!c.ok) return { ok: false, why: c.why };
-  const K = BUILD_KINDS[k], line = COMMON_LINE.has(k), at = line ? null : { kind: k, x: o.x, y: o.y, angle: o.ang || 0, prog: 0, need: k === 'well' && wellOk(S, o.x, o.y) < 0.5 ? K.deepNeed : K.need };
-  if (at && c.fell) at.fell = 1;
-  if (at && ['bath', 'granary', 'workshop'].includes(k)) at.entrance = raiseFace(at, K.fp[1] / 2 + 1);
+  const line = !!c.line, at = line ? null : commonSite(S, k, o, c);
   const R = raiseState(S), ask = commonAsks(S, a, g).find(x => x.k === k);
   const V = commonVotes(S, g, k), B = S.hero.build = { k, t: S.tick, g: g.id, hand: 1, ...(at && { at }) }, x = at || commonLine(S, g, k) || g.home;
-  orderBuild(S, a, g, B); const O = orderOpen(S, y => y.n === B.o); if (O) O.at = { x: x.x, y: x.y, n: '⌂', word: line ? 'где укажет место' : 'где вы указали' };
+  orderBuild(S, a, g, B); const O = orderOpen(S, y => y.n === B.o); if (O) O.at = { x: x.x, y: x.y, n: '⌂', word: line ? 'где укажет место' : placeLabel(S, g, x) };
   for (const i of c.against) { const m = S._a.get(i); if (m) bump(m, a, -0.05); }
   // what can be begun at once is begun at once: the elders' day is not waited for
   if (!g.site) { heroBuildSite(S, g); if (B.begun) jobs(S, g, false); }
@@ -36863,9 +37094,14 @@ function commonFinish(S, g, st) {
 }
 
 /* --- for the page --- */
+function commonOrder(S, g) {
+  const B = S.hero.build && S.hero.build.g === g.id ? S.hero.build : null; if (!B) return null;
+  const O = orderOpen(S, x => x.n === B.o), st = B.begun && g.site && g.site.id === B.site ? g.site : null;
+  return { k: B.k, word: ucFirst(BUILD_NOM[B.k]), folk: B.folk || 0, begun: !!B.begun, why: O ? O.why : '', pct: st ? Math.round(100 * st.prog / Math.max(1e-6, st.need)) : 0, x: (st || B.at || {}).x, y: (st || B.at || {}).y };
+}
 function commonView(S, a, g) {
-  if (g.leader !== a.id) return null;
-  const B = S.hero.build && S.hero.build.g === g.id ? S.hero.build : null, O = B && orderOpen(S, x => x.n === B.o), st = B && B.begun && g.site && g.site.id === B.site ? g.site : null, kinds = [], asks = commonAsks(S, a, g);
+  if (g.leader !== a.id) return proposeView(S, a, g);
+  const kinds = [], asks = commonAsks(S, a, g);
   for (const k of COMMON_K) {
     if (commonHid(S, a, g, k)) continue; const no = commonNo(S, a, g, k), stands = no === 'уже стоит'; if (stands) continue;
     const need = buildNeed(g, k), v = no ? null : commonVotes(S, g, k), st0 = stoneShort(g, k);
@@ -36875,7 +37111,7 @@ function commonView(S, a, g) {
   }
   // one and the same objection to everything is said once, above the list
   const M = {}; for (const x of kinds) if (x.votes && !x.no && /^Многие против/.test(x.votes)) M[x.votes] = (M[x.votes] || 0) + 1; const mood = Object.keys(M).find(w => M[w] >= 3) || ''; if (mood) for (const x of kinds) if (x.votes === mood) x.votes = '';
-  return { kinds, mood: mood && mood.replace('Многие против:', 'Любой большой стройке многие против:'), order: B ? { k: B.k, word: ucFirst(BUILD_NOM[B.k]), begun: !!B.begun, why: O ? O.why : '', pct: st ? Math.round(100 * st.prog / Math.max(1e-6, st.need)) : 0, x: (st || B.at || {}).x, y: (st || B.at || {}).y } : null,
+  return { kinds, mood: mood && mood.replace('Многие против:', 'Любой большой стройке многие против:'), order: commonOrder(S, g),
     stands: g.builds.filter(b => b.state !== 'ruin' && (COMMON_REST[b.kind] || COMMON_X[b.kind]) && b.owner?.type !== 'family').map(b => ({ bid: b.id, k: b.kind, common: 1, word: ucFirst(buildWordOf(b)), x: b.x, y: b.y, line: commonLineWord(S, g, b), acts: commonActs(S, a, g, b) })) };
 }
 /* ---------- «Строю сам», the chief: the gods, the dead and the honour of the village (docs/HERO.md, «Строю сам») ---------- */
@@ -37384,6 +37620,7 @@ function unionOut(S, U, gid, why) {
 function unionEnd(S, U, why) {
   for (const id of U.gs.slice()) if (id !== U.home) unionOut(S, U, id, why);
   const g = unionG(S, U.home); if (g && U.pot > 0) { g.treasury += U.pot; U.back[U.home] = r1((U.back[U.home] || 0) + U.pot); }
+  else if (U.pot > 0) U.lost = U.pot; // the hero's own village is no more: its part of the store is gone with it
   U.pot = 0; U.gs = []; U.ended = S.tick; U.endWhy = why;
   unionNote(S, U, `Договор кончился: ${why}`, 'end');
 }
@@ -38186,7 +38423,7 @@ function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
   if (!L || L === a || tableOn(S)) return null;
   const vs = wnVoices(S, g, a, L), n = vs.length, big = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m)).length;
-  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: 0, why: '' }; x.gap = wncGap(S, x.wait); // gap: days till the page may come unasked
+  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: 0, why: '' }; x.gap = wncGap(S, x.wait); if (!x.gap && !paceMay(S, 'turn')) x.gap = 3; // gap: days till the page may come unasked
   if (!x.fit) { x.why = `В деревне слишком мало голосов: ${n}. Большой сход собирают там, где их хотя бы ${WNC_VOICES[0]}.`; return x; }
   const free = vs.filter(m => m.spouse !== a.id && m.spouse !== L.id && !kin(m, L) && m.patron !== L.id);
   if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }
@@ -38227,6 +38464,7 @@ function winterBegin(S) {
   const H = S.hero, held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() };
   const r = winterStart(S, { camp: 1, g: c.g, hero: a.id, deal, kind: c.kind.key, warm: c.warm, grain: c.grain, why: c.wkey, sus: c.again ? 2 : 0 });
   if (!r.ok) return r;
+  paceNote(S); // a great chapter begins: the other stops of the month make room for it
   if (held.asks.length) H.held = held; H.asks = [];
   T.push({ t: S.tick, L: c.L, kind: c.kind.key, why: c.wkey, how: '' });
   // his other words wait for the spring: he has no hands for them, and nobody presses a neighbour in the deep snow
@@ -40096,7 +40334,7 @@ const woodsNear = (S, g, far) => neighbourVillage(S, g, far || 420);
 function woodsWork(S, a, g, key) {
   const Z = S.scenes, def = SCENES[key]; if (!def || (Z && Z.open.length) || a.visit) return false;
   if (chronOn(S) && taleYear(S) >= CHRON_TOP) return false; // a full year is not a queue
-  if ((def.days || 9) <= 2 && (S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) return false; // time has just stopped for him
+  if ((def.days || 9) <= 2 && (!paceMay(S, 'plain') || S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) return false; // time has just stopped for him
   if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) return false;
   const c = def.from(S, a, g), sc = c && sceneOpen(S, def, c, a);
   if (sc) sc.work = 1; // his own work brought it: it does not take the place of the village's requests (58-chronicler)
@@ -40562,7 +40800,7 @@ const HERO_CMD = {
   mut: { args: { by: 'id', to: 'id' }, run: (S, o) => mutCmd(S, o) }, // «Против вас» (58-mut): an evening at one of them, or at the rival's
   bowl: { args: { by: 'id', to: ['full', 'kids', 'half', 'third'] }, run: (S, o) => bowlCmd(S, o) }, // «Голодная зима» (58-hungry): how much goes into a bowl
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
-  raise: { args: { by: 'id', op: ['start', 'stop', 'hire', 'call', 'use'], k: RAISE_ALL, common: 'bool', x: 'num', y: 'num', ang: 'num', bid: 'text', act: RAISE_ACTS, to: 'id' }, run: (S, o) => raiseCmd(S, o) }, // «Строю сам» (58-raise)
+  raise: { args: { by: 'id', op: ['start', 'stop', 'hire', 'call', 'use'], k: RAISE_ALL, common: 'bool', x: 'num', y: 'num', ang: 'num', logs: 'num', grain: 'num', bid: 'text', act: RAISE_ACTS, to: 'id' }, run: (S, o) => raiseCmd(S, o) }, // «Строю сам» (58-raise)
   call: { args: { by: 'id' }, run: (S, o) => callCmd(S, o) }, // «Позвать людей» (58-scenes-call)
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
   word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
@@ -42170,7 +42408,7 @@ function restore(str) {
   return S;
 }
 
-return { strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, sailStage, sailOf, farStage, farOf, farBook, farKids, farWord, farHear, farKnown, FAR_BOOK, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, duskOf, duskLeft, duskThings, duskCircle, duskFire, duskFoe, duskSpite, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName, threeStage, threeOf };
+return { heroPace, proposeVoice, strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, sailStage, sailOf, farStage, farOf, farBook, farKids, farWord, farHear, farKnown, FAR_BOOK, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, duskOf, duskLeft, duskThings, duskCircle, duskFire, duskFoe, duskSpite, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName, threeStage, threeOf };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

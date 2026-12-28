@@ -2,9 +2,12 @@
 // On the stage (49-stage) the same people show it: who is closer to the hero now, who is further, what it cost. But the
 // stage needs the 3D village: on a phone, on the flat map, on a voyage or far from the village the whole outcome was one
 // small line in the goal bar, gone in ten days. The hero gave a treasure to his worst enemy, and the game said nothing.
-// So the same card opens there too: the words, then everyone whose mind has changed. It closes by itself, like the
-// stage's, and asks for nothing; an answer given aside (it never stopped time) adds the change to its line in the bar.
-const CAME = { wait: null, open: false, step: false };
+// So the same is told there too: the words, then everyone whose mind has changed.
+// Фаза А: an answer used to stop the clock twice — for the question, and again for «Вы решили → Дальше». Now what came of it
+// is told in passing: a small plaque that goes by itself in four or five seconds (a mouse over it holds it, a tap puts it
+// away) while the days run on. The big card with «Дальше» is only for a turn of life — the engine says which (last.turn,
+// 58-chronicler): a death, an exile, another chief, the edge of a great chapter, a gamble that has cost him dear.
+const CAME = { wait: null, open: false, step: false, soft: null, hard: 0, light: 0 };
 const CAME_PLAIN = /^(season|hands|place)$/; // the season's work and the places on the map show themselves; so does the evening he has chosen (mut.go): the door opens
 // how the people of the question stand to the hero now
 function cameLook(ids) {
@@ -47,26 +50,51 @@ function cameHtml(label, text, was, now, moves, goal) {
     ...moves.filter(m => !m.turn).map(who)].join('');
   return `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${vote ? vote.html : ''}${chips ? `<ul class="sg-chips"${vote ? ` style="--at:${vote.end + 0.6}s;animation:muRise .6s ease-out var(--at) both"` : ''}>${chips}</ul>` : ''}<button type="button" class="sg-next" data-came-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700) + (vote ? vote.ms : 0)}ms"><b>Дальше</b></button></div>`;
 }
+// the plaque: one line of what came of it, and the changes as small signs. It stops nothing and covers nobody's way
+const CAME_MS = 4400;
+function cameSoft(label, text, was, now, moves, goal) {
+  const grain = now && was ? now.wealth - was.wealth : 0, rep = now && was ? now.rep - was.rep : 0, chip = (cls, html) => `<li class="${cls}">${html}</li>`;
+  const li = [goal ? chip(goal.up ? 'yes' : 'no', `${goal.up ? '▲ ближе к цели' : '▼ дальше от цели'}`) : '', Math.abs(grain) >= 0.8 ? chip(grain > 0 ? 'yes' : 'no', `${grain > 0 ? '+' : '−'} ${esc(measW(Math.abs(grain)))} зерна`) : '',
+    ...moves.filter(m => m.d).slice(0, 4).map(m => chip(m.d > 0 ? 'yes' : 'no', `${m.d > 0 ? '▲' : '▼'} <b>${esc(m.name)}</b> ${esc(m.turn ? m.text : m.d > 0 ? 'верит вам больше' : 'верит вам меньше')}`)), Math.abs(rep) >= 0.025 ? chip(rep > 0 ? 'yes' : 'no', rep > 0 ? '▲ в деревне вас хвалят' : '▼ в деревне вас осуждают') : ''].join('');
+  let el = $('cameSoft'); if (!el) {
+    const st = document.createElement('style'); st.textContent = CAME_CSS; document.head.appendChild(st);
+    el = document.createElement('div'); el.id = 'cameSoft'; el.className = 'came-soft'; el.setAttribute('role', 'status'); document.body.appendChild(el);
+    el.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse' && CAME.soft) CAME.soft.hold = true; }); el.addEventListener('pointerleave', () => { if (CAME.soft && CAME.soft.hold) { CAME.soft.hold = false; CAME.soft.left = Math.max(CAME.soft.left, 1200); } });
+    el.addEventListener('click', cameGone);
+  }
+  el.innerHTML = `<small>${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</small><p>${esc(text)}</p>${li ? `<ul>${li}</ul>` : ''}`; el.hidden = false; el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
+  if (CAME.soft) clearInterval(CAME.soft.run); const Q = CAME.soft = { text, day: S.tick, left: Math.min(5200, CAME_MS + li.length * 0.6), hold: false, at: performance.now(), run: 0 }; CAME.light++;
+  Q.run = setInterval(() => { const t = performance.now(), d = Math.min(1000, t - Q.at); Q.at = t; if (CAME.soft !== Q) { clearInterval(Q.run); return; } if (!Q.hold && !document.hidden) Q.left -= d; if (Q.left <= 0) cameGone(); }, 120);
+  winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes');
+}
+function cameGone() { const Q = CAME.soft, el = $('cameSoft'); if (Q) clearInterval(Q.run); CAME.soft = null; if (el) { el.hidden = true; el.classList.remove('is-in'); } }
+const CAME_CSS = `.came-soft{position:fixed;z-index:96;top:78px;left:50%;translate:-50% 0;width:min(440px,calc(100vw - 24px));box-sizing:border-box;padding:11px 16px 12px;border-radius:13px;border:1px solid rgba(120,96,56,.4);background:var(--p2,#fbf5e6);color:#2c241b;box-shadow:0 8px 28px rgba(10,8,4,.32);cursor:pointer}
+.came-soft[hidden]{display:none}.came-soft.is-in{animation:cameIn .32s ease-out}@keyframes cameIn{from{opacity:0;transform:translateY(-10px)}}.came-soft small{display:block;font:500 13px/1.3 Inter,system-ui,sans-serif;color:#6b5a40}.came-soft p{margin:3px 0 0;font:500 17px/1.36 "Source Serif 4",Georgia,serif}
+.came-soft ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px 7px}.came-soft li{padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.62);font:500 13.5px/1.35 Inter,system-ui,sans-serif}.came-soft li.yes{color:#2c6a42}.came-soft li.no{color:#96361f}
+body.stage-soft .came-soft{left:auto;right:16px;translate:none;width:min(360px,34vw)}body.stage-on.stage-soft :is(#campHud,.hud-chrome){visibility:visible!important;pointer-events:auto!important}body:is(.winter-on,.woo-town,.sea-on,.title-screen) .came-soft{display:none}
+@media (max-width:820px){.came-soft{top:max(64px,calc(env(safe-area-inset-top) + 58px));padding:9px 13px 10px}.came-soft p{font-size:16px}}@media (prefers-reduced-motion:reduce){.came-soft.is-in{animation:none}}`;
 // the answer goes to the world: remember how things stood
 function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) || x.k === 'scene' && (sceneForAsk(x) || {}).key === 'mut.go' ? null : { k: x.k, title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
-// answered on an open card, the time running: the night passes at once, as on the stage, and the same card says what came of
-// it. false: he holds the time himself or goes back to the council — then the line in the bar tells it when the day comes
+// answered on an open card, the time running: the night passes at once, as on the stage, and the plaque (or the card of a
+// turn of life) says what came of it. false: he holds the time himself or goes back to the council — then the line in the bar tells it when the day comes
 function cameNow() {
   if (!CAME.wait || CAME.wait.aside || heldByPlayer || CHOICE.back) return false;
   CAME.step = true; if (mainRunner.busy) mainRunner.reset();
   mainRunner.advance(1, () => { if (!CAME.step) return; const shown = cameTick(); CAME.step = false; if (shown) return; $('focus').hidden = true; dayAdvanced(true); if (!stopForChoice()) resumeTime(); heroGuideRender(true); });
   return true;
 }
-// the world has answered (49-choice, before any other card): true — the outcome is on screen
+// the world has answered (49-choice, before any other card): true — the card of a turn of life is on screen and holds the time
 function cameTick() {
   if (CAME.open && ($('focus').hidden || !$('focus').querySelector('[data-came-next]'))) CAME.open = false;
   if (CAME.open) return true;
   const w = CAME.wait; if (!w || !heroOn()) return false;
   const last = SIM.heroAsks(S).last;
   if (!last || last.t === CHOICE.saidT || last.title !== w.title || last.t < w.t) { if (S.tick - w.t > 5) CAME.wait = null; return false; }
-  if (w.aside || !CAME.step && !$('focus').hidden || focusEv || heldByPlayer) return false; // the line in the bar tells it (cameLine)
-  CAME.wait = null; CHOICE.saidT = last.t; CAME.open = true;
-  if (w.k === 'wed') { const e = SIM.eventById(S, S._a.get(S.hero.id).marryEv); if (e && S.tick - e.t < 3) STG.wed = `${S.seed}:${e.id}`; } // this card has told him of his wedding: no second one (49-life)
+  if (!CAME.step && !$('focus').hidden || focusEv) return false; // he is reading something: the line in the bar tells it (cameLine)
+  const soft = !last.turn || w.aside || heldByPlayer; CAME.wait = null; CHOICE.saidT = last.t;
+  if (w.k === 'wed') { const e = SIM.eventById(S, S._a.get(S.hero.id).marryEv); if (e && S.tick - e.t < 3) STG.wed = `${S.seed}:${e.id}`; } // he is told of his wedding here: no second card (49-life)
+  if (soft) { const now = cameLook(w.ids); cameSoft(w.label, choiceSaid(last), w.was, now, cameMoves(w.was, now), last.goal); return false; } // the days run on
+  cameGone(); CAME.open = true; CAME.hard++;
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const now = cameLook(w.ids), moves = cameMoves(w.was, now), box = $('focus');
   box.style.setProperty('--c', C.slate); box.classList.remove('dock-side'); box.classList.add('cm-wide'); box.innerHTML = cameHtml(w.label, choiceSaid(last), w.was, now, moves, last.goal); box.hidden = false; box.scrollTop = 0;
@@ -85,4 +113,4 @@ function cameDone() {
 }
 document.addEventListener('click', ev => { if (CAME.open && ev.target.closest && ev.target.closest('[data-came-next]')) cameDone(); });
 // tools/stage-check.mjs: is the card open, what is waited for, and the words for a change of mind
-window.__labCame = { open: () => CAME.open, wait: () => CAME.wait && { title: CAME.wait.title, aside: CAME.wait.aside }, phrase: (a, b, f, d) => camePhrase({ label: a, f }, { label: b, f }, d) };
+window.__labCame = { open: () => CAME.open, soft: () => CAME.soft && { text: CAME.soft.text, day: CAME.soft.day, left: CAME.soft.left, hold: CAME.soft.hold }, count: () => ({ hard: CAME.hard, light: CAME.light }), wait: () => CAME.wait && { title: CAME.wait.title, aside: CAME.wait.aside }, phrase: (a, b, f, d) => camePhrase({ label: a, f }, { label: b, f }, d) };

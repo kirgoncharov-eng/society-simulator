@@ -156,7 +156,7 @@ function nearCmd(S, o) {
   const a = heroDeciding(S), N = a && S.hero.near, x = N && N.open.find(q => q.id === o.id); if (!a || a.id !== o.by) return { ok: false, why: 'это решает сам герой' };
   if (!x) return { ok: false, why: 'поздно: там управились без вас' };
   const no = nearWhy(S, a, x); if (no) return { ok: false, why: no };
-  const def = SCENES[`near.${x.k}`], sc = sceneOpen(S, def, nearCtx(S, a, x), a); if (!sc) return { ok: false, why: 'поздно: там управились без вас' };
+  const def = SCENES[`near.${x.k}`], sc = sceneOpen(S, def, nearCtx(S, a, x), a, 1); if (!sc) return { ok: false, why: 'поздно: там управились без вас' };
   sc.work = 1; N.open.splice(N.open.indexOf(x), 1); if (x.k === 'court') S.scenes.mem[`court:${x.ev}`] = 1; // the loser has been heard: he does not come by himself (58-scenes-mir)
   const St = S.stats.near || (S.stats.near = { go: 0, miss: 0, back: 0 }); St.go++; St[x.k] = (St[x.k] || 0) + 1;
   return { ok: true, scene: sc.id };
