@@ -283,9 +283,9 @@ function commonView(S, a, g) {
   const kinds = [], asks = commonAsks(S, a, g);
   for (const k of COMMON_K) {
     if (commonHid(S, a, g, k)) continue; const no = commonNo(S, a, g, k), stands = no === 'уже стоит'; if (stands) continue;
-    const need = buildNeed(g, k), v = no ? null : commonVotes(S, g, k), st0 = stoneShort(g, k);
+    const need = buildNeed(g, k), v = no ? null : commonVotes(S, g, k), st0 = stoneShort(g, k), K = BUILD_KINDS[k] || {}; // a field is ground, not a building
     const give = COMMON[k].give, q = asks.find(x => x.k === k);
-    kinds.push({ k, word: ucFirst(typeof BUILD_NOM[k] === 'function' ? BUILD_NOM[k](S, g) : BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, cost: need ? `${raiseLogs(need)}${BUILD_KINDS[k].stone ? ` и камня ${BUILD_KINDS[k].stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}${st0 ? `, камня ${st0}` : ''}` : BUILD_KINDS[k].stone ? `Камня ${BUILD_KINDS[k].stone}, в общем запасе ${Math.floor(g.stone || 0)}. Брёвен не нужно` : 'Ни брёвен, ни камня: только руки',
+    kinds.push({ k, word: ucFirst(typeof BUILD_NOM[k] === 'function' ? BUILD_NOM[k](S, g) : BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, cost: need ? `${raiseLogs(need)}${K.stone ? ` и камня ${K.stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}${st0 ? `, камня ${st0}` : ''}` : K.stone ? `Камня ${K.stone}, в общем запасе ${Math.floor(g.stone || 0)}. Брёвен не нужно` : 'Ни брёвен, ни камня: только руки',
       votes: v && (v.no || v.veche) ? v.veche ? `${v.pass ? 'Вече за' : 'Вече откажет'}: ${v.yes} против ${v.no}${v.why && !v.pass ? `. ${ucFirst(v.why)}` : ''}` : v.no > v.yes ? `Многие против: ${v.why}` : '' : '', pass: v ? v.pass : 1 });
   }
   // one and the same objection to everything is said once, above the list

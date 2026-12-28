@@ -75,6 +75,8 @@ const paceLong = S => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.
 const paceStill = S => chronOn(S) && !!S.hero.decide && !S.hero.dead && !paceMourns(S) && !tableOn(S) && S.tick - paceLast(S) >= paceLong(S);
 // …and the longer it lasts, the sooner a thing that has been before may come again (a share of its usual rest)
 const paceEase = S => (!paceStill(S) ? 1 : S.tick - paceLast(S) < PACE_STILL + 20 ? 0.5 : 0.12);
+// what rests for years stays rare: half a rest is the least (a full granary, a chief's great matter)
+const paceRest = (S, cool) => Math.max(cool * paceEase(S), Math.min(cool, cool >= 720 ? cool / 2 : 0));
 // The first months of a life speak of the work he has chosen (Фаза А). They used to be the same evenings for a hunter, a
 // builder and a ploughman; now until his own work has spoken twice — or four months have passed — what the village asks
 // anybody about waits, and the season's own case comes soon and aloud

@@ -144,7 +144,7 @@ function scenesDay(S) {
     if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
-    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (still && def.ambient ? paceEase(S) : thirst && def.cool < 720 ? 0.5 : 1)) continue;
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < (still && def.ambient ? paceRest(S, def.cool) : def.cool * (thirst && def.cool < 720 ? 0.5 : 1))) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold || !paceSide(S) && !still)) continue;
     if (young && def.ambient && !paceOwnWork(S, key)) continue; // the first months are about the work he has chosen (58-chronicler paceYoung)
     const c = def.when(S, a);

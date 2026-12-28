@@ -8,6 +8,7 @@
 // — чтение мир не меняет; restore даёт тот же мир; с --old мир без героя побайтно как в старой сборке.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -26,7 +27,7 @@ const lines = [];
   const S = SIM.newWorld(305922, {});
   const g0 = S.groups.filter(g => g.members.length >= 8).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0], hid = g0.leader;
   SIM.setHero(S, hid); act(S, 'decide', { on: true });
-  while (S.tick < YEARS * 360 && S._a.has(hid)) { answerAll(S, (x, ks) => x.k === 'season' && ks.includes('build') ? 'build' : null); SIM.step(S); }
+  while (S.tick < YEARS * 360 && S._a.has(hid)) { answerAll(S, (x, ks) => x.k === 'season' && ks.includes('build') ? 'build' : null); if (S.tick % 90 === 40) { const m = mapOrder(SIM, S); if (m) act(S, 'raise', m); } SIM.step(S); }
   const H = S.hero, a = S._a.get(hid), g = S._g.get(a.group);
   assert.ok(H.ruled && H.ruled.length && H.ruled.some(r => r.g === g0.id && r.to - r.from > 360), 'дни главы записаны');
   const h0 = hash(SIM, S);
@@ -42,7 +43,7 @@ const lines = [];
   let word = 0;
   for (const O of done) {
     const hit = V.find(({ b }) => b.kind === O.bk && b.built >= O.begun && b.built <= O.end);
-    if (hit) { assert.match(hit.v.line, /по вашему слову/, `распоряжение «${O.what}» — по вашему слову`); word++; }
+    if (hit) { assert.match(hit.v.line, O.folk ? /по вашему почину/ : /по вашему слову/, `распоряжение «${O.what}» — по вашему слову`); word++; }
   }
   const house = a.house != null && g.houses.find(h => h.id === a.house);
   if (house && house.owner === a.id) { const hv = SIM.builtHouseView(S, g.id, house.id); assert.match(hv.mine, /^ваш/, `своя изба: ${hv.line}`); lines.push(`изба: ${hv.line}`); }

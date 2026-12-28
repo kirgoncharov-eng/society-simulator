@@ -14900,6 +14900,8 @@ const paceLong = S => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.
 const paceStill = S => chronOn(S) && !!S.hero.decide && !S.hero.dead && !paceMourns(S) && !tableOn(S) && S.tick - paceLast(S) >= paceLong(S);
 // …and the longer it lasts, the sooner a thing that has been before may come again (a share of its usual rest)
 const paceEase = S => (!paceStill(S) ? 1 : S.tick - paceLast(S) < PACE_STILL + 20 ? 0.5 : 0.12);
+// what rests for years stays rare: half a rest is the least (a full granary, a chief's great matter)
+const paceRest = (S, cool) => Math.max(cool * paceEase(S), Math.min(cool, cool >= 720 ? cool / 2 : 0));
 // The first months of a life speak of the work he has chosen (Фаза А). They used to be the same evenings for a hunter, a
 // builder and a ploughman; now until his own work has spoken twice — or four months have passed — what the village asks
 // anybody about waits, and the season's own case comes soon and aloud
@@ -16799,6 +16801,8 @@ function duskFire(S, a, why) {
     if (S.sea && S.sea.n && ((S.sea.after || {}).crew || S.sea.crew || []).includes(m.id) && ((S.sea.after || {}).crew || []).length) add(5.2, m, 'sea', 'good', 'Мы с тобой видели чужой берег. Мне до сих пор не верят');
     if (H.hungry && H.hungry.st === 'end' && H.hungry.g === m.group) { const D = (H.hungry.dead || []).find(d => (d.near || []).includes(m.id)); if (D && D.name) add(6.4, m, 'hungry', 'bad', `В голодную зиму мисками ${fa('распоряжался', 'распоряжалась')} ты. ${D.kid ? (D.f ? 'Моя дочь' : 'Мой сын') : D.name} до весны не ${D.f ? 'дожила' : 'дожил'}`); }
   }
+  // what stands in the village because he once spoke of it at the gathering (58-propose)
+  for (const x of (H.prop && H.prop.stands) || []) if (g && x.g === g.id && !L.some(q => q.k === 'folk') && g.builds.some(b => b.id === x.bid && b.state !== 'ruin')) { const m = all.filter(q => q.age >= 16 && q.id !== a.spouse && q.mother !== a.id && q.father !== a.id).sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0) || p.id - q.id)[0]; if (m) add(6.3, m, 'folk', 'good', DUSK_FOLK[x.k](fa, (p, q) => fem(m, p, q))); }
   if (ruled >= 360 && g) { const m = all.filter(x => x.age >= 40 && x.id !== a.spouse && x.mother !== a.id && x.father !== a.id).sort((x, y) => y.age - x.age || x.id - y.id)[0], y = Math.floor(ruled / 360); if (m) add(6.8, m, 'ruled', (m.res || 0) > 0.4 ? 'bad' : 'good', (m.res || 0) > 0.4 ? `${duskYrs(y, 1)} ты ${fa('был', 'была')} вождём. Легче не стало, но и хуже видали` : `${duskYrs(y, 1)} ты ${fa('был', 'была')} вождём, ${one('ru', ['и по ночам мы спали', 'и ругали мы тебя каждый день. Значит, было за что держаться', 'а в очереди к колодцу всё равно ' + fa('стоял', 'стояла') + ' как все'])}`); }
   // one line each, the weightiest; no source twice over; good and bad words both, if there were both
   L.sort((p, q) => q.w - p.w || p.id - q.id); const lines = [], src = {}, who = new Set(); const take = x => { lines.push(x); who.add(x.id); src[x.k] = (src[x.k] || 0) + 1; };
@@ -16820,9 +16824,14 @@ function duskTag(a, m, x) {
   if (m.id === a.spouse) return f('ваш муж', 'ваша жена'); if (m.mother === a.id || m.father === a.id) return f('ваш сын', 'ваша дочь');
   const T = { 'dusk.foe': good ? 'вы помирились в последний год' : 'помириться вы не успели', foe: 'вы были в ссоре', 'dusk.word': good ? 'слово вы всё-таки сдержали' : 'слово вы не сдержали', 'word.kept': 'слово вы сдержали', 'word.broken': 'слово вы не сдержали',
     'near.sit': 'вы были рядом в плохой день', 'near.dig': 'вы были рядом в плохой день', 'near.loaf': 'вы были рядом в плохой день', 'near.built': 'вы вместе ставили избу', 'near.logs': 'вы вместе ставили избу', 'near.feed': 'вы вместе ставили избу', debt: f('был у вас в долгу', 'была у вас в долгу'), friend: f('ваш друг', 'ваша подруга'), winter: 'вы спорили за место вождя',
-    ruled: 'вы были вождём', hungry: 'помнит голодную зиму', sea: f('плавал с вами', 'плавала с вами'), 'dusk.shore': duskFirst(m) ? 'из первых лодок' : '', 'dusk.gone': f('жил далеко', 'жила далеко'), 'dusk.teach': f('ваш ученик', 'ваша ученица'), 'dusk.thanks': f('когда-то выручил вас', 'когда-то выручила вас') };
+    ruled: 'вы были вождём', folk: 'строили по вашему почину', hungry: 'помнит голодную зиму', sea: f('плавал с вами', 'плавала с вами'), 'dusk.shore': duskFirst(m) ? 'из первых лодок' : '', 'dusk.gone': f('жил далеко', 'жила далеко'), 'dusk.teach': f('ваш ученик', 'ваша ученица'), 'dusk.thanks': f('когда-то выручил вас', 'когда-то выручила вас') };
   if (k === 'dusk.blame') return `вы обвинили ${f('его', 'её')} зря`; return T[k] || '';
 }
+const DUSK_FOLK = {
+  well: fa => `Про колодец ты ${fa('первый', 'первая')} сказал${fa('', 'а')}. Теперь каждый говорит, что это он придумал`, granary: (fa, fm) => `Амбар ${fa('выпросил', 'выпросила')} ты. Я был${fm('', 'а')} против. Хлеб в нём ем до сих пор`,
+  drybarn: fa => `Овин стоит, где ты ${fa('показал', 'показала')}. Дождь, а мы молотим`, smokehouse: fa => `Дым от коптильни мне прямо в окно. Но рыба хорошая, спасибо тебе`, loom: (fa, fm) => `В ткацкой мы всю зиму смеялись. Без тебя сидели бы по углам`,
+  workshop: fa => `Мастерскую ${fa('пробил', 'пробила')} ты. Топоры там точат, а спорят больше`, market: fa => `На торг теперь из трёх деревень едут. А ведь ты ${fa('один говорил', 'одна говорила')}, что приедут`, bridge: fa => `По твоему мосту хожу каждый день. Скрипит, но держит`,
+  bath: (fa, fm) => `В твоей бане я ${fm('помирился', 'помирилась')} со всеми, с кем ${fm('ссорился', 'ссорилась')}` };
 const DUSK_NEAR = {
   sit: (w, fa, fm, one) => one('sit', [`Когда у меня ${w}, ты ${fa('сел', 'села')} рядом и ${fa('молчал', 'молчала')}. Больше никто не догадался`, `Когда у меня ${w}, ты три дня не ${fa('уходил', 'уходила')}. Я и спасибо не ${fm('сказал', 'сказала')}`, `Когда у меня ${w}, ты ${fa('топил', 'топила')} мне печь. Сегодня я ${fm('затопил', 'затопила')} твою`]), dig: (w, fa) => `Когда у меня ${w}, ты ${fa('копал', 'копала')} со мной мёрзлую землю. Теперь моя очередь`,
   loaf: (w, fa) => `Когда у меня ${w}, ты ${fa('принёс', 'принесла')} хлеб. Я его до сих пор помню`, built: (w, fa) => `Мою избу мы ставили с тобой. Стоит`, logs: (w, fa) => `В моей избе три бревна твои. Я знаю какие`, feed: (w, fa) => `Ты ${fa('кормил', 'кормила')} тех, кто ставил мне избу. Каша была так себе, а изба хорошая`
@@ -21242,7 +21251,7 @@ const siteWord = (S, st) => {
   if (st.kind === 'field') return 'новое поле';
   if (st.kind === 'clear') return 'росчисть под поле';
   if (BUILD_ACC[st.kind]) return BUILD_ACC[st.kind];
-  const K = BUILD_KINDS[st.kind]; return K && K.word ? accWord(K.word) : 'другую стройку';
+  const K = BUILD_KINDS[st.kind]; return K && K.word ? accWord(K.word) : 'другое';
 };
 // the village an order was given in is gone: emptied, merged into another, or on the move
 function goneWhy(S, a, O) {
@@ -21302,7 +21311,7 @@ function orderBuilt(S, a, g, O, ok) {
   const H = S.hero; if (H.build && H.build.o === O.n) H.build = null;
   if (!a || !H.decide || a.group !== g.id) return;
   if (ok && O.folk) proposeDone(S, a, g, O);
-  const by = O.folk ? 'по вашему почину' : 'по вашему слову', w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — ${by}` : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
+  const by = O.folk ? 'по вашему почину' : 'по вашему слову', w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — ${by}` : O.bk === 'well' ? 'Копали колодец, а до воды не докопались' : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
   heroLife(S, 'built', `${w.replace(` — ${by}`, '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `${O.folk ? 'решено на сходе' : 'велено'} в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
 }
 function orderBuildDay(S, a, g, O) {
@@ -21320,7 +21329,7 @@ function orderBuildDay(S, a, g, O) {
     }
     const ok = builtNow(S, og, O);
     orderBuilt(S, a, og, O, ok);
-    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', 'стройку бросили недостроенной', 'left');
+    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', O.bk === 'well' ? 'копали, а до воды не докопались: место сухое' : 'стройку бросили недостроенной', 'left'); // a dug well that found no water is not a work left half-done
   }
   const B = S.hero.build;
   if (!a) return orderSet(S, O, 'off', 'вас не стало: распоряжение никто не исполнил', 'dead');
@@ -24349,7 +24358,7 @@ function scenesDay(S) {
     if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
-    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (still && def.ambient ? paceEase(S) : thirst && def.cool < 720 ? 0.5 : 1)) continue;
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < (still && def.ambient ? paceRest(S, def.cool) : def.cool * (thirst && def.cool < 720 ? 0.5 : 1))) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold || !paceSide(S) && !still)) continue;
     if (young && def.ambient && !paceOwnWork(S, key)) continue; // the first months are about the work he has chosen (58-chronicler paceYoung)
     const c = def.when(S, a);
@@ -37104,9 +37113,9 @@ function commonView(S, a, g) {
   const kinds = [], asks = commonAsks(S, a, g);
   for (const k of COMMON_K) {
     if (commonHid(S, a, g, k)) continue; const no = commonNo(S, a, g, k), stands = no === 'уже стоит'; if (stands) continue;
-    const need = buildNeed(g, k), v = no ? null : commonVotes(S, g, k), st0 = stoneShort(g, k);
+    const need = buildNeed(g, k), v = no ? null : commonVotes(S, g, k), st0 = stoneShort(g, k), K = BUILD_KINDS[k] || {}; // a field is ground, not a building
     const give = COMMON[k].give, q = asks.find(x => x.k === k);
-    kinds.push({ k, word: ucFirst(typeof BUILD_NOM[k] === 'function' ? BUILD_NOM[k](S, g) : BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, cost: need ? `${raiseLogs(need)}${BUILD_KINDS[k].stone ? ` и камня ${BUILD_KINDS[k].stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}${st0 ? `, камня ${st0}` : ''}` : BUILD_KINDS[k].stone ? `Камня ${BUILD_KINDS[k].stone}, в общем запасе ${Math.floor(g.stone || 0)}. Брёвен не нужно` : 'Ни брёвен, ни камня: только руки',
+    kinds.push({ k, word: ucFirst(typeof BUILD_NOM[k] === 'function' ? BUILD_NOM[k](S, g) : BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, cost: need ? `${raiseLogs(need)}${K.stone ? ` и камня ${K.stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}${st0 ? `, камня ${st0}` : ''}` : K.stone ? `Камня ${K.stone}, в общем запасе ${Math.floor(g.stone || 0)}. Брёвен не нужно` : 'Ни брёвен, ни камня: только руки',
       votes: v && (v.no || v.veche) ? v.veche ? `${v.pass ? 'Вече за' : 'Вече откажет'}: ${v.yes} против ${v.no}${v.why && !v.pass ? `. ${ucFirst(v.why)}` : ''}` : v.no > v.yes ? `Многие против: ${v.why}` : '' : '', pass: v ? v.pass : 1 });
   }
   // one and the same objection to everything is said once, above the list

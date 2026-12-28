@@ -45,8 +45,7 @@ function choiceCard(x) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   CHOICE.shown.add(x.id); CHOICE.open = x.id;
   const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
-  if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
+  box.classList.remove('dock-side');
   if (x.k === 'scene' && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
   const days = x.left, def = ((x.opts.find(o => o[0] === x.def) || [])[1] || '').replace(/^«([^«»]*)»$/, '$1');
   const who = x.who != null && S._a.get(x.who);

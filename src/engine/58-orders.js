@@ -69,7 +69,7 @@ const siteWord = (S, st) => {
   if (st.kind === 'field') return 'новое поле';
   if (st.kind === 'clear') return 'росчисть под поле';
   if (BUILD_ACC[st.kind]) return BUILD_ACC[st.kind];
-  const K = BUILD_KINDS[st.kind]; return K && K.word ? accWord(K.word) : 'другую стройку';
+  const K = BUILD_KINDS[st.kind]; return K && K.word ? accWord(K.word) : 'другое';
 };
 // the village an order was given in is gone: emptied, merged into another, or on the move
 function goneWhy(S, a, O) {
@@ -129,7 +129,7 @@ function orderBuilt(S, a, g, O, ok) {
   const H = S.hero; if (H.build && H.build.o === O.n) H.build = null;
   if (!a || !H.decide || a.group !== g.id) return;
   if (ok && O.folk) proposeDone(S, a, g, O);
-  const by = O.folk ? 'по вашему почину' : 'по вашему слову', w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — ${by}` : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
+  const by = O.folk ? 'по вашему почину' : 'по вашему слову', w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — ${by}` : O.bk === 'well' ? 'Копали колодец, а до воды не докопались' : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
   heroLife(S, 'built', `${w.replace(` — ${by}`, '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `${O.folk ? 'решено на сходе' : 'велено'} в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
 }
 function orderBuildDay(S, a, g, O) {
@@ -147,7 +147,7 @@ function orderBuildDay(S, a, g, O) {
     }
     const ok = builtNow(S, og, O);
     orderBuilt(S, a, og, O, ok);
-    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', 'стройку бросили недостроенной', 'left');
+    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', O.bk === 'well' ? 'копали, а до воды не докопались: место сухое' : 'стройку бросили недостроенной', 'left'); // a dug well that found no water is not a work left half-done
   }
   const B = S.hero.build;
   if (!a) return orderSet(S, O, 'off', 'вас не стало: распоряжение никто не исполнил', 'dead');

@@ -9,6 +9,7 @@
 // previous build's, byte for byte.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -51,6 +52,7 @@ function live(S, seen, until, stop, build = 'build') {
       if (x.k === 'season' && x.opts.some(o => o[0] === build)) opt = build;
       else if (x.k === 'wed') opt = 'yes';
       act(S, 'answer', { ask: x.id, opt });
+      if (x.k === 'season' && build === 'build') { const m = mapOrder(SIM, S); if (m) act(S, 'raise', m); }
     }
     SIM.step(S);
   }

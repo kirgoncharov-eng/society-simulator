@@ -1,18 +1,11 @@
-/* ---------- КМ9.2 Место выбирает игрок: места стройки на карте (движок — src/engine/58-place.js) ---------- */
-// While the question «where to build?» is open, its places stand on the map as numbered pins (2D and 3D alike); a pin
-// is an answer, like the button in the card. A place chosen and not yet built on keeps a small pin with the building's
-// name until the work begins.
+/* ---------- Где встанет: the place of a building that waits (движок — src/engine/58-orders.js) ---------- */
+// Where a building goes is chosen on the map itself (49-raise). A place chosen and not yet built on keeps a small pin
+// with the building's name until the work begins, for the chief's orders and for what a villager proposed alike.
 const PLACE = { box: null, pins: new Map() };
 function placePinsWanted() {
-  const out = [];
-  if (!S || !heroOn()) return out;
-  const x = choiceAsks().find(y => y.k === 'place' && !(typeof CHOICE !== 'undefined' && CHOICE.sent.has(y.id)));
-  if (x) for (const s of x.spots || []) {
-    const o = x.opts.find(p => p[0] === s.opt) || [];
-    out.push({ key: `${x.id}:${s.opt}`, x: s.x, y: s.y, n: s.n, title: `${o[1] || ''} — ${o[2] || ''}`, ask: `${x.id}:${s.opt}` });
-  }
-  const v = typeof SIM.heroOrders === 'function' ? SIM.heroOrders(S) : null;
-  for (const O of v ? v.open : []) if (O.k === 'build' && O.at && O.st === 'wait') out.push({ key: `o${O.n}`, x: O.at.x, y: O.at.y, n: '⌂', title: `Здесь поставят: ${O.what} — ${O.why}`, label: O.what });
+  if (!S || !heroOn() || typeof SIM.heroOrders !== 'function') return [];
+  const v = SIM.heroOrders(S), out = [];
+  for (const O of v ? v.open : []) if (O.k === 'build' && O.at && O.st === 'wait') out.push({ key: `o${O.n}`, x: O.at.x, y: O.at.y, title: `Здесь поставят: ${O.what} — ${O.why}`, label: O.what });
   return out;
 }
 function placePinsFrame() {
@@ -25,10 +18,8 @@ function placePinsFrame() {
   for (const w of want) {
     let el = PLACE.pins.get(w.key);
     if (!el) {
-      el = document.createElement(w.ask ? 'button' : 'div');
-      el.className = w.ask ? 'place-pin ask' : 'place-pin chosen';
-      if (w.ask) { el.type = 'button'; el.dataset.askOpt = w.ask; }
-      el.innerHTML = `<b>${esc(String(w.n))}</b>${w.label ? `<span>${esc(w.label)}</span>` : ''}`;
+      el = document.createElement('div'); el.className = 'place-pin chosen';
+      el.innerHTML = `<b>⌂</b><span>${esc(w.label)}</span>`;
       el.title = w.title;
       PLACE.box.appendChild(el); PLACE.pins.set(w.key, el);
     }
@@ -46,11 +37,3 @@ function placePinsFrame() {
   }
 }
 requestAnimationFrame(placePinsFrame);
-// the camera goes to the places (a little left of them: the card stands on the right)
-function placeLook(x) {
-  const sp = x.spots || []; if (!sp.length) return;
-  const mx = sp.reduce((s, p) => s + p.x, 0) / sp.length, my = sp.reduce((s, p) => s + p.y, 0) / sp.length;
-  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
-  const z = 2.6; vt = { x: mx + 60 / z, y: my + 40 / z, z }; if (!V3.on) $('camZoom').value = Math.round(100 * Math.log(z) / Math.log(5));
-  fly3D(mx + 40, my, 0, 300);
-}

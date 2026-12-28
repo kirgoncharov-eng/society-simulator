@@ -5,6 +5,7 @@
 // The world asks a chief where its rule chose for him. All of it survives save/load.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -31,6 +32,7 @@ function answer(S, seen, pick, log) {
     else if (x.k === 'wed') opt = 'yes';
     else if (ANS[x.k]) opt = ANS[x.k];
     order(S, 'answer', { ask: x.id, opt });
+    if (x.k === 'season' && opt === 'build') { const m = mapOrder(SIM, S); if (m) { order(S, 'raise', m); log.map = (log.map || 0) + 1; } } // the council names it, the map takes it
   }
 }
 const newLog = () => ({ asks: {}, offered: {}, picks: {}, cases: {}, turn: 0 });
