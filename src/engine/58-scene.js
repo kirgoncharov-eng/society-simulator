@@ -176,6 +176,7 @@ function sceneNow(S, def, c) {
 // 'now' — the clock stops; 'aside' — it waits; 'later' — it could not wait and may not stop: not today
 function scenePace(S, def, c) {
   const kind = paceKind(S, def.key, c);
+  if (PACE_SEA_KEY.test(def.key)) return 'now'; // whether the boat comes at all is asked once, when it comes (58-sea-sails sailDay)
   if (kind === 'grave' && (def.now || (def.days || ASK_DAYS.scene) <= 2)) return 'now';
   if (!sceneNow(S, def, c)) return 'aside';
   if (paceMay(S, kind)) return 'now';

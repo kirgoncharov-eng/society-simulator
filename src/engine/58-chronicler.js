@@ -53,6 +53,9 @@ const PACE_GRAVE_KEY = /^(swan\.(fire|murrain)|woods\.storm|alone\.(first|hunger
 // the same roads and doors stand in «Моё дело»
 const PACE_TURN_KEY = /^(elder\.(meet|won|lost|tie|call)|mut\.(sign|meet|won)|crown\.what|call\.come|sail\.(first|drift|guest)|sea\.|swan\.|alone\.|feast\.boast|ties\.wedding)/; // (a feast is once a year, and the cup does not wait till next week; the wedding of his own kin waits even less)
 const PACE_STEP_KEY = /^(elder|mut|hungry|hand|call|sail)\./;
+// a voyage and a visit over the sea are one evening after another: once begun they go on to their end, and nobody comes home to an
+// empty shore because the month has been full (it was full of the voyage itself)
+const PACE_SEA_KEY = /^(sail\.|sea\.home$)/;
 const PACE_MUST = new Set(['oath', 'exile', 'hered', 'wed', 'will', 'band', 'season', 'pledge', 'feud']); // a turn of his own life
 const paceCount = (S, days) => ((S.hero && S.hero.halts) || []).filter(t => S.tick - t < days).length;
 const paceYear = S => { const H = S.hero, G = new Set(H.graves || []); return (H.halts || []).filter(t => S.tick - t < 360 && !G.has(t)).length; };

@@ -18936,6 +18936,9 @@ const PACE_GRAVE_KEY = /^(swan\.(fire|murrain)|woods\.storm|alone\.(first|hunger
 // the same roads and doors stand in «Моё дело»
 const PACE_TURN_KEY = /^(elder\.(meet|won|lost|tie|call)|mut\.(sign|meet|won)|crown\.what|call\.come|sail\.(first|drift|guest)|sea\.|swan\.|alone\.|feast\.boast|ties\.wedding)/; // (a feast is once a year, and the cup does not wait till next week; the wedding of his own kin waits even less)
 const PACE_STEP_KEY = /^(elder|mut|hungry|hand|call|sail)\./;
+// a voyage and a visit over the sea are one evening after another: once begun they go on to their end, and nobody comes home to an
+// empty shore because the month has been full (it was full of the voyage itself)
+const PACE_SEA_KEY = /^(sail\.|sea\.home$)/;
 const PACE_MUST = new Set(['oath', 'exile', 'hered', 'wed', 'will', 'band', 'season', 'pledge', 'feud']); // a turn of his own life
 const paceCount = (S, days) => ((S.hero && S.hero.halts) || []).filter(t => S.tick - t < days).length;
 const paceYear = S => { const H = S.hero, G = new Set(H.graves || []); return (H.halts || []).filter(t => S.tick - t < 360 && !G.has(t)).length; };
@@ -28458,6 +28461,7 @@ function sceneNow(S, def, c) {
 // 'now' — the clock stops; 'aside' — it waits; 'later' — it could not wait and may not stop: not today
 function scenePace(S, def, c) {
   const kind = paceKind(S, def.key, c);
+  if (PACE_SEA_KEY.test(def.key)) return 'now'; // whether the boat comes at all is asked once, when it comes (58-sea-sails sailDay)
   if (kind === 'grave' && (def.now || (def.days || ASK_DAYS.scene) <= 2)) return 'now';
   if (!sceneNow(S, def, c)) return 'aside';
   if (paceMay(S, kind)) return 'now';
@@ -35898,7 +35902,7 @@ function sailDay(S, a) {
   const Z = S.sea, V = Z.sail; if (V) { if (seaAsk(S)) { V.busy = S.tick; return; } if (S.tick - V.busy < 2) return; if (V.next) { const def = SCENES[V.next], C = def.make(S, {}, a); V.next = ''; V.busy = S.tick; if (C && sceneOpen(S, def, C, a)) return; } sailGone(S); return; }
   for (const I of Z.isles) if (I.need && S.tick > I.need.until) { I.need = null; I.rel = clamp((I.rel || 0) - 0.3, -1, 1); I.broke = S.tick; } // his word was not kept: they waited
   if (S.tick % 4 || seaAsk(S) || S.tick - (Z.sailT ?? -1e9) < SAIL_GAP || seasonOf(S.tick, S.climate) === 0 || S.weather && /storm|fog/.test(S.weather.kind)) return;
-  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL && !paceStill(S) || !paceMay(S, 'turn'), list = [];
+  const g = a.group && S._g.get(a.group); if (!g || !g.home || g.dead || a.visit || awayOf(S, a) || tableOn(S) || mutOn(S) || elderOn(S) || S.tick - (S.hero.stopT ?? -1e9) < 5) return; const hard = hgrOn(S), full = heroHalts(S) >= SAIL_FULL && !paceStill(S) || !paceMay(S, 'turn') || paceCount(S, PACE_DAYS) > PACE_MONTH - 2 /* they talk twice at the least */, list = [];
   for (const I of Z.isles) { if (!I.key || !isleWarm(S, I)) continue; const W = isleAt(S, I), G = isleHome(W, I); if (!G) continue; for (const k in SAILS) { if (I.far ? k !== 'seek' && k !== 'raid' && k !== 'feud' && !farTalks(S, I) : SAILS[k].far === 1) continue; if (hard && !SAILS[k].hungry || full && k !== 'raid') continue; const c = SAILS[k].can(S, a, g, I, W, G); if (c) for (let i = 0; i < SAILS[k].w; i++) list.push([k, I, c]); } }
   if (!list.length || dramaRoll(S, `sail:when:${S.tick >> 2}`) > 0.16) return;
   const [k, I, c] = dramaPick(S, `sail:who:${S.tick}`, list); sailIn(S, a, k, I, c);
