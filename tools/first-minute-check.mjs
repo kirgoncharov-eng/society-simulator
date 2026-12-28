@@ -13,6 +13,8 @@
 //     можно сделать не позже чем через минуту после «Начать жить»;
 //   — за первые 10 минут не больше 4 остановок; с 2026-12-24 — в среднем по трём жизням не больше 5, в одной не больше 6:
 //     зимой сама приходит страница «Зима против вождя», а вопрос о сезоне приходит, когда брёвен на избу уже хватает;
+//     С 2026-12-28 (решение автора, фаза А «Ритм»): от 5 до 9 за год, тишина не дольше 130 дней. Десять минут — 600 дней, поэтому
+//     порог тот же, что в tools/pace-check.mjs: за любые 30 дней не больше 3, за любые 360 не больше 9 (беды не в счёт);
 //   — за первые 10 минут видно последствие своего приказа: брёвна на свою избу, рубка в выбранном лесу или своя изба.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +29,7 @@ const runs = (arg('runs') || '5000:1,12919:0,20838:2').split(',').map(r => r.spl
 const shots = arg('shots');
 if (shots) mkdirSync(shots, { recursive: true });
 const PAGE = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url));
-const MINUTE = 60, TEN = 600, MAX_STOPS = 6, MEAN_STOPS = 5, DAY_MS = 30;
+const MINUTE = 60, TEN = 600, MONTH_STOPS = 3, YEAR_STOPS = 9, DAY_MS = 30, TROUBLE = new Set(['brink', 'kid', 'war', 'threat', 'fall']);
 
 async function play(browser, seed, start) {
   // a smaller window: three pages draw the village side by side without a video card, and the stops do not depend on its size
@@ -143,7 +145,9 @@ for (const r of results) {
   const stops10 = r.stops.length;
   const fails = [];
   if (r.offer == null || r.offer.day > MINUTE) fails.push(`первый выбор ${r.offer ? `на ${r.offer.day}-й секунде` : 'не пришёл за 10 минут'}`);
-  if (stops10 > MAX_STOPS) fails.push(`остановок ${stops10}`);
+  const calm = r.stops.filter(x => !TROUBLE.has(x.k)).map(x => x.day), most = n => Math.max(0, ...calm.map(d => calm.filter(x => x >= d && x < d + n).length));
+  if (most(30) > MONTH_STOPS) fails.push(`остановок за 30 дней ${most(30)}`);
+  if (most(360) > YEAR_STOPS) fails.push(`остановок за год ${most(360)}`);
   if (!r.effect) fails.push('нет видимого последствия своего приказа');
   if (r.errors.length) fails.push(`ошибки страницы: ${r.errors[0]}`);
   // the winter's page comes unasked: never within three months of another decision (the season's council aside); in the last
@@ -162,4 +166,4 @@ for (const r of results) {
 console.log(`\nfirst-minute: принято ${results.length - bad} из ${results.length}${report ? ' (замер, без порогов)' : ''}`);
 const mean = results.reduce((s, r) => s + r.stops.length, 0) / results.length;
 console.log(`остановок в среднем ${mean.toFixed(1)}`);
-if (!report) { assert.equal(bad, 0, 'приёмка СХ.2 не пройдена'); assert.ok(mean <= MEAN_STOPS, `остановок в среднем ${mean.toFixed(1)}, больше ${MEAN_STOPS}`); }
+if (!report) assert.equal(bad, 0, 'приёмка СХ.2 не пройдена');

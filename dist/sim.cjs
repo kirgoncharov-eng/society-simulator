@@ -22302,12 +22302,12 @@ function proposeDone(S, a, g, O) {
   bio(S, a, 'house', `По ${fem(a, 'его', 'её')} почину в «${g.name}» поставили ${BUILD_ACC[O.bk]}`, ev.id); if (b) b.ev = ev.id;
   const R = proposeState(S); R.stands = (R.stands || []).concat({ k: O.bk, g: g.id, t: S.tick, bid: b ? b.id : null }).slice(-12);
 }
-// the sheet of one who is not the chief: what the village lacks, and what he has to put in
+// the sheet of one who is not the chief: what the village lacks, and what he has to put in (folk: what it gives, where the chief's words promise what only a chief may do)
 function proposeView(S, a, g) {
   const asks = commonAsks(S, a, g, proposeNo), kinds = [];
   for (const k of PROPOSE_K) {
     const no = proposeNo(S, a, g, k); if (commonHid(S, a, g, k) || /^(уже стоит|уже строят|колодцев хватает|об этом решает)/.test(no)) continue;
-    const need = buildNeed(g, k), K = BUILD_KINDS[k], give = COMMON[k].give, q = asks.find(x => x.k === k);
+    const need = buildNeed(g, k), K = BUILD_KINDS[k], give = COMMON[k].folk || COMMON[k].give, q = asks.find(x => x.k === k);
     kinds.push({ k, word: ucFirst(BUILD_NOM[k]), give: typeof give === 'function' ? give(S, g) : give, sect: COMMON_SECT[COMMON_IN[k]], ask: q ? q.why : '', no, wood: need, feed: proposeFeed(k), votes: '', pass: 1,
       cost: `${need ? raiseLogs(need) : 'Брёвен не нужно'}${K.stone ? ` и камня ${K.stone}` : ''}, в общем запасе ${raiseN(Math.floor(g.wood))}` });
   }
@@ -36866,7 +36866,7 @@ ASSENT_BIG.add('market');
 const COMMON = {
   well: { give: 'Воду носить ближе. Где поставите, туда и будут ходить женщины со всей улицы.' },
   bath: { give: 'Раз в неделю парится вся деревня. Хворых меньше.' },
-  granary: { give: 'Хлеб лежит до весны. А в голодный год вы откроете амбар сами.' },
+  granary: { give: 'Хлеб лежит до весны. А в голодный год вы откроете амбар сами.', folk: 'Хлеб лежит до весны и не сыреет. В голодный год общего запаса хватит дольше.' },
   market: { give: 'Каждый месяц приезжают соседи: зерно, вести и мир на время торга.' },
   workshop: { give: 'Орудия, а с ними и урожай.' },
   thing: { give: 'Камни по кругу. Здесь деревня говорит вождю правду.' },

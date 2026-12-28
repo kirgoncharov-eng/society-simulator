@@ -70,7 +70,7 @@ function raiseBiz() {
 const raiseTabs = V => [['own', 'Для себя'], ...(V.common ? [['common', V.common.folk ? 'Предложить деревне' : 'Для деревни']] : []), ...(raiseBiz().length ? [['biz', 'Своё дело']] : [])].sort((p, q) => (V.common && !V.common.folk ? (q[0] === 'common') - (p[0] === 'common') : 0));
 function raiseBizHtml() {
   const d = raiseDraft() || (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'business'), B = S.hero.build;
-  const list = r => { const no = r.no || (B && B.k === r.kind ? 'это уже строят' : ''); return `<button type="button" class="ra-kind" data-raise-kind="${r.kind}" data-biz${no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(r.kind)}</span><span><b>${esc(r.title)}</b><small>${esc(no ? no[0].toUpperCase() + no.slice(1) : r.why || '')}</small>${no ? '' : `${r.forecast ? `<em>${esc(r.forecast)}</em>` : ''}${r.price ? `<em>${esc(typeof r.price === 'string' ? r.price : `обойдётся в ${measW(r.price)} зерна`)}</em>` : ''}`}</span></button>`; };
+  const list = r => { const no = r.no || (B && B.k === r.kind ? 'это уже строят' : ''); return `<button type="button" class="ra-kind" data-raise-kind="${r.kind}" data-biz${no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(r.kind)}</span><span><b>${esc(r.title)}</b><small>${esc(no ? no[0].toUpperCase() + no.slice(1) : r.why || '')}</small>${no ? '' : `${r.forecast ? `<em>${esc(r.forecast)}</em>` : ''}${r.price || r.wood ? `<em>${esc([r.wood ? `брёвен нужно ${raiseNum(r.wood)}, своих ${raiseNum(r.own || 0)}${r.buy ? `, купите ${raiseNum(r.buy)}` : ''}` : '', r.price ? typeof r.price === 'string' ? r.price : `цена: ${measW(r.price)} зерна` : ''].filter(Boolean).join('; '))}</em>` : ''}`}</span></button>`; };
   return `${d ? '<p class="ra-note">Ждёт рассвета…</p>' : ''}<div class="ra-list">${raiseBiz().map(list).join('')}</div>`;
 }
 function raiseActsHtml(m) { // three choices that wait for the same thing are one line
@@ -151,8 +151,10 @@ const RAISE_CSS = `.raise-sheet.is-folk{max-height:min(46vh,420px);overflow:auto
 .rp-sides{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;align-content:start;font-size:13px;line-height:1.35}.rp-sides b{display:block;margin-bottom:2px}.rp-sides span{display:block}.rp-sides i{font-style:normal;color:#7a5a2a}.rp-sides .is-for b{color:#4d6a2c}.rp-sides .is-agst b{color:#a0362a}
 .rp-puts{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;align-content:start;font-size:13px}.rp-puts em{grid-column:1/-1;font-style:normal;color:#7a5a2a}.rp-put{display:grid;grid-template-columns:34px 30px 34px 1fr;gap:2px 5px;align-items:center}.rp-put span{grid-column:1/-1;font-weight:600}.rp-put b{text-align:center;font-size:15px}.rp-put small{color:#6b5234;font-size:12px;line-height:1.25}
 .rp-put button{width:34px;height:34px;border-radius:9px;border:1.2px solid rgba(143,98,28,.6);background:#fbf3df;color:#2a1d10;font:600 18px Inter,system-ui,sans-serif;cursor:pointer}.rp-put button:disabled{opacity:.4;cursor:default}
-@media(max-width:900px){.raise-sheet.is-folk{max-height:62vh}.rp-voice{grid-template-columns:1fr;order:0}.raise-sheet.is-folk .rp-btns button{flex:1 1 auto;padding:0 10px}}
-@media(pointer:coarse){.rp-put{grid-template-columns:44px 30px 44px 1fr}.rp-put button{width:44px;height:44px}}`;
+@media(max-width:900px){.raise-sheet.is-folk{max-height:62vh}.rp-voice{grid-template-columns:1fr;order:0}.raise-sheet .rp-btns button{flex:1 1 auto;padding:0 10px}}
+@media(pointer:coarse){.rp-put{grid-template-columns:44px 30px 44px 1fr}.rp-put button{width:44px;height:44px}}
+@media(max-width:900px){.rp-put small{grid-column:1/-1}}
+body.raise-place .sc-quiet-toast{visibility:hidden!important}`;
 /* --- the place --- */
 // from where the ground at (x, z) is seen past the hills: as he looks now, else from the usual side, else round it, else
 // from higher up. false: the camera keeps its own side
@@ -170,7 +172,7 @@ async function raiseEnter(k, common = false) {
   U.at = p || { x: h.x + 14, y: h.y, angle: h.angle || 0 };
   raiseTry();
   if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
-  follow = false; followVillage = directed = null; const fx = (U.at.x + h.x) / 2, fz = (U.at.y + h.y) / 2 + 4, far = U.common ? Math.max(120, Math.hypot(U.at.x - h.x, U.at.y - h.y) * 1.7) : innerWidth < 700 ? 120 : 92; fly3D(fx, fz, false, far, false, raiseEye(fx, fz, far, U.at.x, U.at.y));
+  follow = false; followVillage = directed = null; const slim = innerWidth < 700, w = slim ? 0.85 : 0.5 /* a narrow screen has no room for both the spot and the middle of the village: the spot matters */, fx = h.x + (U.at.x - h.x) * w, fz = h.y + (U.at.y - h.y) * w + (slim ? 9 : 4), far = U.common ? Math.max(120, Math.hypot(U.at.x - h.x, U.at.y - h.y) * 1.7) : slim ? 120 : 92; fly3D(fx, fz, false, far, false, raiseEye(fx, fz, far, U.at.x, U.at.y));
   raiseDraw();
 }
 function raiseLeave() { const U = RAISE_UI; U.k = null; U.at = null; U.ok = null; U.voice = null; U.tag.hidden = true; for (const n of ['ghost', 'plot']) if (U[n]) { U[n].removeFromParent(); U[n].geometry.dispose(); U[n] = null; } U.ghostK = ''; }
@@ -286,7 +288,7 @@ function raiseFrame(now) {
   }
   // what came of the order: said over the place itself
   if (U.wait) { const r = S && S.intentResults && S.intentResults[U.wait]; if (r) { U.wait = null; U.viewK = ''; const x = r.result || {}, a = heroA(), t = x.ok ? x.said : x.why ? `Не вышло: ${x.why}` : ''; if (t) { U.last = t; U.said = { x: x.x ?? (a && a.x), y: x.y ?? (a && a.y), till: now + Math.max(6500, t.length * 95) }; U.say.textContent = t; U.say.hidden = false; U.say.classList.toggle('is-no', !x.ok); if (!d3) campNote(`<em>Своими руками</em><p>${esc(t)}</p>`); } raiseDraw(); } }
-  if (U.said) { if (now > U.said.till || !d3) { U.said = null; U.say.hidden = true; } else if (!raiseAtScreen(U.say, U.said.x, U.said.y, 10)) { U.say.style.visibility = ''; U.say.style.left = '50%'; U.say.style.top = '26%'; } }
+  if (U.said) { if (now > U.said.till || !d3) { U.said = null; U.say.hidden = true; } else if (!raiseAtScreen(U.say, U.said.x, U.said.y, 10)) { U.say.style.visibility = ''; U.say.style.left = '50%'; U.say.style.top = '26%'; } if (U.said && innerWidth <= 900) { const b = document.getElementById('campAim'), h = U.say.offsetHeight + 8, low = b && b.getClientRects().length ? b.getBoundingClientRect().bottom - plate.getBoundingClientRect().top + h : h; if (parseFloat(U.say.style.top) < low || U.say.style.top === '26%') U.say.style.top = `${Math.round(low)}px`; U.say.style.left = '50%'; } } // on a phone the words stand under «Моё дело», not behind it
 }
 requestAnimationFrame(raiseFrame);
 setInterval(raiseDraw, 250);

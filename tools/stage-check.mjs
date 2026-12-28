@@ -44,9 +44,9 @@ async function run(name, { opt, place, id, stage }) {
   const still = async () => { let a = await cam(); for (let i = 0; i < 30; i++) { await page.waitForTimeout(250); const b = await cam(); if (String(a) === String(b)) break; a = b; } return a; };
   // the winter against the chief may call meanwhile: not now
   const calm = async () => { for (let i = 0; i < 6; i++) { await page.evaluate(() => { if (document.body.classList.contains('winter-on')) document.querySelector('[data-wn=later]')?.click(); document.getElementById('focus').hidden = true; }); await page.waitForTimeout(150); } };
-  // the days pass until somebody comes
-  let x; for (let i = 0; i < 40 && !(x = await ask()); i++) await page.evaluate(async () => { document.getElementById('focus').hidden = true; try { await window.__labAdvance(1); } catch (e) { /* a day of its own */ } });
-  assert.ok(x, `${name}: за сорок дней никто не пришёл`);
+  // the days pass until somebody comes (the first months belong to the hero's own work, and no silence is longer than 130 days: tools/pace-check.mjs)
+  let x; for (let i = 0; i < 130 && !(x = await ask()); i++) await page.evaluate(async () => { document.getElementById('focus').hidden = true; try { await window.__labAdvance(1); } catch (e) { /* a day of its own */ } });
+  assert.ok(x, `${name}: за сто тридцать дней никто не пришёл`);
   const open = () => page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, x.id);
   await calm(); const before = await still(), day = await page.evaluate(() => window.__lab().tick);
   await open(); await page.waitForSelector('#focus .sc-modal', { state: 'visible' });
