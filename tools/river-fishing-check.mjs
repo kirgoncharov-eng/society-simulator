@@ -92,7 +92,7 @@ for (const relation of ['parent', 'grandparent']) {
 {
   // a woodcutter without a rod who may leave the wood for the river that morning and would have felled something:
   // island, day, who, spot (when the model moves, RIVER="seed,day,who,spot" tries others)
-  const [seed, day, id, spotId] = (process.env.RIVER || '404,216,51,1272').split(',').map(Number), minute = 9 * 60, w = SIM.newWorld(seed);
+  const [seed, day, id, spotId] = (process.env.RIVER || '404,149,33,1123').split(',').map(Number), minute = 9 * 60, w = SIM.newWorld(seed);
   while (w.tick < day) SIM.step(w);
   SIM.setHero(w, id);
   w.hero.decide = true;

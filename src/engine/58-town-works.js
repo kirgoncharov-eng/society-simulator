@@ -13,7 +13,7 @@ const BARN_MORE = 0.08, BARN_FIRE = 0.045, BARN_CALM = 0.01, BARN_KEEP = 0.07;
 const LOOM_GIFT = 3, HALL_EACH = 0.5, SMOKE_FROM = 0.75;
 const COLOR_IN = { ochre: 'охряное', blue: 'синее', green: 'зелёное', white: 'белое', red: 'красное', black: 'чёрное' };
 const PATTERN_IN = { stripes: 'полосами', circles: 'кругами', zigzag: 'зигзагом', cross: 'крестом', dots: 'точками' };
-const worksAt = (g, k) => g && g.builds ? g.builds.find(b => b.kind === k && b.state !== 'ruin' && b.state !== 'burned') : null;
+const worksAt = (g, k) => g && g.builds ? g.builds.find(b => b.kind === k && b.state !== 'ruin' && b.state !== 'burned' && b.state !== 'building' && !b.closed) : null;
 const townWeavers = (S, g) => g.members.map(id => S._a.get(id)).filter(m => m && m.sex === 'f' && m.age >= 14 && m.age < 65);
 const townFolk = (S, a, g) => g.members.map(id => S._a.get(id)).filter(m => raiseFree(S, a, m));
 const townSay = (S, k, L) => L[Math.floor(dramaRoll(S, k) * L.length)];
@@ -172,4 +172,4 @@ commonAdd('longhall', {
 });
 
 // every day of a hero's village (from raiseDay): what cannot wait for the month
-function commonDay(S, a, g) { for (const b of g.builds) { const X = COMMON_X[b.kind]; if (X && X.day && b.state !== 'ruin' && b.state !== 'burned') X.day(S, a, g, b); } }
+function commonDay(S, a, g) { for (const b of g.builds) { const X = COMMON_X[b.kind]; if (X && X.day && b.state !== 'ruin' && b.state !== 'burned' && b.state !== 'building' && !b.closed) X.day(S, a, g, b); } }

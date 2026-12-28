@@ -49,6 +49,12 @@ function raiseHit(S, r, own) {
   return null;
 }
 function raiseCheck(S, k, x, y, angle = 0, common = false) {
+  if (common === 'business') {
+    const V = raiseHero(S);
+    if (!FOUND_SHOPS.includes(k)) return { ok: false, why: 'Такого дела нет.' };
+    const t = foundTerms(S, V, k);
+    return t.no ? { ok: false, why: t.no } : foundSpot(S, V, k, x, y, angle);
+  }
   if (common) return commonCheck(S, k, x, y, angle); // the village's own, by its chief (58-town-raise)
   const V = raiseHero(S), R = RAISE[k], K = BUILD_KINDS[k];
   if (V.why || !R || ![x, y, angle].every(Number.isFinite)) return { ok: false, why: V.why || 'так не построить' };
@@ -90,7 +96,14 @@ function raiseGround(S, g, h, K, p, at, reachFar, farWhy, fell) {
   if (!siteLand(S, door.x, door.y) || !reach(S, at.x, at.y, door.x, door.y)) return no('сюда не подойти');
   return '';
 }
-// what this very spot means: said before he builds, and true after
+// Same sources as the water carriers, including springs open to this village.
+function waterDist(S, g, x, y) {
+  let d = riverDist(S, x, y);
+  for (const w of g._buildingViews.well) if (!w.dry) d = Math.min(d, dist(w, { x, y }));
+  for (const sp of S.springs || []) if (!sp.dry && springOpen(sp, g) && reach(S, x, y, sp.x, sp.y))
+    d = Math.min(d, dist(sp, { x, y }));
+  return d;
+}
 function raiseNotes(S, a, g, h, k, p) {
   const good = [], bad = [], against = [], glad = [], R = RAISE[k];
   const homes = livingHouses(g).filter(o => o !== h && o.owner && S._a.has(o.owner));
@@ -109,8 +122,8 @@ function raiseNotes(S, a, g, h, k, p) {
     if (d > LIFE_REACH) bad.push('далеко: дети сюда не добегут'); else good.push(kids ? `ребят в деревне ${kids}, прибегут сюда` : 'детей пока мало: придут молодые');
   }
   if (k === 'bath') {
-    let w = riverDist(S, p.x, p.y); for (const b of g._buildingViews.well || []) if (!b.dry) w = Math.min(w, dist(b, p));
-    (w < 45 ? good : bad).push(w < 45 ? 'вода рядом' : 'воду носить издалека');
+    const w = waterDist(S, g, p.x, p.y);
+    (w <= 55 ? good : bad).push(w <= 55 ? 'вода рядом' : 'воду носить издалека');
     if (!buildOf(g, 'bath')) good.push('бани в деревне нет: париться придут все');
   }
   if (k === 'larder') { if (h && dist(p, h) < 20) good.push('под боком: чужого услышите'); else bad.push('на отшибе: ночью не услышите'); }
@@ -118,8 +131,10 @@ function raiseNotes(S, a, g, h, k, p) {
 }
 // a spot he may start from: close behind his own house, then wider
 function raiseSpot(S, k, common) {
-  if (common) return commonSpot(S, k);
-  const V = raiseHero(S); if (V.why || !RAISE[k]) return null;
+  const business = common === 'business';
+  if (common && !business) return commonSpot(S, k);
+  const V = raiseHero(S);
+  if (V.why || (business ? !FOUND_SHOPS.includes(k) || foundTerms(S, V, k).no : !RAISE[k])) return null;
   const base = V.at, ang0 = V.h && V.h.angle !== undefined ? V.h.angle : 0;
   let best = null, bv = -1e9;
   for (let r = 11; r <= RAISE_FAR - 4; r += 4) {
@@ -127,7 +142,7 @@ function raiseSpot(S, k, common) {
       const t = ang0 + i * Math.PI / 8, x = Math.round((base.x + Math.cos(t) * r) * 10) / 10, y = Math.round((base.y + Math.sin(t) * r) * 10) / 10;
       // the door looks at the hero's house
       const want = Math.atan2(-(base.x - x), base.y - y), angle = Math.round((want - ang0) / (Math.PI / 4)) * Math.PI / 4 + ang0;
-      const c = raiseCheck(S, k, x, y, angle); if (!c.ok) continue;
+      const c = business ? foundSpot(S, V, k, x, y, angle) : raiseCheck(S, k, x, y, angle); if (!c.ok) continue;
       const v = -r * 0.6 + c.good.length * 6 - c.bad.length * 5 - c.against.length * 9; if (v > bv) { bv = v; best = { x, y, angle }; }
     }
     if (best && r > 26) break;

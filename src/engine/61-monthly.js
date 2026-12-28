@@ -3,8 +3,12 @@ function monthly(S) {
   for (const a of S.agents) {
     for (const k in a.trust) { const v = a.trust[k] * (1 - decay); if ((v < 0.02 && v > -0.02) || !S._a.has(+k) && +k >= 0) delete a.trust[k]; else a.trust[k] = v; }
     a.status *= 0.97; a.intr = (a.intr || 0) * 0.85;
-    if (a.wealth > 10) { const gg = a.group && S._g.get(a.group); if (!gg || !gg.coin) a.wealth -= (a.wealth - 10) * 0.02; }
-    if (a.wealth > 30) { const sp = (a.wealth - 30) * 0.03, gg = a.group && S._g.get(a.group); a.wealth -= sp; if (gg) gg.treasury += sp * 0.5; }
+    // A household can keep a winter's food dry. Its own raised larder protects a larger harvest.
+    if (a.wealth > 6 && !a.thin) {
+      const room = a.store ? 12 : 6, coin = S._g.get(a.group)?.coin;
+      const loss = Math.max(0, a.wealth - room) * (coin ? 0.035 : 0.07) + Math.max(0, a.wealth - room * 2) * 0.14;
+      a.wealth -= loss;
+    }
     if (!a.group) { a.status += a.eff * 0.03; a.eff = 0; }
   }
   // the hungry scrape by: roots, shellfish, birds; and food flows from the rich
@@ -181,11 +185,11 @@ function groupMonth(S, g) {
   if (g.dead) return;
   if (!thin) foodSpoilage(S, g, n);
   const T0 = g.treasury; // Б3а: keep the composition of the food stock through distribution
-  const fcap = storeCap(g, n); if (g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.25;
+  const fcap = storeCap(g, n); if (!thin && g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.55;
   if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) { g.tools *= 0.97; g.ironTools *= 0.97; }
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
-  const pool = thin ? 0 : Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
+  const pool = thin ? 0 : clamp(g.treasury * 0.85, 0, n * 1.45); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
   const lt = pool * g.take; L.wealth += lt; L.status += 0.5 + lt * 0.05;
   const R = pool - lt;
   let sE = 0, sS = 0; for (const m of mem) { sE += m.eff; sS += m.status; }

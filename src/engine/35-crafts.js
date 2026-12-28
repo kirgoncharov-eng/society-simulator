@@ -248,20 +248,25 @@ function animalFoodKeep(g, before) {
   g.curedFood *= fraction;
 }
 function foodSpoilage(S, g, adults) {
-  const rate = g.granary ? 0.003 : 0.015, total = Math.max(0, g.treasury);
+  const rate = g.granary ? 0.012 : 0.05, total = Math.max(0, g.treasury);
   const grain = Math.min(g.grain || 0, total);
   const tracked = Math.min(1, (total - grain) / ((g.freshFood || 0) + (g.curedFood || 0) || 1));
   const fresh = (g.freshFood || 0) * tracked, cured = (g.curedFood || 0) * tracked;
-  const preserve = Math.min(fresh, saltOf(S, g) * 6);
-  g.salt -= preserve / 6;
+  const batch = g.familyWorks && familyProcess(S, g, fresh);
+  const smoked = batch ? batch.smoked : 0, share = batch ? batch.share : 0;
+  // The owner's tenth went home before salting. Only the remainder can spoil here.
+  const preserve = smoked + Math.min(Math.max(0, fresh - smoked - share), saltOf(S, g) * 6);
+  g.salt -= (preserve - smoked) / 6;
   const cold = seasonOf(S.tick, S.climate) === 0;
-  const freshRate = cold ? 0.055 : 0.16, curedRate = cold ? 0.006 : 0.012;
+  const freshRate = cold ? 0.16 : 0.48, curedRate = cold ? 0.006 : 0.012;
   const potShield = Math.min(1, g.pots / Math.max(1, adults * 0.5)) * 0.72;
-  const grainLoss = grain * rate * (1 - potShield);
-  g.grain = grain - grainLoss;
-  g.freshFood = (fresh - preserve) * (1 - freshRate);
+  const damp = worksAt(g, 'drybarn') ? 0 : S.weather?.kind === 'rain' || S.weather?.kind === 'storm' ? 0.045 : 0.018;
+  const storedGrain = grain - (batch ? batch.wages : 0);
+  const grainLoss = storedGrain * (rate + damp) * (1 - potShield);
+  g.grain = storedGrain - grainLoss;
+  g.freshFood = Math.max(0, fresh - share - preserve) * (1 - freshRate);
   g.curedFood = (cured + preserve) * (1 - curedRate);
-  g.treasury -= grainLoss + (total - grain - fresh - cured) * rate + fresh + cured - g.freshFood - g.curedFood;
+  g.treasury -= grainLoss + (total - grain - fresh - cured) * rate + fresh - share + cured - g.freshFood - g.curedFood;
   if (cold && cured + preserve > 0) {
     const saved = (cured + preserve) * (freshRate - curedRate);
     const stats = craftStats(S);

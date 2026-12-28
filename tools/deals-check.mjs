@@ -29,9 +29,9 @@ if (OLD) console.log('КМ2: the world without commands changed on purpose (m78)
   assert.ok(!(A.deals || []).some(d => d.kind === 'mill'), 'no mill deal appears without a command');
 }
 
-// 2. with a command: the scene of «Мельница на троих» (seed 28757, year 10). The sides are picked by the heads' own
+// 2. with a command: the scene of «Мельница на троих» (seed 28757, year 5). The sides are picked by the heads' own
 //    rule (judgeDeal): one whose head is against him, one whose head would take his contribution
-const S = SIM.newWorld(28757, {}); run(S, 360 * 10);
+const S = SIM.newWorld(28757, {}); run(S, 360 * 5);
 const millDraft = (a, g, rent) => ({ from: a.id, to: g.id, kind: 'mill', grain: 10, days: 20, rent, years: 5, until: S.tick + 300 });
 const towns = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
 let olro, roin, isan, hayam;

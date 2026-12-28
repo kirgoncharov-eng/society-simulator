@@ -331,6 +331,7 @@ function produce(S, fishing, light, season, work, helpBack) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    if (g.familySite) familyBuildDay(S, g);
     hearthDay(S, g, season);
     const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     const harvest = S.workAudit && g.fields.length && inHarvest(S.tick) ? S.workAudit.harvest : null;
@@ -338,6 +339,8 @@ function produce(S, fishing, light, season, work, helpBack) {
     let gpot = 0, workers = 0;
     (g._gath ||= []).length = 0;
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
+    // When there is nowhere dry to stack another load, fewer sheaves make it off the fields.
+    const room = storeCap(g, k), glean = 1 / (1 + Math.max(0, g.treasury - room) / Math.max(1, k));
     const ironBonus = 1 + 0.32 * Math.min(1, ironToolsOf(g) / Math.max(1, k * 0.6));
     childrenByVillage ||= villageChildren(S);
     const homes = householdLoad(S, g, childrenByVillage.get(g.id));
@@ -361,12 +364,12 @@ function produce(S, fishing, light, season, work, helpBack) {
       let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
-      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
+      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.105 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && m.thin !== 1 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus * sown; // Л4: a grown hedge shelters the crop
+          const food = 0.29 * glean * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus * sown; // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && agentsById[f.owner];
@@ -483,7 +486,7 @@ function lifecycle(S, season) {
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
     a.age += 1 / 360;
-    a.wealth -= a.age < 18 ? 0.025 : 0.033;
+    a.wealth -= (a.age < 18 ? 0.025 : 0.033) * (winter ? 1.12 : 1);
     // light hunger wears one down slowly, deep hunger fast; the deficit is not a debt that grows without end
     if (a.wealth < -1.5) a.wealth = -1.5;
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
@@ -501,7 +504,7 @@ function lifecycle(S, season) {
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
             (a.energy < 0.3 ? 1.5 : 1) *
-            (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
+            (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.55) : 0.9) *
             (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0)) *
             (gq?.bath ? 0.92 : 1) * (a.steam ? 0.85 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }

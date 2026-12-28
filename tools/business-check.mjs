@@ -100,8 +100,8 @@ function natural(seed, day, gid, kind) {
 
 // island, day and village of a mill and of an inn that a villager can buy; when the model moves, take others (MILL="seed,day,village" INN="…" try them)
 const spot = (env, d) => (process.env[env] || d).split(',').map(Number);
-const mill = natural(...spot('MILL', '31,4381,87'), 'mill');
-const inn = natural(...spot('INN', '1234,4681,47'), 'tavern');
+const mill = natural(...spot('MILL', '5000,4981,63'), 'mill');
+const inn = natural(...spot('INN', '1234,4171,47'), 'tavern');
 for (const s of [mill, inn]) {
   const hired = copy(s), h = own(hired).hands[0], by = s.hero.id;
   const control = copy(s); step(control);

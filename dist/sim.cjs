@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm98', date: '2026-12-25', note: 'Женятся и растят детей только взрослые: с восемнадцати, а в деревне обычно с девятнадцати' };
+const MODEL = { v: 'm99', date: '2026-12-28', note: 'Запасы к зиме, хранение еды и своё дело с первых лет' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -279,6 +279,11 @@ const TRAITS = {
     about: 'Что о человеке говорят соседи.', affects: 'Голоса на выборах, выбор жениха, изгнание из деревни.' }
 };
 const VILLAGE = {
+  food: { name: 'Еда', cut: [1, 3, 9], levels: ['голодно', 'до весны впритык', 'есть запас', 'с избытком'], about: 'На сколько месяцев хватит припасов.', affects: 'Чем кормить деревню до урожая.' },
+  wood: { name: 'Дрова и брёвна', cut: [0.25, 1, 2], levels: ['лес нужен сейчас', 'дерева мало', 'хватает', 'полные поленницы'], about: 'Дрова для очагов и лес для стройки.', affects: 'Тепло в избах и сроки стройки.' },
+  cloth: { name: 'Ткань', cut: [0.2, 0.5, 1], levels: ['одеться не во что', 'одеты не все', 'все одеты', 'есть на смену'], about: 'Тёплая одежда на зиму.', affects: 'Зимние хвори.' },
+  tools: { name: 'Орудия', cut: [0.2, 0.6, 1.2], levels: ['нечем работать', 'орудий мало', 'всем хватает', 'есть запасные'], about: 'Топоры и серпы на работника.', affects: 'Сколько успеют сделать за день.' },
+  salt: { name: 'Соль', cut: [0.2, 1, 2], levels: ['соль на исходе', 'соли мало', 'соли хватает', 'соль впрок'], about: 'Хватит ли соли на свежую рыбу и мясо.', affects: 'Сколько улова переживёт зиму.' },
   entropy: { name: 'Неурядица', levels: ['дела решаются легко', 'дела решаются туго', 'неурядица: спорят и тянут', 'всё вязнет в спорах'],
     about: 'Как трудно деревне договориться и наладить общую работу. Растёт с числом людей и ступеней власти, с недовольством, партиями и волокитой.', affects: 'Совместная работа даёт меньше и сильнее утомляет; при большой неурядице вождь наводит порядок, деревня записывает свод правил или отпочковывается.' },
   legit: { name: 'Признание власти', levels: ['власть шаткая', 'власть терпят', 'власть признана', 'власть крепка'],
@@ -4323,25 +4328,79 @@ function animalFoodKeep(g, before) {
   g.curedFood *= fraction;
 }
 function foodSpoilage(S, g, adults) {
-  const rate = g.granary ? 0.003 : 0.015, total = Math.max(0, g.treasury);
+  const rate = g.granary ? 0.012 : 0.05, total = Math.max(0, g.treasury);
   const grain = Math.min(g.grain || 0, total);
   const tracked = Math.min(1, (total - grain) / ((g.freshFood || 0) + (g.curedFood || 0) || 1));
   const fresh = (g.freshFood || 0) * tracked, cured = (g.curedFood || 0) * tracked;
-  const preserve = Math.min(fresh, saltOf(S, g) * 6);
-  g.salt -= preserve / 6;
+  const batch = g.familyWorks && familyProcess(S, g, fresh);
+  const smoked = batch ? batch.smoked : 0, share = batch ? batch.share : 0;
+  // The owner's tenth went home before salting. Only the remainder can spoil here.
+  const preserve = smoked + Math.min(Math.max(0, fresh - smoked - share), saltOf(S, g) * 6);
+  g.salt -= (preserve - smoked) / 6;
   const cold = seasonOf(S.tick, S.climate) === 0;
-  const freshRate = cold ? 0.055 : 0.16, curedRate = cold ? 0.006 : 0.012;
+  const freshRate = cold ? 0.16 : 0.48, curedRate = cold ? 0.006 : 0.012;
   const potShield = Math.min(1, g.pots / Math.max(1, adults * 0.5)) * 0.72;
-  const grainLoss = grain * rate * (1 - potShield);
-  g.grain = grain - grainLoss;
-  g.freshFood = (fresh - preserve) * (1 - freshRate);
+  const damp = worksAt(g, 'drybarn') ? 0 : S.weather?.kind === 'rain' || S.weather?.kind === 'storm' ? 0.045 : 0.018;
+  const storedGrain = grain - (batch ? batch.wages : 0);
+  const grainLoss = storedGrain * (rate + damp) * (1 - potShield);
+  g.grain = storedGrain - grainLoss;
+  g.freshFood = Math.max(0, fresh - share - preserve) * (1 - freshRate);
   g.curedFood = (cured + preserve) * (1 - curedRate);
-  g.treasury -= grainLoss + (total - grain - fresh - cured) * rate + fresh + cured - g.freshFood - g.curedFood;
+  g.treasury -= grainLoss + (total - grain - fresh - cured) * rate + fresh - share + cured - g.freshFood - g.curedFood;
   if (cold && cured + preserve > 0) {
     const saved = (cured + preserve) * (freshRate - curedRate);
     const stats = craftStats(S);
     stats.winterFoodSaved = (stats.winterFoodSaved || 0) + saved;
   }
+}
+// Only the village reckoning writes history. The HUD compares two closed months,
+// including deliveries, consumption, transfers and spoilage, on the village's own date.
+function economyStocks(g) {
+  return { food: Math.max(0, g.treasury), wood: (g.wood || 0) + (g.fuel || 0),
+    cloth: g.cloth || 0, tools: g.tools || 0, salt: g.salt || 0 };
+}
+function economyMonth(S, g) {
+  const stock = economyStocks(g), prev = g.economy, delta = {};
+  for (const k in stock) delta[k] = prev?.t === S.tick - 30 ? stock[k] - prev.stock[k] : 0;
+  g.economy = { t: S.tick, stock, delta };
+}
+function economyView(S, g) {
+  const adults = g.members.length, kids = (S.kids || []).filter(c => c.g === g.id).length;
+  const pop = adults + kids, n = Math.max(1, adults), stock = economyStocks(g);
+  const winter = seasonOf(S.tick, S.climate) === 0, need = hearthDemand(S, g) * 30;
+  const mouths = g.members.reduce((sum, id) => sum + (S._a.get(id)?.age < 18 ? 0.75 : 0.99), 0);
+  const months = stock.food / Math.max(0.33, mouths * (winter ? 1.12 : 1) + kids * 0.33);
+  const businesses = (g.builds || []).filter(b => b.familyWork && b.state !== 'ruin' && !b.closed)
+    .map(b => ({ bid: b.id, kind: b.kind, state: b.state, processed: b.processed, earned: b.earned }));
+  const view = { pop, kids, adults, businesses, bottleneck: null };
+  let worst = 2;
+  function row(k, level, why, buildHint, extra) {
+    const i = lvlIdx(VILLAGE[k], level), delta = g.economy?.delta[k] || 0;
+    const status = ['short', 'tight', 'ok', 'full'][i];
+    view[k] = { stock: stock[k], perCap: stock[k] / Math.max(1, pop), delta, deltaMonth: delta,
+      status, word: word(k, level, null, true), why, bottleneck: i < 2 ? buildHint : null, ...extra };
+    if (i < worst && (k !== 'salt' || fresh > 0 && !smoke)) { worst = i; view.bottleneck = { k, text: why, buildHint }; }
+  }
+  const grain = clamp(g.grain || 0, 0, stock.food), fresh = clamp(g.freshFood || 0, 0, stock.food - grain);
+  const smoked = clamp(g.curedFood || 0, 0, stock.food - grain - fresh);
+  const logs = g.wood || 0, fuel = g.fuel || 0, wool = g.wool || 0;
+  row('food', months, months < 1 ? 'На месяц еды уже не хватит.' : months < 3 ? 'Запаса меньше чем на сезон.' :
+    stock.food > storeCap(g) ? 'Хлеб лежит под открытым небом.' : g.granary ? 'Зерно под крышей.' : 'В ямах хлеб отсыревает.',
+    months < 3 ? 'Отправьте людей за рыбой и на охоту.' : 'Сложите хлеб в амбар.', { months, grain, fresh });
+  const heat = need ? fuel / need : 3;
+  row('wood', Math.min(heat, logs / 3), heat < 1 ? 'Дров на месяц не хватит.' : logs < 3 ? 'Мало брёвен для стройки.' : 'Есть чем топить и из чего строить.',
+    heat < 1 ? 'Заготовьте хворост для очагов.' : 'Пошлите лесорубов за брёвнами.', { logs, fuel });
+  row('cloth', stock.cloth / n, stock.cloth >= n * 0.5 ? 'Тёплой одежды хватает.' : wool ? 'Шерсть есть, а одеты ещё не все.' : 'Без тёплой одежды зимой чаще болеют.',
+    wool ? 'Поставьте ткацкую избу.' : 'Выменяйте шерсть или заведите овец.', { wool });
+  const iron = ironOf(S, g), stone = g.stone || 0;
+  row('tools', stock.tools / n, stock.tools < n * 0.6 ? 'Без топоров и серпов работа идёт медленнее.' : 'Орудий хватает на всю артель.',
+    !g.workshop ? 'Постройте мастерскую.' : stone < 1 ? 'Принесите камень в мастерскую.' : 'Поручите мастеру сделать орудия.',
+    { iron, stone, ironTools: ironToolsOf(g), pots: g.pots || 0 });
+  const smoke = worksAt(g, 'smokehouse') && logs >= 2;
+  row('salt', fresh ? stock.salt * 6 / fresh : stock.salt / n,
+    fresh > stock.salt * 6 ? smoke ? 'Улов можно закоптить без соли.' : 'Соли на весь улов не хватит.' : fresh ? 'Улов можно засолить.' : 'Свежего улова пока нет.',
+    smoke ? 'Коптите улов на дровах.' : 'Выменяйте соль или поставьте коптильню.', { smoked });
+  return view;
 }
 /* Mature trunks supply timber and seeds. Copses and branches supply fuel. */
 const FOREST_STAGE = Object.freeze({ open: 0, meadow: 1, stumps: 2, scrub: 3, young: 4, mature: 5 });
@@ -5055,7 +5114,7 @@ function jobs(S, g, chooseSite = true) {
   if (g.hearths || g.wattleNeed || n >= 6) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
-  const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
+  const needGR = !g.granary && g.treasury > n * 3 && n >= 4;
   const industry = n >= 6 ? craftPlan(S, g) : null;
   const threat = threatOf(S, g); let site = null;
   const buildingSeason = constructionSeason(S, g, season), open = buildingSeason === 'open', window = open ? buildWindow(S, g) : 0;
@@ -5065,6 +5124,8 @@ function jobs(S, g, chooseSite = true) {
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
   // изба вождю (58-chief): his own house, ordered, comes first of what he ordered — else his builds would keep it waiting
   if (chooseSite && !g.site && S.hero && S.hero.home && buildingSeason !== 'frozen' && heroHomeOrdered(S, g) && g.yardNext && g.yardNext.head === heroFamily(S, g, S._a.get(S.hero.id))[0] && (site = newHouseSite(S, g))) beginSite(S, g, site);
+  // The monthly crew must not start at a default location before the player can pick a spot.
+  if (S.hero?.build?.g === g.id && askOpen(S, 'place', x => x.o === S.hero.build.o)) chooseSite = false;
   if (chooseSite && !g.site && S.hero && S.hero.build) heroBuildSite(S, g); // m84: what a hero chief ordered comes first
   if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g) || (season !== 0 ? clearSpot(S, g) : null); // Л2: no open land, clear the forest
   if (chooseSite && !g.site) {
@@ -8831,7 +8892,10 @@ const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 6
 const monthDay = g => (g.id * 7) % 30;
 function monthDays(S) {
   const d = S.tick % 30, y = S.tick % 360;
-  for (const g of S.groups.slice()) if (!g.dead && monthDay(g) === d) groupMonth(S, g);
+  for (const g of S.groups.slice()) if (!g.dead && monthDay(g) === d) {
+    groupMonth(S, g);
+    if (!g.dead && g.home) economyMonth(S, g);
+  }
   // the harvest feast falls on a village's own day in the ten days after the harvest is in
   for (const g of S.groups) if (g.memDay && !g.dead && g.home && y === 110 + monthDay(g) % 20) memorialDay(S, g);
   if (y >= 330 && y < 340) for (const g of S.groups.slice()) if (!g.dead && 330 + monthDay(g) % 10 === y) harvestFeast(S, g);
@@ -11682,25 +11746,34 @@ function millMonth(S, g) {
   if (seasonOf(S.tick, S.climate) === 3 && S.tick % 90 < 30) beesYear(S, g, mem);
 }
 function tavernMonth(S, g, mem) {
-  const t = tavernOf(g); if (!t) return;
+  const t = tavernOf(g); if (!t || t.state === 'building') return;
   const M = millStats(S), keeper = ownerOf(S, t);
   // a faith that will not suffer drink: a fanatic priest who rules shuts the tavern
   const f = S.faiths && g.faith && S.faiths[g.faith];
   if (f && f.zeal === 'fanatic' && g.priestRule) { t.closed = S.tick; M.tavernClosed++; log(S, 'faith', `Жрец закрывает корчму в «${g.name}»`, t.x, t.y, f.hue, { why: sent([`${faithCase(f, 'nom')} не терпит пьянства`, keeper ? `${keeper.name} теряет своё дело` : '']), who: keeper ? [keeper.id] : [], gs: [g.id], causes: t.ev ? [t.ev] : undefined }); if (keeper) keeper.res = clamp((keeper.res || 0) + 0.2, 0, 1); return; }
   if (!keeper || keeper.group !== g.id) return;
   // drink is sold; passing traders spend their coin
-  const drinkers = mem.filter(m => m !== keeper && m.age >= 16 && m.sex === 'm' && m.wealth > 4 && rnd(S) < 0.35);
+  let drinkers = mem.filter(m => m !== keeper && m.age >= 16 && m.sex === 'm' && m.wealth > 4 && rnd(S) < 0.35);
+  if (t.familyWork) {
+    // A cup costs 0.15. The village sells 0.07 of barley to the brewer, who keeps 0.08.
+    if (g.thin) return;
+    drinkers = drinkers.slice(0, Math.max(0, Math.floor(Math.min(g.grain || 0, g.treasury) / 0.07)));
+    const barley = drinkers.length * 0.07;
+    g.grain = (g.grain || 0) - barley;
+    t.processed += barley;
+  }
   for (const m of drinkers) { m.wealth -= 0.15; keeper.wealth += 0.08; M.tavernSales++; }
-  const passing = 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
+  const passing = t.familyWork ? 0 : 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
   keeper.wealth += passing;
   let sales = passing + drinkers.length * 0.08;
   // a man with a grievance and no restraint may take to drink; some come back from it
   for (const m of drinkers) if (!m.drunk && (m.res || 0) > 0.5 && (m.coop === undefined || m.coop < 0.4) && rnd(S) < 0.02) { m.drunk = S.tick; M.drunk++; bio(S, m, 'drink', 'Пропадает в корчме и спивается'); const sp = m.spouse && S._a.get(m.spouse); if (sp) bump(sp, m, -0.2); }
-  for (const m of mem) if (m.drunk) {
+  for (const m of mem) if (m.drunk && (!t.familyWork || drinkers.includes(m))) {
     const pay = Math.min(0.5, Math.max(0, m.wealth)); m.wealth -= pay; keeper.wealth += pay * 0.6; m.energy = Math.max(0.1, m.energy - 0.03); m.status = Math.max(0, m.status - 0.05);
     if (m !== keeper) sales += pay * 0.6; // what the keeper drinks isn't a sale
     if (rnd(S) < 0.02 + 0.04 * (m.piety || 0)) { m.drunk = null; M.sober++; bio(S, m, 'drink', 'Бросает пить'); }
   }
+  if (t.familyWork) t.earned += sales;
   if (deciding(S, keeper)) shopReceipt(S, g, t, sales, drinkers.map(m => m.id));
   // a fight over the cups
   if (drinkers.length >= 2 && rnd(S) < 0.05) {
@@ -13362,14 +13435,14 @@ function seenView(S, gid) {
 }
 // Семейное дело. Единственный титул — b.owner у настоящей постройки.
 // Заключённый наём принадлежит нынешнему хозяину, пристройка — самому зданию.
-const SHOP_NAME = { mill: 'Мельница', tavern: 'Корчма' };
-const SHOP_ACC = { mill: 'мельницу', tavern: 'корчму' };
+const SHOP_NAME = { mill: 'Мельница', tavern: 'Корчма', loom: 'Ткацкая мастерская', smokehouse: 'Коптильня' };
+const SHOP_ACC = { mill: 'мельницу', tavern: 'корчму', loom: 'ткацкую мастерскую', smokehouse: 'коптильню' };
 function shopGrain(v) {
   const n = dayRound(v);
   return String(n).replace('.', ',') + ' ' + (Number.isInteger(n) ? pl(Math.abs(n), 'мера', 'меры', 'мер') : 'меры');
 }
 const SHOP_PAY = { wage: 'четверть меры вперёд каждые 30 дней', share: 'пятая часть выручки' };
-const shopOpen = b => b && MILL_WORKS.has(b.kind) && b.owner?.type === 'family' && b.state !== 'ruin' && !b.closed;
+const shopOpen = b => b && (MILL_WORKS.has(b.kind) || b.familyWork) && b.owner?.type === 'family' && b.state !== 'ruin' && !b.closed;
 const shopHere = (S, a, m) => dayAvailable(S, a, m) && m.age >= 18;
 function shopHolding(S, a, h) {
   const g = S._g.get(h.g), b = g && !g.dead && g.builds?.find(x => x.id === h.bid);
@@ -13446,6 +13519,18 @@ function heroBusiness(S) {
     const pledged = b.keepShop?.by === owner.id && b.keepShop.until > S.tick ? b.keepShop.until : null;
     const item = { pledged, bid: b.id, kind: b.kind, title: SHOP_NAME[b.kind], owner: owner.id, name: owner.name,
       where: { g: g.id, x: b.x, y: b.y }, worn: b.state === 'worn', expanded: !!b.service };
+    if (b.familyWork) {
+      Object.assign(item, { state: b.state, progress: b.prog / b.need, processed: b.processed, earned: b.earned });
+      if (b.state === 'building' || b.kind !== 'tavern') {
+        if (owner === a) {
+          const r = H.daylife?.current.books?.find(x => x.g === g.id && x.bid === b.id);
+          const net = H.daylife?.balances?.find(x => x.g === g.id && x.bid === b.id)?.net || 0;
+          owned.push({ ...item, balance: dayRound(net + (r ? shopBalance(r) : 0)), current: r ? shopTotals(r) : null,
+            hands: [], manager: null, release: null, expand: null, sell: null, exit: null });
+        }
+        continue;
+      }
+    }
     const cmd = (op, args = {}) => ({ kind: 'business', args: { by: a.id, g: g.id, bid: b.id, op, owner: owner.id, rev: b.saleRev || 0, ...args } });
     const { buyer, bid, price, why, matchable, willing } = shopMarket(S, g, b, a, owner);
     if (a !== owner) {
@@ -13490,6 +13575,7 @@ function shopTransfer(b, buyer, seller, price) {
 // Reconstruct the legal actions, including the quoted price and the previous owner.
 // Never turn a stale offer into a different transfer, even with two intents on one day.
 function businessCmd(S, o) {
+  if (o.op === 'found') return foundBusiness(S, o);
   const view = heroBusiness(S), rows = view.owned.find(x => x.bid === o.bid);
   const choices = rows ? [rows.release, rows.expand, rows.sell?.cmd, rows.exit?.cmd,
     ...rows.hands.flatMap(p => [p.wage, p.share])] : view.offers.flatMap(x => [x.cmd, x.contest?.cmd]);
@@ -13607,6 +13693,141 @@ function shopsDay(S) {
     shopBook(S, a, S._g.get(h.g), b).paid += 0.25;
     return true;
   });
+}
+
+// A family can start with its own logs or buy the missing loads at the yard price.
+// A quoted spot is a suggestion. On the day of the order, check the actual footprint again.
+const FOUND_SHOPS = ['smokehouse', 'loom', 'tavern'];
+function foundTerms(S, V, kind) {
+  const { a, g } = V, K = BUILD_KINDS[kind], wood = K.wood;
+  const own = Math.min(wood, Math.max(0, S.hero?.logs || 0)), buy = wood - own;
+  const grain = kind === 'tavern' ? 2 : 1, price = grain + buy;
+  const no = V.why || (a.age < 18 ? 'Дождитесь совершеннолетия.' :
+    V.away || a.car || a.war ? 'Сперва вернитесь домой.' :
+    a.bond ? 'Сперва рассчитайтесь с хозяином.' :
+    g.thin ? 'Пока деревня голодает, лес не продают.' :
+    g.familySite || S.hero.raise?.site ? 'Сначала закончите начатую стройку.' :
+    worksAt(g, kind) || g.site?.kind === kind || S.hero.build?.k === kind ? 'В деревне уже есть такое дело или стройка.' :
+    kind === 'tavern' && g.priestRule && S.faiths?.[g.faith]?.zeal === 'fanatic' ? 'Жрец не дозволит открыть корчму.' :
+    buy > g.wood ? 'Не хватает брёвен. Нарубите леса.' :
+    a.wealth < price ? 'Зерна на постройку и покупку леса пока мало.' : '');
+  return { kind, title: SHOP_NAME[kind], wood, own, buy, grain, price, no };
+}
+function foundSpot(S, V, k, x, y, angle) {
+  if (![x, y, angle].every(Number.isFinite)) return { ok: false, why: 'Укажите место на карте.' };
+  const p = { x, y, angle }, { g } = V;
+  const why = raiseGround(S, g, null, BUILD_KINDS[k], p, g.home, COMMON_FAR, 'Слишком далеко от деревни.');
+  if (why) return { ok: false, why };
+  const good = [], bad = [], against = [], glad = [];
+  if (k === 'smokehouse') {
+    if (g.houses.some(h => !h.ruined && dist(p, h) < 18)) bad.push('Дым пойдёт в окна.');
+    else good.push('Дым не заденет соседей.');
+  }
+  return { ok: true, good, bad, against, glad };
+}
+function businessCanFound(S) {
+  const V = raiseHero(S), g = V.g;
+  return FOUND_SHOPS.map(k => {
+    const row = foundTerms(S, V, k), spot = !row.no && raiseSpot(S, k, 'business') || null;
+    if (!row.no && !spot) row.no = 'У деревни нет свободного места.';
+    const smoke = k === 'smokehouse', weave = k === 'loom';
+    const why = smoke ? (g?.freshFood > 0 ? 'Улов можно сберечь до зимы без соли.' : 'Для первой закладки нужны рыба или мясо.') :
+      weave ? (g?.wool > 0 ? 'Из шерсти выйдет тёплая одежда.' : 'Нужна шерсть от стрижки или с торга.') :
+      g?.grain > 0 ? 'Есть зерно, чтобы сварить пиво для соседей.' : 'Варить пиво пока не из чего.';
+    const forecast = smoke ? 'Десятая часть каждой закладки.' : weave ? 'Четверть меры зерна за меру ткани.' :
+      'Восемь сотых меры с кружки.';
+    const income = !g ? 0 : smoke ? (g.wood - row.buy >= 2 ? Math.min(g.freshFood || 0, 3 + g.members.length * 0.6) / 10 : 0) :
+      weave ? Math.max(0, Math.min((g.wool || 0) / 2, 0.75, g.treasury - g.members.length, g.grain || 0)) :
+      Math.min(Math.floor((g.grain || 0) / 0.07), g.members.filter(id => {
+        const m = S._a.get(id);
+        return m && m !== V.a && m.age >= 16 && m.sex === 'm' && m.wealth > 4;
+      }).length * 0.35) * 0.08;
+    const cmd = spot && { kind: 'business', args: { op: 'found', by: V.a.id, kind: k, price: row.price, x: spot.x, y: spot.y, ang: spot.angle } };
+    return { ...row, why, forecast, income: dayRound(income), spot, cmd };
+  });
+}
+function foundBusiness(S, o) {
+  const V = raiseHero(S), { a, g } = V;
+  if (!a || a.id !== o.by || !FOUND_SHOPS.includes(o.kind)) return { ok: false, why: 'Дело закладывает сам хозяин.' };
+  const t = foundTerms(S, V, o.kind);
+  if (o.price != null && o.price !== t.price) return { ok: false, why: 'Цена леса изменилась. Проверьте запас.' };
+  if (t.no) return { ok: false, why: t.no };
+  const angle = o.ang ?? 0, check = foundSpot(S, V, o.kind, o.x, o.y, angle);
+  if (!check.ok) return check;
+  const K = BUILD_KINDS[o.kind], site = { kind: o.kind, x: o.x, y: o.y, angle, started: S.tick };
+  site.entrance = raiseFace(site, K.fp[1] / 2 + 1);
+  const b = addBuilding(S, g, site, { owner: { type: 'family', id: a.id }, familyWork: true,
+    state: 'building', wood: K.wood, got: K.wood, prog: 0, need: K.need, processed: 0, earned: 0 });
+  g.familySite = b.id;
+  S._fpTaken = null;
+  shopBook(S, a, g, b).cost += t.price;
+  S.hero.logs = (S.hero.logs || 0) - t.own;
+  a.wealth -= t.price;
+  g.wood -= t.buy;
+  g.treasury += t.price;
+  const said = 'Вы закладываете ' + SHOP_ACC[b.kind] + '. За лес и работу — ' + shopGrain(t.price) + '.';
+  shopLine(S, b, said);
+  b.ev = note(S, 'build', a.name + ' закладывает ' + SHOP_ACC[b.kind], b.x, b.y, g.hue, { who: [a.id], gs: [g.id] }).id;
+  return { ok: true, bid: b.id, said, x: b.x, y: b.y };
+}
+function familyBuildDay(S, g) {
+  const b = buildingById(g, g.familySite);
+  if (!b || b.state !== 'building') { delete g.familySite; return; }
+  buildingHeir(S, g, b);
+  const a = ownerOf(S, b);
+  if (b.closed || !a) { b.state = 'ruin'; delete g.familySite; S._fpTaken = null; return; }
+  if (a.car || a.war || awayOf(S, a) || unfree(a) || g.thin) return;
+  const cs = constructionSeason(S, g);
+  if (cs === 'frozen' && b.prog < b.need * 0.2) return;
+  raiseWork(S, b, cs === 'open' ? 1 : 0.6);
+  if (b.prog < b.need) return;
+  b.state = 'standing'; b.built = S.tick; b.due = S.tick + 360 * b.life;
+  delete g.familySite;
+  if (b.kind === 'tavern') millStats(S).taverns++;
+  else g.familyWorks = true;
+  const text = a.name + ' открывает ' + SHOP_ACC[b.kind] + '.';
+  const ev = note(S, 'built', text, b.x, b.y, g.hue, { who: [a.id], gs: [g.id], causes: [b.ev] });
+  bio(S, a, 'build', text, ev.id);
+  if (deciding(S, a)) { shopBook(S, a, g, b); shopLine(S, b, text); }
+}
+
+// Before salt and spoilage. Cured food stays a subset of the common store.
+// Payment comes out of the same store and is booked exactly once.
+function familyProcess(S, g, fresh) {
+  let smoked = 0, share = 0, wages = 0;
+  for (const b of g.builds) {
+    if (!b.familyWork || b.kind === 'tavern' || b.closed || !['standing', 'worn'].includes(b.state)) continue;
+    buildingHeir(S, g, b);
+    const a = ownerOf(S, b);
+    if (b.closed || !a || awayOf(S, a) || unfree(a)) continue;
+    if (deciding(S, a)) shopBook(S, a, g, b);
+    let fee;
+    if (b.kind === 'smokehouse') {
+      if (g.wood < 2) continue;
+      const x = Math.min(fresh - smoked, 3 + g.members.length * 0.6);
+      if (x < 0.1) continue;
+      g.wood -= 0.4;
+      fee = x / 10;
+      smoked += x - fee;
+      b.kept = (b.kept || 0) + x - fee;
+      b.processed += x;
+      share += fee;
+    } else {
+      const wool = Math.min(g.wool || 0, 1.5, Math.max(0, g.treasury - g.members.length) * 2, (g.grain || 0) * 2);
+      if (wool < 0.1) continue;
+      g.wool -= wool;
+      g.cloth = (g.cloth || 0) + wool * 2;
+      b.made = (b.made || 0) + wool * 2;
+      b.processed += wool;
+      fee = wool / 2;
+      wages += fee;
+    }
+    g.treasury -= fee;
+    a.wealth += fee;
+    b.earned += fee;
+    if (deciding(S, a)) shopReceipt(S, g, b, fee, []);
+  }
+  return { smoked, share, wages };
 }
 // «На уме» — только чтение. Не создаём просьб и не разыгрываем исход заранее.
 // Выбрать = отправить обычную команду. Идентификатор не раскрывает имя незнакомого места.
@@ -18147,7 +18368,7 @@ function handsRate(S, g, job) {
 function handsGrain(S, g) {
   const s = seasonOf(S.tick, S.climate); if (!s || !g.fields.length) return 0;
   const fert = g.fields.reduce((t, f) => t + f.fert, 0) / g.fields.length;
-  return HANDS_F_DAY * 0.34 * HAUL * (1.2 - 0.5 * S.params.scarcity) * handsRate(S, g, 'farm') * fert * (s === 1 ? 0.86 : s === 2 ? 1.45 : 1.2);
+  return HANDS_F_DAY / (1 + Math.max(0, g.treasury - storeCap(g)) / g.members.length) * 0.29 * HAUL * (1.2 - 0.5 * S.params.scarcity) * handsRate(S, g, 'farm') * fert * (s === 1 ? 0.86 : s === 2 ? 1.45 : 1.2);
 }
 // why the village would not build now by itself (as jobs() decides), or ''
 function handsStop(S, g, st) {
@@ -18179,7 +18400,7 @@ function askHands(S, a, g, B) {
   const logs = st.materials ? Object.values(st.materials).reduce((t, v) => t + v, 0) : 0;
   const kb = HANDS_B_DAY[st.kind] || (logs > 0.3 * st.need ? HANDS_B_LOGS : HANDS_B_ELSE);
   const rb = kb * handsRate(S, g, 'build'), gr = handsGrain(S, g);
-  const gg = seasonOf(S.tick, S.climate) ? HANDS_G_DAY * 0.12 * HAUL * handsRate(S, g, 'gather') : 0;
+  const gg = seasonOf(S.tick, S.climate) ? HANDS_G_DAY * 0.105 * HAUL * handsRate(S, g, 'gather') : 0;
   const base = handsStop(S, g, st) ? 0 : handsBase(S, g), pb = handsPlan(S, g, HANDS_FR.b), pc = handsPlan(S, g, HANDS_FR.c);
   const nb = Math.max(base, pb.now.length) + pb.take.length, nc = Math.max(base, pc.now.length) + pc.take.length;
   if (nc <= base) return; // nobody to take: nothing to decide
@@ -22338,6 +22559,12 @@ function raiseHit(S, r, own) {
   return null;
 }
 function raiseCheck(S, k, x, y, angle = 0, common = false) {
+  if (common === 'business') {
+    const V = raiseHero(S);
+    if (!FOUND_SHOPS.includes(k)) return { ok: false, why: 'Такого дела нет.' };
+    const t = foundTerms(S, V, k);
+    return t.no ? { ok: false, why: t.no } : foundSpot(S, V, k, x, y, angle);
+  }
   if (common) return commonCheck(S, k, x, y, angle); // the village's own, by its chief (58-town-raise)
   const V = raiseHero(S), R = RAISE[k], K = BUILD_KINDS[k];
   if (V.why || !R || ![x, y, angle].every(Number.isFinite)) return { ok: false, why: V.why || 'так не построить' };
@@ -22379,7 +22606,14 @@ function raiseGround(S, g, h, K, p, at, reachFar, farWhy, fell) {
   if (!siteLand(S, door.x, door.y) || !reach(S, at.x, at.y, door.x, door.y)) return no('сюда не подойти');
   return '';
 }
-// what this very spot means: said before he builds, and true after
+// Same sources as the water carriers, including springs open to this village.
+function waterDist(S, g, x, y) {
+  let d = riverDist(S, x, y);
+  for (const w of g._buildingViews.well) if (!w.dry) d = Math.min(d, dist(w, { x, y }));
+  for (const sp of S.springs || []) if (!sp.dry && springOpen(sp, g) && reach(S, x, y, sp.x, sp.y))
+    d = Math.min(d, dist(sp, { x, y }));
+  return d;
+}
 function raiseNotes(S, a, g, h, k, p) {
   const good = [], bad = [], against = [], glad = [], R = RAISE[k];
   const homes = livingHouses(g).filter(o => o !== h && o.owner && S._a.has(o.owner));
@@ -22398,8 +22632,8 @@ function raiseNotes(S, a, g, h, k, p) {
     if (d > LIFE_REACH) bad.push('далеко: дети сюда не добегут'); else good.push(kids ? `ребят в деревне ${kids}, прибегут сюда` : 'детей пока мало: придут молодые');
   }
   if (k === 'bath') {
-    let w = riverDist(S, p.x, p.y); for (const b of g._buildingViews.well || []) if (!b.dry) w = Math.min(w, dist(b, p));
-    (w < 45 ? good : bad).push(w < 45 ? 'вода рядом' : 'воду носить издалека');
+    const w = waterDist(S, g, p.x, p.y);
+    (w <= 55 ? good : bad).push(w <= 55 ? 'вода рядом' : 'воду носить издалека');
     if (!buildOf(g, 'bath')) good.push('бани в деревне нет: париться придут все');
   }
   if (k === 'larder') { if (h && dist(p, h) < 20) good.push('под боком: чужого услышите'); else bad.push('на отшибе: ночью не услышите'); }
@@ -22407,8 +22641,10 @@ function raiseNotes(S, a, g, h, k, p) {
 }
 // a spot he may start from: close behind his own house, then wider
 function raiseSpot(S, k, common) {
-  if (common) return commonSpot(S, k);
-  const V = raiseHero(S); if (V.why || !RAISE[k]) return null;
+  const business = common === 'business';
+  if (common && !business) return commonSpot(S, k);
+  const V = raiseHero(S);
+  if (V.why || (business ? !FOUND_SHOPS.includes(k) || foundTerms(S, V, k).no : !RAISE[k])) return null;
   const base = V.at, ang0 = V.h && V.h.angle !== undefined ? V.h.angle : 0;
   let best = null, bv = -1e9;
   for (let r = 11; r <= RAISE_FAR - 4; r += 4) {
@@ -22416,7 +22652,7 @@ function raiseSpot(S, k, common) {
       const t = ang0 + i * Math.PI / 8, x = Math.round((base.x + Math.cos(t) * r) * 10) / 10, y = Math.round((base.y + Math.sin(t) * r) * 10) / 10;
       // the door looks at the hero's house
       const want = Math.atan2(-(base.x - x), base.y - y), angle = Math.round((want - ang0) / (Math.PI / 4)) * Math.PI / 4 + ang0;
-      const c = raiseCheck(S, k, x, y, angle); if (!c.ok) continue;
+      const c = business ? foundSpot(S, V, k, x, y, angle) : raiseCheck(S, k, x, y, angle); if (!c.ok) continue;
       const v = -r * 0.6 + c.good.length * 6 - c.bad.length * 5 - c.against.length * 9; if (v > bv) { bv = v; best = { x, y, angle }; }
     }
     if (best && r > 26) break;
@@ -29854,7 +30090,7 @@ sceneAdd({
 // the bread nobody needs? To the yards, to those who are at odds with you, to your own house while nobody looks, or to
 // the mice. Everything is real: the grain leaves the common store and comes to those it was given to.
 const STORE_FULL = 0.8; // measures over the cap a head: less is not worth a question
-const storeCap = (g, n = g.members.length) => n * (g.granary ? 22 : 10) * ((g.pots || 0) >= n * 0.5 ? 1.3 : 1);
+const storeCap = (g, n = g.members.length) => n * (g.granary ? 6.5 : 3.5) * ((g.pots || 0) >= n * 0.5 ? 1.15 : 1);
 const storeGrown = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16).sort((x, y) => x.id - y.id);
 // a neighbour to send it to: one that is short of bread, else one that is at odds with the village
 function storeTo(S, g) {
@@ -36680,7 +36916,7 @@ function commonAsks(S, a, g) {
 const COMMON_FAR = 170;          // as far from the middle of the village as its people will walk
 const COMMON_LINE = new Set(['bridge', 'palisade']); // not a spot but a line: the engine lays it, the chief says where
 const commonOne = k => k !== 'well' && k !== 'bridge';
-const commonStands = (g, k) => (k === 'palisade' ? (g.walls ? g.builds.find(b => b.kind === k) : null) : g.builds.find(b => b.kind === k && b.state !== 'ruin'));
+const commonStands = (g, k) => (k === 'palisade' ? (g.walls ? g.builds.find(b => b.kind === k) : null) : g.builds.find(b => b.kind === k && b.state !== 'ruin' && !b.closed));
 
 const commonHid = (S, a, g, k) => { const X = COMMON_X[k]; return !!(X && X.hide && X.hide(S, a, g)); };
 // why it may not be ordered at all
@@ -36725,7 +36961,7 @@ function commonCheck(S, k, x, y, angle = 0) {
     let n = 0; for (const o of homes) if (!old.some(b => dist(b, o) <= dist(p, o)) && dist(p, o) < LIFE_REACH) { n++; glad.push(o.owner); } if (n) good.push(`сюда ближе ${n} ${pl(n, 'двору', 'дворам', 'дворам')}`);
   } else if (k === 'bath' || k === 'market') {
     const near = k === 'bath' ? 19 : 22; for (const o of homes) { const m = S._a.get(o.owner); if (m !== a && dist(o, p) < near && !kin(m, a) && (m.trust[a.id] || 0) < 0.4) against.push(m.id); }
-    if (k === 'bath') { const w = Math.min(riverDist(S, x, y), ...(g._buildingViews.well || []).filter(b => !b.dry).map(b => dist(b, p))); (w < 45 ? good : bad).push(w < 45 ? 'вода рядом' : 'воду носить издалека'); }
+    if (k === 'bath') { const w = waterDist(S, g, x, y); (w <= 55 ? good : bad).push(w <= 55 ? 'вода рядом' : 'воду носить издалека'); }
     else { const s = g.plan?.street, q = s ? distanceToSegment(p, s.a, s.b) : d; (q < 26 ? good : bad).push(q < 26 ? 'у самой дороги: возы подъедут' : 'в стороне от дороги: не каждый завернёт'); const N = marketGuests(S, g); good.push(N.length ? `приедут из ${N.length === 1 ? `«${N[0].name}»` : `${N.length} деревень`}` : 'пока ездить некому: мирных соседей рядом нет'); if (!N.length) bad.push(good.pop()); }
   } else if (k === 'tower') { (d > 34 ? good : bad).push(d > 34 ? 'с края видно дальше' : 'из-за крыш видно плохо'); }
   else if (k === 'granary' || k === 'thing') { (d < 60 ? good : bad).push(d < 60 ? 'у всех на виду' : k === 'granary' ? 'на отшибе: сторожить некому' : 'далеко: старики не дойдут'); }
@@ -36851,7 +37087,7 @@ function marketTrade(S, g, b, N, k) {
 // every month, on its own day, the carts come (from raiseDay: only where a hero has built it)
 function marketMonth(S, a, g) {
   for (const b of g.builds) if (b.kind === 'market' && b.state !== 'ruin') { const N = marketGuests(S, g); if (!N.length) continue; b.show = S.tick + 2; marketTrade(S, g, b, N, 1); b.guests = N.map(o => o.id); }
-  for (const b of g.builds) if (COMMON_X[b.kind] && COMMON_X[b.kind].month && b.state !== 'ruin') COMMON_X[b.kind].month(S, a, g, b);
+  for (const b of g.builds) if (!b.familyWork && COMMON_X[b.kind] && COMMON_X[b.kind].month && b.state !== 'ruin') COMMON_X[b.kind].month(S, a, g, b);
 }
 // finishSite: the kinds of this file
 const RAISE_WORKS = new Set(['market']);
@@ -37137,7 +37373,7 @@ const BARN_MORE = 0.08, BARN_FIRE = 0.045, BARN_CALM = 0.01, BARN_KEEP = 0.07;
 const LOOM_GIFT = 3, HALL_EACH = 0.5, SMOKE_FROM = 0.75;
 const COLOR_IN = { ochre: 'охряное', blue: 'синее', green: 'зелёное', white: 'белое', red: 'красное', black: 'чёрное' };
 const PATTERN_IN = { stripes: 'полосами', circles: 'кругами', zigzag: 'зигзагом', cross: 'крестом', dots: 'точками' };
-const worksAt = (g, k) => g && g.builds ? g.builds.find(b => b.kind === k && b.state !== 'ruin' && b.state !== 'burned') : null;
+const worksAt = (g, k) => g && g.builds ? g.builds.find(b => b.kind === k && b.state !== 'ruin' && b.state !== 'burned' && b.state !== 'building' && !b.closed) : null;
 const townWeavers = (S, g) => g.members.map(id => S._a.get(id)).filter(m => m && m.sex === 'f' && m.age >= 14 && m.age < 65);
 const townFolk = (S, a, g) => g.members.map(id => S._a.get(id)).filter(m => raiseFree(S, a, m));
 const townSay = (S, k, L) => L[Math.floor(dramaRoll(S, k) * L.length)];
@@ -37296,7 +37532,7 @@ commonAdd('longhall', {
 });
 
 // every day of a hero's village (from raiseDay): what cannot wait for the month
-function commonDay(S, a, g) { for (const b of g.builds) { const X = COMMON_X[b.kind]; if (X && X.day && b.state !== 'ruin' && b.state !== 'burned') X.day(S, a, g, b); } }
+function commonDay(S, a, g) { for (const b of g.builds) { const X = COMMON_X[b.kind]; if (X && X.day && b.state !== 'ruin' && b.state !== 'burned' && b.state !== 'building' && !b.closed) X.day(S, a, g, b); } }
 /* ---------- КМ12.1 Договор союза: вклад, выгода, общий сбор, право выйти ---------- */
 // A chief who is already in alliance with neighbours may bind them by a treaty: each season every village of the treaty
 // puts a share of its granary into the common store (вклад → общий сбор); a village whose granary runs short is fed from
@@ -40488,7 +40724,7 @@ function stageDayIntent(S, command, cancelled) {
 // Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
 // intentions gives one world.
 const HERO_CMD = {
-  business: { args: { by: 'id', g: 'id', bid: 'text', op: ['buy', 'match', 'sell', 'hire', 'release', 'expand', 'exit'],
+  business: { args: { by: 'id', g: 'id', bid: 'text', kind: FOUND_SHOPS, x: 'num', y: 'num', ang: 'num', op: ['found', 'buy', 'match', 'sell', 'hire', 'release', 'expand', 'exit'],
     owner: 'id', rev: 'id', who: 'id', price: 'num', pay: ['wage', 'share'] }, run: businessCmd },
   // Ш6: an explicit instruction for one matter, or appointment to one duty.
   daylife: { args: { by: 'id', rule: Object.keys(DAY_RULE), limit: 'num', duty: Object.keys(DAY_DUTY), who: 'id', off: 'bool' }, run: daylifeCmd },
@@ -41056,6 +41292,7 @@ function produce(S, fishing, light, season, work, helpBack) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    if (g.familySite) familyBuildDay(S, g);
     hearthDay(S, g, season);
     const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     const harvest = S.workAudit && g.fields.length && inHarvest(S.tick) ? S.workAudit.harvest : null;
@@ -41063,6 +41300,8 @@ function produce(S, fishing, light, season, work, helpBack) {
     let gpot = 0, workers = 0;
     (g._gath ||= []).length = 0;
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
+    // When there is nowhere dry to stack another load, fewer sheaves make it off the fields.
+    const room = storeCap(g, k), glean = 1 / (1 + Math.max(0, g.treasury - room) / Math.max(1, k));
     const ironBonus = 1 + 0.32 * Math.min(1, ironToolsOf(g) / Math.max(1, k * 0.6));
     childrenByVillage ||= villageChildren(S);
     const homes = householdLoad(S, g, childrenByVillage.get(g.id));
@@ -41086,12 +41325,12 @@ function produce(S, fishing, light, season, work, helpBack) {
       let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
-      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
+      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.105 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && m.thin !== 1 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus * sown; // Л4: a grown hedge shelters the crop
+          const food = 0.29 * glean * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus * sown; // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && agentsById[f.owner];
@@ -41208,7 +41447,7 @@ function lifecycle(S, season) {
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
     a.age += 1 / 360;
-    a.wealth -= a.age < 18 ? 0.025 : 0.033;
+    a.wealth -= (a.age < 18 ? 0.025 : 0.033) * (winter ? 1.12 : 1);
     // light hunger wears one down slowly, deep hunger fast; the deficit is not a debt that grows without end
     if (a.wealth < -1.5) a.wealth = -1.5;
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
@@ -41226,7 +41465,7 @@ function lifecycle(S, season) {
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
             (a.energy < 0.3 ? 1.5 : 1) *
-            (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
+            (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.55) : 0.9) *
             (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0)) *
             (gq?.bath ? 0.92 : 1) * (a.steam ? 0.85 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }
@@ -41284,8 +41523,12 @@ function monthly(S) {
   for (const a of S.agents) {
     for (const k in a.trust) { const v = a.trust[k] * (1 - decay); if ((v < 0.02 && v > -0.02) || !S._a.has(+k) && +k >= 0) delete a.trust[k]; else a.trust[k] = v; }
     a.status *= 0.97; a.intr = (a.intr || 0) * 0.85;
-    if (a.wealth > 10) { const gg = a.group && S._g.get(a.group); if (!gg || !gg.coin) a.wealth -= (a.wealth - 10) * 0.02; }
-    if (a.wealth > 30) { const sp = (a.wealth - 30) * 0.03, gg = a.group && S._g.get(a.group); a.wealth -= sp; if (gg) gg.treasury += sp * 0.5; }
+    // A household can keep a winter's food dry. Its own raised larder protects a larger harvest.
+    if (a.wealth > 6 && !a.thin) {
+      const room = a.store ? 12 : 6, coin = S._g.get(a.group)?.coin;
+      const loss = Math.max(0, a.wealth - room) * (coin ? 0.035 : 0.07) + Math.max(0, a.wealth - room * 2) * 0.14;
+      a.wealth -= loss;
+    }
     if (!a.group) { a.status += a.eff * 0.03; a.eff = 0; }
   }
   // the hungry scrape by: roots, shellfish, birds; and food flows from the rich
@@ -41462,11 +41705,11 @@ function groupMonth(S, g) {
   if (g.dead) return;
   if (!thin) foodSpoilage(S, g, n);
   const T0 = g.treasury; // Б3а: keep the composition of the food stock through distribution
-  const fcap = storeCap(g, n); if (g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.25;
+  const fcap = storeCap(g, n); if (!thin && g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.55;
   if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) { g.tools *= 0.97; g.ironTools *= 0.97; }
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
-  const pool = thin ? 0 : Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
+  const pool = thin ? 0 : clamp(g.treasury * 0.85, 0, n * 1.45); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
   const lt = pool * g.take; L.wealth += lt; L.status += 0.5 + lt * 0.05;
   const R = pool - lt;
   let sE = 0, sS = 0; for (const m of mem) { sE += m.eff; sS += m.status; }
@@ -42170,7 +42413,7 @@ function restore(str) {
   return S;
 }
 
-return { strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, sailStage, sailOf, farStage, farOf, farBook, farKids, farWord, farHear, farKnown, FAR_BOOK, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, duskOf, duskLeft, duskThings, duskCircle, duskFire, duskFoe, duskSpite, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName, threeStage, threeOf };
+return { strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, sailStage, sailOf, farStage, farOf, farBook, farKids, farWord, farHear, farKnown, FAR_BOOK, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, duskOf, duskLeft, duskThings, duskCircle, duskFire, duskFoe, duskSpite, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, businessCanFound, storeCap, economyView, waterDist, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName, threeStage, threeOf };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
