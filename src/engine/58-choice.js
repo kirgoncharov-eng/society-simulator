@@ -210,6 +210,7 @@ function answerCmd(S, o) {
   const x = H.asks[i];
   if (!x.opts.some(p => p[0] === o.opt)) return { ok: false, why: 'такого ответа нет' };
   H.asks.splice(i, 1);
+  paceUnraise(S, x);
   const r = askResolve(S, a, x, o.opt, false);
   if (x.k === 'season' && o.keep !== undefined) { if (o.keep && r.ok) habitSet(S, a, o.opt); else habitDrop(S, 'off'); } // КМ8
   return r;

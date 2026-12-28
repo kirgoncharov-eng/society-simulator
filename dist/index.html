@@ -18644,6 +18644,7 @@ function answerCmd(S, o) {
   const x = H.asks[i];
   if (!x.opts.some(p => p[0] === o.opt)) return { ok: false, why: 'такого ответа нет' };
   H.asks.splice(i, 1);
+  paceUnraise(S, x);
   const r = askResolve(S, a, x, o.opt, false);
   if (x.k === 'season' && o.keep !== undefined) { if (o.keep && r.ok) habitSet(S, a, o.opt); else habitDrop(S, 'off'); } // КМ8
   return r;
@@ -19034,7 +19035,13 @@ function paceRaise(S, a) {
   if (!paceStill(S) || !paceMay(S, 'plain')) return false;
   const L = (S.hero.asks || []).filter(x => x.side && S.tick - x.t >= PACE_SOON && x.until - S.tick >= 1).map(x => [x, paceNear(S, a, x)]).sort((p, q) => q[1] - p[1] || p[0].until - q[0].until || p[0].id - q[0].id);
   if (!L.length) return false;
-  const x = L[0][0]; delete x.side; delete x.council; x.raised = 1; x.until = Math.max(x.until, S.tick + 4); S.hero.stopW = S.tick; paceNote(S); return true;
+  const x = L[0][0]; delete x.side; delete x.council; x.raised = [S.tick, S.hero.stopT ?? null, S.hero.stopW ?? null]; x.until = Math.max(x.until, S.tick + 4); S.hero.stopW = S.tick; paceNote(S); return true;
+}
+// …and if his answer to it was on its way already (given in the evening, it comes into force after this very day), nothing
+// has been stopped: the place in the budget is given back, or the silence would begin anew over a card he never saw
+function paceUnraise(S, x) {
+  if (!x.raised || x.raised[0] !== S.tick) return; const H = S.hero; H.halts = (H.halts || []).filter(t => t !== S.tick);
+  for (const [k, v] of [['stopT', x.raised[1]], ['stopW', x.raised[2]]]) if (v === null) delete H[k]; else H[k] = v;
 }
 // for the page and the checks: how the year stands
 function heroPace(S) {
