@@ -47,7 +47,7 @@ function live(seed, years, off) {
   const q = (kind, args) => { const id = 'c' + ++n; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
   q('decide', { on: true }); SIM.step(S);
   const t0 = S.tick, seen = new Set(), byYear = new Array(YEARS).fill(0), opened = [], bad = [], circles = [];
-  let pace = SIM.heroChronicle(S);
+  let pace = SIM.heroChronicle(S), hush = false; // hush: the clock has not stopped for two and a half months, and somebody is let in to break the silence (Фаза А)
   while (S.tick < t0 + YEARS * 360) {
     if (S.hero.dead || !S._a.get(S.hero.id)) {
       const H0 = S.hero.id, kid = S.agents.filter(m => (m.mother === H0 || m.father === H0) && m.age >= 16).sort((x, y) => y.age - x.age || x.id - y.id)[0];
@@ -66,13 +66,14 @@ function live(seed, years, off) {
         if (!off && sc.ambient) {
           if (pace.quietUntil != null && pace.quietUntil > sc.t + 1) bad.push(`${seed}: ${sc.key} в тишине после «${pace.quietWhy}» (день ${sc.t}, тишина до ${pace.quietUntil})`);
           const near = opened.filter(o => sc.t - o.t < 60 && sc.t - o.t > 0).length;
-          if (near >= 2) bad.push(`${seed}: ${sc.key} третьей сценой за 60 дней (день ${sc.t})`);
+          if (near >= 2 && !hush) bad.push(`${seed}: ${sc.key} третьей сценой за 60 дней (день ${sc.t})`);
         }
         opened.push({ t: sc.t, key: sc.key, ambient: sc.ambient });
       }
       const ids = x.opts.map(o => o[0]);
       q('answer', { ask: x.id, opt: ids[hashPick(`${S.seed}|${x.id}`, ids.length)] });
     }
+    const P = SIM.heroPace(S); hush = !!P && (P.still || P.quiet >= P.top[2] - 1); // as it stood in the morning
     SIM.step(S);
     pace = SIM.heroChronicle(S);
   }

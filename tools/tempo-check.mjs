@@ -32,7 +32,7 @@ try {
   await p.waitForTimeout(1500);
   await p.getByText('Начать жить').click();
   await p.evaluate(() => window.__labTempo.dayMs(60));
-  const dock = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#campTimeDock button')].map(b => b.innerText.trim()), disc: !!document.querySelector('#campTimeDock .ctd-disc') }));
+  const dock = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#campTimeDock button')].map(b => b.innerText.trim()).filter(t => !t.startsWith('Выйти к своим')) /* the stroll's own button, only where the 3D village is */, disc: !!document.querySelector('#campTimeDock .ctd-disc') }));
   assert.deepEqual(dock, { btns: ['Пауза', 'Идти', 'До следующей сцены'], disc: false }, 'ИВ3: на панели времени три кнопки, без круга и «Прожить день»');
   // a question answered in the village shows its outcome there (49-stage) with the panels away: «Дальше», as the player does
   const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); return !window.__labStage().on && !window.__labCame.open(); })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };

@@ -53,6 +53,8 @@ for (let seed = 5000; seed < 5000 + SEEDS; seed++) {
   let built = 0, saved = false;
   for (let d = 0; d < 360 * 3; d++) {
     answer(S, seen, pick, log);
+    // since Фаза А a chief builds from the map on any day, and the council is called seldom: once a year he looks there himself
+    if (d % 360 === 45) { const m = mapOrder(SIM, S); if (m) { order(S, 'raise', m); log.map = (log.map || 0) + 1; } }
     SIM.step(S);
     const a = S._a.get(L.id); if (!a || a.group !== g.id || g.leader !== a.id || g.dead) break;
     if (S.hero.build && S.hero.build.begun && S.hero.build.counted !== S.hero.build.begun) { S.hero.build.counted = S.hero.build.begun; built++; }

@@ -59,7 +59,7 @@ function cameSoft(label, text, was, now, moves, goal) {
   let el = $('cameSoft'); if (!el) {
     const st = document.createElement('style'); st.textContent = CAME_CSS; document.head.appendChild(st);
     el = document.createElement('div'); el.id = 'cameSoft'; el.className = 'came-soft'; el.setAttribute('role', 'status'); document.body.appendChild(el);
-    el.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse' && CAME.soft) CAME.soft.hold = true; }); el.addEventListener('pointerleave', () => { if (CAME.soft && CAME.soft.hold) { CAME.soft.hold = false; CAME.soft.left = Math.max(CAME.soft.left, 1200); } });
+    /* the plaque often comes up under a mouse that has just answered and rests there: only one that moves over it holds it */ el.addEventListener('pointermove', ev => { const Q = CAME.soft; if (!Q || ev.pointerType !== 'mouse') return; if (!Q.m) Q.m = [ev.clientX, ev.clientY]; else if (Math.hypot(ev.clientX - Q.m[0], ev.clientY - Q.m[1]) > 3) Q.hold = true; }); el.addEventListener('pointerleave', () => { if (CAME.soft && CAME.soft.hold) { CAME.soft.hold = false; CAME.soft.left = Math.max(CAME.soft.left, 1200); } });
     el.addEventListener('click', cameGone);
   }
   el.innerHTML = `<small>${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</small><p>${esc(text)}</p>${li ? `<ul>${li}</ul>` : ''}`; el.hidden = false; el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');

@@ -1,7 +1,7 @@
 // The rhythm of «Сто зим» (docs/HERO.md, Фаза А): node tools/pace-check.mjs [жизней=3] [лет=6] [первых годов=8] [--seed=5000]
 // Whole lives are played by the curious player of tools/whole-life.mjs, and their days are counted:
 // 1. any thirty days hold three stops at most, a year nine (a tenth only to break a long silence) — trouble apart (illness, death, war, fire, hunger);
-// 2. no silence is longer than 130 days (a chapter he has begun himself, a winter or a voyage, is no silence), but for mourning and a hamlet of five;
+// 2. no silence is longer than 130 days (a chapter he has begun himself, a winter, a voyage or the five evenings of a courtship, is no silence), but for mourning and a hamlet of five;
 // 3. what came of an answer holds the clock only at a turn of life (H.last1.turn), never after an ordinary one;
 // 4. requests that wait aside are a handful a season, not a heap;
 // 5. the first year differs from life to life: the sea and the stones do not come to everybody in the same month, and the
@@ -15,7 +15,7 @@ const nums = process.argv.slice(2).filter(x => /^\d+$/.test(x)).map(Number), N =
 const TURNS = new Set(['death', 'exile', 'power', 'chapter', 'loss']);
 let answers = 0, held = 0;
 for (let i = 0; i < N; i++) {
-  const L = wholeLife(SEED + 7919 * i, YEARS), q = rhythm(L), w = `остров ${L.seed}`, own = L.days.filter(d => /^(зима|море|девять дней)$/.test(d.k)).map(d => [d.t - L.t0, 1, 9]), dead = L.days.filter(d => d.k === 'смерть').map(d => d.t - L.t0);
+  const L = wholeLife(SEED + 7919 * i, YEARS), q = rhythm(L), w = `остров ${L.seed}`, own = L.days.filter(d => /^(зима|море|девять дней|пять вечеров)$/.test(d.k)).map(d => [d.t - L.t0, 1, 9]), dead = L.days.filter(d => d.k === 'смерть').map(d => d.t - L.t0);
   // silences: from one thing that mattered to the next. Not counted: a hamlet of five and fewer (there is nobody to come), the mourning and the first days of an heir
   const P = [[0, 0, 9], ...[...q.stops, ...own].sort((x, y) => x[0] - y[0])]; let small = 0; q.gap = 0;
   for (let k = 1; k < P.length; k++) { const d = P[k][0] - P[k - 1][0]; if (dead.some(t => t >= P[k - 1][0] && t <= P[k][0])) continue; if (L.days.some(x => x.t - L.t0 > P[k - 1][0] && x.t - L.t0 < P[k][0] && x.n < 6)) small = Math.max(small, d); else q.gap = Math.max(q.gap, d); }
