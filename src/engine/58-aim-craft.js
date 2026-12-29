@@ -28,13 +28,13 @@ function craftAim(S, a, g, out, push) {
   const C = S.hero.craft, own = craftOwn(a, g), site = craftFrame(S, a, g);
   if (!own.length && site) {
     out.goal = `${CRAFT_STEP(2)}поставить ${SHOP_ACC[site.kind]}`;
-    out.block = `Сейчас: готово ${Math.min(99, Math.floor(100 * site.prog / site.need))} из 100. ${constructionSeason(S, g) === 'open' ? 'Строят каждый день, пока вы дома.' : 'Зимой строят медленнее.'}`;
+    out.block = `Сейчас: ${site.prog / site.need < 0.01 ? 'место выбрано, стены ещё не начали' : `готово ${Math.min(99, Math.floor(100 * site.prog / site.need))} из 100`}. ${constructionSeason(S, g) === 'open' ? 'Строят каждый день, пока вы дома.' : 'Зимой строят медленнее.'}`;
     push(aimWork(S, a, 'hunt')); push(aimWork(S, a, 'field')); return out;
   }
   if (own.length) {
     const b = own.slice().sort((p, q) => q.earned - p.earned)[0], days = S.tick - (b.built ?? S.tick), rich = b.earned >= 1 && days >= 90, sold = (C && C.sales) || 0, halt = craftHalt(S, a, g, b), goods = b.kind !== 'tavern';
     out.goal = !rich ? `${CRAFT_STEP(3)}прожить сезон с доходом` : goods && !sold ? `${CRAFT_STEP(4)}продать товар в другую деревню` : `${ucFirst(CRAFT_SHOPS[b.kind])} кормит ваш двор`;
-    const got = b.earned >= 0.1 ? `${ucFirst(CRAFT_SHOPS[b.kind])} принесла вам ${measN(b.earned)}` : `${ucFirst(CRAFT_SHOPS[b.kind])} пока ничего не принесла`, gave = b.kept >= 1 ? `, а деревне сберегла ${measN(b.kept)} еды` : b.made >= 1 ? `, а деревню одела: полотна ${measN(b.made)}` : '';
+    const got = b.earned >= 0.1 ? `${ucFirst(CRAFT_SHOPS[b.kind])} принесла вам ${fmtM(b.earned)}` : `${ucFirst(CRAFT_SHOPS[b.kind])} пока ничего не принесла`, gave = b.kept >= 1 ? `, а деревне сберегла ${fmtM(b.kept)} еды` : b.made >= 1 ? `, а деревню одела: полотна ${measN(b.made)}` : '';
     const next = !rich ? days < 90 ? ` Первый сезон кончится через ${90 - days} ${pl(90 - days, 'день', 'дня', 'дней')}.` : '' : goods && !sold ? (() => { const x = craftBuyers(S, a, g)[0]; return x ? ` В «${x.q.name}» ${b.kind === 'loom' ? 'не хватает одежды' : 'туго с едой'}: оттуда могут приехать.` : ' Соседям ваш товар пока не нужен, или его мало.'; })() : '';
     out.block = halt || `Сейчас: ${got[0].toLowerCase() + got.slice(1)}${gave}.${next}`;
     const Y = C && C.levy, P = C && C.pupil && S._a.get(C.pupil.id), L = Y && S._a.get(Y.L), n = [halt ? `${got}${gave}.` : '', Y ? `Вы платите долю в общий амбар${L && L.id === g.leader ? `, и ${L.name} на вашей стороне` : ''}.` : '', P ? `У вас в подмастерьях ${P.name}.` : ''].filter(Boolean).join(' ');
@@ -45,12 +45,12 @@ function craftAim(S, a, g, out, push) {
   const rows = craftFound(S), ready = r => !!r.cmd && a.wealth >= r.price + 0.4 && (r.buy < 0.05 || g.wood >= r.buy + 1), rank = r => (ready(r) ? 0 : r.cmd || /брёвен|Зерна/.test(r.no) ? 1 : 2), L = rows.slice().sort((p, q) => rank(p) - rank(q) || q.income - p.income || p.price - q.price), x = L[0];
   if (!x) { out.block = 'Для своего дела пока нет места.'; return out; }
   if (ready(x)) { // (what is just enough tonight is short at dawn: supper is eaten, the village takes a log)
-    out.goal = `${CRAFT_STEP(2)}поставить ${SHOP_ACC[x.kind]}`; out.block = `Сейчас: всё для начала есть. ${x.why} Постройка обойдётся в ${measN(x.price)} зерна${x.own >= 0.1 ? ` и ваши брёвна: ${String(Math.round(x.own * 10) / 10).replace('.', ',')}` : ''}.`;
+    out.goal = `${CRAFT_STEP(2)}поставить ${SHOP_ACC[x.kind]}`; out.block = `Сейчас: всё для начала есть. ${x.why} Постройка обойдётся в ${fmtM(x.price)} зерна${x.own >= 0.1 ? ` и ваши брёвна: ${String(Math.round(x.own * 10) / 10).replace('.', ',')}` : ''}.`;
     for (const r of L.filter(ready).slice(0, 3)) push({ k: 'cmd', cmd: 'shop', arg: r.kind, label: `Заложить ${SHOP_ACC[r.kind]}` });
     return out;
   }
   out.goal = `${CRAFT_STEP(1)}накопить брёвна и зерно`;
-  out.block = rank(x) === 1 ? x.cmd || /Зерна/.test(x.no) ? `На ${SHOP_ACC[x.kind]} нужно ${measN(x.price)} зерна${x.buy > 0 ? ' вместе с платой за лес' : ''}, у вас ${measN(a.wealth)}${x.cmd ? ': в обрез' : ''}.` : `На ${SHOP_ACC[x.kind]} нужно брёвен: ${x.wood}. В общем запасе только ${Math.floor(g.wood)}.` : x.no;
+  out.block = rank(x) === 1 ? x.cmd || /Зерна/.test(x.no) ? `На ${SHOP_ACC[x.kind]} нужно зерна: ${measN(x.price)}${x.buy > 0 ? ' вместе с платой за лес' : ''}, у вас ${measN(a.wealth)}${x.cmd ? ': в обрез' : ''}.` : `На ${SHOP_ACC[x.kind]} нужно брёвен: ${x.wood}. В общем запасе только ${Math.floor(g.wood)}.` : x.no;
   push(aimWork(S, a, 'hunt')); push(aimWork(S, a, 'field')); push(aimWork(S, a, 'serve', 'Работать на общину'));
   return out;
 }

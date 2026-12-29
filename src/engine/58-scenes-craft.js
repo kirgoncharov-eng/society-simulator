@@ -238,13 +238,13 @@ sceneAdd({
     if (!craftHour(S, 'craft.debt') || a.wealth < 5) return null; const g = craftHome(S, a), b = g && craftOwn(a, g)[0]; if (!b) return null;
     const D = craftFolk(S, g, a).filter(m => m.wealth < 2 && m.age < 65 && !m.bond && (m.trust[a.id] || 0) >= -0.15 && !grainTo(S, a.id).some(o => o.by === m.id) && !(S.oaths || []).some(o => o.by === m.id && o.st === 'open' && o.k === 'grain') && !echoMem(S, `cdebt:${m.id}`)).sort((x, y) => x.wealth / tiesMouths(S, x) - y.wealth / tiesMouths(S, y) || x.id - y.id)[0]; if (!D) return null;
     const v = Math.min(3, Math.floor(a.wealth * 0.3)), W = craftFolk(S, g, a).filter(m => m !== D).sort((x, y) => (y.trust[D.id] || 0) - (x.trust[D.id] || 0) || x.id - y.id)[0]; // a loan is given before somebody
-    return { D: D.id, bid: b.id, k: b.kind, v, vt: fmtM(v), dh: fmtM(yardNum(Math.max(0, D.wealth))), n: tiesMouths(S, D), wit: W ? [W.id] : [], wn: W ? nameCase(W, 'prepositional') : '', free: S.hero.craft && S.hero.craft.pupil ? 0 : 1, broke: D.oathsBroken || 0 };
+    return { D: D.id, bid: b.id, k: b.kind, v, vt: fmtM(v), dh: fmtM(yardNum(Math.max(0, D.wealth))), bare: D.wealth < 0.1 ? 1 : 0, n: tiesMouths(S, D), wit: W ? [W.id] : [], wn: W ? nameCase(W, 'prepositional') : '', free: S.hero.craft && S.hero.craft.pupil ? 0 : 1, broke: D.oathsBroken || 0 };
   },
   roles: { hero: 'hero', D: (S, c) => c.D },
   need(S, c, sc, a) { return craftOwn(a, S._g.get(sc.g)).some(b => b.id === c.bid) ? '' : 'дело больше не ваше'; },
   prep(S, c) { S.scenes.mem[`cdebt:${c.D}`] = 1; },
   title: (S, c) => `{D} стоит ${c.k === 'tavern' ? 'в вашей корчме и ничего не заказывает' : `у вашей ${CRAFT_GEN[c.k]} и не уходит`}`,
-  why: (S, c) => [`у {D.gen} дома ${c.dh}${c.n > 1 ? `, а кормить ${c.n} ${pl(c.n, 'рот', 'рта', 'ртов')}` : ''}`, '«Мне бы до жатвы, — говорит {D}. — Или работу»', c.broke ? 'однажды {D?он|она} уже обещал{D?|а} и не отдал{D?|а}' : '{D?он|она} ещё никого не {D?подвёл|подвела}'],
+  why: (S, c) => [`${c.bare ? 'у {D.gen} дома пусто' : `у {D.gen} дома ${c.dh}`}${c.n > 1 ? `, а кормить ${c.n} ${pl(c.n, 'рот', 'рта', 'ртов')}` : ''}`, '«Мне бы до жатвы, — говорит {D}. — Или работу»', c.broke ? 'однажды {D?он|она} уже обещал{D?|а} и не отдал{D?|а}' : '{D?он|она} ещё никого не {D?подвёл|подвела}'],
   opts: [
     { id: 'a', label: (S, c) => `Дать в долг ${c.vt} до будущего урожая`, then: (S, c) => (c.broke ? 'Вернёт, если сможет. И если захочет.' : 'Вернёт, если год не подведёт.'), need: (S, c, sc, a) => a.wealth >= c.v + 1,
       do: [['grain', 'hero', 'D', '=v'], ['oathGrain', 'D', 'hero', '=v', 330, '=wit'], ['trust', 'D', 'hero', 0.1], ['craft', 'know']], say: (S, c) => `${c.wn ? `При ${c.wn} ` : ''}{D} обещает вернуть. Мешок {D?он|она} прижимает к себе, как ребёнка` },
