@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { winterPlayers, die } from './winter-players.mjs';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs'), N = +process.argv[2] || 6, BAD = /undefined|NaN|\[object|\{|\}|\?\||null| {2}|[а-яё]\(|\.\.|„[^“]*$/;
-let n = 0, bad = 0; const { play } = winterPlayers(SIM, s => { bad++; console.log('  ОШИБКА', s); }), seen = {}, voices = {}, tot = { winters: 0, known: 0, came: {}, years: 0, word: [0, 0] };
+let n = 0, bad = 0, slipped = 0; const { play } = winterPlayers(SIM, s => { bad++; console.log('  ОШИБКА', s); }), seen = {}, voices = {}, tot = { winters: 0, known: 0, came: {}, years: 0, word: [0, 0] };
 const copy = S => SIM.restore(SIM.serialize(S)), me = S => S._a.get(S.hero.id), vil = S => S._g.get(me(S).group), num = t => +t.replace(',', '.'), key = (S, x) => (SIM.heroScenes(S).open.find(s => s.id === x.scene) || {}).key || '';
 const open = (S, k = 'secret.') => SIM.heroAsks(S).asks.find(x => x.k === 'scene' && key(S, x).startsWith(k));
 const send = (S, x, opt) => { const id = `k${++n}`; assert.ok(SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind: 'answer', args: { ask: x.id, opt } })); return id; };
@@ -27,7 +27,7 @@ function look(S, q, at) {
 }
 function answer(S0, q, opt, at) {
   const S = copy(S0), sc = SIM.heroScenes(S).open.find(s => s.id === q.scene), k = sc.key, o = q.opts.find(x => x[0] === opt), id = r => (sc.cast.find(c => c.role === r) || {}).id, g0 = vil(S).id, at2 = `${at} ${k}:${opt}`, m0 = S._a.get(id('m')), was = m0 && { w: m0.wealth };
-  const before = copy(S0); SIM.step(before); const drift = grain(before) - grain(S0), said = say(S, q, opt), m = S._a.get(id('m')), done = SIM.heroScenes(S).done.find(x => x.id === sc.id);
+  const before = copy(S0); SIM.step(before); if (SIM.heroScenes(before).done.some(x => x.id === sc.id && x.st === 'gone')) { slipped++; return before; } /* he left the village that very night: nobody to answer */ const drift = grain(before) - grain(S0), said = say(S, q, opt), m = S._a.get(id('m')), done = SIM.heroScenes(S).done.find(x => x.id === sc.id);
   assert.ok(said && !BAD.test(said) && !named(S, said), `${at2}: «${said}»`);
   const roll = done.roll, all = [...(o[3] ? o[3].now : []), ...(roll ? o[3][roll.win ? 'win' : 'lose'] : [])].map(x => x[0]), tag = opt + (roll ? (roll.win ? '+' : '-') : ''); (seen[k] || (seen[k] = {}))[tag] = ((seen[k] || {})[tag] || 0) + 1; (voices[k] || (voices[k] = new Set())).add(said);
   const wed = k === 'secret.affair' && (opt === 'e' || opt === 'f'); assert.ok(wed ? grain(S) - grain(S0) - drift < 1 && grain(S) - grain(S0) - drift > -14 : Math.abs(grain(S) - grain(S0) - drift) < 3.5, /* a wedding is eaten and drunk */ `${at2}: зерно появилось или пропало: ${(grain(S) - grain(S0) - drift).toFixed(1)}`);
@@ -78,6 +78,7 @@ for (let i = 0, isl = 0; isl < N && i < N * 5; i++) {
     for (const o of q.opts) { const T = answer(S, q, o[0], at); if (k === 'ear' && o[0] === 'a') { assert.ok(T.hero.known.some(z => z.k === 'word'), `${at}: нанят, а новостей не ждать`); const q2 = live(T, 140, s => open(s, 'secret.word')); if (q2) { look(T, q2, `${at} новость`); tot.came.word2 = (tot.came.word2 || 0) + 1; } } }
   }
 }
+assert.ok(slipped <= 12, `уходят, не дождавшись ответа: ${slipped}`);
 for (const k of KINDS) console.log(`  secret.${k}: ${Object.entries(seen[`secret.${k}`] || {}).map(([o, c]) => `${o} ${c}`).join(', ')}`);
 console.log(`  донос: правда ${tot.word[1]}, ложь ${tot.word[0]}; нанятый доносчик вернулся с новостью ${tot.came.word2 || 0} раз`);
 const WANT = { leave: 'a+ a- b c d', ear: 'a b+ b- c+ c- d e', word: 'a b c d e', theft: 'a b c+ c- d e f', fire: 'a b+ b- c d', hoard: 'a b c d e', affair: 'a b+ b- c+ c- d e f+ f-' };

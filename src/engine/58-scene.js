@@ -241,13 +241,20 @@ function sceneDrop(S, sc, why) {
 function sceneKeep(S, sc) { const Z = S.scenes; Z.done.unshift(sc); if (Z.done.length > SCENE_DONE) Z.done.length = SCENE_DONE; }
 
 /* --- the hero answers (58-choice askResolve) --- */
+// what the card offered in the evening is still taken in the morning: a night's bread and a month's spoiled grain are not a reason to refuse
+function needLastNight(S, sc, a, o) {
+  const g = a.group && S._g.get(a.group), w = a.wealth, t = g ? g.treasury : 0;
+  a.wealth = w + 0.1; if (g) g.treasury = t + g.members.length * 0.5;
+  const ok = !!o.need(S, sc.c, sc, a); a.wealth = w; if (g) g.treasury = t;
+  return ok;
+}
 function sceneResolve(S, a, x, opt, late, said) {
   const Z = S.scenes, sc = Z && Z.open.find(s => s.id === x.scene);
   if (!sc) return said('Поздно: всё уже решилось без вас', false);
   const why = sceneCheck(S, sc);
   if (why) { sceneDrop(S, sc, why); return said(`Поздно: ${why}`, false); }
   const def = SCENES[sc.key], o = def.opts.find(p => p.id === opt);
-  if (!o || (o.need && !o.need(S, sc.c, sc, a))) return said('Так уже нельзя', false);
+  if (!o || (o.need && !o.need(S, sc.c, sc, a) && !needLastNight(S, sc, a, o))) return said('Так уже нельзя', false);
   Z.open.splice(Z.open.indexOf(sc), 1);
   sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
   let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = sceneSay(sc, 'say', o.say, opt); // a list, or one drawn from the world now

@@ -55,7 +55,7 @@ function byeAsk(S, g, L, m, how, x = {}) {
   }
   // go together
   if (!lead && how !== 'sea') {
-    const crew = how === 'wood' ? [] : byeCrew(S, g, a, m, L), mine = willSpouseHere(S, a), rest = g.members.length - crew.length - 1 - (mine ? 1 : 0), T = how === 'wood' ? x.to : byeShelter(S, a, m), wife = mine && (mine.trust[a.id] || 0) > 0 && mine.id !== g.leader ? ` ${mine.name} пойдёт с вами.` : '';
+    const crew = how === 'wood' ? [] : byeCrew(S, g, a, m, L), mine = willSpouseHere(S, a), rest = g.members.length - crew.length - 1 - (mine ? 1 : 0), T = how === 'wood' ? (willTakes(S, a, x.to) ? x.to : null) : byeShelter(S, a, m), wife = mine && (mine.trust[a.id] || 0) > 0 && mine.id !== g.leader ? ` ${mine.name} пойдёт с вами.` : '';
     if (how !== 'wood' && crew.length >= BYE_CREW && rest >= BYE_LEFT) { d.crew = crew.map(o => o.id); const n = crew.slice(0, 4).map(o => o.name); opts.push(['go', 'Уйти вместе и поставить свою деревню', `Пойдут ${n.join(', ')}${crew.length > 4 ? ' и другие' : ''}.${wife} Вождём станете вы. Дом останется здесь, а ${L.name} вам этого не простит.`]); }
     else if (T) { d.g2 = T.id; opts.push(['go', `Уйти вместе в «${T.name}»`, `Там примут вас обоих.${wife} Дом и начатые дела останутся здесь.`]); }
     else if (how !== 'wood') opts.push(['go', 'Уйти вместе и жить своим умом', `Ни амбара, ни соседей, ни вождя. Зато рядом свой человек.${wife}`]);

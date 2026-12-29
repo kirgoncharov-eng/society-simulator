@@ -178,7 +178,7 @@ const duskTodo = (S, it) => { const m = it.who ? S._a.get(it.who) || personOf(S,
 function duskBedCtx(S, a, C, g) {
   const W = duskClose(S, a, g)[0]; if (!W) return null; const U = C.L.filter(x => x.st === 'open' && x.k !== 'shore' && x.k !== 'teach'), todo = C.L.filter(x => x.st === 'open').map(x => duskTodo(S, x)).filter(Boolean);
   const c = { W: W.id, g: g.id, n: U.length, todo: todo.join('; '), folk: g.members.filter(id => id !== a.id), all: C.L.length && C.L.every(x => x.st === 'done') ? 1 : 0 };
-  U.slice(0, 3).forEach((x, i) => { const m = x.who ? S._a.get(x.who) : null; c[`i${i}`] = x.id; c[`l${i}`] = m ? `Послать за ${nameCase(m, 'instrumental')}` : 'Собрать людей: сказать, кому вести деревню'; c[`t${i}`] = m ? `${m.group === g.id ? 'Живёт рядом' : `Живёт в «${S._g.get(m.group).name}», это день пути`}. ${x.k === 'foe' ? 'Придёт ли, никто не знает.' : `${fem(m, 'Должен', 'Должна')} прийти.`}` : 'Придут все, кто на ногах.'; });
+  U.slice(0, 3).forEach((x, i) => { const m = x.who ? S._a.get(x.who) : null; c[`i${i}`] = x.id; c[`l${i}`] = m ? `Послать за ${nameCase(m, 'instrumental')}` : 'Собрать людей: сказать, кому вести деревню'; c[`t${i}`] = m ? `${m.group === g.id ? 'Живёт рядом' : S._g.get(m.group) ? `Живёт в «${S._g.get(m.group).name}», это день пути` : 'Живёт без деревни, найдут по дыму костра'}. ${x.k === 'foe' ? 'Придёт ли, никто не знает.' : `${fem(m, 'Должен', 'Должна')} прийти.`}` : 'Придут все, кто на ногах.'; });
   return c;
 }
 function duskSend(S, a, C, id) {

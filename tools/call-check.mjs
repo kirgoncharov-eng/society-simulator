@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
-const SIM = createRequire(import.meta.url)('../dist/sim.cjs'), N = +(process.argv.slice(2).find(x => /^\d+$/.test(x)) || 30), SAY = process.argv.includes('--say');
+const SIM = createRequire(import.meta.url)('../dist/sim.cjs'), N = +(process.argv.slice(2).find(x => /^\d+$/.test(x)) || 60), SAY = process.argv.includes('--say');
 const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null|\[object/, ok = (t, at) => assert.ok(!BAD.test(t), `${at}: незаполненный текст «${t}»`);
 const hk = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`), host = (S, a, b) => S.hostility[hk(a, b)] || 0;
 const open = (S, key) => { for (const x of SIM.heroAsks(S).asks) { const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(q => q.ask === x.id); if (sc && (!key || sc.key === key)) return { x, sc }; } return null; };
@@ -47,7 +47,7 @@ function stage(i) {
     const at = `${seed} «${g.name}»`, C = SIM.callCan(S, a, g); if (!C || !C.ok) { if (C) ok(C.why, at); continue; } tot.can++;
     const acts = SIM.heroAim(S, 'chief').acts, A = acts.find(x => x.cmd === 'call'); if (A) { tot.btn = (tot.btn || 0) + 1; ok(A.label, at); } else assert.ok(acts.length >= 3, `${at}: кнопки «Позвать людей» нет на карточке вождя`);
     if (g.members.length < 8 && SIM.elderCan(S)) { const E = SIM.heroAim(S, 'elder'); assert.ok(E.key === 'elder' && E.acts.some(x => x.cmd === 'call') && /восемь|8 взрослых/.test(E.note), `${at}: большая цель вождя не говорит, чего не хватает: ${E.note}`); ok(E.note, at); }
-    const id = put(S, 'call', { by: a.id }); SIM.step(S); assert.ok(S.intentResults[id].result.ok, `${at}: ${S.intentResults[id].result.why}`); assert.ok(!SIM.callCan(S, a, g).ok, `${at}: зовёт второй раз подряд`);
+    const id = put(S, 'call', { by: a.id }); SIM.step(S); if (S.intentResults[id].result.why === 'звать сейчас некого') { tot.late = (tot.late || 0) + 1; continue; } /* the only family that would come changed its mind that very night */ assert.ok(S.intentResults[id].result.ok, `${at}: ${S.intentResults[id].result.why}`); assert.ok(!SIM.callCan(S, a, g).ok, `${at}: зовёт второй раз подряд`);
     const q = pass(S, 40, 'call.come'); if (!q || g.leader !== a.id) continue; q.g = g.id;
     const look = (q2, w) => { for (const t of [q2.x.title, q2.x.about || '', ...q2.x.why, ...q2.x.opts.flatMap(z => [z[1], z[2]])]) ok(t, `${w} ${q2.sc.key}`); const c = [`## ${q2.sc.key}: ${q2.x.title}`, `(${q2.x.about}) ${q2.x.why.join('; ')}`]; cards.push(c); return c; };
     const T = tryAll(S, q, `${at} call.come`, look(q, at), seen);

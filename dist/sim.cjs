@@ -16941,7 +16941,7 @@ const duskTodo = (S, it) => { const m = it.who ? S._a.get(it.who) || personOf(S,
 function duskBedCtx(S, a, C, g) {
   const W = duskClose(S, a, g)[0]; if (!W) return null; const U = C.L.filter(x => x.st === 'open' && x.k !== 'shore' && x.k !== 'teach'), todo = C.L.filter(x => x.st === 'open').map(x => duskTodo(S, x)).filter(Boolean);
   const c = { W: W.id, g: g.id, n: U.length, todo: todo.join('; '), folk: g.members.filter(id => id !== a.id), all: C.L.length && C.L.every(x => x.st === 'done') ? 1 : 0 };
-  U.slice(0, 3).forEach((x, i) => { const m = x.who ? S._a.get(x.who) : null; c[`i${i}`] = x.id; c[`l${i}`] = m ? `Послать за ${nameCase(m, 'instrumental')}` : 'Собрать людей: сказать, кому вести деревню'; c[`t${i}`] = m ? `${m.group === g.id ? 'Живёт рядом' : `Живёт в «${S._g.get(m.group).name}», это день пути`}. ${x.k === 'foe' ? 'Придёт ли, никто не знает.' : `${fem(m, 'Должен', 'Должна')} прийти.`}` : 'Придут все, кто на ногах.'; });
+  U.slice(0, 3).forEach((x, i) => { const m = x.who ? S._a.get(x.who) : null; c[`i${i}`] = x.id; c[`l${i}`] = m ? `Послать за ${nameCase(m, 'instrumental')}` : 'Собрать людей: сказать, кому вести деревню'; c[`t${i}`] = m ? `${m.group === g.id ? 'Живёт рядом' : S._g.get(m.group) ? `Живёт в «${S._g.get(m.group).name}», это день пути` : 'Живёт без деревни, найдут по дыму костра'}. ${x.k === 'foe' ? 'Придёт ли, никто не знает.' : `${fem(m, 'Должен', 'Должна')} прийти.`}` : 'Придут все, кто на ногах.'; });
   return c;
 }
 function duskSend(S, a, C, id) {
@@ -17592,7 +17592,7 @@ function byeAsk(S, g, L, m, how, x = {}) {
   }
   // go together
   if (!lead && how !== 'sea') {
-    const crew = how === 'wood' ? [] : byeCrew(S, g, a, m, L), mine = willSpouseHere(S, a), rest = g.members.length - crew.length - 1 - (mine ? 1 : 0), T = how === 'wood' ? x.to : byeShelter(S, a, m), wife = mine && (mine.trust[a.id] || 0) > 0 && mine.id !== g.leader ? ` ${mine.name} пойдёт с вами.` : '';
+    const crew = how === 'wood' ? [] : byeCrew(S, g, a, m, L), mine = willSpouseHere(S, a), rest = g.members.length - crew.length - 1 - (mine ? 1 : 0), T = how === 'wood' ? (willTakes(S, a, x.to) ? x.to : null) : byeShelter(S, a, m), wife = mine && (mine.trust[a.id] || 0) > 0 && mine.id !== g.leader ? ` ${mine.name} пойдёт с вами.` : '';
     if (how !== 'wood' && crew.length >= BYE_CREW && rest >= BYE_LEFT) { d.crew = crew.map(o => o.id); const n = crew.slice(0, 4).map(o => o.name); opts.push(['go', 'Уйти вместе и поставить свою деревню', `Пойдут ${n.join(', ')}${crew.length > 4 ? ' и другие' : ''}.${wife} Вождём станете вы. Дом останется здесь, а ${L.name} вам этого не простит.`]); }
     else if (T) { d.g2 = T.id; opts.push(['go', `Уйти вместе в «${T.name}»`, `Там примут вас обоих.${wife} Дом и начатые дела останутся здесь.`]); }
     else if (how !== 'wood') opts.push(['go', 'Уйти вместе и жить своим умом', `Ни амбара, ни соседей, ни вождя. Зато рядом свой человек.${wife}`]);
@@ -24709,13 +24709,20 @@ function sceneDrop(S, sc, why) {
 function sceneKeep(S, sc) { const Z = S.scenes; Z.done.unshift(sc); if (Z.done.length > SCENE_DONE) Z.done.length = SCENE_DONE; }
 
 /* --- the hero answers (58-choice askResolve) --- */
+// what the card offered in the evening is still taken in the morning: a night's bread and a month's spoiled grain are not a reason to refuse
+function needLastNight(S, sc, a, o) {
+  const g = a.group && S._g.get(a.group), w = a.wealth, t = g ? g.treasury : 0;
+  a.wealth = w + 0.1; if (g) g.treasury = t + g.members.length * 0.5;
+  const ok = !!o.need(S, sc.c, sc, a); a.wealth = w; if (g) g.treasury = t;
+  return ok;
+}
 function sceneResolve(S, a, x, opt, late, said) {
   const Z = S.scenes, sc = Z && Z.open.find(s => s.id === x.scene);
   if (!sc) return said('Поздно: всё уже решилось без вас', false);
   const why = sceneCheck(S, sc);
   if (why) { sceneDrop(S, sc, why); return said(`Поздно: ${why}`, false); }
   const def = SCENES[sc.key], o = def.opts.find(p => p.id === opt);
-  if (!o || (o.need && !o.need(S, sc.c, sc, a))) return said('Так уже нельзя', false);
+  if (!o || (o.need && !o.need(S, sc.c, sc, a) && !needLastNight(S, sc, a, o))) return said('Так уже нельзя', false);
   Z.open.splice(Z.open.indexOf(sc), 1);
   sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
   let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = sceneSay(sc, 'say', o.say, opt); // a list, or one drawn from the world now
@@ -41634,7 +41641,7 @@ function produce(S, fishing, light, season, work, helpBack) {
       let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
-      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.105 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
+      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.105 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } else if (m.htask === 'hunt') { heroCatch(S, m, 0.105 * e * syn * HAUL * 0.6); worked = true; } } // the village's hunting ground is a day away: the hero sets snares near home, and it is less
       else if (job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && m.thin !== 1 && within(m.x - f.x, m.y - f.y, 30)) {

@@ -80,7 +80,7 @@ function stage(i) {
   for (const name in set) {
     const key = name.split('#')[0], S = SIM.restore(base), Z = S.stones; assert.ok(Z, 'нить начата');
     Object.assign(Z, { t: old, moved: old, q: [], judge: null, hole: null, by: {}, hist: [], tries: 0, end: null, after: null, seen: 97, seenT: old });
-    S.scenes = { id: 0, last: -1e9, open: [], done: [], mem: {} }; S.hero.asks = [];
+    S.scenes = { id: 0, last: -1e9, open: [], done: [], mem: {} }; S.hero.asks = []; S.hero.halts = [S.tick - 40]; S.hero.sides = []; // a quiet month behind him: the budget of stops is another check's matter (tempo-check)
     if (S.chron) S.chron.heavy = -1e9, S.chron.swan = null;
     set[name](Z, S); if (key === 'stones.orphaned' && Z.keeper < 0) continue;
     let got = null; for (let d = 0; d < 60 && !got; d++) { SIM.step(S); if (S.hero.dead) break; const f = sceneAsk(S); if (f) { if (f.sc.key === key) got = f; else for (const x of SIM.heroAsks(S).asks) q(S, 'answer', { ask: x.id, opt: x.def }); } }

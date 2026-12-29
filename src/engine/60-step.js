@@ -364,7 +364,7 @@ function produce(S, fishing, light, season, work, helpBack) {
       let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
-      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.105 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
+      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.105 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } else if (m.htask === 'hunt') { heroCatch(S, m, 0.105 * e * syn * HAUL * 0.6); worked = true; } } // the village's hunting ground is a day away: the hero sets snares near home, and it is less
       else if (job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && m.thin !== 1 && within(m.x - f.x, m.y - f.y, 30)) {

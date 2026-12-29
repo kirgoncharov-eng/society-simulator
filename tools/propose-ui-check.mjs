@@ -28,7 +28,7 @@ async function run(name, { opt, place, id }) {
   // the hero is no chief; the village has bread, timber is short, he has some of his own
   await page.evaluate(() => { const S = window.__lab(), a = S._a.get(S.hero.id), g = S._g.get(a.group); if (g.leader === a.id) g.leader = g.members.find(i => i !== a.id && S._a.get(i).age > 20); g.treasury = Math.max(g.treasury, g.members.length * 5); g.wood = 0; S.hero.logs = 9; a.wealth = Math.max(a.wealth, 14); a.age = Math.max(a.age, 24); if (S.hero.asks) S.hero.asks = []; window.__labWorker.reset(); });
   await days(1); assert.equal(await page.locator('.place-pin.ask').count(), 0, `${name}: на карте остались номера мест`);
-  const tabs = () => page.evaluate(() => window.__labRaise.tabs()); assert.deepEqual(await tabs(), ['Для себя', 'Предложить деревне'], name);
+  const tabs = () => page.evaluate(() => window.__labRaise.tabs()); const biz = await page.evaluate(() => typeof SIM.businessCanFound === 'function'); assert.deepEqual(await tabs(), ['Для себя', 'Предложить деревне', ...(biz ? ['Своё дело'] : [])], name);
   // the days run, he opens the sheet: they wait; he closes it: they go on
   await page.evaluate(() => { const S = window.__lab(); if (S.hero.asks) S.hero.asks = []; });
   await page.locator('#raiseBtn').click(); await page.locator('#raiseSheet [data-raise-tab=common]').click(); await fits(); await shot('list');
