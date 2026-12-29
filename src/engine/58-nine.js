@@ -314,7 +314,7 @@ function nineEnd(S, W, how) {
 // how many more would believe the hero if he named this one and answered all three questions with what he knows now; a mark
 // not yet checked counts as true and weak, so the page never gives away a false one; the blow at him is left out
 function nineHope(W, id, why) {
-  const fit = nineFit(W, id), m = fit.map((f, i) => (f > 0 && !(i === 2 && W.mute) ? W.chk[i] ? 2 : 1 : 0)).filter(Boolean); if (W.sack === id) m.push(W.sackK ? nineSham(W) ? 0 : 2 : 1);
+  const fit = nineFit(W, id), m = fit.map((f, i) => (f > 0 && !(i === 2 && W.mute) ? W.chk[i] ? 2 : 1 : 0)).filter(Boolean); if (W.sack === id) m.push(W.sackK && nineSham(W) ? 0 : 2); // a find speaks loud even unchecked: «до N» must not promise less than it wins
   m.sort((p, q) => q - p); const own = W.was[id] === 'no' || W.eyes[id] === 'tried' ? 2 : W.eyes[id] === 'slip' ? 1 : 0; // the same mark is not shown twice
   return Math.max(own + (m[0] || 0), m.length > 1 && m[1] ? 1 + m[0] : 0) + (why ? 1 : 0);
 }

@@ -29,9 +29,9 @@ if (OLD) console.log('КМ2: the world without commands changed on purpose (m78)
   assert.ok(!(A.deals || []).some(d => d.kind === 'mill'), 'no mill deal appears without a command');
 }
 
-// 2. with a command: the scene of «Мельница на троих» (seed 28757, year 10). The sides are picked by the heads' own
+// 2. with a command: the scene of «Мельница на троих» (seed 28757, year 5). The sides are picked by the heads' own
 //    rule (judgeDeal): one whose head is against him, one whose head would take his contribution
-const S = SIM.newWorld(28757, {}); run(S, 360 * 10);
+const S = SIM.newWorld(28757, {}); run(S, 360 * 5);
 const millDraft = (a, g, rent) => ({ from: a.id, to: g.id, kind: 'mill', grain: 10, days: 20, rent, years: 5, until: S.tick + 300 });
 const towns = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
 let olro, roin, isan, hayam;
@@ -96,8 +96,8 @@ let millDone = 0;
 // 4. the mill for three: a resident brings a river village and neighbours without a mill together. The scene needs the
 // neighbours' village to live through the years of the right. On m89 this happened on seed 107947; on m96 (the house raised
 // for a family goes to it) the world shuffled and it happens on 92109, 139623 (year 13) and 147542 (year 10). If the village
-// falls apart, try another year or island.
-const MILL_SCENES = process.env.MILL_SCENES ? JSON.parse(process.env.MILL_SCENES) : [[92109, 13], [139623, 13], [147542, 10], [107947, 10]];
+// falls apart, try another year or island. On m99 it is 5000 (year 4).
+const MILL_SCENES = process.env.MILL_SCENES ? JSON.parse(process.env.MILL_SCENES) : [[5000, 4], [92109, 13], [139623, 13], [147542, 10], [107947, 10]];
 for (const [seed, y0] of MILL_SCENES) {
   const S = SIM.newWorld(seed, {}); run(S, 360 * y0);
   let isan, elan, nuto, olro, roin;

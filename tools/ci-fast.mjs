@@ -12,10 +12,10 @@ const FAST = [
   // the world without a hero, and the longest hero checks on one island, first: they set the wall time
   `node tools/world-same-check.mjs${old ? ' ' + old : ''}`,
   'node tools/spend-check.mjs --seeds=1',
-  'node tools/aim-check.mjs 1 5',
+  'node tools/aim-check.mjs 2 5',
   'node tools/smoke.mjs 1 15',
   // the short checks of npm test, as they are there
-  'node tools/yard-layout-check.mjs', 'node tools/moments-check.mjs 2 6', 'node tools/neighbours-check.mjs 1 4', 'node tools/sea-check.mjs 4 2', 'node tools/sail-check.mjs 1 4', 'node tools/tongue-check.mjs 2', 'node tools/three-check.mjs 1',
+  'node tools/yard-layout-check.mjs', 'node tools/moments-check.mjs 2 6', 'node tools/neighbours-check.mjs 3 4', 'node tools/sea-check.mjs 4 2', 'node tools/sail-check.mjs 1 4', 'node tools/tongue-check.mjs 2', 'node tools/three-check.mjs 1',
   'node tools/paint-check.mjs', 'node tools/stroll-check.mjs 3',
   'node tools/day-life-check.mjs', 'node tools/village-rhythm-check.mjs', 'node tools/village-air-check.mjs', 'node tools/season-light-check.mjs', 'node tools/know-check.mjs', 'node tools/own-check.mjs',
   'node tools/hands-check.mjs 12', 'node tools/assent-check.mjs 2 20', 'node tools/deeds-check.mjs 2 5',
@@ -23,9 +23,9 @@ const FAST = [
   'node tools/gathering-check.mjs 2', 'node tools/place-check.mjs 3 2', 'node tools/truth-check.mjs 4 2',
   'node tools/find-check.mjs 3 2', 'node tools/f7-check.mjs', 'node tools/favor-check.mjs 2',
   'node tools/orders-check.mjs 2 3', 'node tools/propose-check.mjs 4 4', 'node tools/pace-check.mjs 1 5 9', 'node tools/past-check.mjs 3', 'node tools/word-check.mjs', 'node tools/oath-check.mjs', 'node tools/scene-check.mjs', 'node tools/plain-check.mjs', 'node tools/feast-check.mjs', 'node tools/confidence-check.mjs', 'node tools/daylife-check.mjs', 'node tools/chance-check.mjs', 'node tools/business-check.mjs',
-  'node tools/alone-check.mjs --seeds=3', 'node tools/lone-check.mjs 4 2', 'node tools/secret-check.mjs 1', 'node tools/title-check.mjs', 'node tools/nick-check.mjs 8 2', 'node tools/mut-check.mjs 4', 'node tools/hungry-check.mjs 2 0', 'node tools/hand-check.mjs 4 3', 'node tools/raise-check.mjs 3', 'node tools/town-check.mjs 3', 'node tools/call-check.mjs 10', 'node tools/rival-check.mjs 2 5', 'node tools/choice-check.mjs',
+  'node tools/alone-check.mjs --seeds=3', 'node tools/lone-check.mjs 4 2', 'node tools/secret-check.mjs 1', 'node tools/title-check.mjs', 'node tools/nick-check.mjs 8 2', 'node tools/mut-check.mjs 7', 'node tools/hungry-check.mjs 2 0', 'node tools/hand-check.mjs 4 3', 'node tools/raise-check.mjs 3', 'node tools/town-check.mjs 3', 'node tools/call-check.mjs 10', 'node tools/rival-check.mjs 2 5', 'node tools/choice-check.mjs',
   'node tools/day-intents-check.mjs', 'node tools/fall-check.mjs', 'node tools/built-check.mjs 4',
-  'node tools/council-check.mjs 2 3', 'node tools/stops-check.mjs', 'node tools/winter-check.mjs 24', 'node tools/winter-words-check.mjs', 'node tools/winter-loss-check.mjs', 'node tools/dusk-check.mjs', 'node tools/courting-check.mjs 6 27', 'node tools/nine-check.mjs', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',
+  'node tools/council-check.mjs 2 3', 'node tools/stops-check.mjs', 'node tools/winter-check.mjs 24', 'node tools/winter-words-check.mjs', 'node tools/winter-loss-check.mjs', 'node tools/dusk-check.mjs', 'node tools/courting-check.mjs 6 27', 'node tools/nine-check.mjs 5 5', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',
   'node tools/sea-fishing-check.mjs', 'node tools/campaign-clock-check.mjs', 'node tools/meet-check.mjs 2 3',
   'node tools/playtest-check.mjs', 'node tools/tale-check.mjs 1 4 2 --only=beast,lights', 'node tools/mark-check.mjs 1 4 1',
 ];

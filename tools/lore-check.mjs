@@ -24,9 +24,10 @@ const BAD = /агент|модификатор|фракци|ресурс|эко�
 
 const SEEDS = [5000, 12919, 20838];
 for (const seed of SEEDS) {
-  const S = SIM.newWorld(seed, {}), O = OLD && OLD.newWorld(seed, {});
+  const S = SIM.newWorld(seed, {}), O = OLD && OLD.newWorld(seed, {}), swore = new Set(); // where an oath tale was told: the village that made the place holy may be gone by the last year
   for (let y = 1; y <= YEARS; y++) {
     for (let i = 0; i < 360; i++) { SIM.step(S); if (O) OLD.step(O); }
+    for (const p of S.places) if (p.sacred && p.hero === 'Прежних' && S.groups.some(g => g.oldTales && g.oldTales[p.id] && g.oldTales[p.id].v === 'oath')) swore.add(p.id);
     if (O) assert.equal(shape(SIM.serialize(S)), shape(OLD.serialize(O)), `seed ${seed}, year ${y}: the lore changed the world`);
   }
   // ЛМ1
@@ -53,7 +54,7 @@ for (const seed of SEEDS) {
     assert.ok(P.t === 0 && P.ev, `seed ${seed}: ${p.name} not from year 0`);
     assert.ok(p.old === 'ford' ? S.ford[P.c] : !'sw'.includes(S.ter[P.c]), `seed ${seed}: ${p.name} in the water`);
     for (const t of p.tales) assert.ok(Object.values(SIM.OLD_TALE).includes(t.tale), `seed ${seed}: a tale without a version`);
-    if (p.sacred && P.hero === 'Прежних') assert.ok(S.groups.some(g => g.oldTales && g.oldTales[p.id] && g.oldTales[p.id].v === 'oath'), `seed ${seed}: ${p.name} holy without an oath tale`);
+    if (p.sacred && P.hero === 'Прежних') assert.ok(swore.has(p.id), `seed ${seed}: ${p.name} holy without an oath tale`);
   }
   // ЛМ5: the three shores have a state each; a later boat's reason is its shore's news; ships bring news to a village
   const C = SIM.circleView(S);

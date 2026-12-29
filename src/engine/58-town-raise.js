@@ -65,7 +65,7 @@ function commonAsks(S, a, g, bar = commonNo) {
 const COMMON_FAR = 170;          // as far from the middle of the village as its people will walk
 const COMMON_LINE = new Set(['bridge', 'palisade']); // not a spot but a line: the engine lays it, the chief says where
 const commonOne = k => k !== 'well' && k !== 'bridge';
-const commonStands = (g, k) => (k === 'palisade' ? (g.walls ? g.builds.find(b => b.kind === k) : null) : g.builds.find(b => b.kind === k && b.state !== 'ruin'));
+const commonStands = (g, k) => (k === 'palisade' ? (g.walls ? g.builds.find(b => b.kind === k) : null) : g.builds.find(b => b.kind === k && b.state !== 'ruin' && !b.closed));
 
 const commonHid = (S, a, g, k) => { const X = COMMON_X[k]; return !!(X && X.hide && X.hide(S, a, g)); };
 // why it may not be ordered at all
@@ -128,7 +128,7 @@ function commonCheck(S, k, x, y, angle = 0) {
     let n = 0; for (const o of homes) if (!old.some(b => dist(b, o) <= dist(p, o)) && dist(p, o) < LIFE_REACH) { n++; glad.push(o.owner); } if (n) good.push(`сюда ближе ${n} ${pl(n, 'двору', 'дворам', 'дворам')}`);
   } else if (k === 'bath' || k === 'market') {
     const near = k === 'bath' ? 19 : 22; for (const o of homes) { const m = S._a.get(o.owner); if (m !== a && dist(o, p) < near && !kin(m, a) && (m.trust[a.id] || 0) < 0.4) against.push(m.id); }
-    if (k === 'bath') { const w = Math.min(riverDist(S, x, y), ...(g._buildingViews.well || []).filter(b => !b.dry).map(b => dist(b, p))); (w < 45 ? good : bad).push(w < 45 ? 'вода рядом' : 'воду носить издалека'); }
+    if (k === 'bath') { const w = waterDist(S, g, x, y); (w <= 55 ? good : bad).push(w <= 55 ? 'вода рядом' : 'воду носить издалека'); }
     else { const s = g.plan?.street, q = s ? distanceToSegment(p, s.a, s.b) : d; (q < 26 ? good : bad).push(q < 26 ? 'у самой дороги: возы подъедут' : 'в стороне от дороги: не каждый завернёт'); const N = marketGuests(S, g); good.push(N.length ? `приедут из ${N.length === 1 ? `«${N[0].name}»` : `${N.length} деревень`}` : 'пока ездить некому: мирных соседей рядом нет'); if (!N.length) bad.push(good.pop()); }
   } else if (k === 'tower') { (d > 34 ? good : bad).push(d > 34 ? 'с края видно дальше' : 'из-за крыш видно плохо'); }
   else if (k === 'granary' || k === 'thing') { (d < 60 ? good : bad).push(d < 60 ? 'у всех на виду' : k === 'granary' ? 'на отшибе: сторожить некому' : 'далеко: старики не дойдут'); }
@@ -139,7 +139,7 @@ function commonCheck(S, k, x, y, angle = 0) {
 function commonSpot(S, k) {
   const V = raiseHero(S); if (V.why || !COMMON[k]) return null; const { g } = V;
   if (k === 'field') { if (commonMay(S, V.a, g, k)) return null; const q = fieldLand(S, g)[0], st = q || commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: q && q.strip && q.strip.angle || 0 } : null; }
-  if (COMMON_LINE.has(k)) { const st = commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: st.angle || 0 } : null; }
+  if (COMMON_LINE.has(k)) { if (commonMay(S, V.a, g, k)) return null; const st = commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: st.angle || 0 } : null; }
   const plan = g.plan, ang0 = plan ? Math.atan2(plan.uy, plan.ux) : 0; let best = null, bv = -1e9;
   for (let r = 14; r <= 134; r += 8) for (let i = 0; i < 16; i++) {
     const t = ang0 + i * Math.PI / 8, x = Math.round((g.home.x + Math.cos(t) * r) * 10) / 10, y = Math.round((g.home.y + Math.sin(t) * r) * 10) / 10, c = commonCheck(S, k, x, y, ang0); if (!c.ok) { if (r === 14 && i === 0 && commonMay(S, V.a, g, k)) return null; continue; }
@@ -261,7 +261,7 @@ function marketTrade(S, g, b, N, k) {
 // every month, on its own day, the carts come (from raiseDay: only where a hero has built it)
 function marketMonth(S, a, g) {
   for (const b of g.builds) if (b.kind === 'market' && b.state !== 'ruin') { const N = marketGuests(S, g); if (!N.length) continue; b.show = S.tick + 2; marketTrade(S, g, b, N, 1); b.guests = N.map(o => o.id); }
-  for (const b of g.builds) if (COMMON_X[b.kind] && COMMON_X[b.kind].month && b.state !== 'ruin') COMMON_X[b.kind].month(S, a, g, b);
+  for (const b of g.builds) if (!b.familyWork && COMMON_X[b.kind] && COMMON_X[b.kind].month && b.state !== 'ruin') COMMON_X[b.kind].month(S, a, g, b);
 }
 // finishSite: the kinds of this file
 const RAISE_WORKS = new Set(['market']);

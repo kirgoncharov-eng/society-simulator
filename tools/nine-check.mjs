@@ -30,7 +30,7 @@ for (const seed of [6, 27, 555, 4999, 12910].slice(0, NS)) {
         if (hope && W.named && W.said) { const won = Math.min(8, W.said.filter(q => q[0] !== 'hit').reduce((n, q) => n + q[2], hope.bel)), top = hope.p.get(W.named); hopes[0]++; if (won > top) fail(`обещали до ${top}, а поверили ${won}`); if (won === top) hopes[1]++; }
         if (!e.name || !e.line || !e.after.length || !e.hid.length) fail(`конец без слов: ${e.key}`); if (S.hero.nines.at(-1).how !== e.how) fail('поиск не записан в жизни героя');
         const c = S._a.get(W.named), g = S._g.get(W.g); if (['exile', 'fled'].includes(e.how) && c && c.group === W.g && g.leader !== c.id) fail(`${e.how}: остался в деревне`); if (['blood', 'kill'].includes(e.how) && c) fail(`${e.how}: жив`); if (e.how === 'vira' && !(c.wealth >= 0)) fail('вира увела в минус');
-        for (const m of S.agents) if (!(m.wealth >= (m.id === a.id || m.id === W.named ? -1e-6 : -0.5))) fail('зерно испорчено'); // others: the world itself lets a hungry one go a third of a measure below zero for (let i = 0; i < 40; i++) SIM.step(S);
+        for (const m of S.agents) if (!(m.wealth >= (m.id === a.id || m.id === W.named ? -1e-6 : -1.6))) fail('зерно испорчено'); // others: the world itself lets a hungry one go a measure and a half below zero (60-step) for (let i = 0; i < 40; i++) SIM.step(S);
       }
     }
   }

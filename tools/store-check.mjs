@@ -11,7 +11,7 @@ const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
 const num = process.argv.slice(2).filter(x => /^\d+$/.test(x)).map(Number), N = num[0] || 6, YEARS = num[1] || 6, PRINT = process.argv.includes('--print');
 const C = { full: 0, a: 0, b: 0, c: 0, d: 0, won: 0, built: 0, borrow: 0, fed: 0, years: 0, isles: new Set() };
 const total = S => S.groups.reduce((n, g) => n + (g.dead ? 0 : g.treasury), 0) + S.agents.reduce((n, a) => n + a.wealth, 0);
-const cap = g => g.members.length * (g.granary ? 22 : 10) * ((g.pots || 0) >= g.members.length * 0.5 ? 1.3 : 1);
+const cap = SIM.storeCap;
 for (let i = 0; i < N; i++) {
   const seed = 5000 + 7919 * i, S = SIM.newWorld(seed, {}); while (S.tick < 720) SIM.step(S);
   const g0 = S.groups.filter(g => g.home && !g.dead && S._a.has(g.leader)).sort((x, y) => y.members.length - x.members.length || x.id - y.id)[0];

@@ -44,7 +44,7 @@ function handsRate(S, g, job) {
 function handsGrain(S, g) {
   const s = seasonOf(S.tick, S.climate); if (!s || !g.fields.length) return 0;
   const fert = g.fields.reduce((t, f) => t + f.fert, 0) / g.fields.length;
-  return HANDS_F_DAY * 0.34 * HAUL * (1.2 - 0.5 * S.params.scarcity) * handsRate(S, g, 'farm') * fert * (s === 1 ? 0.86 : s === 2 ? 1.45 : 1.2);
+  return HANDS_F_DAY / (1 + Math.max(0, g.treasury - storeCap(g)) / g.members.length) * 0.29 * HAUL * (1.2 - 0.5 * S.params.scarcity) * handsRate(S, g, 'farm') * fert * (s === 1 ? 0.86 : s === 2 ? 1.45 : 1.2);
 }
 // why the village would not build now by itself (as jobs() decides), or ''
 function handsStop(S, g, st) {
@@ -76,7 +76,7 @@ function askHands(S, a, g, B) {
   const logs = st.materials ? Object.values(st.materials).reduce((t, v) => t + v, 0) : 0;
   const kb = HANDS_B_DAY[st.kind] || (logs > 0.3 * st.need ? HANDS_B_LOGS : HANDS_B_ELSE);
   const rb = kb * handsRate(S, g, 'build'), gr = handsGrain(S, g);
-  const gg = seasonOf(S.tick, S.climate) ? HANDS_G_DAY * 0.12 * HAUL * handsRate(S, g, 'gather') : 0;
+  const gg = seasonOf(S.tick, S.climate) ? HANDS_G_DAY * 0.105 * HAUL * handsRate(S, g, 'gather') : 0;
   const base = handsStop(S, g, st) ? 0 : handsBase(S, g), pb = handsPlan(S, g, HANDS_FR.b), pc = handsPlan(S, g, HANDS_FR.c);
   const nb = Math.max(base, pb.now.length) + pb.take.length, nc = Math.max(base, pc.now.length) + pc.take.length;
   if (nc <= base) return; // nobody to take: nothing to decide

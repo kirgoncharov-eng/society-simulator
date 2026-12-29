@@ -136,7 +136,8 @@ else {
   }
   assert.ok(tries.some(t => t.river), 'у вечеров у реки есть продолжение');
   assert.ok(empty <= years.length / 20, `лет без сцен не больше одного из двадцати: ${empty} из ${years.length}`);
-  assert.ok(Math.max(...years) <= 8, `не цирк: ${Math.max(...years)} сцен за год: ${JSON.stringify(R.flatMap(r => r.inYear.filter((_, y) => r.years[y] > 8).map(k => [r.seed, k])))}`);
+  // nine is the pace's own ceiling for a year (PACE_YEAR, 58-chronicler); eight was the count before it
+  assert.ok(Math.max(...years) <= 9, `не цирк: ${Math.max(...years)} сцен за год: ${JSON.stringify(R.flatMap(r => r.inYear.filter((_, y) => r.years[y] > 9).map(k => [r.seed, k])))}`);
   assert.ok(top[0][1] <= keys.length / 5, `ни одна сцена не больше пятой части: ${top[0]}`);
   const all = {}; for (const r of R) for (const k in r.voices) all[k] ||= r.voices[k];
   let again = 0, more = 0;

@@ -83,9 +83,9 @@ const heroOf = (S, f) => S.agents.filter(a => a.age >= 17 && a.age < 30 && a.gro
 // 8. An answer given on the last morning counts: every question here waits for its last day, then the player answers
 //    against the default (review 8: the term ran out before the player was heard, and a blizzard always ended by itself).
 {
-  const S = SIM.newWorld(4242, {}); for (let d = 0; d < 20; d++) SIM.step(S);
+  const S = SIM.newWorld(12919, {}); for (let d = 0; d < 20; d++) SIM.step(S);
   const pool = S.agents.filter(a => a.group && a.age >= 20 && a.age < 30 && a.role !== 'leader');
-  SIM.setHero(S, pool[4242 % pool.length].id); order(S, 'decide', { on: true }); SIM.step(S);
+  SIM.setHero(S, pool[12919 % pool.length].id); order(S, 'decide', { on: true }); SIM.step(S);
   let heard = 0, silent = 0; const kinds = new Set();
   while (S.tick < 360 * 8 && S.hero && !S.hero.dead) {
     const x = SIM.heroAsks(S).asks.find(q => q.until - S.tick <= 1);

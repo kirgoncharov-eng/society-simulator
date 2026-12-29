@@ -48,7 +48,10 @@ const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 6
 const monthDay = g => (g.id * 7) % 30;
 function monthDays(S) {
   const d = S.tick % 30, y = S.tick % 360;
-  for (const g of S.groups.slice()) if (!g.dead && monthDay(g) === d) groupMonth(S, g);
+  for (const g of S.groups.slice()) if (!g.dead && monthDay(g) === d) {
+    groupMonth(S, g);
+    if (!g.dead && g.home) economyMonth(S, g);
+  }
   // the harvest feast falls on a village's own day in the ten days after the harvest is in
   for (const g of S.groups) if (g.memDay && !g.dead && g.home && y === 110 + monthDay(g) % 20) memorialDay(S, g);
   if (y >= 330 && y < 340) for (const g of S.groups.slice()) if (!g.dead && 330 + monthDay(g) % 10 === y) harvestFeast(S, g);

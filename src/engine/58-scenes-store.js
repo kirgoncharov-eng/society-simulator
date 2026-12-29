@@ -4,7 +4,7 @@
 // the bread nobody needs? To the yards, to those who are at odds with you, to your own house while nobody looks, or to
 // the mice. Everything is real: the grain leaves the common store and comes to those it was given to.
 const STORE_FULL = 0.8; // measures over the cap a head: less is not worth a question
-const storeCap = (g, n = g.members.length) => n * (g.granary ? 22 : 10) * ((g.pots || 0) >= n * 0.5 ? 1.3 : 1);
+const storeCap = (g, n = g.members.length) => n * (g.granary ? 6.5 : 3.5) * ((g.pots || 0) >= n * 0.5 ? 1.15 : 1);
 const storeGrown = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16).sort((x, y) => x.id - y.id);
 // a neighbour to send it to: one that is short of bread, else one that is at odds with the village
 function storeTo(S, g) {

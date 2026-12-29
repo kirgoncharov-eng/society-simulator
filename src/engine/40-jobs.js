@@ -16,7 +16,7 @@ function jobs(S, g, chooseSite = true) {
   if (g.hearths || g.wattleNeed || n >= 6) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
-  const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
+  const needGR = !g.granary && g.treasury > n * 3 && n >= 4;
   const industry = n >= 6 ? craftPlan(S, g) : null;
   const threat = threatOf(S, g); let site = null;
   const buildingSeason = constructionSeason(S, g, season), open = buildingSeason === 'open', window = open ? buildWindow(S, g) : 0;
@@ -26,6 +26,8 @@ function jobs(S, g, chooseSite = true) {
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
   // изба вождю (58-chief): his own house, ordered, comes first of what he ordered — else his builds would keep it waiting
   if (chooseSite && !g.site && S.hero && S.hero.home && buildingSeason !== 'frozen' && heroHomeOrdered(S, g) && g.yardNext && g.yardNext.head === heroFamily(S, g, S._a.get(S.hero.id))[0] && (site = newHouseSite(S, g))) beginSite(S, g, site);
+  // The monthly crew must not start at a default location before the player can pick a spot.
+  if (S.hero?.build?.g === g.id && askOpen(S, 'place', x => x.o === S.hero.build.o)) chooseSite = false;
   if (chooseSite && !g.site && S.hero && S.hero.build) heroBuildSite(S, g); // m84: what a hero chief ordered comes first
   if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g) || (season !== 0 ? clearSpot(S, g) : null); // Л2: no open land, clear the forest
   if (chooseSite && !g.site) {

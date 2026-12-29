@@ -98,10 +98,10 @@ function natural(seed, day, gid, kind) {
   return s;
 }
 
-// island, day and village of a mill and of an inn that a villager can buy; when the model moves, take others (MILL="seed,day,village" INN="…" try them)
+// island, day and village of a mill and of an inn that a villager can buy; when the model moves, take others (MILL="seed,day,village" INN="…" YEAR="…" try them)
 const spot = (env, d) => (process.env[env] || d).split(',').map(Number);
-const mill = natural(...spot('MILL', '31,4381,87'), 'mill');
-const inn = natural(...spot('INN', '1234,4681,47'), 'tavern');
+const mill = natural(...spot('MILL', '5000,4981,63'), 'mill');
+const inn = natural(...spot('INN', '1234,4171,47'), 'tavern');
 for (const s of [mill, inn]) {
   const hired = copy(s), h = own(hired).hands[0], by = s.hero.id;
   const control = copy(s); step(control);
@@ -168,7 +168,7 @@ for (const s of [mill, inn]) {
 // The toll needs grain and a real settlement day. Check a whole crop year,
 // including at least one quiet season, and compare the exact share with the book.
 {
-  const s = copy(mill), h = own(s).hands.sort((a, b) => b.skill - a.skill)[0];
+  const s = natural(...spot('YEAR', '5000,5130,63'), 'mill'), h = own(s).hands.sort((a, b) => b.skill - a.skill)[0];
   send(s, h.share);
   const initial = own(s).balance;
   let profit = 0, seasons = 0, quiet = 0, previous;

@@ -31,16 +31,19 @@ for (let i = 0; i < N; i++) {
   for (const k of KINDS) {
     if (S.hero.dead || S._a.get(S.hero.id).group !== gid) break;
     const w0 = SIM.serialize(S), V = SIM.heroRaise(S), p = SIM.raiseSpot(S, k), G = S._g.get(gid);
-    assert.ok(V.kinds.some(x => x.k === k)); assert.ok(p, `${seed}: ${k}: места не нашлось`);
+    assert.ok(V.kinds.some(x => x.k === k)); if (!p) { // a crowded village: then there is truly nowhere, however one turns it
+      const H = V.at || S._a.get(S.hero.id), at = []; for (let dx = -60; dx <= 60; dx += 3) for (let dy = -60; dy <= 60; dy += 3) for (let i = 0; i < 4; i++) if (SIM.raiseCheck(S, k, H.x + dx, H.y + dy, i * Math.PI / 4).ok) at.push([dx, dy, i]);
+      assert.ok(!at.length, `${seed}: ${k}: места не нашлось, а оно есть: ${at.length}, ${at[0]}`); C.full = (C.full || 0) + 1; continue;
+    }
     // all round: a reason wherever it may not stand
     let bad = null; for (let dx = -80; dx <= 80; dx += 10) for (let dy = -80; dy <= 80; dy += 10) { const c = SIM.raiseCheck(S, k, p.x + dx, p.y + dy, p.angle); if (c.ok) assert.ok(Array.isArray(c.good)); else { assert.ok(c.why && c.why.length > 5 && !/undefined|NaN/.test(c.why), c.why); C.no.add(c.why.replace(/двор .*/, 'двор').replace(/«.*»/, '«»')); bad = { x: p.x + dx, y: p.y + dy }; } }
     assert.equal(SIM.serialize(S), w0, `${seed}: взгляд на место изменил мир`);
     if (bad) { const T = SIM.restore(w0), r = order(T, { op: 'start', k, x: bad.x, y: bad.y, ang: p.angle }); assert.ok(!r.ok && r.why); assert.ok(!T.hero.raise || !T.hero.raise.site); }
     const r = order(S, { op: 'start', k, x: p.x, y: p.y, ang: p.angle }); assert.ok(r.ok, r.why); assert.ok(!order(S, { op: 'start', k, x: p.x, y: p.y, ang: p.angle }).ok, 'вторая стройка разом');
     // the hands: a neighbour for grain, or the whole street
-    let v = SIM.heroRaise(S).site; const H = v.call ? 'call' : v.hire ? 'hire' : null, day0 = SIM.serialize(S);
-    if (H) { const T = SIM.restore(day0), pay = v.call ? v.call.food : 0, q = order(S, { op: H }); SIM.step(T); assert.ok(q.ok, q.why); if (H === 'call') { C.toloka++; assert.equal(q.come, v.call.n); } assert.ok(Math.abs(grain(T) - grain(S) - pay) < 0.8, `${seed}: ${H}: ушло ${(grain(T) - grain(S)).toFixed(2)}, а сказано ${pay}`); }
-    let last = -1, heard = S.hero.lifeId || 0, halves = 0, n = 0, end = null;
+    let v = SIM.heroRaise(S).site; const H = v.call ? 'call' : v.hire ? 'hire' : null, day0 = SIM.serialize(S), heard = S.hero.lifeId || 0;
+    if (H) { const T = SIM.restore(day0), pay = v.call ? v.call.food : 0, q = order(S, { op: H }); SIM.step(T); const up = !q.ok && !SIM.heroRaise(S).site && S._g.get(gid).builds.some(b => b.id === v.id); /* a swing of four days can be up that very day, before the call goes round */ assert.ok(q.ok || up, q.why); if (H === 'call' && q.ok) { C.toloka++; assert.equal(q.come, v.call.n); } assert.ok(Math.abs(grain(T) - grain(S) - (up ? 0 : pay)) < 0.8, `${seed}: ${H}: ушло ${(grain(T) - grain(S)).toFixed(2)}, а сказано ${pay}`); }
+    let last = -1, halves = 0, n = 0, end = null;
     while ((v = SIM.heroRaise(S)?.site) && n++ < 260) {
       assert.ok(v.prog >= last - 1e-9 && v.got <= v.wood + 1e-9, 'стройка пошла вспять'); assert.ok(v.prog <= v.need * Math.min(1, v.got / v.wood + 0.16), 'стены выросли из ничего'); last = v.prog; assert.ok(v.why);
       if (!halves && v.pct > 40) { halves = 1; const T = SIM.restore(SIM.serialize(S)); for (let j = 0; j < 4; j++) { day(T); } const U = SIM.restore(SIM.serialize(S)); for (let j = 0; j < 4; j++) day(U); assert.equal(SIM.serialize(T).length, SIM.serialize(U).length); assert.equal(T.hero.raise.site?.prog, U.hero.raise.site?.prog, 'сохранение посреди стройки'); }
@@ -61,7 +64,7 @@ for (let i = 0; i < N; i++) {
     const V = SIM.heroRaise(S); if (!V || !V.mine.length) break;
     for (const m of V.mine) { assert.ok(m.line && !/undefined|NaN/.test(m.line)); for (const x of m.acts) assert.ok(x.label && (x.no || x.sub) && !/undefined|NaN/.test(x.label + x.sub + x.no), JSON.stringify(x)); }
     const m = V.mine[t % V.mine.length], x = m.acts.filter(y => !y.no)[t % 2] || m.acts.find(y => !y.no); if (!x) { day(S); continue; }
-    const T = SIM.restore(SIM.serialize(S)), args = { op: 'use', bid: m.bid, act: x.act, ...(x.to && { to: x.to }) }, id = S.hero.id, r = order(S, args); SIM.step(T); if (!r.ok && /^вы не дома/.test(r.why)) continue; /* left with the caravan that very night */ assert.ok(r.ok, r.why); assert.ok(r.said && !/undefined|NaN/.test(r.said), r.said); if (PRINT) console.log(`   ${x.label} → ${r.said}`);
+    const T = SIM.restore(SIM.serialize(S)), args = { op: 'use', bid: m.bid, act: x.act, ...(x.to && { to: x.to }) }, id = S.hero.id, r = order(S, args); SIM.step(T); if (!r.ok && /^вы не дома|^пустых ларей у соседей нет/.test(r.why)) continue; /* or the larders were filled by the night before the order was heard */ /* left with the caravan that very night */ assert.ok(r.ok, r.why); assert.ok(r.said && !/undefined|NaN/.test(r.said), r.said); if (PRINT) console.log(`   ${x.label} → ${r.said}`);
     C.used[x.act] = (C.used[x.act] || 0) + 1; const cost = { steam: 0.5, listen: 0, eve: 2, lend: 0 }[x.act]; if (S._a.has(id) && T._a.has(id)) assert.ok(Math.abs(grain(T) - grain(S) - cost) < 0.8, `${x.act}: ушло ${(grain(T) - grain(S)).toFixed(2)}`);
     if (x.act === 'steam' && S._a.has(x.to)) assert.ok((S._a.get(x.to).trust[id] || 0) >= (T._a.get(x.to).trust[id] || 0), 'после бани стало хуже');
     const again = SIM.heroRaise(S)?.mine.find(y => y.bid === m.bid)?.acts.find(y => y.act === x.act); if (again) assert.ok(again.no, `${x.act}: снова в тот же день`);

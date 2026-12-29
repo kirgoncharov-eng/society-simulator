@@ -34,7 +34,7 @@ const answerRest = W => { for (const x of SIM.heroAsks(W.S).asks) if (x.k !== 's
 const order = ['a', 'd', 'c', 'e', 'b', 'c', 'd', 'a'];
 let k = 0;
 const tally = { scenes: 0, a: 0, b: 0, c: 0, d: 0, e: 0, hop: [0, 0], kept: 0, broken: 0, heroKept: 0 };
-for (const [seed, young] of [[4242], [5151], [6161], [7171, 1], [8181, 1], [1717], [2121]]) {
+for (const [seed, young] of [[5555], [4141, 1], [9191, 1], [4242], [5151], [1717], [2121]]) {
   const W = start(seed, young), T = start(seed, young), { S } = W;
   let twinChecked = false;
   while (S.tick < 30 + YEARS * 360 && !S.hero.dead) {

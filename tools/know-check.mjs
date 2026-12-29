@@ -68,7 +68,7 @@ assert.ok(roin && thief, 'the scene has changed');
   // Find a village where a resident's mill gets built. Until m96 the scene used fixed names on the observer's island
   // (Олха, «Дело Севи»); the world shuffles with every model change, so it looks for them, on islands of its own. On m96
   // the mill is built on seed 147542 in year 10; if no village builds it, try another year or island.
-  const RIGHT_SCENES = process.env.RIGHT_SCENES ? JSON.parse(process.env.RIGHT_SCENES) : [[147542, 10], [28757, 10]];
+  const RIGHT_SCENES = process.env.RIGHT_SCENES ? JSON.parse(process.env.RIGHT_SCENES) : [[28757, 5], [147542, 10], [28757, 10]];
   let S, contributor, host, r;
   for (const [seed, y0] of RIGHT_SCENES) {
     if (S) break;

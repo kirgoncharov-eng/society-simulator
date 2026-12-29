@@ -198,7 +198,7 @@ function mutDay(S) {
   if (!R || R.group !== g.id) { const p = personOf(S, C.R) || { name: 'Соперник' }; mutStop(S, C, 'off', R ? `${p.name} больше не живёт в деревне: место вождя у вас никто не оспаривает` : `${fem(p, 'Умер', 'Умерла')} ${p.name}: место вождя у вас больше никто не оспаривает`, 'Люди, которых звали против вас, расходятся по своим делам'); return; }
   const here = id => { const m = S._a.get(id); return m && m.group === g.id && !unfree(m); };
   C.mine = C.mine.filter(here); C.his = C.his.filter(here);
-  for (const v of C.V.slice()) { v.f = v.f.filter(here); if (!here(v.id)) { C.V.splice(C.V.indexOf(v), 1); if (C.ear === v.id) C.ear = null; for (const id of v.f) { const w = C.V.slice().sort((x, y) => (S._a.get(id).trust[y.id] || 0) - (S._a.get(id).trust[x.id] || 0) || x.id - y.id)[0]; if (w) w.f.push(id); } } }
+  for (const v of C.V.slice()) { v.f = v.f.filter(here); if (!here(v.id)) { C.V.splice(C.V.indexOf(v), 1); if (C.ear === v.id) C.ear = null; if (C.talk === v.id) C.talk = null; for (const id of v.f) { const w = C.V.slice().sort((x, y) => (S._a.get(id).trust[y.id] || 0) - (S._a.get(id).trust[x.id] || 0) || x.id - y.id)[0]; if (w) w.f.push(id); } } }
   if (!C.V.length) { mutStop(S, C, 'off', 'Сход не соберётся: спрашивать больше некого', ''); return; }
   if (C.st !== 'road' || C.step === 'sign' && S.tick - C.t < 12) return;
   if (C.next && S.tick >= C.next.at) { const v = mutV(C, C.next.id); if (v && !v.mask && !awayOf(S, R)) { if (C.talk !== v.id) { mutCame(S, C, v); mutPlan(S, C); } else C.next.at = S.tick + 2; } else mutPlan(S, C); }
