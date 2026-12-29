@@ -133,7 +133,7 @@ function move(S, plans, light, season, traders, directedFisher) {
         p = siteTarget(g, a);
       }
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
-      else if (a.job === 'craft') p = g.workshop || g.home;
+      else if (a.job === 'craft') p = (S.hero?.shops?.length && familyWorkerAt(S, g, a)) || g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
       else if (a.job === 'fish') { assignedHouse = houseOf(g, a.house); p = assignedHouse || g.home; }
       else if (a.job === 'herd') p = herdTarget(S, g, a);
@@ -410,8 +410,10 @@ function produce(S, fishing, light, season, work, helpBack) {
       } else if (job === 'hay') {
         worked = hayWork(S, g, m, e * syn);
       } else if (job === 'craft') {
-        const w = g.workshop || g.home;
-        if (w && within(m.x - w.x, m.y - w.y, 26)) {
+        const shop = S.hero?.shops?.length && familyWorkerAt(S, g, m);
+        const w = shop || g.workshop || g.home;
+        if (shop) worked = within(m.x - shop.x, m.y - shop.y, 26);
+        else if (w && within(m.x - w.x, m.y - w.y, 26)) {
           const n0 = g.members.length, wantsCloth = (g.cloth || 0) < n0 * 0.6;
           const canTool = g.workshop && g.wood >= 1 && g.stone >= 1;
           const want = canTool && g.tools < n0 * 0.6 ? 'tools' : wantsCloth && g.wool >= 1 ? 'wool'

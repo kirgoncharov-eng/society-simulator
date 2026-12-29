@@ -98,7 +98,7 @@ function buildingHeir(S, g, b) {
 function millMonth(S, g) {
   if (!g.home || g.dead) return;
   const M = millStats(S), mem = g.members.map(id => S._a.get(id)).filter(Boolean);
-  for (const b of g.builds || []) if (MILL_WORKS.has(b.kind) && b.state !== 'ruin' && !b.closed) buildingHeir(S, g, b);
+  for (const b of g.builds || []) if (MILL_WORKS.has(b.kind) && b.state !== 'ruin' && !b.closed && !familyAwaitHeir(S, b)) buildingHeir(S, g, b);
   // the mill: the toll on this month's grain, to the owner or (a community mill) kept for its upkeep
   const use = millFor(S, g); g.milled = !!use;
   // A season without a harvest still deserves a zero in the owner's books.
@@ -135,16 +135,26 @@ function tavernMonth(S, g, mem) {
   // a faith that will not suffer drink: a fanatic priest who rules shuts the tavern
   const f = S.faiths && g.faith && S.faiths[g.faith];
   if (f && f.zeal === 'fanatic' && g.priestRule) { t.closed = S.tick; M.tavernClosed++; log(S, 'faith', `Жрец закрывает корчму в «${g.name}»`, t.x, t.y, f.hue, { why: sent([`${faithCase(f, 'nom')} не терпит пьянства`, keeper ? `${keeper.name} теряет своё дело` : '']), who: keeper ? [keeper.id] : [], gs: [g.id], causes: t.ev ? [t.ev] : undefined }); if (keeper) keeper.res = clamp((keeper.res || 0) + 0.2, 0, 1); return; }
+  const op = t.familyWork ? familyOperator(S, g, t) : null;
+  if (t.familyWork) {
+    familyBookAdd(S, t, {});
+    t.idleWhy = familyIdle(S, g, t, op);
+    if (deciding(S, keeper)) shopBook(S, keeper, g, t);
+    if (t.idleWhy) return;
+  }
   if (!keeper || keeper.group !== g.id) return;
   // drink is sold; passing traders spend their coin
   let drinkers = mem.filter(m => m !== keeper && m.age >= 16 && m.sex === 'm' && m.wealth > 4 && rnd(S) < 0.35);
   if (t.familyWork) {
     // A cup costs 0.15. The village sells 0.07 of barley to the brewer, who keeps 0.08.
-    if (g.thin) return;
+    drinkers = drinkers.filter(m => m !== op.manager && !awayOf(S, m));
     drinkers = drinkers.slice(0, Math.max(0, Math.floor(Math.min(g.grain || 0, g.treasury) / 0.07)));
     const barley = drinkers.length * 0.07;
-    g.grain = (g.grain || 0) - barley;
-    t.processed += barley;
+    // Barley is consumed; the grain part of the actual customer's payment
+    // replenishes the village (0.07 of 0.15 per cup). No phantom food.
+    g.grain -= barley; g.treasury -= barley;
+    g.grain += barley; g.treasury += barley;
+    if (!drinkers.length) t.idleWhy = 'Нет посетителей в этот месяц.';
   }
   for (const m of drinkers) { m.wealth -= 0.15; keeper.wealth += 0.08; M.tavernSales++; }
   const passing = t.familyWork ? 0 : 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
@@ -157,7 +167,12 @@ function tavernMonth(S, g, mem) {
     if (m !== keeper) sales += pay * 0.6; // what the keeper drinks isn't a sale
     if (rnd(S) < 0.02 + 0.04 * (m.piety || 0)) { m.drunk = null; M.sober++; bio(S, m, 'drink', 'Бросает пить'); }
   }
-  if (t.familyWork) t.earned += sales;
+  if (t.familyWork) {
+    const processed = drinkers.length * 0.07;
+    const B = familyBookAdd(S, t, { processed, earned: sales });
+    t.processed += processed; t.earned += sales;
+    if (processed) { B.reputation++; t.lastBatch = { t: S.tick, worker: op.worker.id, processed, earned: sales, traded: 0 }; }
+  }
   if (deciding(S, keeper)) shopReceipt(S, g, t, sales, drinkers.map(m => m.id));
   // a fight over the cups
   if (drinkers.length >= 2 && rnd(S) < 0.05) {

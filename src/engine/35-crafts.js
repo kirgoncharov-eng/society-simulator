@@ -246,13 +246,17 @@ function animalFoodKeep(g, before) {
   const fraction = before > 0 ? Math.max(0, g.treasury) / before : 0;
   g.freshFood *= fraction;
   g.curedFood *= fraction;
+  if (g.familyWorks) for (const b of g.builds) if (b.familyWork && b.kind === 'smokehouse' && b.inventory)
+    b.inventory = Math.min(b.inventory * fraction, g.curedFood);
 }
 function foodSpoilage(S, g, adults) {
   const rate = g.granary ? 0.012 : 0.05, total = Math.max(0, g.treasury);
   const grain = Math.min(g.grain || 0, total);
   const tracked = Math.min(1, (total - grain) / ((g.freshFood || 0) + (g.curedFood || 0) || 1));
   const fresh = (g.freshFood || 0) * tracked, cured = (g.curedFood || 0) * tracked;
-  const batch = g.familyWorks && familyProcess(S, g, fresh);
+  if (g.familyWorks) for (const b of g.builds) if (b.familyWork && b.kind === 'smokehouse' && b.inventory)
+    b.inventory = Math.min(b.inventory, cured);
+  const batch = g.familyWorks && familyProcess(S, g, fresh, grain);
   const smoked = batch ? batch.smoked : 0, share = batch ? batch.share : 0;
   // The owner's tenth went home before salting. Only the remainder can spoil here.
   const preserve = smoked + Math.min(Math.max(0, fresh - smoked - share), saltOf(S, g) * 6);
@@ -266,6 +270,8 @@ function foodSpoilage(S, g, adults) {
   g.grain = storedGrain - grainLoss;
   g.freshFood = Math.max(0, fresh - share - preserve) * (1 - freshRate);
   g.curedFood = (cured + preserve) * (1 - curedRate);
+  if (g.familyWorks) for (const b of g.builds) if (b.familyWork && b.kind === 'smokehouse' && b.inventory)
+    b.inventory = Math.min(b.inventory * (1 - curedRate), g.curedFood);
   g.treasury -= grainLoss + (total - grain - fresh - cured) * rate + fresh - share + cured - g.freshFood - g.curedFood;
   if (cold && cured + preserve > 0) {
     const saved = (cured + preserve) * (freshRate - curedRate);
