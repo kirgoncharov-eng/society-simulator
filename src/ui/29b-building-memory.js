@@ -14,11 +14,13 @@ function buildingLineIds3D(W0) {
 }
 
 function heroOwnBuildingWord3D(word) {
-  const w = String(word || 'постройка');
-  if (/^свой /.test(w)) return `Ваш ${w.slice(5)}`;
-  if (w === 'углежоги' || w === 'качели') return `Ваши ${w}`;
-  if (w === 'святилище' || w === 'кладбище' || w === 'место схода') return `Ваше ${w}`;
-  if (/(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|пристань|лодка|печь|кузня|солеварня|мельница|дорога|ограда)$/i.test(w)) {
+  const w = String(word || 'постройка').trim();
+  if (/^свой /i.test(w)) return `Ваш ${w.slice(5)}`;
+  if (/^своя /i.test(w)) return `Ваша ${w.slice(5)}`;
+  if (/^своё /i.test(w)) return `Ваше ${w.slice(5)}`;
+  if (/^(углежоги|качели)$/i.test(w)) return `Ваши ${w}`;
+  if (/^(святилище|кладбище|место схода|городище|ристалище|(?:новое )?поле)$/i.test(w)) return `Ваше ${w}`;
+  if (/^(часовня|молельня|яма|постройка|перестройка|починка|ткацкая)\b|(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|ткацкая|коптильня|корчма|пристань|лодка|печь|кузня|солеварня|мельница|пасека|вышка|купель|дорога|ограда|лавка|площадка)$/i.test(w)) {
     return `Ваша ${w}`;
   }
   return `Ваш ${w}`;
@@ -405,8 +407,9 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
       if (!tag) continue;
       const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
       const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
-      const yrB = Math.floor((b.built || 0) / 360);
-      const label = tag === 'hero' ? `★ ${heroOwnBuildingWord3D(word)} · г.${yrB}` : `★ ${capW} рода · г.${yrB}`;
+      const yrB = Math.floor((b.built ?? b.started ?? 0) / 360);
+      const yrTag = b.state === 'building' ? 'строится' : `г.${yrB}`;
+      const label = tag === 'hero' ? `★ ${heroOwnBuildingWord3D(word)} · ${yrTag}` : `★ ${capW} рода · ${yrTag}`;
       shown.push({ g, b, label, tag });
     }
   }
@@ -419,10 +422,19 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
     if (sy < 92 || sy > h - 78) continue;
     const bw = Math.max(96, item.label.length * 6.8 + 18), bh = 22;
-    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
-    if (hit3D(x1, y1, x2, y2, 4)) continue;
-    placed3D.push({ x1, y1, x2, y2 });
-    out.push(`<span class="l3bmem${item.tag === 'hero' ? ' is-hero' : ''}" data-bcard="${item.g.id}:${item.b.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Открыть карточку постройки">${esc(item.label)}</span>`);
+    let chosen = null;
+    for (const [ox, oy] of [[0, 0], [0, -26], [0, 26], [48, -16], [-48, -16], [0, -52], [0, 52], [72, 0], [-72, 0]]) {
+      const px = sx + ox, py = sy + oy;
+      if (py < 92 || py > h - 78 || px - bw * 0.5 < 8 || px + bw * 0.5 > w - 8) continue;
+      const x1 = px - bw * 0.5, y1 = py - bh, x2 = px + bw * 0.5, y2 = py + 4;
+      if (!hit3D(x1, y1, x2, y2, 4)) {
+        chosen = { px, py, x1, y1, x2, y2 };
+        break;
+      }
+    }
+    if (!chosen) continue;
+    placed3D.push({ x1: chosen.x1, y1: chosen.y1, x2: chosen.x2, y2: chosen.y2 });
+    out.push(`<span class="l3bmem${item.tag === 'hero' ? ' is-hero' : ''}" data-bcard="${item.g.id}:${item.b.id}" style="left:${chosen.px.toFixed(0)}px;top:${chosen.py.toFixed(0)}px" title="Открыть карточку постройки">${esc(item.label)}</span>`);
   }
 }
 

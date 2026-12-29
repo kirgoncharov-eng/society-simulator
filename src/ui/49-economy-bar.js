@@ -47,8 +47,55 @@ const ECONOMY_BAR = (() => {
     return bs.some(b => b && b.kind === kind && b.state !== 'ruin' && b.state !== 'burned');
   }
 
+  function isHeroChief(S0, g) {
+    if (!S0 || !g || typeof heroA !== 'function') return false;
+    const a = heroA();
+    return !!(a && g.leader === a.id);
+  }
+
+  // Rewrite chief-style imperative hints into resident-appropriate phrasing when the hero is not the chief.
+  function adaptHintTone(text, key, isChief) {
+    const s = String(text || '').trim();
+    if (!s || isChief) return s;
+    const exact = {
+      'Отправьте людей за рыбой и на охоту.': 'Можно порыбачить, пойти на промысел или поднять вопрос на сходе.',
+      'Сложите хлеб в амбар.': 'Можно вынести постройку амбара на сход.',
+      'Заготовьте хворост для очагов.': 'Можно нарубить дров или заготовить хворост для очагов.',
+      'Пошлите лесорубов за брёвнами.': 'Можно нарубить брёвен или вынести стройку на сход.',
+      'Поставьте ткацкую избу.': 'Можно открыть свою ткацкую или вынести стройку на сход.',
+      'Выменяйте шерсть или заведите овец.': 'Пригодится шерсть с торга или свой скот на дворе.',
+      'Постройте мастерскую.': 'Можно вынести постройку мастерской на сход.',
+      'Принесите камень в мастерскую.': 'В мастерской ждут камень — можно подсобить с добычей.',
+      'Поручите мастеру сделать орудия.': 'Стоит подсобить в мастерской или выменять орудия.',
+      'Коптите улов на дровах.': 'Улов можно закоптить в коптильне без соли.',
+      'Выменяйте соль или поставьте коптильню.': 'Можно открыть свою коптильню или выменять соль.'
+    };
+    if (exact[s]) return exact[s];
+    if (/^(Пошлите|Отправьте|Поручите|Велите)\b/i.test(s)) {
+      if (key === 'wood') return 'Можно нарубить брёвен или вынести стройку на сход.';
+      if (key === 'food') return 'Можно порыбачить, пойти на промысел или поднять вопрос на сходе.';
+      if (key === 'tools') return 'Стоит подсобить в мастерской или вынести стройку на сход.';
+      return 'Можно подсобить своим трудом или вынести вопрос на сход.';
+    }
+    if (/^(Постройте|Поставьте)\b/i.test(s)) {
+      if (key === 'cloth') return 'Можно открыть свою ткацкую или вынести стройку на сход.';
+      if (key === 'salt') return 'Можно открыть свою коптильню или вынести стройку на сход.';
+      return 'Можно вынести стройку на сход или взяться за своё дело.';
+    }
+    return s;
+  }
+
+  function joinDesc(a, b) {
+    const t1 = String(a || '').trim();
+    const t2 = String(b || '').trim();
+    if (!t1) return t2;
+    if (!t2 || t1.includes(t2)) return t1;
+    return `${t1} ${t2}`;
+  }
+
   function buildFallbackView(S0, g) {
     const n = Math.max(1, (g.members || []).length);
+    const isChief = isHeroChief(S0, g);
     const season = typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function'
       ? SIM.seasonOf(S0.tick, S0.climate)
       : Math.floor(((S0.tick || 0) % 360) / 90);
@@ -74,15 +121,18 @@ const ECONOMY_BAR = (() => {
           ? 'Снопы сохнут под открытым небом — с овином урожай сохранится лучше.'
           : `Общий запас: ${typeof measW === 'function' ? measW(treas) : `${Math.round(treas)} мер`} на ${n} чел. (${fmtMonths(months)}).`;
 
-    // 2. Wood (logs & firewood)
-    const wood = Math.max(0, g.wood || 0);
+    // 2. Wood (logs & firewood separately)
+    const logs = Math.max(0, g.wood || 0);
+    const fuel = Math.max(0, g.fuel || 0);
+    const wood = logs + fuel;
     const woodNeed = Math.max(8, n * (season === 0 ? 1.5 : 1.1));
-    const woodSt = wood < Math.max(4, n * 0.45) ? 'short' : wood < woodNeed ? 'tight' : 'ok';
+    const woodSt = logs < Math.max(3, n * 0.35) ? 'short' : wood < woodNeed ? 'tight' : 'ok';
+    const woodHint = adaptHintTone(fuel < n * 0.8 ? 'Заготовьте хворост для очагов.' : 'Пошлите лесорубов за брёвнами.', 'wood', isChief);
     const woodWhy = woodSt === 'short'
-      ? (g.woodCell == null ? 'Ближний лес сведён — дрова и брёвна приходится возить издалека.' : 'Брёвен и дров не хватает на стройку и топки.')
+      ? joinDesc(g.woodCell == null ? 'Ближний лес сведён — дрова и брёвна приходится возить издалека.' : 'Брёвен и дров не хватает на стройку и топки.', woodHint)
       : woodSt === 'tight'
         ? 'Леса хватает на очаги, но на крупную стройку придётся нарубить ещё.'
-        : `В запасе ${fmtCount(wood)} возов брёвен и дров — хватит на очаги и починку.`;
+        : `В запасе ${fmtCount(logs)} брёвен и ${fmtCount(fuel)} дров — хватит на очаги и починку.`;
 
     // 3. Cloth & warmth
     const cloth = Math.max(0, g.cloth || 0);
@@ -92,7 +142,7 @@ const ECONOMY_BAR = (() => {
     const clothSt = cloth < Math.max(1, n * 0.2) ? 'short' : cloth < clothNeed ? 'tight' : 'ok';
     const clothWhy = clothSt !== 'ok'
       ? (!hasLoom && wool >= 1
-          ? 'Шерсть лежит в мешках без дела — нужна ткацкая изба.'
+          ? joinDesc('Шерсть лежит в мешках без дела — нужна ткацкая изба.', adaptHintTone('Поставьте ткацкую избу.', 'cloth', isChief))
           : flock < 3
             ? 'Мало скота на шерсть — к зиме дворам не хватит тёплой одежды.'
             : 'К зиме не хватает тёплой ткани — нужна ткацкая изба и пряжа.')
@@ -105,7 +155,7 @@ const ECONOMY_BAR = (() => {
     const toolsSt = tools < Math.max(2, n * 0.35) ? 'short' : tools < toolsNeed ? 'tight' : 'ok';
     const toolsWhy = toolsSt !== 'ok'
       ? (!hasWorkshop
-          ? 'Нет мастерской — чинить и ладить орудия почти некому.'
+          ? joinDesc('Нет мастерской — чинить и ладить орудия почти некому.', adaptHintTone('Постройте мастерскую.', 'tools', isChief))
           : 'Орудий не хватает на всех работников — труд в поле и лесу идёт медленнее.')
       : (!hasSmithy && iron < 1
           ? `Орудий ${fmtCount(tools)}, но все каменные — с кузней работа пойдёт быстрее.`
@@ -131,7 +181,7 @@ const ECONOMY_BAR = (() => {
 
     const items = [
       { key: 'food', name: 'Еда', icon: 'grain', val: fmtMonths(months), state: foodSt, why: foodWhy },
-      { key: 'wood', name: 'Лес', icon: 'forest', val: fmtCount(wood), state: woodSt, why: woodWhy },
+      { key: 'wood', name: 'Лес', icon: 'forest', val: fmtCount(wood), state: woodSt, why: woodWhy, logs, fuel },
       { key: 'cloth', name: 'Тепло', icon: 'cloth', val: fmtCount(cloth), state: clothSt, why: clothWhy },
       { key: 'tools', name: 'Орудия', icon: 'anvil', val: fmtCount(tools), state: toolsSt, why: toolsWhy },
       { key: 'salt', name: 'Соль', icon: 'salt', val: saltVal, state: saltSt, why: saltWhy }
@@ -139,21 +189,23 @@ const ECONOMY_BAR = (() => {
 
     // Pick the single clearest village bottleneck
     let bottleneck = '';
-    if (foodSt === 'short') bottleneck = 'Главное узкое место: не хватает еды до новой жатвы.';
-    else if (!hasGranary && months >= 2.5) bottleneck = 'Без амбара зерно сыреет в ямах и убывает.';
-    else if (clothSt === 'short' && coldSoon) bottleneck = 'К зиме не хватает тёплой ткани — нужна ткацкая изба.';
-    else if (woodSt === 'short') bottleneck = 'Деревне не хватает леса и дров на очаги и срубы.';
-    else if (toolsSt === 'short') bottleneck = !hasWorkshop ? 'Нет мастерской — работникам не хватает орудий.' : 'Орудия износились быстрее, чем их чинят.';
-    else if (saltSt === 'short') bottleneck = 'Без соли и коптильни рыба и мясо быстро портятся.';
-    else if (clothSt === 'short') bottleneck = !hasLoom ? 'К холодам не хватает ткани — нужна ткацкая изба.' : 'Мало шерсти на тёплую одежду.';
-    else if (!hasSmoke && !hasSalt && fresh > n * 0.4) bottleneck = 'Рыба и мясо портятся без соли и дыма.';
+    let bottleneckKey = null;
+    if (foodSt === 'short') { bottleneck = 'Не хватает еды до новой жатвы.'; bottleneckKey = 'food'; }
+    else if (!hasGranary && months >= 2.5) { bottleneck = 'Без амбара зерно сыреет в ямах и убывает.'; bottleneckKey = 'food'; }
+    else if (clothSt === 'short' && coldSoon) { bottleneck = 'К зиме не хватает тёплой ткани — нужна ткацкая изба.'; bottleneckKey = 'cloth'; }
+    else if (woodSt === 'short') { bottleneck = 'Деревне не хватает леса и дров на очаги и срубы.'; bottleneckKey = 'wood'; }
+    else if (toolsSt === 'short') { bottleneck = !hasWorkshop ? 'Нет мастерской — работникам не хватает орудий.' : 'Орудия износились быстрее, чем их чинят.'; bottleneckKey = 'tools'; }
+    else if (saltSt === 'short') { bottleneck = 'Без соли и коптильни рыба и мясо быстро портятся.'; bottleneckKey = 'salt'; }
+    else if (clothSt === 'short') { bottleneck = !hasLoom ? 'К холодам не хватает ткани — нужна ткацкая изба.' : 'Мало шерсти на тёплую одежду.'; bottleneckKey = 'cloth'; }
+    else if (!hasSmoke && !hasSalt && fresh > n * 0.4) { bottleneck = 'Рыба и мясо портятся без соли и дыма.'; bottleneckKey = 'salt'; }
 
-    return { items, bottleneck, calm: !bottleneck };
+    return { items, bottleneck, bottleneckKey, calm: !bottleneck };
   }
 
   function adaptEngineView(ev, S0, g) {
     if (!ev || typeof ev !== 'object') return buildFallbackView(S0, g);
     const fb = buildFallbackView(S0, g);
+    const isChief = isHeroChief(S0, g);
     const mapOne = (key, fbItem) => {
       const src = ev[key];
       if (!src || typeof src !== 'object') return fbItem;
@@ -166,19 +218,26 @@ const ECONOMY_BAR = (() => {
       else if (Number.isFinite(src.value)) val = key === 'food' ? fmtMonths(src.value) : fmtCount(src.value);
       else if (Number.isFinite(src.amount)) val = key === 'food' ? fmtMonths(src.amount) : fmtCount(src.amount);
       else if (Number.isFinite(src.qty)) val = fmtCount(src.qty);
-      const hint = typeof src.bottleneck === 'string' && src.bottleneck ? ` ${src.bottleneck}` : '';
-      const why = (src.why || src.note || src.tip || src.text || fbItem.why) + hint;
+      const rawHint = typeof src.bottleneck === 'string' && src.bottleneck ? adaptHintTone(src.bottleneck, key, isChief) : '';
+      const baseWhy = src.why || src.note || src.tip || src.text || fbItem.why;
+      const why = joinDesc(baseWhy, rawHint);
       const name = src.label || src.name || fbItem.name;
-      return { ...fbItem, name, val, state, why };
+      const extra = {};
+      if (key === 'wood') {
+        extra.logs = Number.isFinite(src.logs) ? Math.max(0, src.logs) : Math.max(0, g.wood || 0);
+        extra.fuel = Number.isFinite(src.fuel) ? Math.max(0, src.fuel) : Math.max(0, g.fuel || 0);
+      }
+      return { ...fbItem, ...extra, name, val, state, why };
     };
     const items = fb.items.map(it => mapOne(it.key, it));
     const rawBn = ev.bottleneck;
+    const bottleneckKey = rawBn && typeof rawBn === 'object' ? (rawBn.k || rawBn.key || null) : null;
     const bottleneck = typeof rawBn === 'string'
-      ? rawBn
+      ? adaptHintTone(rawBn, bottleneckKey, isChief)
       : rawBn && typeof rawBn === 'object'
-        ? [rawBn.text || rawBn.why || rawBn.label || rawBn.note, rawBn.buildHint].filter(Boolean).join(' ')
+        ? joinDesc(rawBn.text || rawBn.why || rawBn.label || rawBn.note, adaptHintTone(rawBn.buildHint, bottleneckKey, isChief))
         : '';
-    return { items, bottleneck, calm: !bottleneck };
+    return { items, bottleneck, bottleneckKey, calm: !bottleneck };
   }
 
   function readView(S0, g) {
@@ -208,25 +267,38 @@ const ECONOMY_BAR = (() => {
         <span>${iconSvg(it.icon)}${esc(it.name)}</span>
         <b>${esc(it.val)} · ${esc(STATUS_LABEL[it.state] || '')}</b>
       </div>`).join('');
+      const woodIt = view.items.find(x => x.key === 'wood');
+      const woodSplit = woodIt && Number.isFinite(woodIt.logs) && Number.isFinite(woodIt.fuel)
+        ? `<p class="ec-pop-split"><span>Брёвна: <b>${esc(fmtCount(woodIt.logs))}</b></span><span>Дрова: <b>${esc(fmtCount(woodIt.fuel))}</b></span></p>`
+        : '';
       const bn = view.bottleneck
         ? `<p class="ec-pop-bn">${esc(view.bottleneck)}</p>`
         : '<p class="ec-pop-bn is-calm">Хозяйство деревни в равновесии: дворы обеспечены всем нужным.</p>';
       return `<div class="ec-pop" id="campEconPop" role="dialog" aria-label="Хозяйство деревни">
         <div class="ec-pop-hd"><strong>Хозяйство деревни</strong></div>
         <div class="ec-pop-list">${rows}</div>
+        ${woodSplit}
         ${bn}
       </div>`;
     }
     const it = view.items.find(x => x.key === openKey);
     if (!it) return '<div class="ec-pop" id="campEconPop" hidden></div>';
-    const bn = view.bottleneck
-      ? `<p class="ec-pop-bn">${esc(view.bottleneck)}</p>`
-      : '<p class="ec-pop-bn is-calm">Хозяйство в равновесии: узких мест сейчас нет.</p>';
+    const woodSplit = it.key === 'wood' && Number.isFinite(it.logs) && Number.isFinite(it.fuel)
+      ? `<p class="ec-pop-split"><span>Брёвна: <b>${esc(fmtCount(it.logs))}</b></span><span>Дрова: <b>${esc(fmtCount(it.fuel))}</b></span></p>`
+      : '';
+    const sameBn = !!(view.bottleneckKey && view.bottleneckKey === it.key)
+      || !!(view.bottleneck && it.why && it.why.trim().includes(view.bottleneck.trim()));
+    const bn = sameBn
+      ? '<p class="ec-pop-bn is-focus">Главное узкое место деревни сейчас.</p>'
+      : view.bottleneck
+        ? `<p class="ec-pop-bn"><b>Главное узкое место:</b> ${esc(view.bottleneck)}</p>`
+        : '<p class="ec-pop-bn is-calm">Хозяйство в равновесии: узких мест сейчас нет.</p>';
     return `<div class="ec-pop" id="campEconPop" role="dialog" aria-label="${esc(it.name)}">
       <div class="ec-pop-hd">
         <strong>${esc(it.name)}: ${esc(it.val)}</strong>
         <span class="ec-pop-st is-${it.state}">${esc(STATUS_LABEL[it.state] || '')}</span>
       </div>
+      ${woodSplit}
       <p class="ec-pop-desc">${esc(it.why)}</p>
       ${bn}
     </div>`;
@@ -255,10 +327,12 @@ const ECONOMY_BAR = (() => {
 
     const view = readView(S, g);
     lastView = view;
+    const flowsOn = typeof LOGISTICS_LAYER !== 'undefined' && LOGISTICS_LAYER.isOn ? !!LOGISTICS_LAYER.isOn() : false;
     const sig = [
       g.id, Math.floor((S.tick || 0) / 1),
-      view.items.map(x => `${x.key}:${x.val}:${x.state}`).join(','),
-      view.bottleneck, openKey || ''
+      a.id, g.leader === a.id ? 1 : 0,
+      view.items.map(x => `${x.key}:${x.val}:${x.state}:${x.logs ?? ''}:${x.fuel ?? ''}`).join(','),
+      view.bottleneck, view.bottleneckKey || '', openKey || '', flowsOn ? 1 : 0
     ].join('|');
     if (!force && sig === lastKey) return;
     lastKey = sig;
@@ -281,7 +355,11 @@ const ECONOMY_BAR = (() => {
       ${iconSvg(w.icon)}<span>${esc(mobTxt)}</span>
     </button>`;
 
-    el.innerHTML = `<div class="ec-strip" role="group" aria-label="Пять ресурсов деревни">${chips}</div>${mobBtn}${renderPopover(view)}`;
+    const flowsBtn = `<button type="button" class="ec-flows-btn${flowsOn ? ' on' : ''}" id="campFlowsBtn" data-flows-toggle aria-pressed="${flowsOn}" title="Показать потоки хозяйства деревни на карте">
+      <svg class="ec-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 11.5C5 11.5 5.5 4.5 9.5 4.5H13M10.8 2.5L13.2 4.5L10.8 6.5M2.5 5C4.6 5 5.5 11 9.5 11H13M10.8 9L13.2 11L10.8 13"/></svg><span>Потоки</span>
+    </button>`;
+
+    el.innerHTML = `<div class="ec-strip" role="group" aria-label="Пять ресурсов деревни">${chips}</div>${mobBtn}${flowsBtn}${renderPopover(view)}`;
   }
 
   function close() {

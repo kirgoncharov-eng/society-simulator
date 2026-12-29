@@ -1275,14 +1275,6 @@ body.campaign:not(.full-ui) #vhistx{
     top:98px;z-index:30;
   }
 }
-@media(min-width:901px) and (max-width:1280px){
-  body.campaign:not(.full-ui) .drawer-shell{
-    width:min(342px,calc(100vw - 440px));
-  }
-  body.campaign:not(.full-ui) .camp-dtabs{flex-wrap:nowrap;gap:3px}
-  body.campaign:not(.full-ui) .camp-dtabs button{padding:0 7px;font-size:11.5px;white-space:nowrap}
-  .ec-chip .ec-lbl{display:none}
-}
 body.campaign:not(.full-ui) .v3lab .l3 .l3plaque,
 body.campaign:not(.full-ui) .v3lab .l3person.is-sel,
 body.campaign:not(.full-ui) .v3lab .l3old{
@@ -1295,14 +1287,24 @@ body.campaign:not(.full-ui) .v3lab .l3old{
 body.campaign:not(.full-ui) .v3lab .l3 .l3pop{color:#7a5614!important}
 body.campaign:not(.full-ui) .v3lab .l3 small{color:rgba(44,34,22,.85)!important;text-shadow:0 1px 2px rgba(249,243,229,.9)}
 .camp-dtabs{display:none}
-body.campaign:not(.full-ui) .camp-dtabs{display:flex;gap:4px;flex-wrap:wrap}
+body.campaign:not(.full-ui) .camp-dtabs{display:flex;gap:4px;flex-wrap:nowrap;min-width:0}
 body.campaign:not(.full-ui) .camp-dtabs button{
   min-height:28px;padding:0 10px;border-radius:7px;font:600 12px Inter,system-ui,sans-serif;
   background:rgba(138,104,56,.08);border:1px solid transparent;color:#5d4b36;
+  white-space:nowrap;flex:0 0 auto;
 }
 body.campaign:not(.full-ui) .camp-dtabs button:hover{color:#2c241b;border-color:rgba(154,114,54,.38)}
 body.campaign:not(.full-ui) .camp-dtabs button.on{
   background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809;
+}
+@media(min-width:901px) and (max-width:1280px){
+  body.campaign:not(.full-ui) .drawer-shell{
+    width:min(342px,calc(100vw - 440px));
+  }
+  body.campaign:not(.full-ui) .drawer-top{padding:8px 9px;gap:5px}
+  body.campaign:not(.full-ui) .camp-dtabs{flex-wrap:nowrap;gap:2px}
+  body.campaign:not(.full-ui) .camp-dtabs button{padding:0 6px;font-size:11px;min-height:26px;white-space:nowrap}
+  .ec-chip .ec-lbl{display:none}
 }
 body.campaign:not(.full-ui) .vhist{
   background:linear-gradient(180deg,#f8f2e2 0%,#f0e5cb 100%);
@@ -1520,7 +1522,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 /* Compact 5-resource village economy bar inside #campTop (49-economy-bar.js) */
 .camp-econ{
   position:relative;pointer-events:auto;
-  display:flex;align-items:center;justify-content:center;
+  display:flex;align-items:center;justify-content:center;gap:5px;
 }
 .camp-econ[hidden]{display:none}
 .ec-strip{
@@ -1575,8 +1577,113 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ec-pop-st.is-tight{background:rgba(186,130,34,.20);color:#754a0c}
 .ec-pop-st.is-short{background:rgba(166,55,46,.16);color:#8a2319}
 .ec-pop-desc{margin:0 0 6px;color:#3d3022}
+.ec-pop-split{
+  display:flex;align-items:center;gap:12px;margin:4px 0 6px;padding:4px 8px;border-radius:7px;
+  background:rgba(138,104,56,.10);border:1px solid rgba(154,114,54,.26);
+  font:500 11.5px/1.3 Inter,system-ui,sans-serif;color:#4a3b2a;font-variant-numeric:tabular-nums;
+}
+.ec-pop-split b{color:#241a10;font-weight:700}
 .ec-pop-bn{margin:6px 0 0;padding:5px 8px;border-radius:7px;background:rgba(166,55,46,.09);border-left:3px solid #a8422f;font-size:12px;color:#5e2016}
 .ec-pop-bn.is-calm{background:rgba(60,113,70,.09);border-left-color:#4b7f46;color:#2b502a}
+.ec-pop-bn.is-focus{background:rgba(186,130,34,.13);border-left-color:#a87624;color:#5a3b0b;font-weight:500}
+.ec-flows-btn{
+  display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 9px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(250,244,229,.95),rgba(239,227,199,.94));
+  border:1.2px solid rgba(150,112,54,.60);color:#3a2c1c;cursor:pointer;
+  font:600 11.5px/1.15 Inter,system-ui,sans-serif;white-space:nowrap;
+  box-shadow:0 4px 12px rgba(34,24,10,.16),inset 0 1px 0 rgba(255,252,244,.75);
+  transition:background .14s,border-color .14s,color .14s;
+}
+.ec-flows-btn:hover{border-color:#966820;background:linear-gradient(180deg,#fffbf0,#f4ead1);color:#241809}
+.ec-flows-btn.on{
+  background:linear-gradient(180deg,#f0d48a,#d6a850);border-color:#8f621c;color:#241809;
+  box-shadow:0 4px 14px rgba(130,86,20,.26),inset 0 1px 0 rgba(255,250,235,.8);
+}
+.ec-flows-btn .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ra-cost-need{display:block;margin-top:3px;font-style:normal;color:#7a4d1a;font-weight:500}
+
+/* Phase B: Compact 3D Shop / Own-Building Card (#shopCard3D, 49-shop-card.js) */
+.shop-card3d{
+  position:absolute;z-index:27;width:min(282px,calc(100% - 20px));
+  padding:11px 12px 11px;border-radius:12px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);
+  border:1.5px solid rgba(154,114,54,.72);color:#2c241b;
+  box-shadow:0 14px 34px rgba(28,20,8,.30),inset 0 0 0 1.5px rgba(255,252,244,.74);
+  font:400 12.5px/1.4 Inter,system-ui,sans-serif;pointer-events:auto;
+}
+.shop-card3d[hidden]{display:none}
+.sc3-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.sc3-title-wrap{min-width:0}
+.sc3-title{margin:0;font:700 15.5px/1.18 "Source Serif 4",Georgia,serif;color:#241a10}
+.sc3-owner{margin:2px 0 0;font-size:11.5px;color:#68553d}
+.sc3-x{
+  width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle at 35% 30%,#bc483c,#8d2921);border:1.2px solid #6b1d16;
+  color:#fbf3e2;font:600 15px/1 Inter,system-ui,sans-serif;cursor:pointer;
+}
+.sc3-x:hover{filter:brightness(1.08)}
+.sc3-badges{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 7px}
+.sc3-st{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font:600 10.5px/1.2 Inter,system-ui,sans-serif;border:1px solid transparent}
+.sc3-st.is-work{background:rgba(68,122,74,.16);border-color:rgba(68,122,74,.42);color:#26532c}
+.sc3-st.is-build{background:rgba(186,130,34,.20);border-color:rgba(164,114,32,.46);color:#6e460c}
+.sc3-st.is-idle{background:rgba(176,72,48,.14);border-color:rgba(166,55,46,.42);color:#852319}
+.sc3-st.is-calm{background:rgba(138,104,56,.12);border-color:rgba(154,114,54,.36);color:#5c482e}
+.sc3-stats{
+  display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin:0 0 7px;padding:6px 8px;border-radius:8px;
+  background:rgba(255,251,242,.66);border:1px solid rgba(154,114,54,.28);font-variant-numeric:tabular-nums;
+}
+.sc3-stat span{display:block;font-size:10.5px;color:#725d42}
+.sc3-stat b{display:block;font-size:12.5px;color:#241a10;font-weight:700}
+.sc3-stat.is-up b{color:#295c30}
+.sc3-stat.is-down b{color:#9a281d}
+.sc3-bar{display:block;height:6px;border-radius:999px;background:rgba(138,104,56,.18);overflow:hidden;margin:0 0 7px}
+.sc3-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8aa54,#a87422)}
+.sc3-line{margin:0 0 5px;font-size:12px;color:#3d3022}
+.sc3-line b{color:#241a10;font-weight:600}
+.sc3-idle{
+  margin:4px 0 8px;padding:5px 8px;border-radius:7px;
+  background:rgba(166,55,46,.10);border-left:3px solid #a8422f;font-size:11.5px;color:#6b2117;
+}
+.sc3-acts{display:flex;gap:6px;margin-top:8px}
+.sc3-btn{
+  flex:1;min-height:30px;padding:4px 10px;border-radius:8px;cursor:pointer;
+  font:600 12px/1.2 Inter,system-ui,sans-serif;border:1px solid rgba(154,114,54,.52);
+  background:#faf4e6;color:#2c241b;
+}
+.sc3-btn:hover{border-color:#966820;background:#fffcf4}
+.sc3-btn.is-main{
+  background:linear-gradient(180deg,#edd085,#d6a952);border-color:#8f621c;color:#241809;
+}
+.sc3-btn.is-main:hover{background:linear-gradient(180deg,#f3da97,#dfb35d)}
+
+/* Phase B: Soft 3D Village Logistics Overlay (64-logistics-layer.js) */
+.logi-wrap{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.logi-wrap[hidden]{display:none}
+.logi-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.logi-halo{fill:none;stroke:rgba(250,244,229,.58);stroke-linecap:round}
+.logi-path{fill:none;stroke-linecap:round;stroke-dasharray:8 6;animation:logiFlow 1.7s linear infinite}
+.logi-path.is-idle{stroke-dasharray:4 7;opacity:.45;animation:none}
+@keyframes logiFlow{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.logi-path{animation:none}}
+.logi-labs{position:absolute;inset:0;pointer-events:none}
+.logi-pill{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:default;
+  display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;
+  background:rgba(250,244,229,.92);border:1.2px solid var(--lc,#9a7236);color:#2b2116;
+  font:600 10.5px/1.25 Inter,system-ui,sans-serif;white-space:nowrap;
+  box-shadow:0 2px 8px rgba(24,18,10,.20);
+}
+.logi-pill i{width:7px;height:7px;border-radius:50%;background:var(--lc,#9a7236);flex-shrink:0}
+.logi-pill em{font-style:normal;color:#6c563a;font-weight:500}
+.logi-bn-pin{
+  position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(254,244,236,.96),rgba(247,228,216,.95));
+  border:1.4px solid #a8422f;color:#781f15;font:600 11px/1.25 Inter,system-ui,sans-serif;
+  white-space:nowrap;box-shadow:0 3px 12px rgba(96,26,18,.26);
+}
+.logi-bn-pin:hover{border-color:#7c2015;transform:translate(-50%,-108%)}
+.logi-bn-ring{fill:rgba(176,62,46,.12);stroke:#a8422f;stroke-width:1.8;stroke-dasharray:4 3}
 .ec-pop-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.24)}
 .ec-pop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
 .ec-pop-row span{display:inline-flex;align-items:center;gap:5px;color:#4a3b2a}
@@ -2007,6 +2114,7 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   .cr-name{max-width:44vw}
   .ec-strip{display:none}
   .ec-mob-btn{display:inline-flex}
+  .ec-flows-btn{min-height:24px;padding:2px 8px;font-size:11px}
   .ec-pop{left:auto;right:0;transform:none}
 }
 
@@ -61475,11 +61583,13 @@ function buildingLineIds3D(W0) {
 }
 
 function heroOwnBuildingWord3D(word) {
-  const w = String(word || 'постройка');
-  if (/^свой /.test(w)) return `Ваш ${w.slice(5)}`;
-  if (w === 'углежоги' || w === 'качели') return `Ваши ${w}`;
-  if (w === 'святилище' || w === 'кладбище' || w === 'место схода') return `Ваше ${w}`;
-  if (/(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|пристань|лодка|печь|кузня|солеварня|мельница|дорога|ограда)$/i.test(w)) {
+  const w = String(word || 'постройка').trim();
+  if (/^свой /i.test(w)) return `Ваш ${w.slice(5)}`;
+  if (/^своя /i.test(w)) return `Ваша ${w.slice(5)}`;
+  if (/^своё /i.test(w)) return `Ваше ${w.slice(5)}`;
+  if (/^(углежоги|качели)$/i.test(w)) return `Ваши ${w}`;
+  if (/^(святилище|кладбище|место схода|городище|ристалище|(?:новое )?поле)$/i.test(w)) return `Ваше ${w}`;
+  if (/^(часовня|молельня|яма|постройка|перестройка|починка|ткацкая)\b|(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|ткацкая|коптильня|корчма|пристань|лодка|печь|кузня|солеварня|мельница|пасека|вышка|купель|дорога|ограда|лавка|площадка)$/i.test(w)) {
     return `Ваша ${w}`;
   }
   return `Ваш ${w}`;
@@ -61866,8 +61976,9 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
       if (!tag) continue;
       const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
       const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
-      const yrB = Math.floor((b.built || 0) / 360);
-      const label = tag === 'hero' ? `★ ${heroOwnBuildingWord3D(word)} · г.${yrB}` : `★ ${capW} рода · г.${yrB}`;
+      const yrB = Math.floor((b.built ?? b.started ?? 0) / 360);
+      const yrTag = b.state === 'building' ? 'строится' : `г.${yrB}`;
+      const label = tag === 'hero' ? `★ ${heroOwnBuildingWord3D(word)} · ${yrTag}` : `★ ${capW} рода · ${yrTag}`;
       shown.push({ g, b, label, tag });
     }
   }
@@ -61880,10 +61991,19 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
     if (sy < 92 || sy > h - 78) continue;
     const bw = Math.max(96, item.label.length * 6.8 + 18), bh = 22;
-    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
-    if (hit3D(x1, y1, x2, y2, 4)) continue;
-    placed3D.push({ x1, y1, x2, y2 });
-    out.push(`<span class="l3bmem${item.tag === 'hero' ? ' is-hero' : ''}" data-bcard="${item.g.id}:${item.b.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Открыть карточку постройки">${esc(item.label)}</span>`);
+    let chosen = null;
+    for (const [ox, oy] of [[0, 0], [0, -26], [0, 26], [48, -16], [-48, -16], [0, -52], [0, 52], [72, 0], [-72, 0]]) {
+      const px = sx + ox, py = sy + oy;
+      if (py < 92 || py > h - 78 || px - bw * 0.5 < 8 || px + bw * 0.5 > w - 8) continue;
+      const x1 = px - bw * 0.5, y1 = py - bh, x2 = px + bw * 0.5, y2 = py + 4;
+      if (!hit3D(x1, y1, x2, y2, 4)) {
+        chosen = { px, py, x1, y1, x2, y2 };
+        break;
+      }
+    }
+    if (!chosen) continue;
+    placed3D.push({ x1: chosen.x1, y1: chosen.y1, x2: chosen.x2, y2: chosen.y2 });
+    out.push(`<span class="l3bmem${item.tag === 'hero' ? ' is-hero' : ''}" data-bcard="${item.g.id}:${item.b.id}" style="left:${chosen.px.toFixed(0)}px;top:${chosen.py.toFixed(0)}px" title="Открыть карточку постройки">${esc(item.label)}</span>`);
   }
 }
 
@@ -63737,6 +63857,7 @@ function renderThingCard() {
   el.innerHTML = html;
 }
 function selectThing(hit) {
+  if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close();
   sel = null; follow = false; followVillage = directed = null;
   if (typeof selHouse !== 'undefined') selHouse = null;
   selThing = hit;
@@ -63748,6 +63869,7 @@ function clickWorld(x, y, tol, person) {
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (!person) { SAY.id = null; if (SAY.el) SAY.el.hidden = true; }
   if (person) {
+    if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close();
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onPersonClick && DAY_SCENE.onPersonClick(person)) return true;
     if (typeof selHouse !== 'undefined') selHouse = null;
     selThing = null; sel = person.id; followVillage = directed = null;
@@ -63755,8 +63877,10 @@ function clickWorld(x, y, tol, person) {
     return true;
   }
   const hitH = typeof pickHouseAt === 'function' ? pickHouseAt(x, y) : null;
-  if (hitH) { selThing = null; selectHouseCard(hitH.gid, hitH.hid); return true; }
+  if (hitH) { if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close(); selThing = null; selectHouseCard(hitH.gid, hitH.hid); return true; }
   const hit = pickWorld(x, y, tol);
+  if (hit && hit.kind === 'build' && typeof SHOP_CARD !== 'undefined' && SHOP_CARD.tryOpen(hit.gid, hit.bid)) return true;
+  if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close();
   if (hit && hit.kind !== 'village') { selectThing(hit); return true; }
   return hit ? (selectThing(hit), true) : false;
 }
@@ -63779,7 +63903,9 @@ $('v3lab').addEventListener('pointerdown', ev => {
   if (bc) {
     ev.preventDefault(); ev.stopPropagation();
     const parts = bc.dataset.bcard.split(':');
-    selectThing({ kind: 'build', gid: +parts[0], bid: parts.slice(1).join(':') });
+    const gid = +parts[0], bid = parts.slice(1).join(':');
+    if (typeof SHOP_CARD !== 'undefined' && SHOP_CARD.tryOpen(gid, bid)) return;
+    selectThing({ kind: 'build', gid, bid });
     return;
   }
   const fs = ev.target.closest && ev.target.closest('[data-fish-spot]');
@@ -67905,8 +68031,55 @@ const ECONOMY_BAR = (() => {
     return bs.some(b => b && b.kind === kind && b.state !== 'ruin' && b.state !== 'burned');
   }
 
+  function isHeroChief(S0, g) {
+    if (!S0 || !g || typeof heroA !== 'function') return false;
+    const a = heroA();
+    return !!(a && g.leader === a.id);
+  }
+
+  // Rewrite chief-style imperative hints into resident-appropriate phrasing when the hero is not the chief.
+  function adaptHintTone(text, key, isChief) {
+    const s = String(text || '').trim();
+    if (!s || isChief) return s;
+    const exact = {
+      'Отправьте людей за рыбой и на охоту.': 'Можно порыбачить, пойти на промысел или поднять вопрос на сходе.',
+      'Сложите хлеб в амбар.': 'Можно вынести постройку амбара на сход.',
+      'Заготовьте хворост для очагов.': 'Можно нарубить дров или заготовить хворост для очагов.',
+      'Пошлите лесорубов за брёвнами.': 'Можно нарубить брёвен или вынести стройку на сход.',
+      'Поставьте ткацкую избу.': 'Можно открыть свою ткацкую или вынести стройку на сход.',
+      'Выменяйте шерсть или заведите овец.': 'Пригодится шерсть с торга или свой скот на дворе.',
+      'Постройте мастерскую.': 'Можно вынести постройку мастерской на сход.',
+      'Принесите камень в мастерскую.': 'В мастерской ждут камень — можно подсобить с добычей.',
+      'Поручите мастеру сделать орудия.': 'Стоит подсобить в мастерской или выменять орудия.',
+      'Коптите улов на дровах.': 'Улов можно закоптить в коптильне без соли.',
+      'Выменяйте соль или поставьте коптильню.': 'Можно открыть свою коптильню или выменять соль.'
+    };
+    if (exact[s]) return exact[s];
+    if (/^(Пошлите|Отправьте|Поручите|Велите)\b/i.test(s)) {
+      if (key === 'wood') return 'Можно нарубить брёвен или вынести стройку на сход.';
+      if (key === 'food') return 'Можно порыбачить, пойти на промысел или поднять вопрос на сходе.';
+      if (key === 'tools') return 'Стоит подсобить в мастерской или вынести стройку на сход.';
+      return 'Можно подсобить своим трудом или вынести вопрос на сход.';
+    }
+    if (/^(Постройте|Поставьте)\b/i.test(s)) {
+      if (key === 'cloth') return 'Можно открыть свою ткацкую или вынести стройку на сход.';
+      if (key === 'salt') return 'Можно открыть свою коптильню или вынести стройку на сход.';
+      return 'Можно вынести стройку на сход или взяться за своё дело.';
+    }
+    return s;
+  }
+
+  function joinDesc(a, b) {
+    const t1 = String(a || '').trim();
+    const t2 = String(b || '').trim();
+    if (!t1) return t2;
+    if (!t2 || t1.includes(t2)) return t1;
+    return `${t1} ${t2}`;
+  }
+
   function buildFallbackView(S0, g) {
     const n = Math.max(1, (g.members || []).length);
+    const isChief = isHeroChief(S0, g);
     const season = typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function'
       ? SIM.seasonOf(S0.tick, S0.climate)
       : Math.floor(((S0.tick || 0) % 360) / 90);
@@ -67932,15 +68105,18 @@ const ECONOMY_BAR = (() => {
           ? 'Снопы сохнут под открытым небом — с овином урожай сохранится лучше.'
           : `Общий запас: ${typeof measW === 'function' ? measW(treas) : `${Math.round(treas)} мер`} на ${n} чел. (${fmtMonths(months)}).`;
 
-    // 2. Wood (logs & firewood)
-    const wood = Math.max(0, g.wood || 0);
+    // 2. Wood (logs & firewood separately)
+    const logs = Math.max(0, g.wood || 0);
+    const fuel = Math.max(0, g.fuel || 0);
+    const wood = logs + fuel;
     const woodNeed = Math.max(8, n * (season === 0 ? 1.5 : 1.1));
-    const woodSt = wood < Math.max(4, n * 0.45) ? 'short' : wood < woodNeed ? 'tight' : 'ok';
+    const woodSt = logs < Math.max(3, n * 0.35) ? 'short' : wood < woodNeed ? 'tight' : 'ok';
+    const woodHint = adaptHintTone(fuel < n * 0.8 ? 'Заготовьте хворост для очагов.' : 'Пошлите лесорубов за брёвнами.', 'wood', isChief);
     const woodWhy = woodSt === 'short'
-      ? (g.woodCell == null ? 'Ближний лес сведён — дрова и брёвна приходится возить издалека.' : 'Брёвен и дров не хватает на стройку и топки.')
+      ? joinDesc(g.woodCell == null ? 'Ближний лес сведён — дрова и брёвна приходится возить издалека.' : 'Брёвен и дров не хватает на стройку и топки.', woodHint)
       : woodSt === 'tight'
         ? 'Леса хватает на очаги, но на крупную стройку придётся нарубить ещё.'
-        : `В запасе ${fmtCount(wood)} возов брёвен и дров — хватит на очаги и починку.`;
+        : `В запасе ${fmtCount(logs)} брёвен и ${fmtCount(fuel)} дров — хватит на очаги и починку.`;
 
     // 3. Cloth & warmth
     const cloth = Math.max(0, g.cloth || 0);
@@ -67950,7 +68126,7 @@ const ECONOMY_BAR = (() => {
     const clothSt = cloth < Math.max(1, n * 0.2) ? 'short' : cloth < clothNeed ? 'tight' : 'ok';
     const clothWhy = clothSt !== 'ok'
       ? (!hasLoom && wool >= 1
-          ? 'Шерсть лежит в мешках без дела — нужна ткацкая изба.'
+          ? joinDesc('Шерсть лежит в мешках без дела — нужна ткацкая изба.', adaptHintTone('Поставьте ткацкую избу.', 'cloth', isChief))
           : flock < 3
             ? 'Мало скота на шерсть — к зиме дворам не хватит тёплой одежды.'
             : 'К зиме не хватает тёплой ткани — нужна ткацкая изба и пряжа.')
@@ -67963,7 +68139,7 @@ const ECONOMY_BAR = (() => {
     const toolsSt = tools < Math.max(2, n * 0.35) ? 'short' : tools < toolsNeed ? 'tight' : 'ok';
     const toolsWhy = toolsSt !== 'ok'
       ? (!hasWorkshop
-          ? 'Нет мастерской — чинить и ладить орудия почти некому.'
+          ? joinDesc('Нет мастерской — чинить и ладить орудия почти некому.', adaptHintTone('Постройте мастерскую.', 'tools', isChief))
           : 'Орудий не хватает на всех работников — труд в поле и лесу идёт медленнее.')
       : (!hasSmithy && iron < 1
           ? `Орудий ${fmtCount(tools)}, но все каменные — с кузней работа пойдёт быстрее.`
@@ -67989,7 +68165,7 @@ const ECONOMY_BAR = (() => {
 
     const items = [
       { key: 'food', name: 'Еда', icon: 'grain', val: fmtMonths(months), state: foodSt, why: foodWhy },
-      { key: 'wood', name: 'Лес', icon: 'forest', val: fmtCount(wood), state: woodSt, why: woodWhy },
+      { key: 'wood', name: 'Лес', icon: 'forest', val: fmtCount(wood), state: woodSt, why: woodWhy, logs, fuel },
       { key: 'cloth', name: 'Тепло', icon: 'cloth', val: fmtCount(cloth), state: clothSt, why: clothWhy },
       { key: 'tools', name: 'Орудия', icon: 'anvil', val: fmtCount(tools), state: toolsSt, why: toolsWhy },
       { key: 'salt', name: 'Соль', icon: 'salt', val: saltVal, state: saltSt, why: saltWhy }
@@ -67997,21 +68173,23 @@ const ECONOMY_BAR = (() => {
 
     // Pick the single clearest village bottleneck
     let bottleneck = '';
-    if (foodSt === 'short') bottleneck = 'Главное узкое место: не хватает еды до новой жатвы.';
-    else if (!hasGranary && months >= 2.5) bottleneck = 'Без амбара зерно сыреет в ямах и убывает.';
-    else if (clothSt === 'short' && coldSoon) bottleneck = 'К зиме не хватает тёплой ткани — нужна ткацкая изба.';
-    else if (woodSt === 'short') bottleneck = 'Деревне не хватает леса и дров на очаги и срубы.';
-    else if (toolsSt === 'short') bottleneck = !hasWorkshop ? 'Нет мастерской — работникам не хватает орудий.' : 'Орудия износились быстрее, чем их чинят.';
-    else if (saltSt === 'short') bottleneck = 'Без соли и коптильни рыба и мясо быстро портятся.';
-    else if (clothSt === 'short') bottleneck = !hasLoom ? 'К холодам не хватает ткани — нужна ткацкая изба.' : 'Мало шерсти на тёплую одежду.';
-    else if (!hasSmoke && !hasSalt && fresh > n * 0.4) bottleneck = 'Рыба и мясо портятся без соли и дыма.';
+    let bottleneckKey = null;
+    if (foodSt === 'short') { bottleneck = 'Не хватает еды до новой жатвы.'; bottleneckKey = 'food'; }
+    else if (!hasGranary && months >= 2.5) { bottleneck = 'Без амбара зерно сыреет в ямах и убывает.'; bottleneckKey = 'food'; }
+    else if (clothSt === 'short' && coldSoon) { bottleneck = 'К зиме не хватает тёплой ткани — нужна ткацкая изба.'; bottleneckKey = 'cloth'; }
+    else if (woodSt === 'short') { bottleneck = 'Деревне не хватает леса и дров на очаги и срубы.'; bottleneckKey = 'wood'; }
+    else if (toolsSt === 'short') { bottleneck = !hasWorkshop ? 'Нет мастерской — работникам не хватает орудий.' : 'Орудия износились быстрее, чем их чинят.'; bottleneckKey = 'tools'; }
+    else if (saltSt === 'short') { bottleneck = 'Без соли и коптильни рыба и мясо быстро портятся.'; bottleneckKey = 'salt'; }
+    else if (clothSt === 'short') { bottleneck = !hasLoom ? 'К холодам не хватает ткани — нужна ткацкая изба.' : 'Мало шерсти на тёплую одежду.'; bottleneckKey = 'cloth'; }
+    else if (!hasSmoke && !hasSalt && fresh > n * 0.4) { bottleneck = 'Рыба и мясо портятся без соли и дыма.'; bottleneckKey = 'salt'; }
 
-    return { items, bottleneck, calm: !bottleneck };
+    return { items, bottleneck, bottleneckKey, calm: !bottleneck };
   }
 
   function adaptEngineView(ev, S0, g) {
     if (!ev || typeof ev !== 'object') return buildFallbackView(S0, g);
     const fb = buildFallbackView(S0, g);
+    const isChief = isHeroChief(S0, g);
     const mapOne = (key, fbItem) => {
       const src = ev[key];
       if (!src || typeof src !== 'object') return fbItem;
@@ -68024,19 +68202,26 @@ const ECONOMY_BAR = (() => {
       else if (Number.isFinite(src.value)) val = key === 'food' ? fmtMonths(src.value) : fmtCount(src.value);
       else if (Number.isFinite(src.amount)) val = key === 'food' ? fmtMonths(src.amount) : fmtCount(src.amount);
       else if (Number.isFinite(src.qty)) val = fmtCount(src.qty);
-      const hint = typeof src.bottleneck === 'string' && src.bottleneck ? ` ${src.bottleneck}` : '';
-      const why = (src.why || src.note || src.tip || src.text || fbItem.why) + hint;
+      const rawHint = typeof src.bottleneck === 'string' && src.bottleneck ? adaptHintTone(src.bottleneck, key, isChief) : '';
+      const baseWhy = src.why || src.note || src.tip || src.text || fbItem.why;
+      const why = joinDesc(baseWhy, rawHint);
       const name = src.label || src.name || fbItem.name;
-      return { ...fbItem, name, val, state, why };
+      const extra = {};
+      if (key === 'wood') {
+        extra.logs = Number.isFinite(src.logs) ? Math.max(0, src.logs) : Math.max(0, g.wood || 0);
+        extra.fuel = Number.isFinite(src.fuel) ? Math.max(0, src.fuel) : Math.max(0, g.fuel || 0);
+      }
+      return { ...fbItem, ...extra, name, val, state, why };
     };
     const items = fb.items.map(it => mapOne(it.key, it));
     const rawBn = ev.bottleneck;
+    const bottleneckKey = rawBn && typeof rawBn === 'object' ? (rawBn.k || rawBn.key || null) : null;
     const bottleneck = typeof rawBn === 'string'
-      ? rawBn
+      ? adaptHintTone(rawBn, bottleneckKey, isChief)
       : rawBn && typeof rawBn === 'object'
-        ? [rawBn.text || rawBn.why || rawBn.label || rawBn.note, rawBn.buildHint].filter(Boolean).join(' ')
+        ? joinDesc(rawBn.text || rawBn.why || rawBn.label || rawBn.note, adaptHintTone(rawBn.buildHint, bottleneckKey, isChief))
         : '';
-    return { items, bottleneck, calm: !bottleneck };
+    return { items, bottleneck, bottleneckKey, calm: !bottleneck };
   }
 
   function readView(S0, g) {
@@ -68066,25 +68251,38 @@ const ECONOMY_BAR = (() => {
         <span>${iconSvg(it.icon)}${esc(it.name)}</span>
         <b>${esc(it.val)} · ${esc(STATUS_LABEL[it.state] || '')}</b>
       </div>`).join('');
+      const woodIt = view.items.find(x => x.key === 'wood');
+      const woodSplit = woodIt && Number.isFinite(woodIt.logs) && Number.isFinite(woodIt.fuel)
+        ? `<p class="ec-pop-split"><span>Брёвна: <b>${esc(fmtCount(woodIt.logs))}</b></span><span>Дрова: <b>${esc(fmtCount(woodIt.fuel))}</b></span></p>`
+        : '';
       const bn = view.bottleneck
         ? `<p class="ec-pop-bn">${esc(view.bottleneck)}</p>`
         : '<p class="ec-pop-bn is-calm">Хозяйство деревни в равновесии: дворы обеспечены всем нужным.</p>';
       return `<div class="ec-pop" id="campEconPop" role="dialog" aria-label="Хозяйство деревни">
         <div class="ec-pop-hd"><strong>Хозяйство деревни</strong></div>
         <div class="ec-pop-list">${rows}</div>
+        ${woodSplit}
         ${bn}
       </div>`;
     }
     const it = view.items.find(x => x.key === openKey);
     if (!it) return '<div class="ec-pop" id="campEconPop" hidden></div>';
-    const bn = view.bottleneck
-      ? `<p class="ec-pop-bn">${esc(view.bottleneck)}</p>`
-      : '<p class="ec-pop-bn is-calm">Хозяйство в равновесии: узких мест сейчас нет.</p>';
+    const woodSplit = it.key === 'wood' && Number.isFinite(it.logs) && Number.isFinite(it.fuel)
+      ? `<p class="ec-pop-split"><span>Брёвна: <b>${esc(fmtCount(it.logs))}</b></span><span>Дрова: <b>${esc(fmtCount(it.fuel))}</b></span></p>`
+      : '';
+    const sameBn = !!(view.bottleneckKey && view.bottleneckKey === it.key)
+      || !!(view.bottleneck && it.why && it.why.trim().includes(view.bottleneck.trim()));
+    const bn = sameBn
+      ? '<p class="ec-pop-bn is-focus">Главное узкое место деревни сейчас.</p>'
+      : view.bottleneck
+        ? `<p class="ec-pop-bn"><b>Главное узкое место:</b> ${esc(view.bottleneck)}</p>`
+        : '<p class="ec-pop-bn is-calm">Хозяйство в равновесии: узких мест сейчас нет.</p>';
     return `<div class="ec-pop" id="campEconPop" role="dialog" aria-label="${esc(it.name)}">
       <div class="ec-pop-hd">
         <strong>${esc(it.name)}: ${esc(it.val)}</strong>
         <span class="ec-pop-st is-${it.state}">${esc(STATUS_LABEL[it.state] || '')}</span>
       </div>
+      ${woodSplit}
       <p class="ec-pop-desc">${esc(it.why)}</p>
       ${bn}
     </div>`;
@@ -68113,10 +68311,12 @@ const ECONOMY_BAR = (() => {
 
     const view = readView(S, g);
     lastView = view;
+    const flowsOn = typeof LOGISTICS_LAYER !== 'undefined' && LOGISTICS_LAYER.isOn ? !!LOGISTICS_LAYER.isOn() : false;
     const sig = [
       g.id, Math.floor((S.tick || 0) / 1),
-      view.items.map(x => `${x.key}:${x.val}:${x.state}`).join(','),
-      view.bottleneck, openKey || ''
+      a.id, g.leader === a.id ? 1 : 0,
+      view.items.map(x => `${x.key}:${x.val}:${x.state}:${x.logs ?? ''}:${x.fuel ?? ''}`).join(','),
+      view.bottleneck, view.bottleneckKey || '', openKey || '', flowsOn ? 1 : 0
     ].join('|');
     if (!force && sig === lastKey) return;
     lastKey = sig;
@@ -68139,7 +68339,11 @@ const ECONOMY_BAR = (() => {
       ${iconSvg(w.icon)}<span>${esc(mobTxt)}</span>
     </button>`;
 
-    el.innerHTML = `<div class="ec-strip" role="group" aria-label="Пять ресурсов деревни">${chips}</div>${mobBtn}${renderPopover(view)}`;
+    const flowsBtn = `<button type="button" class="ec-flows-btn${flowsOn ? ' on' : ''}" id="campFlowsBtn" data-flows-toggle aria-pressed="${flowsOn}" title="Показать потоки хозяйства деревни на карте">
+      <svg class="ec-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 11.5C5 11.5 5.5 4.5 9.5 4.5H13M10.8 2.5L13.2 4.5L10.8 6.5M2.5 5C4.6 5 5.5 11 9.5 11H13M10.8 9L13.2 11L10.8 13"/></svg><span>Потоки</span>
+    </button>`;
+
+    el.innerHTML = `<div class="ec-strip" role="group" aria-label="Пять ресурсов деревни">${chips}</div>${mobBtn}${flowsBtn}${renderPopover(view)}`;
   }
 
   function close() {
@@ -69710,7 +69914,19 @@ function raiseBiz() {
 const raiseTabs = V => [['own', 'Для себя'], ...(V.common ? [['common', V.common.folk ? 'Предложить деревне' : 'Для деревни']] : []), ...(raiseBiz().length ? [['biz', 'Своё дело']] : [])].sort((p, q) => (V.common && !V.common.folk ? (q[0] === 'common') - (p[0] === 'common') : 0));
 function raiseBizHtml() {
   const d = raiseDraft() || (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'business'), B = S.hero.build;
-  const list = r => { const no = r.no || (B && B.k === r.kind ? 'это уже строят' : ''); return `<button type="button" class="ra-kind" data-raise-kind="${r.kind}" data-biz${no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(r.kind)}</span><span><b>${esc(r.title)}</b><small>${esc(no ? no[0].toUpperCase() + no.slice(1) : r.why || '')}</small>${no ? '' : `${r.forecast ? `<em>${esc(r.forecast)}</em>` : ''}${r.price || r.wood ? `<em>${esc([r.wood ? `брёвен нужно ${raiseNum(r.wood)}, своих ${raiseNum(r.own || 0)}${r.buy ? `, купите ${raiseNum(r.buy)}` : ''}` : '', r.price ? typeof r.price === 'string' ? r.price : `цена: ${measW(r.price)} зерна` : ''].filter(Boolean).join('; '))}</em>` : ''}`}</span></button>`; };
+  const a = typeof heroA === 'function' ? heroA() : null;
+  const haveGrain = a ? measW(a.wealth || 0) : '';
+  const list = r => {
+    const no = r.no || (B && B.k === r.kind ? 'это уже строят' : '');
+    const woodPart = r.wood ? `брёвен нужно ${raiseNum(r.wood)}, своих ${raiseNum(r.own || 0)}${r.buy ? `, докупить ${raiseNum(r.buy)}` : ''}` : '';
+    const pricePart = r.price
+      ? (typeof r.price === 'string'
+        ? r.price
+        : `зерна нужно ${measW(r.price)}${no && haveGrain ? ` (у вас ${haveGrain})` : ''}`)
+      : '';
+    const costLine = [woodPart, pricePart].filter(Boolean).join('; ');
+    return `<button type="button" class="ra-kind" data-raise-kind="${r.kind}" data-biz${no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(r.kind)}</span><span><b>${esc(r.title)}</b><small>${esc(no ? no[0].toUpperCase() + no.slice(1) : r.why || '')}</small>${!no && r.forecast ? `<em>${esc(r.forecast)}</em>` : ''}${costLine ? `<em${no ? ' class="ra-cost-need"' : ''}>${esc(costLine)}</em>` : ''}</span></button>`;
+  };
   return `${d ? '<p class="ra-note">Ждёт рассвета…</p>' : ''}<div class="ra-list">${raiseBiz().map(list).join('')}</div>`;
 }
 function raiseActsHtml(m) { // three choices that wait for the same thing are one line
@@ -71133,6 +71349,423 @@ function workCard() {
 document.addEventListener('click', ev => {
   if (ev.target.closest?.('[data-change-work]') && heroOn()) workCard();
 });
+/* ---------- Фаза Б: Компактная 3D-карточка своего дела и постройки (Settlers / Anno) ---------- */
+// Pure read-only UI card anchored directly beside a clicked hero business or hero-initiated building on the 3D/2D map.
+// Reads SIM.logisticsView(S, g) (when available) + SIM.heroBusiness(S) + g.builds + SIM.builtView(S, g.id, b.id).
+// Never mutates S or S.rng; strictly avoids overlapping #campHeroCard, #campTimeDock, #campTop, and other HUD anchors.
+
+const SHOP_CARD = (() => {
+  const SHOP_KINDS = new Set(['smokehouse', 'loom', 'tavern', 'mill']);
+  let state = null; // { gid, bid }
+  let el = null;
+  let lastHtml = '';
+  let rafOn = false;
+  let openedAt = 0;
+
+  function findBuild(g, bid) {
+    if (!g || !Array.isArray(g.builds)) return null;
+    const sb = String(bid);
+    return g.builds.find(x => x && (x.id === bid || String(x.id) === sb)) || null;
+  }
+
+  function ensureEl() {
+    if (el && el.isConnected) return el;
+    if (typeof plate === 'undefined' || !plate) return null;
+    el = document.createElement('section');
+    el.id = 'shopCard3D';
+    el.className = 'shop-card3d';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Карточка дела и постройки');
+    el.hidden = true;
+    plate.appendChild(el);
+    return el;
+  }
+
+  function isCampaignUi() {
+    return !!(S && typeof heroOn === 'function' && heroOn()
+      && !document.body.classList.contains('full-ui')
+      && !document.body.classList.contains('title-screen')
+      && !document.body.classList.contains('camp-setup')
+      && !document.body.classList.contains('exp')
+      && !document.body.classList.contains('atl'));
+  }
+
+  function fmtNum(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || Math.abs(n) < 0.005) return '0';
+    const r = Math.round(n * 10) / 10;
+    return String(r).replace('.', ',');
+  }
+
+  function fmtMeasures(v) {
+    if (typeof bizFmtM === 'function') return bizFmtM(v);
+    return `${fmtNum(v)} мер`;
+  }
+
+  function fmtEarned(v) {
+    if (typeof bizFmtSigned === 'function') return bizFmtSigned(v);
+    const n = Number(v) || 0;
+    if (Math.abs(n) < 0.005) return '0 мер';
+    return `${n > 0 ? '+' : '−'}${fmtNum(Math.abs(n))} мер`;
+  }
+
+  function findLogisticsShop(S0, g, bid) {
+    if (typeof LOGISTICS_LAYER !== 'undefined' && typeof LOGISTICS_LAYER.readView === 'function') {
+      const lv = LOGISTICS_LAYER.readView(S0, g);
+      if (lv && Array.isArray(lv.shops)) {
+        const hit = lv.shops.find(x => x && x.bid === bid);
+        if (hit) return hit;
+      }
+    }
+    if (typeof SIM !== 'undefined' && typeof SIM.logisticsView === 'function') {
+      try {
+        const lv = SIM.logisticsView(S0, g);
+        if (lv && Array.isArray(lv.shops)) return lv.shops.find(x => x && x.bid === bid) || null;
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function shouldOpenFor(S0, g, b) {
+    if (!S0 || !g || !b || !isCampaignUi()) return false;
+    if (b.familyWork) return true;
+    const tag = typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S0, b, g.id) : null;
+    if (tag === 'hero' || tag === 'line') return true;
+    if (SHOP_KINDS.has(b.kind) && b.owner?.type === 'family') return true;
+    if (findLogisticsShop(S0, g, b.id)) return true;
+    return false;
+  }
+
+  function buildIdleWhy(S0, g, b, shop) {
+    if (shop && shop.idleWhy) return shop.idleWhy;
+    if (b.state === 'ruin' || b.state === 'burned') return 'Постройка разрушена и сейчас не работает.';
+    if (b.state === 'building') {
+      const cs = typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function' && SIM.seasonOf(S0.tick, S0.climate) === 0;
+      if (g.thin) return 'Стройка стоит: деревня сейчас в голоде.';
+      if (cs && (b.prog || 0) < (b.need || 1) * 0.2) return 'Стройка ждёт оттепели: земля промёрзла.';
+      return 'Постройка ещё строится — дело начнёт работать, когда встанет крыша.';
+    }
+    if (b.closed) return 'Дело закрыто.';
+    if (b.kind === 'smokehouse') {
+      if ((g.wood || 0) < 2) return 'Простаивает: не хватает дров и брёвен для дыма.';
+      if ((g.freshFood || 0) < 0.1) return 'Простаивает: в деревне нет свежего улова или мяса на закладку.';
+      return '';
+    }
+    if (b.kind === 'loom') {
+      if ((g.wool || 0) < 0.1) return 'Простаивает: нет шерсти для пряжи и полотна.';
+      if ((g.grain || 0) < 0.1 || (g.treasury || 0) <= (g.members || []).length) return 'Простаивает: у деревни в обрез зерна на расчёт.';
+      return '';
+    }
+    if (b.kind === 'tavern') {
+      if (g.priestRule && S0.faiths?.[g.faith]?.zeal === 'fanatic') return 'Закрыта по запрету жреца.';
+      if ((g.grain || 0) < 0.1) return 'Простаивает: нет зерна сварить пиво.';
+      return '';
+    }
+    if (b.kind === 'mill') {
+      if ((g.grain || 0) < 0.5 && !(g.fields || []).length) return 'Простаивает: нет зерна на помол.';
+      return '';
+    }
+    if ((b.wear || 0) > 0.72 || b.state === 'worn') return 'Постройка обветшала — просит починки.';
+    return '';
+  }
+
+  function buildStageWord(b) {
+    const k = Math.max(0, Math.min(1, (b.prog || 0) / Math.max(1, b.need || 1)));
+    if (k < 0.25) return 'заложено основание';
+    if (k < 0.65) return 'ставят сруб';
+    if (k < 0.9) return 'подводят под крышу';
+    return 'почти готово';
+  }
+
+  function processedText(b, shop, own) {
+    const p = shop && Number.isFinite(shop.processedSeason) ? shop.processedSeason
+      : Number.isFinite(b.processed) ? b.processed : 0;
+    if (b.kind === 'smokehouse') {
+      return { lbl: 'Закопчено', val: p > 0.05 ? fmtMeasures(p) : 'пока нет' };
+    }
+    if (b.kind === 'loom') {
+      const clothMade = Number.isFinite(b.made) && b.made > 0 ? b.made : p * 2;
+      return { lbl: 'Соткано', val: clothMade > 0.05 ? `${fmtNum(clothMade)} полотна` : 'пока нет' };
+    }
+    if (b.kind === 'tavern') {
+      const c = own?.current?.customers || 0;
+      return { lbl: 'За сезон', val: c > 0 ? `${c} гостей` : (p > 0.05 ? fmtMeasures(p) : 'тихо') };
+    }
+    if (b.kind === 'mill') {
+      const c = own?.current?.customers || 0;
+      return { lbl: 'Помол', val: c > 0 ? `${c} дворов` : (p > 0.05 ? fmtMeasures(p) : 'ждёт зерна') };
+    }
+    return { lbl: 'Переработка', val: p > 0.05 ? fmtNum(p) : 'пока нет' };
+  }
+
+  function commonBenefitLine(S0, g, b) {
+    if (b.kind === 'granary') {
+      const txt = typeof goodsTxt === 'function' ? goodsTxt(g.treasury, 'food') : fmtMeasures(g.treasury || 0);
+      return `В амбаре ${txt} на ${(g.members || []).length} едоков.`;
+    }
+    if (b.kind === 'bath') return 'Помывка для дворов — жители реже хворают.';
+    if (b.kind === 'well') return g.wsrc ? `До воды ${Math.round(g.wd || 0)} шагов${g.dirty > 0.35 ? ' · вода мутная' : ' · чистая'}.` : 'Вода под рукой у дворов.';
+    if (b.kind === 'drybarn') return `Сушит снопы с ${(g.fields || []).length} полей — урожай хранится дольше.`;
+    if (b.kind === 'market') return 'Соседи привозят товар и вести на торг.';
+    if (b.kind === 'workshop') return `Орудий в деревне: ${Math.round(g.tools || 0)} — труд идёт спорее.`;
+    if (b.kind === 'pier') return 'Пристань для рыбацких и торговых лодок.';
+    if (b.kind === 'larder') return 'Личный амбар: зерно двора под сухой крышей.';
+    if (b.kind === 'swing') return 'Качели у двора — радость детям и соседям.';
+    const bv = typeof SIM !== 'undefined' && typeof SIM.builtView === 'function' ? SIM.builtView(S0, g.id, b.id) : null;
+    if (bv && bv.line) return `${bv.line}.`;
+    return '';
+  }
+
+  function renderHtml(S0, g, b) {
+    const hero = typeof heroA === 'function' ? heroA() : null;
+    const isChief = !!(hero && g.leader === hero.id);
+    const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
+    const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
+    const tag = typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S0, b, g.id) : null;
+    const shop = findLogisticsShop(S0, g, b.id);
+    const biz = typeof SIM !== 'undefined' && typeof SIM.heroBusiness === 'function' ? SIM.heroBusiness(S0) : { owned: [], offers: [] };
+    const own = (biz.owned || []).find(x => x.where?.g === g.id && x.bid === b.id) || null;
+    const offer = !own ? (biz.offers || []).find(x => x.where?.g === g.id && x.bid === b.id) || null : null;
+    const isShop = !!(shop || own || offer || b.familyWork || SHOP_KINDS.has(b.kind));
+    const isHeroOwner = !!(hero && ((b.owner?.type === 'family' && b.owner.id === hero.id) || shop?.isHero || own));
+
+    const title = isHeroOwner || tag === 'hero'
+      ? `★ ${typeof heroOwnBuildingWord3D === 'function' ? heroOwnBuildingWord3D(word) : capW}`
+      : tag === 'line'
+        ? `★ ${capW} рода`
+        : (shop?.name || capW);
+
+    const yrB = b.built != null ? Math.floor(b.built / 360) : null;
+    const yrTxt = b.state === 'building' ? 'строится' : yrB != null ? `с г. ${yrB}` : '';
+    let ownerTxt = '';
+    if (isHeroOwner) ownerTxt = `Ваше дело${yrTxt ? ` · ${yrTxt}` : ''}`;
+    else if (tag === 'hero') ownerTxt = `${isChief && b.approvedBy === hero?.id ? 'По вашему приказу' : 'По вашему почину'} · общее${yrTxt ? ` · ${yrTxt}` : ''}`;
+    else if (tag === 'line') {
+      const who = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S0, b.approvedBy || b.owner?.id) : null;
+      ownerTxt = `${who ? `Дело рода (${who.name})` : 'Постройка вашего рода'}${yrTxt ? ` · ${yrTxt}` : ''}`;
+    } else if (b.owner?.type === 'family') {
+      const o = S0._a && S0._a.get(b.owner.id);
+      ownerTxt = `${o ? `Хозяин: ${o.name}` : 'Частное дело'}${yrTxt ? ` · ${yrTxt}` : ''}`;
+    } else {
+      ownerTxt = `Общее, «${g.name}»${yrTxt ? ` · ${yrTxt}` : ''}`;
+    }
+
+    const idleWhy = buildIdleWhy(S0, g, b, shop);
+    let stBadge = { cls: 'is-work', txt: 'Работает' };
+    if (b.state === 'building' || shop?.state === 'building') stBadge = { cls: 'is-build', txt: 'Строится' };
+    else if (b.state === 'ruin' || b.state === 'burned' || b.closed) stBadge = { cls: 'is-idle', txt: b.closed ? 'Закрыто' : 'Разрушена' };
+    else if (idleWhy && isShop) stBadge = { cls: 'is-idle', txt: 'Простаивает' };
+    else if ((b.wear || 0) > 0.72 || b.state === 'worn') stBadge = { cls: 'is-build', txt: 'Обветшала' };
+    else if (!isShop) stBadge = { cls: 'is-calm', txt: 'Стоит' };
+
+    let bodyHtml = '';
+    if (b.state === 'building') {
+      const pct = Math.max(4, Math.min(100, Math.round(100 * (b.prog || 0) / Math.max(1, b.need || 1))));
+      bodyHtml += `<span class="sc3-bar"><i style="width:${pct}%"></i></span>`;
+      bodyHtml += `<p class="sc3-line"><b>Ход стройки:</b> ${esc(buildStageWord(b))}</p>`;
+    } else if (isShop) {
+      const proc = processedText(b, shop, own);
+      const earned = shop && Number.isFinite(shop.earnedSeason) ? shop.earnedSeason
+        : own?.current ? own.current.profit
+          : Number.isFinite(b.earned) ? b.earned : 0;
+      const earnCls = earned > 0.005 ? 'is-up' : earned < -0.005 ? 'is-down' : '';
+      bodyHtml += `<div class="sc3-stats">
+        <div class="sc3-stat"><span>${esc(proc.lbl)}</span><b>${esc(proc.val)}</b></div>
+        <div class="sc3-stat ${earnCls}"><span>За сезон</span><b>${esc(fmtEarned(earned))}</b></div>
+      </div>`;
+    } else {
+      const ben = commonBenefitLine(S0, g, b);
+      if (ben) bodyHtml += `<p class="sc3-line">${esc(ben)}</p>`;
+    }
+
+    // Who manages / works here
+    const mgrName = shop?.managerName || own?.manager?.name || '';
+    const jobs = (typeof WORK_AT !== 'undefined' && WORK_AT[b.kind]) || [];
+    const workers = (g.members || []).map(id => S0._a && S0._a.get(id)).filter(a => a && jobs.includes(a.job));
+    if (mgrName) {
+      bodyHtml += `<p class="sc3-line"><b>Управляет:</b> ${esc(mgrName)}${own?.manager?.terms ? ` (${esc(own.manager.terms)})` : ''}</p>`;
+    } else if (workers.length) {
+      const names = workers.slice(0, 3).map(a => a.name).join(', ') + (workers.length > 3 ? ` и ещё ${workers.length - 3}` : '');
+      bodyHtml += `<p class="sc3-line"><b>Трудятся:</b> ${esc(names)}</p>`;
+    } else if (isHeroOwner && isShop && b.state !== 'building') {
+      bodyHtml += `<p class="sc3-line"><b>Ведение:</b> ведёте сами</p>`;
+    } else if (b.owner?.type === 'family' && !isHeroOwner && S0._a && S0._a.get(b.owner.id)) {
+      bodyHtml += `<p class="sc3-line"><b>Ведение:</b> ${esc(S0._a.get(b.owner.id).name)}</p>`;
+    }
+
+    if (idleWhy) {
+      bodyHtml += `<p class="sc3-idle">${esc(idleWhy)}</p>`;
+    }
+
+    const ctaLabel = (own || isHeroOwner && isShop) ? 'Управлять делом'
+      : offer ? 'Посмотреть торг'
+        : 'Открыть карточку';
+
+    return `<div class="sc3-hd">
+        <div class="sc3-title-wrap">
+          <h4 class="sc3-title">${esc(title)}</h4>
+          <p class="sc3-owner">${esc(ownerTxt)}</p>
+        </div>
+        <button type="button" class="sc3-x" data-shop-card="close" aria-label="Закрыть">×</button>
+      </div>
+      <div class="sc3-badges"><span class="sc3-st ${stBadge.cls}">${esc(stBadge.txt)}</span></div>
+      ${bodyHtml}
+      <div class="sc3-acts">
+        <button type="button" class="sc3-btn is-main" data-shop-card="manage">${esc(ctaLabel)}</button>
+      </div>`;
+  }
+
+  function projectBuilding(b) {
+    if (!plate || !b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return null;
+    const pw = plate.clientWidth, ph = plate.clientHeight;
+    if (pw < 80 || ph < 80) return null;
+    if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+      const y = (typeof gh === 'function' ? Math.max(0, gh(b.x, b.y)) : 0) + 9.5;
+      const v = new THREE.Vector3(b.x, y, b.y).project(V3.cam);
+      if (v.z > 1) return null;
+      return { sx: (v.x + 1) * 0.5 * pw, sy: (1 - v.y) * 0.5 * ph, pw, ph };
+    }
+    if (typeof cv !== 'undefined' && cv && typeof T !== 'undefined') {
+      const r = cv.getBoundingClientRect();
+      const k = cv.width / Math.max(1, r.width);
+      return { sx: (b.x * T.k + T.ox) / k, sy: (b.y * T.k + T.oy) / k, pw, ph };
+    }
+    return { sx: pw * 0.5, sy: ph * 0.45, pw, ph };
+  }
+
+  function overlapArea(a, b) {
+    const ix = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+    const iy = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+    return ix > 0 && iy > 0 ? ix * iy : 0;
+  }
+
+  function placeCard(b) {
+    if (!el || el.hidden) return;
+    const pt = projectBuilding(b);
+    if (!pt) {
+      el.style.visibility = 'hidden';
+      return;
+    }
+    el.style.visibility = '';
+    const cw = el.offsetWidth || 276;
+    const ch = el.offsetHeight || 190;
+    const pad = 10;
+    const hud = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(8) : [];
+    const clampX = x => Math.max(pad, Math.min(pt.pw - cw - pad, x));
+    const clampY = y => Math.max(pad, Math.min(pt.ph - ch - pad, y));
+
+    const cands = [
+      [pt.sx + 22, pt.sy - ch * 0.55],
+      [pt.sx - cw - 22, pt.sy - ch * 0.55],
+      [pt.sx - cw * 0.5, pt.sy - ch - 22],
+      [pt.sx - cw * 0.5, pt.sy + 24],
+      [pt.sx + 22, pt.sy - ch - 12],
+      [pt.sx - cw - 22, pt.sy - ch - 12],
+      [pt.pw * 0.5 - cw * 0.5, pt.ph * 0.42 - ch * 0.5]
+    ];
+
+    let best = null;
+    for (const [rx, ry] of cands) {
+      const x1 = clampX(rx), y1 = clampY(ry);
+      const box = { x1, y1, x2: x1 + cw, y2: y1 + ch };
+      let area = 0;
+      for (const h of hud) area += overlapArea(box, h);
+      const distPenalty = Math.hypot((x1 + cw * 0.5) - pt.sx, (y1 + ch * 0.5) - pt.sy) * 0.02;
+      const score = area * 100 + distPenalty;
+      if (!best || score < best.score) best = { x1, y1, area, score };
+      if (area === 0) break;
+    }
+
+    el.style.left = `${Math.round(best.x1)}px`;
+    el.style.top = `${Math.round(best.y1)}px`;
+  }
+
+  function refresh() {
+    if (!state) return;
+    if (!isCampaignUi()) { close(); return; }
+    const modalOpen = document.querySelector('#focus:not([hidden]), #raiseSheet:not([hidden]), .modal-back:not([hidden])');
+    if (modalOpen) { close(); return; }
+    const g = S._g && S._g.get(state.gid);
+    const b = findBuild(g, state.bid);
+    if (!g || !b) { close(); return; }
+    const box = ensureEl();
+    if (!box) return;
+    const html = renderHtml(S, g, b);
+    if (html !== lastHtml) {
+      box.innerHTML = html;
+      lastHtml = html;
+    }
+    box.hidden = false;
+    placeCard(b);
+  }
+
+  function tick() {
+    if (!state) { rafOn = false; return; }
+    refresh();
+    requestAnimationFrame(tick);
+  }
+
+  function open(gid, bid) {
+    if (!S || !isCampaignUi()) return false;
+    const g = S._g && S._g.get(gid);
+    const b = findBuild(g, bid);
+    if (!g || !b) return false;
+    if (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.close) ECONOMY_BAR.close();
+    state = { gid, bid: b.id };
+    openedAt = performance.now();
+    lastHtml = '';
+    refresh();
+    if (!rafOn) {
+      rafOn = true;
+      requestAnimationFrame(tick);
+    }
+    return true;
+  }
+
+  function tryOpen(gid, bid) {
+    if (!S || !isCampaignUi()) return false;
+    const g = S._g && S._g.get(gid);
+    const b = findBuild(g, bid);
+    if (!g || !b || !shouldOpenFor(S, g, b)) return false;
+    return open(gid, b.id);
+  }
+
+  function close() {
+    state = null;
+    lastHtml = '';
+    if (el) el.hidden = true;
+  }
+
+  document.addEventListener('click', ev => {
+    const act = ev.target && ev.target.closest && ev.target.closest('[data-shop-card]');
+    if (act) {
+      ev.stopPropagation();
+      const op = act.dataset.shopCard;
+      if (op === 'close') { close(); return; }
+      if (op === 'manage' && state) {
+        const { gid, bid } = state;
+        close();
+        if (typeof selectThing === 'function') selectThing({ kind: 'build', gid, bid });
+        return;
+      }
+    }
+    if (state && el && !el.hidden && performance.now() - openedAt > 220 && !ev.target.closest('#shopCard3D') && !ev.target.closest('[data-bcard]') && !ev.target.closest('#v3lab') && !ev.target.closest('.v3c') && !ev.target.closest('#cv')) {
+      close();
+    }
+  });
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && state) close();
+  });
+
+  window.__labShopCard = {
+    open,
+    close,
+    state: () => state ? { ...state, rect: el && !el.hidden ? el.getBoundingClientRect().toJSON() : null } : null
+  };
+
+  return { open, tryOpen, close, isOpen: () => !!state, shouldOpenFor };
+})();
 /* ---------- Битвы и набеги на глазах: the war of the hero's village is seen on the ground (docs/HERO.md) ---------- */
 // A battle or a ransom the chronicle tells (49-life gives the moment) is played where it happened: the band comes to the
 // houses, the two sides meet, somebody falls, one side runs; only then the card with the words opens. The chief's own
@@ -79196,6 +79829,485 @@ function heroWalkPlace3D() {
   }
   return at;
 }
+/* ---------- Фаза Б: Мягкий слой потоков хозяйства в 3D (Settlers / Anno) ---------- */
+// Toggleable (OFF by default) parchment-cartographic overlay showing active village resource flows
+// (timber/fuel, fields → granary, catch → smokehouse, wool → loom, stone → workshop, trade → market/neighbor)
+// and a soft spatial marker for the village's main bottleneck.
+// Supports Codex's SIM.logisticsView(S, g) contract with a strict read-only fallback over g & S.
+// Zero WebGL draw calls added (screen-projected 3D terrain-following SVG arcs + overlap-free parchment pills).
+
+const LOGISTICS_LAYER = (() => {
+  let enabled = false;
+  let wrap = null;
+  let svg = null;
+  let labs = null;
+  let rafOn = false;
+  let lastFrameAt = 0;
+  let cacheKey = '';
+  let cachedView = null;
+  let lastBn = null;
+
+  // Warm natural «Сто зим» palette (no neon)
+  const KIND_STYLE = {
+    wood:  { color: '#8b5a2b', name: 'Лес' },
+    food:  { color: '#c48f2a', name: 'Хлеб' },
+    fish:  { color: '#39788a', name: 'Улов' },
+    wool:  { color: '#6b7f52', name: 'Шерсть' },
+    cloth: { color: '#7d6c92', name: 'Ткань' },
+    tools: { color: '#5c6670', name: 'Орудия' },
+    trade: { color: '#b57822', name: 'Торг' }
+  };
+
+  const SHOP_KINDS = new Set(['smokehouse', 'loom', 'tavern', 'mill']);
+
+  function isCampaignUi() {
+    return !!(S && typeof heroOn === 'function' && heroOn()
+      && !document.body.classList.contains('full-ui')
+      && !document.body.classList.contains('title-screen')
+      && !document.body.classList.contains('camp-setup')
+      && !document.body.classList.contains('exp')
+      && !document.body.classList.contains('atl')
+      && !document.body.classList.contains('stage-on')
+      && !document.body.classList.contains('stroll-on')
+      && !document.body.classList.contains('winter-on')
+      && !document.body.classList.contains('woo-town'));
+  }
+
+  function cellPt(c) {
+    if (c == null || !Number.isFinite(c)) return null;
+    const N = (typeof SIM !== 'undefined' && SIM.N) || 50;
+    const W = (typeof SIM !== 'undefined' && SIM.WORLD) || 1000;
+    const cs = W / N;
+    return { x: (c % N + 0.5) * cs, y: (Math.floor(c / N) + 0.5) * cs };
+  }
+
+  function findLiveBuild(g, kinds) {
+    const set = Array.isArray(kinds) ? kinds : [kinds];
+    for (const k of set) {
+      const b = (g.builds || []).find(x => x && x.kind === k && x.state !== 'ruin' && x.state !== 'burned' && !x.closed && Number.isFinite(x.x) && Number.isFinite(x.y));
+      if (b) return b;
+    }
+    return null;
+  }
+
+  function countWorkers(S0, g, jobs) {
+    let n = 0;
+    for (const id of g.members || []) {
+      const m = S0._a && S0._a.get(id);
+      if (m && jobs.includes(m.job)) n++;
+    }
+    return n;
+  }
+
+  function clampFarPoint(origin, target, maxDist = 220) {
+    const dx = target.x - origin.x, dy = target.y - origin.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= maxDist || d < 1) return { x: target.x, y: target.y };
+    const k = maxDist / d;
+    return { x: origin.x + dx * k, y: origin.y + dy * k };
+  }
+
+  function buildFallbackShops(S0, g) {
+    const hero = typeof heroA === 'function' ? heroA() : null;
+    const biz = typeof SIM !== 'undefined' && typeof SIM.heroBusiness === 'function' ? SIM.heroBusiness(S0) : { owned: [] };
+    const ownedMap = new Map((biz.owned || []).filter(o => o.where?.g === g.id).map(o => [o.bid, o]));
+    const shops = [];
+    for (const b of g.builds || []) {
+      if (!b || b.state === 'ruin' || b.state === 'burned' || b.closed) continue;
+      if (!b.familyWork && !(SHOP_KINDS.has(b.kind) && b.owner?.type === 'family')) continue;
+      const own = ownedMap.get(b.id) || null;
+      const isHero = !!(hero && (b.owner?.id === hero.id || own));
+      let idleWhy = '';
+      if (b.state === 'building') idleWhy = 'Ещё строится.';
+      else if (b.kind === 'smokehouse') {
+        if ((g.wood || 0) < 2) idleWhy = 'Не хватает дров и брёвен для дыма.';
+        else if ((g.freshFood || 0) < 0.1) idleWhy = 'Нет свежего улова или дичи на закладку.';
+      } else if (b.kind === 'loom') {
+        if ((g.wool || 0) < 0.1) idleWhy = 'Нет шерсти для пряжи.';
+        else if ((g.grain || 0) < 0.1 || (g.treasury || 0) <= (g.members || []).length) idleWhy = 'У деревни в обрез зерна на расчёт.';
+      } else if (b.kind === 'tavern') {
+        if ((g.grain || 0) < 0.1) idleWhy = 'Нет зерна сварить пиво.';
+      }
+      const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
+      shops.push({
+        bid: b.id,
+        kind: b.kind,
+        name: own?.title || (word ? word[0].toUpperCase() + word.slice(1) : b.kind),
+        x: b.x,
+        y: b.y,
+        ownerId: b.owner?.id ?? null,
+        isHero,
+        state: b.state || 'standing',
+        processedSeason: Number.isFinite(b.processed) ? b.processed : 0,
+        earnedSeason: own?.current ? own.current.profit : (Number.isFinite(b.earned) ? b.earned : 0),
+        managerName: own?.manager?.name || '',
+        idleWhy
+      });
+    }
+    return shops;
+  }
+
+  function buildFallbackView(S0, g) {
+    if (!S0 || !g || !g.home) return { flows: [], shops: [], bottleneck: null };
+    const home = { x: g.home.x, y: g.home.y, label: g.name || 'Деревня' };
+    const flows = [];
+
+    const granary = findLiveBuild(g, 'granary');
+    const drybarn = findLiveBuild(g, 'drybarn');
+    const mill = findLiveBuild(g, 'mill');
+    const smokehouse = findLiveBuild(g, 'smokehouse');
+    const saltern = findLiveBuild(g, 'saltern');
+    const loom = findLiveBuild(g, 'loom');
+    const workshop = findLiveBuild(g, 'workshop');
+    const smithy = findLiveBuild(g, ['smithy', 'bloomery']);
+    const market = findLiveBuild(g, 'market');
+    const pier = findLiveBuild(g, 'pier');
+    const shepherdHut = findLiveBuild(g, 'shepherdHut');
+
+    const pushFlow = (kind, from, to, workers, active, note) => {
+      if (!from || !to || !Number.isFinite(from.x) || !Number.isFinite(from.y) || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return;
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 10) return;
+      flows.push({ kind, from, to, workers: Math.max(0, Math.round(workers || 0)), active: !!active, note: note || '' });
+    };
+
+    // 1. Wood / fuel: forest cell -> active site or village center
+    const woodPt = cellPt(g.woodCell != null ? g.woodCell : g.fuelCell);
+    if (woodPt) {
+      const sitePt = g.site && Number.isFinite(g.site.x) && Number.isFinite(g.site.y)
+        ? { x: g.site.x, y: g.site.y, label: 'Стройка' }
+        : home;
+      const woodW = countWorkers(S0, g, ['wood', 'build', 'haul']);
+      const woodLbl = sitePt === home ? 'Брёвна и дрова' : 'Брёвна → стройка';
+      pushFlow('wood', { ...woodPt, label: 'Лесосека' }, sitePt, woodW, woodW > 0 || !!g.site || (g.wood || 0) > 0, woodLbl);
+    }
+
+    // 2. Food: nearest active field -> granary / drybarn / mill / home
+    const fields = (g.fields || []).filter(f => f && Number.isFinite(f.x) && Number.isFinite(f.y));
+    if (fields.length) {
+      const bestF = fields.reduce((a, b) => Math.hypot(a.x - home.x, a.y - home.y) <= Math.hypot(b.x - home.x, b.y - home.y) ? a : b);
+      const destB = granary || drybarn || mill;
+      const dest = destB ? { x: destB.x, y: destB.y, label: granary ? 'Амбар' : drybarn ? 'Овин' : 'Мельница' } : home;
+      const farmW = countWorkers(S0, g, ['farm']);
+      const season = typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function' ? SIM.seasonOf(S0.tick, S0.climate) : 1;
+      pushFlow('food', { x: bestF.x, y: bestF.y, label: 'Поля' }, dest, farmW, farmW > 0 || season !== 0,
+        destB ? `Поля → ${dest.label.toLowerCase()}` : 'Поля → деревня');
+    }
+
+    // 3. Fish / catch: pier or shore landing -> smokehouse or home
+    const fishSrc = pier
+      ? { x: pier.x, y: pier.y, label: 'Пристань' }
+      : g.landing && Number.isFinite(g.landing.x)
+        ? { x: g.landing.x, y: g.landing.y, label: 'Берег' }
+        : null;
+    if (fishSrc && (pier || smokehouse || (g.fboats || 0) > 0 || (g.freshFood || 0) > 0.2)) {
+      const fishDest = smokehouse ? { x: smokehouse.x, y: smokehouse.y, label: 'Коптильня' } : home;
+      const fishW = countWorkers(S0, g, ['fish']);
+      pushFlow('fish', fishSrc, fishDest, fishW, fishW > 0 || (g.freshFood || 0) > 0.2,
+        smokehouse ? 'Улов → коптильня' : 'Улов → деревня');
+    }
+
+    // 4. Wool / cloth: pasture or shepherd hut -> loom (or pasture -> village)
+    const flock = (g.sheep || 0) + (g.goats || 0);
+    const woolSrc = shepherdHut
+      ? { x: shepherdHut.x, y: shepherdHut.y, label: 'Заимка' }
+      : g.pasture && Number.isFinite(g.pasture.x)
+        ? { x: g.pasture.x, y: g.pasture.y, label: 'Выпас' }
+        : (loom && (g.wool || 0) > 0 ? home : null);
+    if (woolSrc && (loom || flock >= 2 || (g.wool || 0) > 0.2)) {
+      const woolDest = loom ? { x: loom.x, y: loom.y, label: 'Ткацкая' } : home;
+      const herdW = countWorkers(S0, g, ['herd', 'hay']);
+      pushFlow(loom ? 'wool' : 'cloth', woolSrc, woolDest, herdW, herdW > 0 || (g.wool || 0) > 0.2,
+        loom ? 'Шерсть → ткацкая' : 'Скот и шерсть');
+    }
+
+    // 5. Stone / tools: stone hill -> workshop / smithy / home
+    const stonePt = cellPt(g.stoneCell);
+    if (stonePt && (workshop || smithy || (g.stone || 0) > 0.5)) {
+      const toolDest = workshop
+        ? { x: workshop.x, y: workshop.y, label: 'Мастерская' }
+        : smithy
+          ? { x: smithy.x, y: smithy.y, label: 'Кузня' }
+          : home;
+      const toolW = countWorkers(S0, g, ['stone', 'craft', 'forgeIron']);
+      pushFlow('tools', { ...stonePt, label: 'Камень' }, toolDest, toolW, toolW > 0 || (g.tools || 0) > 0,
+        workshop ? 'Камень → мастерская' : smithy ? 'Руда → кузня' : 'Камень → деревня');
+    }
+
+    // 6. Trade: village -> market or trading neighbor
+    const tradeW = countWorkers(S0, g, ['trade']);
+    if (market) {
+      pushFlow('trade', home, { x: market.x, y: market.y, label: 'Торговый ряд' }, tradeW, true, 'Деревня → торговый ряд');
+    }
+    const tradeWay = (S0.ways || []).find(w => w && (w.a === g.id || w.b === g.id) && w.kind !== 'robber');
+    if (tradeWay) {
+      const otherId = tradeWay.a === g.id ? tradeWay.b : tradeWay.a;
+      const other = S0._g && S0._g.get(otherId);
+      if (other && other.home && !other.dead) {
+        const fromPt = market ? { x: market.x, y: market.y, label: 'Торг' } : home;
+        const toPt = clampFarPoint(fromPt, other.home, 230);
+        pushFlow('trade', fromPt, { ...toPt, label: `«${other.name}»` }, tradeW, tradeW > 0 || (tradeWay.uses || 0) > 0, `Торг с «${other.name}»`);
+      }
+    }
+
+    // 7. Bottleneck spatial marker from SIM.economyView / ECONOMY_BAR
+    let bottleneck = null;
+    const ev = typeof SIM !== 'undefined' && typeof SIM.economyView === 'function' ? (() => { try { return SIM.economyView(S0, g); } catch (e) { return null; } })() : null;
+    const rawBn = ev && ev.bottleneck;
+    const bnKey = rawBn && typeof rawBn === 'object' ? (rawBn.k || null) : (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.view ? ECONOMY_BAR.view()?.bottleneckKey : null);
+    const bnText = rawBn && typeof rawBn === 'object'
+      ? (rawBn.text || rawBn.why || '')
+      : (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.view ? ECONOMY_BAR.view()?.bottleneck || '' : '');
+    if (bnKey && bnText) {
+      let anchor = home;
+      if (bnKey === 'wood') anchor = woodPt || home;
+      else if (bnKey === 'food') anchor = granary || fields[0] || home;
+      else if (bnKey === 'cloth') anchor = loom || (g.pasture && Number.isFinite(g.pasture.x) ? g.pasture : null) || home;
+      else if (bnKey === 'tools') anchor = workshop || stonePt || home;
+      else if (bnKey === 'salt') anchor = smokehouse || saltern || fishSrc || home;
+      bottleneck = { k: bnKey, x: anchor.x, y: anchor.y, text: bnText };
+    }
+
+    return { flows: flows.slice(0, 7), shops: buildFallbackShops(S0, g), bottleneck };
+  }
+
+  function readView(S0, g) {
+    if (!S0 || !g || !g.home) return { flows: [], shops: [], bottleneck: null };
+    const k = `${S0.seed}:${S0.tick}:${g.id}:${(g.builds || []).length}:${(g.fields || []).length}:${g.site ? g.site.kind : ''}`;
+    if (cacheKey === k && cachedView) return cachedView;
+    cacheKey = k;
+    if (typeof SIM !== 'undefined' && typeof SIM.logisticsView === 'function') {
+      try {
+        const raw = SIM.logisticsView(S0, g);
+        if (raw && typeof raw === 'object' && Array.isArray(raw.flows)) {
+          cachedView = {
+            flows: raw.flows.filter(f => f && f.from && f.to),
+            shops: Array.isArray(raw.shops) ? raw.shops : buildFallbackShops(S0, g),
+            bottleneck: raw.bottleneck && Number.isFinite(raw.bottleneck.x) && Number.isFinite(raw.bottleneck.y) ? raw.bottleneck : null
+          };
+          return cachedView;
+        }
+      } catch (e) {}
+    }
+    cachedView = buildFallbackView(S0, g);
+    return cachedView;
+  }
+
+  function ensureDom() {
+    if (wrap && wrap.isConnected) return true;
+    if (typeof plate === 'undefined' || !plate) return false;
+    wrap = document.createElement('div');
+    wrap.id = 'logisticsOverlay';
+    wrap.className = 'logi-wrap';
+    wrap.hidden = true;
+    const defs = Object.entries(KIND_STYLE).map(([k, st]) =>
+      `<marker id="logiArr_${k}" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1.5 1.5L8.5 5L1.5 8.5z" fill="${st.color}"/></marker>`
+    ).join('');
+    wrap.innerHTML = `<svg class="logi-svg" id="logisticsSvg" aria-hidden="true"><defs>${defs}</defs><g id="logisticsPaths"></g></svg><div class="logi-labs" id="logisticsLabels"></div>`;
+    plate.appendChild(wrap);
+    svg = wrap.querySelector('#logisticsPaths');
+    labs = wrap.querySelector('#logisticsLabels');
+    return true;
+  }
+
+  function projectPt(x, y, lift, pw, ph, tmpV) {
+    if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+      const h = (typeof gh === 'function' ? Math.max(0, gh(x, y)) : 0) + lift;
+      tmpV.set(x, h, y).project(V3.cam);
+      if (tmpV.z > 1) return null;
+      return { sx: (tmpV.x + 1) * 0.5 * pw, sy: (1 - tmpV.y) * 0.5 * ph };
+    }
+    if (typeof cv !== 'undefined' && cv && typeof T !== 'undefined') {
+      const r = cv.getBoundingClientRect();
+      const k = cv.width / Math.max(1, r.width);
+      return { sx: (x * T.k + T.ox) / k, sy: (y * T.k + T.oy) / k - lift * 0.35 };
+    }
+    return null;
+  }
+
+  function shortBnLabel(bn) {
+    const names = { food: 'Еда', wood: 'Лес', cloth: 'Тепло', tools: 'Орудия', salt: 'Соль' };
+    const head = names[bn.k] ? `${names[bn.k]}: ` : '';
+    const txt = String(bn.text || '').replace(/\.$/, '');
+    const cut = txt.length > 34 ? `${txt.slice(0, 33)}…` : txt;
+    return `${head}${cut}`;
+  }
+
+  function renderFrame(now) {
+    if (!enabled) {
+      rafOn = false;
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    requestAnimationFrame(renderFrame);
+    if (now - lastFrameAt < 34) return; // ~30 fps cap, crisp and light
+    lastFrameAt = now;
+
+    if (!isCampaignUi() || !ensureDom()) {
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    const a = typeof heroA === 'function' ? heroA() : null;
+    const g = a && a.group != null && S._g ? S._g.get(a.group) : null;
+    if (!g || !g.home) {
+      wrap.hidden = true;
+      return;
+    }
+
+    const pw = plate.clientWidth, ph = plate.clientHeight;
+    if (pw < 100 || ph < 100) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+
+    const lv = readView(S, g);
+    const tmpV = typeof THREE !== 'undefined' ? new THREE.Vector3() : { x: 0, y: 0, z: 0 };
+    const pathParts = [];
+    const labParts = [];
+    const placed = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(6).slice() : [];
+    const pr = plate.getBoundingClientRect();
+    for (const pin of plate.querySelectorAll('.raise-say:not([hidden]), .scene-pin, .chance-pin, .oath-pin, #dayScenePins:not([hidden])>*, .vm-box:not([hidden])>.vm-tag:not([hidden])')) {
+      if (pin.hidden || pin.style.visibility === 'hidden') continue;
+      const r = pin.getBoundingClientRect();
+      if (r.width > 1 && r.height > 1) placed.push({ x1: r.left - pr.left - 3, y1: r.top - pr.top - 3, x2: r.right - pr.left + 3, y2: r.bottom - pr.top + 3 });
+    }
+    const hits = (x1, y1, x2, y2, pad = 4) => placed.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
+
+    // 1. Soft curved arcs for active village flows
+    for (const f of lv.flows) {
+      const st = KIND_STYLE[f.kind] || KIND_STYLE.wood;
+      const dist = Math.hypot(f.to.x - f.from.x, f.to.y - f.from.y);
+      const peakLift = Math.min(18, 4.5 + dist * 0.055);
+      const pts = [];
+      const steps = 8;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const wx = f.from.x + (f.to.x - f.from.x) * t;
+        const wy = f.from.y + (f.to.y - f.from.y) * t;
+        const lift = 2.6 + Math.sin(t * Math.PI) * peakLift;
+        const sp = projectPt(wx, wy, lift, pw, ph, tmpV);
+        if (sp) pts.push(sp);
+      }
+      if (pts.length < 3) continue;
+      const visible = pts.some(p => p.sx >= -30 && p.sx <= pw + 30 && p.sy >= -30 && p.sy <= ph + 30);
+      if (!visible) continue;
+
+      let d = `M${pts[0].sx.toFixed(1)},${pts[0].sy.toFixed(1)}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].sx + pts[i + 1].sx) * 0.5;
+        const my = (pts[i].sy + pts[i + 1].sy) * 0.5;
+        d += ` Q${pts[i].sx.toFixed(1)},${pts[i].sy.toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
+      }
+      const last = pts[pts.length - 1];
+      d += ` L${last.sx.toFixed(1)},${last.sy.toFixed(1)}`;
+
+      const sw = f.active ? Math.min(3.4, 2.0 + Math.min(4, f.workers || 0) * 0.3) : 1.7;
+      pathParts.push(`<path class="logi-halo" d="${d}" stroke-width="${(sw + 2.4).toFixed(1)}"/>`);
+      pathParts.push(`<path class="logi-path${f.active ? '' : ' is-idle'}" d="${d}" stroke="${st.color}" stroke-width="${sw.toFixed(1)}" marker-end="url(#logiArr_${KIND_STYLE[f.kind] ? f.kind : 'wood'})"/>`);
+      pathParts.push(`<circle cx="${pts[0].sx.toFixed(1)}" cy="${pts[0].sy.toFixed(1)}" r="3.2" fill="${st.color}" stroke="rgba(250,244,229,.88)" stroke-width="1.3"/>`);
+
+      // Midpoint label pill along the visible on-screen portion of the arc (de-conflicted against HUD & pins)
+      const visPts = pts.filter(p => p.sx > 76 && p.sx < pw - 76 && p.sy > 72 && p.sy < ph - 72);
+      const mid = visPts.length ? visPts[Math.floor(visPts.length / 2)] : pts[Math.floor(pts.length / 2)];
+      if (mid && mid.sx > 48 && mid.sx < pw - 48 && mid.sy > 68 && mid.sy < ph - 66) {
+        const lbl = f.note || (f.from.label && f.to.label ? `${f.from.label} → ${f.to.label}` : st.name);
+        const wTxt = f.workers > 0 ? ` · ${f.workers}` : '';
+        const bw = Math.max(58, (lbl.length + wTxt.length) * 6.3 + 22);
+        const bh = 21;
+        const lx = Math.max(bw * 0.5 + 12, Math.min(pw - bw * 0.5 - 12, mid.sx));
+        const ly = mid.sy;
+        const x1 = lx - bw * 0.5, y1 = ly - bh * 0.5, x2 = lx + bw * 0.5, y2 = ly + bh * 0.5;
+        if (!hits(x1, y1, x2, y2, 4)) {
+          placed.push({ x1, y1, x2, y2 });
+          const tip = [lbl, f.workers > 0 ? `занято: ${f.workers}` : '', f.active ? 'поток идёт' : 'сейчас тихо'].filter(Boolean).join(' · ');
+          labParts.push(`<span class="logi-pill" style="--lc:${st.color};left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px" title="${esc(tip)}"><i></i>${esc(lbl)}${f.workers > 0 ? ` <em>· ${f.workers}</em>` : ''}</span>`);
+        }
+      }
+    }
+
+    // 2. Soft spatial bottleneck marker (nudge cleanly around HUD & active pins)
+    lastBn = lv.bottleneck || null;
+    if (lastBn) {
+      const bp = projectPt(lastBn.x, lastBn.y, 6, pw, ph, tmpV);
+      if (bp && bp.sx > 24 && bp.sx < pw - 24 && bp.sy > 54 && bp.sy < ph - 44) {
+        const pulseR = (typeof reduce !== 'undefined' && reduce) ? 14 : 13 + Math.sin(now * 0.0045) * 3;
+        pathParts.push(`<circle class="logi-bn-ring" cx="${bp.sx.toFixed(1)}" cy="${bp.sy.toFixed(1)}" r="${pulseR.toFixed(1)}"/>`);
+        const lbl = shortBnLabel(lastBn);
+        const bw = Math.max(96, lbl.length * 6.4 + 26);
+        const bh = 24;
+        let bnAt = null;
+        for (const [ox, oy] of [[0, -16], [0, 36], [0, -44], [64, -16], [-64, -16], [0, 64]]) {
+          const lx = Math.max(bw * 0.5 + 10, Math.min(pw - bw * 0.5 - 10, bp.sx + ox));
+          const ly = Math.max(bh + 66, Math.min(ph - 62, bp.sy + oy));
+          const box = { x1: lx - bw * 0.5, y1: ly - bh, x2: lx + bw * 0.5, y2: ly };
+          if (!hits(box.x1, box.y1, box.x2, box.y2, 3)) {
+            bnAt = { lx, ly, box };
+            break;
+          }
+        }
+        if (bnAt) {
+          placed.push(bnAt.box);
+          labParts.push(`<button type="button" class="logi-bn-pin" data-logi-bn style="left:${bnAt.lx.toFixed(0)}px;top:${bnAt.ly.toFixed(0)}px" title="${esc(lastBn.text)}"><span>▲ ${esc(lbl)}</span></button>`);
+        }
+      }
+    }
+
+    svg.innerHTML = pathParts.join('');
+    labs.innerHTML = labParts.join('');
+  }
+
+  function setEnabled(next) {
+    const v = !!next;
+    if (enabled === v) return enabled;
+    enabled = v;
+    if (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.update) ECONOMY_BAR.update(true);
+    if (enabled) {
+      cacheKey = '';
+      lastFrameAt = 0;
+      if (!rafOn) {
+        rafOn = true;
+        requestAnimationFrame(renderFrame);
+      }
+    } else if (wrap) {
+      wrap.hidden = true;
+      if (svg) svg.innerHTML = '';
+      if (labs) labs.innerHTML = '';
+    }
+    return enabled;
+  }
+
+  function toggle() { return setEnabled(!enabled); }
+
+  document.addEventListener('click', ev => {
+    const btn = ev.target && ev.target.closest && ev.target.closest('[data-flows-toggle]');
+    if (btn) {
+      ev.stopPropagation();
+      toggle();
+      return;
+    }
+    const bn = ev.target && ev.target.closest && ev.target.closest('[data-logi-bn]');
+    if (bn && lastBn) {
+      ev.stopPropagation();
+      if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+      if (typeof V3 !== 'undefined' && V3.on && typeof fly3D === 'function') {
+        fly3D(lastBn.x, lastBn.y, false, 140);
+      } else if (typeof vt !== 'undefined') {
+        vt = { x: lastBn.x, y: lastBn.y, z: Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.2) };
+      }
+    }
+  });
+
+  window.__labLogistics = {
+    on: () => setEnabled(true),
+    off: () => setEnabled(false),
+    toggle,
+    isOn: () => enabled,
+    view: () => {
+      const a = typeof heroA === 'function' ? heroA() : null;
+      const g = a && a.group != null && S && S._g ? S._g.get(a.group) : null;
+      return g ? readView(S, g) : null;
+    }
+  };
+
+  return { isOn: () => enabled, setEnabled, toggle, readView };
+})();
 /* ---------- Срез «Одна осень в деревне»: соседи замечают героя ---------- */
 // Только показ. Когда герой кампании проходит рядом, житель на улице поворачивает к нему голову. Дальше — по тому,
 // кто ему герой: родня и друзья здороваются первыми, незнакомый кивает, недруг отворачивается. Слова выбираются
@@ -86024,6 +87136,7 @@ const CAMP_CARDS = (() => {
           : (b.kind === 'well' && g.dirty > 0.35) ? 'Вода мутная: люди чаще болеют.' : '';
 
       const pActs = typeof heroPlaceActs === 'function' ? heroPlaceActs(g, b.kind) : '';
+      const raiseBlock = typeof raiseCardHtml === 'function' ? raiseCardHtml(g, b) : '';
       const bizBlock = typeof businessBuildSectionHtml === 'function' ? businessBuildSectionHtml(g, b) : '';
       put(el, `<div class="ci-wrap ci-place">
         ${placeVignetteSvg(b.kind)}
@@ -86033,6 +87146,7 @@ const CAMP_CARDS = (() => {
         </div>
         <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
         ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+        ${raiseBlock ? `<div class="ci-sec">${raiseBlock}</div>` : ''}
         ${bizBlock}
         ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
         <div class="ci-foot-acts">

@@ -70,7 +70,19 @@ function raiseBiz() {
 const raiseTabs = V => [['own', 'Для себя'], ...(V.common ? [['common', V.common.folk ? 'Предложить деревне' : 'Для деревни']] : []), ...(raiseBiz().length ? [['biz', 'Своё дело']] : [])].sort((p, q) => (V.common && !V.common.folk ? (q[0] === 'common') - (p[0] === 'common') : 0));
 function raiseBizHtml() {
   const d = raiseDraft() || (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'business'), B = S.hero.build;
-  const list = r => { const no = r.no || (B && B.k === r.kind ? 'это уже строят' : ''); return `<button type="button" class="ra-kind" data-raise-kind="${r.kind}" data-biz${no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(r.kind)}</span><span><b>${esc(r.title)}</b><small>${esc(no ? no[0].toUpperCase() + no.slice(1) : r.why || '')}</small>${no ? '' : `${r.forecast ? `<em>${esc(r.forecast)}</em>` : ''}${r.price || r.wood ? `<em>${esc([r.wood ? `брёвен нужно ${raiseNum(r.wood)}, своих ${raiseNum(r.own || 0)}${r.buy ? `, купите ${raiseNum(r.buy)}` : ''}` : '', r.price ? typeof r.price === 'string' ? r.price : `цена: ${measW(r.price)} зерна` : ''].filter(Boolean).join('; '))}</em>` : ''}`}</span></button>`; };
+  const a = typeof heroA === 'function' ? heroA() : null;
+  const haveGrain = a ? measW(a.wealth || 0) : '';
+  const list = r => {
+    const no = r.no || (B && B.k === r.kind ? 'это уже строят' : '');
+    const woodPart = r.wood ? `брёвен нужно ${raiseNum(r.wood)}, своих ${raiseNum(r.own || 0)}${r.buy ? `, докупить ${raiseNum(r.buy)}` : ''}` : '';
+    const pricePart = r.price
+      ? (typeof r.price === 'string'
+        ? r.price
+        : `зерна нужно ${measW(r.price)}${no && haveGrain ? ` (у вас ${haveGrain})` : ''}`)
+      : '';
+    const costLine = [woodPart, pricePart].filter(Boolean).join('; ');
+    return `<button type="button" class="ra-kind" data-raise-kind="${r.kind}" data-biz${no || d ? ' disabled' : ''}><span class="ra-ico">${raiseSvg(r.kind)}</span><span><b>${esc(r.title)}</b><small>${esc(no ? no[0].toUpperCase() + no.slice(1) : r.why || '')}</small>${!no && r.forecast ? `<em>${esc(r.forecast)}</em>` : ''}${costLine ? `<em${no ? ' class="ra-cost-need"' : ''}>${esc(costLine)}</em>` : ''}</span></button>`;
+  };
   return `${d ? '<p class="ra-note">Ждёт рассвета…</p>' : ''}<div class="ra-list">${raiseBiz().map(list).join('')}</div>`;
 }
 function raiseActsHtml(m) { // three choices that wait for the same thing are one line

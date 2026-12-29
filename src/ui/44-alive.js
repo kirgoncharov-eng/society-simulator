@@ -248,6 +248,7 @@ function renderThingCard() {
   el.innerHTML = html;
 }
 function selectThing(hit) {
+  if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close();
   sel = null; follow = false; followVillage = directed = null;
   if (typeof selHouse !== 'undefined') selHouse = null;
   selThing = hit;
@@ -259,6 +260,7 @@ function clickWorld(x, y, tol, person) {
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (!person) { SAY.id = null; if (SAY.el) SAY.el.hidden = true; }
   if (person) {
+    if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close();
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onPersonClick && DAY_SCENE.onPersonClick(person)) return true;
     if (typeof selHouse !== 'undefined') selHouse = null;
     selThing = null; sel = person.id; followVillage = directed = null;
@@ -266,8 +268,10 @@ function clickWorld(x, y, tol, person) {
     return true;
   }
   const hitH = typeof pickHouseAt === 'function' ? pickHouseAt(x, y) : null;
-  if (hitH) { selThing = null; selectHouseCard(hitH.gid, hitH.hid); return true; }
+  if (hitH) { if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close(); selThing = null; selectHouseCard(hitH.gid, hitH.hid); return true; }
   const hit = pickWorld(x, y, tol);
+  if (hit && hit.kind === 'build' && typeof SHOP_CARD !== 'undefined' && SHOP_CARD.tryOpen(hit.gid, hit.bid)) return true;
+  if (typeof SHOP_CARD !== 'undefined') SHOP_CARD.close();
   if (hit && hit.kind !== 'village') { selectThing(hit); return true; }
   return hit ? (selectThing(hit), true) : false;
 }
@@ -290,7 +294,9 @@ $('v3lab').addEventListener('pointerdown', ev => {
   if (bc) {
     ev.preventDefault(); ev.stopPropagation();
     const parts = bc.dataset.bcard.split(':');
-    selectThing({ kind: 'build', gid: +parts[0], bid: parts.slice(1).join(':') });
+    const gid = +parts[0], bid = parts.slice(1).join(':');
+    if (typeof SHOP_CARD !== 'undefined' && SHOP_CARD.tryOpen(gid, bid)) return;
+    selectThing({ kind: 'build', gid, bid });
     return;
   }
   const fs = ev.target.closest && ev.target.closest('[data-fish-spot]');
