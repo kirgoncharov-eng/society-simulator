@@ -269,7 +269,7 @@ for (const [i, seed] of seeds.entries()) {
         const v = M.economyView(S, g);
         calibration.all++; calibration.allWood += v.wood.status === 'short'; calibration.allSalt += v.salt.status === 'short';
         if (i === 0) { calibration.months++; calibration.wood += v.wood.status === 'short'; calibration.salt += v.salt.status === 'short'; }
-        if (v.salt.status === 'short') assert.ok(v.food.fresh >= Math.max(0.5, v.pop * 0.12) && v.salt.stock * 6 < v.food.fresh);
+        if (v.salt.status === 'short') assert.ok(v.food.fresh >= Math.max(0.5, v.pop * 0.12) && v.salt.stock * 6 < v.food.fresh && v.salt.lossIfUnsalted >= Math.max(0.2, v.pop * 0.1));
         assert.ok(Number.isFinite(v.wood.logs) && Number.isFinite(v.wood.fuel));
         if (S.tick % 360 === 0) checkLogistics(S, g);
       }

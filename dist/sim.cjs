@@ -4419,11 +4419,15 @@ function economyView(S, g) {
   const smoke = worksAt(g, 'smokehouse');
   const smokeReady = smoke && logs >= 2 && (!smoke.familyWork || familyOperator(S, g, smoke).worker);
   const exposed = Math.max(0, fresh - (smokeReady ? Math.min(fresh, 3 + n * 0.6) : 0));
-  const saltRisk = !smokeReady && exposed >= Math.max(0.5, pop * 0.12) && stock.salt * 6 < exposed;
+  // Same spoilage rates as foodSpoilage. A red warning means loss of about
+  // a tenth of a monthly ration per resident, not just an empty salt jar.
+  const lossIfUnsalted = Math.max(0, exposed - stock.salt * 6) * (winter ? 0.16 : 0.48);
+  const saltRisk = !smokeReady && exposed >= Math.max(0.5, pop * 0.12) && lossIfUnsalted >= Math.max(0.2, pop * 0.1);
   row('salt', saltRisk ? stock.salt * 6 / exposed : exposed > stock.salt * 6 && exposed >= 0.1 ? 0.5 : Math.max(1, stock.salt / n),
+    saltRisk ? 'Без соли заметная часть свежего улова испортится за месяц.' :
     exposed > stock.salt * 6 && exposed >= 0.1 ? 'Соли на весь свежий улов не хватит.' :
     fresh >= 0.1 ? smokeReady ? 'Улов можно закоптить без соли.' : 'Улов можно засолить.' : 'Свежего улова пока нет.',
-    smokeReady ? 'Коптить улов на дровах.' : 'Выменять соль или поставить коптильню.', { smoked, exposed });
+    smokeReady ? 'Коптить улов на дровах.' : 'Выменять соль или поставить коптильню.', { smoked, exposed, lossIfUnsalted });
   return view;
 }
 
