@@ -2,7 +2,7 @@
 // The campaign is on while S.hero is alive. Then the feed, the «Тлеющие угли» and the director's stops read what the hero
 // knows (SIM.heroKnowledge, SIM.knowsEv), never the whole S. His orders go through the day-boundary queue
 // (mainRunner.queueIntent): the engine applies them by the same rules as for anybody. The observer mode is untouched.
-const HERO_UI = { cmd: 0, form: null, deathSeen: null, introSeen: null, pick: null, msg: '' };
+const HERO_UI = { cmd: 0, form: null, deathSeen: null, introSeen: null, pick: null, msg: '', subtab: 'yard' };
 const heroOn = () => !!(S && S.hero && !S.hero.dead && S._a.has(S.hero.id));
 const heroA = () => (S && S.hero ? S._a.get(S.hero.id) : null);
 const sexW = (a, m, f) => (a && a.sex === 'f' ? f : m);
@@ -344,7 +344,7 @@ function ryadForm(a, g) {
     ${judgeHint(d)}
     <div class="fbtn"><button type="button" class="main" data-hero-send="ryad">Рядиться</button><button type="button" data-hero-form="">Не сейчас</button></div></div>`;
 }
-function heroActions(a, g) {
+function heroActions(a, g, opts = {}) {
   if (HERO_UI.form) {
     if (HERO_UI.form.type === 'mill' && g && g.home) return millForm(a, g);
     if (HERO_UI.form.type === 'ryad' && g && g.home) return ryadForm(a, g);
@@ -358,12 +358,20 @@ function heroActions(a, g) {
     if (!(mill && mill.mill) && S.river && g.fields.length && a.wealth >= 2) acts.push(`<button type="button" data-hero-form="mill" title="Вложить зерно и работу в общую мельницу; община будет платить вам зерном каждый год">Вклад в мельницу</button>`);
   }
   const own = heroOwnActs(a, g);
-  // leaving one's people, the road and the guide's stan are a different life: folded away, not the first thing a new player sees
+  // leaving one's people, the road and the guide's stan are a different life: moved to «Вести и тайны» when split
   const canMove = g && g.home && g.leader !== a.id && (a.spouse || heroKids(a).small.length) && !(g.thirst || g.sick);
   const moreActs = `${canMove ? '<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню">Перебраться с семьёй</button>' : ''}${own.acts}`;
-  const risky = g && moreActs ? `<details class="hero-more"><summary>Другие пути — переехать, уйти из общины, стать проводником</summary><div class="fbtn">${moreActs}</div></details>` : '';
+  const risky = !opts.hideOther && g && moreActs ? `<details class="hero-more"><summary>Другие пути — переехать, уйти из общины, стать проводником</summary><div class="fbtn">${moreActs}</div></details>` : '';
   return `<div class="rel"><b>Что можно сделать</b>${acts.length || (!g && own.acts) ? `<div class="fbtn">${acts.join('')}${g ? '' : own.acts}</div>` : '<p class="note">Пока своим нечего предложить: живите и ждите, цель вверху подскажет следующий шаг.</p>'}${own.html}
     ${HERO_UI.pick ? `<p class="note">Выберите человека на карте или в списке: ${HERO_UI.pickList || ''}</p>` : ''}${risky}</div>`;
+}
+function heroOtherPathsHtml(a, g) {
+  if (!g) return '';
+  const own = heroOwnActs(a, g);
+  const canMove = g.home && g.leader !== a.id && (a.spouse || heroKids(a).small.length) && !(g.thirst || g.sick);
+  const moreActs = `${canMove ? '<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню">Перебраться с семьёй</button>' : ''}${own.acts}`;
+  if (!moreActs) return '';
+  return `<details class="rel hero-more"><summary><b>Другие пути</b> <small class="note">переехать, уйти из общины, проводник</small></summary><div class="fbtn">${moreActs}</div></details>`;
 }
 function heroWrongHtml() {
   const how = S.hero.onWrong || '';
@@ -433,12 +441,25 @@ function pickList(kind, a, g) {
 
 /* ----- the pane ----- */
 let heroKey = '';
+const HERO_SUBTABS = [
+  ['yard', 'Двор и дело'],
+  ['family', 'Семья и род'],
+  ['power', 'Власть и слова'],
+  ['news', 'Вести и тайны']
+];
+function heroSetSubtab(tab) {
+  if (!HERO_SUBTABS.some(([k]) => k === tab)) return;
+  HERO_UI.subtab = tab;
+  heroRender(true);
+  if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+}
 function heroRender(force) {
   const el = $('heroPane'); if (!el || !S) return;
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}|${typeof talesRenderKey === 'function' ? talesRenderKey() : ''}`;
+  const sub = HERO_SUBTABS.some(([id]) => id === HERO_UI.subtab) ? HERO_UI.subtab : 'yard';
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${sub}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}|${typeof talesRenderKey === 'function' ? talesRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -452,36 +473,67 @@ function heroRender(force) {
   const work = typeof seasonParts === 'function' && seasonParts(a), list = `<ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol>`;
   const pathHtml = !path.length ? '' : work ? `<details class="rel hero-path"><summary><b>Путь жизни</b> <small class="note">${cur ? `веха ${path.indexOf(cur) + 1} из ${path.length}: ${esc(cur.title.toLowerCase())}` : 'пройден'}</small></summary>${list}</details>`
     : `<div class="rel hero-path"><b>Путь жизни</b>${list}</div>`;
-  el.innerHTML = `${heroHead(a, g)}
-    ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
-    ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+
+  const fullUi = document.body.classList.contains('full-ui');
+  const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;
+  const oathCnt = oathV ? oathV.open : 0;
+  const oathUrg = !!(oathV && oathV.given.some(o => o.dueIn != null && o.dueIn <= 7));
+  const subBar = `<div class="hs-subtabs" role="tablist" aria-label="Разделы героя">${HERO_SUBTABS.map(([id, lbl]) => {
+    const badge = id === 'power' && oathCnt > 0 ? `<em class="hs-subtab-b${oathUrg ? ' is-urg' : ''}">${oathCnt}</em>` : '';
+    return `<button type="button" role="tab" class="hs-subtab${sub === id ? ' on' : ''}" data-hero-subtab="${id}" aria-selected="${sub === id}">${esc(lbl)}${badge}</button>`;
+  }).join('')}</div>`;
+
+  const panel = (id, body) => `<div class="hs-tab-panel" role="tabpanel" data-hero-panel="${id}" data-inactive="${sub === id ? '0' : '1'}"${sub === id ? '' : ' inert'}>${body}</div>`;
+
+  // 1. Двор и дело
+  const yardHtml = `
+    ${typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
-    ${typeof heroTalesHtml === 'function' ? heroTalesHtml() : ''}
-    ${typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
-    ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
+    ${fullUi && typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
     ${typeof heroBusinessHtml === 'function' ? heroBusinessHtml() : ''}
     ${typeof heroDaylifeHtml === 'function' ? heroDaylifeHtml(a, g) : ''}
-    ${typeof heroChronicleHtml === 'function' ? heroChronicleHtml() : ''}
-    ${pathHtml}
-    ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
-    ${typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : ''}
-    ${typeof chiefOrdersHtml === 'function' ? chiefOrdersHtml() : ''}
-    ${typeof heroUnionHtml === 'function' ? heroUnionHtml(a) : ''}
-    ${!work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
-    ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
-    ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
-    ${heroFamily(a, g)}
-    ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
-    ${heroActions(a, g)}
     ${heroSpendHtml(a)}
-    ${heroWordHtml(a)}
+    ${heroActions(a, g, { hideOther: true })}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
     ${heroRights(a)}
+    ${pathHtml}
+    ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${heroSettingsHtml(a)}`;
+
+  // 2. Семья и род
+  const famBody = heroFamily(a, g) || `<div class="rel"><b>Семья</b><p class="note">${a.spouse ? 'Семья под одной крышей.' : `${sexW(a, 'Не женат', 'Не замужем')}. Посвататься можно через карточку жителя на карте.`}</p></div>`;
+
+  // 3. Власть и слова
+  const powerBlocks = [
+    typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : '',
+    typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : '',
+    typeof chiefOrdersHtml === 'function' ? chiefOrdersHtml() : '',
+    typeof heroUnionHtml === 'function' ? heroUnionHtml(a) : '',
+    typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : '',
+    typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : '',
+    typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''
+  ].filter(Boolean).join('') || '<div class="rel"><b>Власть и слова</b><p class="note">Сейчас нет открытых слов и сходов.</p></div>';
+
+  // 4. Вести и тайны
+  const wordInner = heroWordHtml(a);
+  const wordFolded = wordInner ? `<details class="rel hero-word-fold"${HERO_UI.wordDraft ? ' open' : ''}><summary><b>Ваше слово</b> <small class="note">сказать деревне</small></summary>${wordInner}</details>` : '';
+  const newsHtml = `
+    ${typeof heroTalesHtml === 'function' ? heroTalesHtml() : ''}
     ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
+    ${typeof heroChronicleHtml === 'function' ? heroChronicleHtml() : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
-    ${heroSettingsHtml(a)}
-    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к двору героя (C)">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
+    ${heroOtherPathsHtml(a, g)}
+    ${wordFolded}`;
+
+  el.innerHTML = `${heroHead(a, g)}
+    ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
+    ${subBar}
+    ${panel('yard', yardHtml)}
+    ${panel('family', famBody)}
+    ${panel('power', powerBlocks)}
+    ${panel('news', newsHtml)}
+    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к двору героя (C)">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${fullUi ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
   const ended = S.hero && S.hero.dead;
@@ -661,11 +713,19 @@ function heroPlaceActs(g, kind, extra) {
 }
 
 /* ----- clicks ----- */
+// Switching to «Власть и слова» before 49-oaths.js opens #heroOathsPanel (zero duplicate panel!)
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-word],[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
+  const oa = ev.target.closest && ev.target.closest('[data-oaths-open]');
+  if (oa && S && heroOn()) {
+    HERO_UI.subtab = 'power';
+  }
+}, true);
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-hero-subtab],[data-hero-word],[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
   if (!t || !S) return;
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const ds = t.dataset;
+  if (ds.heroSubtab) { heroSetSubtab(ds.heroSubtab); return; }
   if (ds.heroBe) { heroBecome(+ds.heroBe); return; }
   if (ds.heroFollow !== undefined && a) { if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(a.id); return; }
   if (ds.heroIntro !== undefined) { heroIntro(); return; }
@@ -683,10 +743,15 @@ document.addEventListener('click', ev => {
   }
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
-  if (ds.heroForm !== undefined) { HERO_UI.form = ds.heroForm ? { type: ds.heroForm } : null; HERO_UI.pick = null; openHeroPane(); return; }
-  if (ds.heroPick) { HERO_UI.pick = ds.heroPick; HERO_UI.form = null; HERO_UI.pickList = g ? pickList(ds.heroPick, a, g) : ''; heroRender(true); return; }
-  if (ds.heroWith) { HERO_UI.form = { type: 'ryad', kind: HERO_UI.pick || 'share', to: +ds.heroWith }; HERO_UI.pick = null; openHeroPane(); return; }
-  if (ds.heroDeal) { const [kind, to, field] = ds.heroDeal.split(':'); HERO_UI.form = { type: 'ryad', kind, to: +to, ...(field != null && { field: +field }) }; HERO_UI.pick = null; openHeroPane(); return; }
+  if (ds.heroForm !== undefined) {
+    HERO_UI.form = ds.heroForm ? { type: ds.heroForm } : null; HERO_UI.pick = null;
+    if (ds.heroForm === 'guardian' || ds.heroForm === 'court' || ds.heroForm === 'move') HERO_UI.subtab = 'family';
+    else if (ds.heroForm) HERO_UI.subtab = 'yard';
+    openHeroPane(); return;
+  }
+  if (ds.heroPick) { HERO_UI.pick = ds.heroPick; HERO_UI.form = null; HERO_UI.subtab = 'yard'; HERO_UI.pickList = g ? pickList(ds.heroPick, a, g) : ''; heroRender(true); return; }
+  if (ds.heroWith) { HERO_UI.form = { type: 'ryad', kind: HERO_UI.pick || 'share', to: +ds.heroWith }; HERO_UI.pick = null; HERO_UI.subtab = 'yard'; openHeroPane(); return; }
+  if (ds.heroDeal) { const [kind, to, field] = ds.heroDeal.split(':'); HERO_UI.form = { type: 'ryad', kind, to: +to, ...(field != null && { field: +field }) }; HERO_UI.pick = null; HERO_UI.subtab = 'yard'; openHeroPane(); return; }
   if (ds.heroCancel) { heroCancel(ds.heroCancel); return; }
   if (ds.heroSure) { HERO_UI.sure = ds.heroSure; heroRender(true); return; }
   if (ds.heroCmd) {
