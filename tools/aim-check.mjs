@@ -35,6 +35,7 @@ function pickHero(S, kind) {
 // a deed as the page sends it: the same kind and arguments as heroOrder
 function orderOf(S, x, a) {
   if (x.k === 'work') { const W = SIM.heroWork(S), p = W.opts.find(o => o.opt === x.opt); return p && { kind: 'work', args: { by: a.id, since: W.since, opt: p.opt, who: p.who } }; }
+  if (x.cmd === 'shop') { const r = SIM.businessCanFound(S).find(r => r.kind === x.arg); return r && r.cmd; } // «Своё дело» on the map
   if (x.cmd === 'place') { const args = mapOrder(SIM, S, x.arg); return args && { kind: 'raise', args }; } // «Строить» on the map
   if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; if (x.need) args.need = x.need; return { kind: x.cmd, args }; }
   if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };

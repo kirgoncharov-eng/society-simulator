@@ -306,6 +306,12 @@ const SCENE_PLAIN = {
   'age.yard': '{W} хочет сам{W?|а} вести хозяйство. Если отдать половину запаса, {W} будет благодар{W?ен|на}. Если отказать, обидится. Можно и дальше работать вместе.',
   'age.tale': 'Вы один из немногих, кто помнит, как люди приплыли на остров. Дети запомнят это так, как вы расскажете: правду, сказку или имена погибших.',
   'age.advice': '{W} руководит деревней и {W?пришёл|пришла} к вам за советом, но прямо об этом не говорит. Можно ответить прямо, помочь {W?ему|ей} решить {W?самому|самой} или сделать вид, что ничего не поняли.',
+  'craft.smoke': 'Ваша коптильня стоит близко к чужой избе, и дым идёт в окна. Можно отдать соседу часть своей доли, спросить сход или ничего не менять. Если ничего не менять, {N} обидится на вас.',
+  'craft.buyer': (S, c) => `Соседней деревне не хватает того, что делает ваша ${c.cloth ? 'ткацкая' : 'коптильня'}. Товар возьмут из общего запаса и в общий запас привезут другое, а вам заплатят за хлопоты.${c.lean ? ' Но своим этого тоже не хватает, и люди запомнят, что вы продали.' : ''}`,
+  'craft.share': 'Ваше дело приносит доход, и вождь хочет часть в общий амбар. Платящего долю {L} будет защищать. Обещанное один раз придётся внести в срок. Если отказать, {L} обидится, а жить вам рядом.',
+  'craft.debt': 'У {D.gen} почти не осталось еды. Долг вернут после урожая, если будет чем. Подмастерье поможет вам в деле, но {D.dat} придётся платить каждый месяц. Если отказать, доверия станет меньше.',
+  'craft.raw': (S, c) => `Вашему делу не из чего работать, поэтому дохода нет. Можно договориться с одним человеком и заплатить ${c.k === 'wood' ? 'ему' : 'за хлопоты'}${c.all > 0 ? ', попросить деревню' : ''} или просто подождать, пока запас появится сам.`,
+  'heir.craft': 'Дело досталось вам от прежнего хозяина вместе с людьми, которые к нему ходили. Как вы ответите сейчас, так {W} и будет о вас думать: как о своём человеке или как о новом хозяине.',
   'age.bench': 'Рядом с вами сел{W?|а} {W}. Если вы в ссоре, сейчас удобный случай помириться. Если нет, это просто хороший вечер с ровесником.'
 };
 
@@ -316,7 +322,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['dusk.foe', 'dusk.word', 'dusk.gone', 'dusk.child', 'dusk.after', 'heir.gift', 'age.bench', 'near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
+const PLAIN_READ = new Set(['dusk.foe', 'dusk.word', 'dusk.gone', 'dusk.child', 'dusk.after', 'heir.gift', 'age.bench', 'near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join', 'craft.buyer']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -345,8 +351,9 @@ function plainEffects(S, sc, eff) {
     else if (k === 'sea') seaGives(S, sc, e, add);
     else if (k === 'near') nearGives(S, sc, e, add);
     else if (k === 'dusk') duskGives(S, sc, e, add);
+    else if (k === 'craft') craftGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
-    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key.startsWith('call.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
+    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key.startsWith('call.') || sc.key === 'craft.buyer' || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale|alone\.cow)/.test(sc.key)) food = 'мяса'; } }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }

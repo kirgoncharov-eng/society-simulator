@@ -90,7 +90,7 @@ const WORK_SCENE = {
   canvass: /^(power\.|crown\.|well\.talk|mut\.sign)/, court: /^(heart\.|yard\.parent|near\.court)/, help: /^(near\.|debt\.|ties\.)/, rule: /^(store\.|court\.|power\.|crown\.)/, learn: /^near\./
 };
 const paceYoung = S => { const H = S.hero; return chronOn(S) && !H.dead && !!H.task && !!WORK_SCENE[H.task.k] && S.tick - (H.since || 0) < PACE_YOUNG && (H.workN || 0) < PACE_YOUNG_N; };
-const paceOwnWork = (S, key) => !!(S.hero.task && WORK_SCENE[S.hero.task.k] && WORK_SCENE[S.hero.task.k].test(key));
+const paceOwnWork = (S, key) => key.startsWith('craft.') || !!(S.hero.task && WORK_SCENE[S.hero.task.k] && WORK_SCENE[S.hero.task.k].test(key));
 // is there room aside for one more request that nobody has to make
 const paceSide = S => { if (!chronOn(S)) return true; const L = (S.hero.sides || []).filter(t => S.tick - t < 360); return L.length < PACE_SIDE_YEAR && L.filter(t => S.tick - t < PACE_DAYS).length < PACE_SIDE; };
 // the clock stops (halt) or something is put aside (side): counted in one place
@@ -148,7 +148,7 @@ function paceNear(S, a, x) {
   if (x.k === 'ryadIn' || x.k === 'pledge') return 3;                                // grain and debts
   const sc = x.k === 'scene' && S.scenes && S.scenes.open.find(q => q.ask === x.id), who = sc ? Object.values(sc.cast) : [x.who];
   const own = who.map(id => S._a.get(id)).filter(Boolean).reduce((n, m) => Math.max(n, m.id === a.spouse || kin(m, a) ? 3 : bondOf(a, m) || bondOf(m, a) ? 2 : 0), 0);
-  return own + (sc && sc.work ? 2 : 0) + (sc && (SCENES[sc.key] || {}).tale ? 1 : 0);
+  return own + (sc && (sc.work || sc.key.startsWith('craft.')) ? 2 : 0) + (sc && (SCENES[sc.key] || {}).tale ? 1 : 0);
 }
 // the silence has lasted: the nearest of what waits aside is brought up, and the clock stops for it
 function paceRaise(S, a) {

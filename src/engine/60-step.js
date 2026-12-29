@@ -63,6 +63,7 @@ function step(S, plans) {
   if (here && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
   if (here) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
   if (here) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
+  if (here) craftDay(S); // «Общество отвечает на ваше дело» (58-scenes-craft): the levy, the pupil, the wool owed
   if (here) duskDay(S); // «Успеть» (58-dusk): the last year of the hero
   if (S.sea) seaDay(S); // the islands beside ours, the boat, the voyage, the days on another shore
   if (here && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
