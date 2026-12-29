@@ -12,6 +12,7 @@
 // 5. With --old: the world without a hero is the previous build's.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -25,14 +26,14 @@ const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const BAD = /undefined|NaN|null|\[object/;
 const BUILDS = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 const unhappy = (S, g) => g.members.reduce((n, id) => { const m = S._a.get(id); return n + (m && m.id !== g.leader && m.age >= 16 && m.res > 0.45 ? 1 : 0); }, 0);
-const orderOf = (x, a) => x.k === 'share' ? { kind: 'share', args: { by: a.id, lvl: x.lvl } } : x.k !== 'cmd' ? null : { kind: x.cmd, args: { by: a.id, ...(x.cmd === 'chief' ? { k: x.arg } : x.cmd === 'give' ? { v: x.arg } : x.arg != null ? { to: x.arg } : {}) } };
+const orderOf = (x, a, S) => x.cmd === 'place' ? { kind: 'raise', args: mapOrder(SIM, S, x.arg) } : x.k === 'share' ? { kind: 'share', args: { by: a.id, lvl: x.lvl } } : x.k !== 'cmd' ? null : { kind: x.cmd, args: { by: a.id, ...(x.cmd === 'chief' ? { k: x.arg } : x.cmd === 'give' ? { v: x.arg } : x.arg != null ? { to: x.arg } : {}) } };
 function tryOrder(S, o, id = 'chieftry') {
   const C = SIM.restore(SIM.serialize(S));
   if (!SIM.queueDayIntent(C, { id, day: C.tick, revision: 1, ...o })) return { ok: false, why: 'не принято в очередь' };
   const a0 = C._a.get(o.args.by), w0 = a0.wealth, g0 = C._g.get(a0.group), t0 = g0.treasury;
   SIM.step(C);
   const r = C.intentResults && C.intentResults[id];
-  return { ok: !!r && r.status === 'submitted', why: r && r.result && r.result.why, v: r && r.result && r.result.v, C, w0, t0 };
+  return { ok: !!r && r.status === 'submitted', why: r && r.result && r.result.why, v: r && r.result && r.result.v, r: r && r.result || {}, C, w0, t0 };
 }
 
 const tot = { cards: 0, acts: 0, orders: 0, builds: {}, begun: 0, done: 0, given: 0, giveN: 0, raids: 0, peace: 0, share: 0, home: 0, homeGot: 0, homeDays: [], homeLost: [], homeLong: [], none: 0, lines: [], seen: new Set() };
@@ -70,14 +71,17 @@ for (let i = 0; i < ISL; i++) {
       if (tot.lines.length < 10 && !tot.seen.has(A.block.slice(0, 18))) { tot.seen.add(A.block.slice(0, 18)); tot.lines.push(`${at}: ${A.block} → ${A.acts.map(x => x.label).join(' | ') || A.note}`); }
       // 2. every deed takes and does what it says
       for (const x of A.acts) {
-        const o = orderOf(x, a); if (!o) continue;
+        const o = orderOf(x, a, S); if (!o) continue;
+        if (x.cmd === 'place') { tot.place = (tot.place || 0) + 1; if (!o.args) { tot.nospot = (tot.nospot || 0) + 1; continue; } } // no spot found by itself: the page shows the ghost in red, he looks himself
         const r = tryOrder(S, o); tot.acts++;
         assert.ok(r.ok, `${at}: «${x.label}» was refused: ${r.why}`);
         const T = r.C.hero.task;
         if (x.cmd === 'chief') {
-          if (BUILDS.includes(x.arg)) assert.ok(T.k === 'build' && T.bk === x.arg && r.C.hero.build.k === x.arg, `${at}: «${x.label}» → ${T.k}/${T.bk}`);
-          else assert.equal(T.k, x.arg, `${at}: «${x.label}» → ${T.k}`);
+          assert.ok(!BUILDS.includes(x.arg), `${at}: «${x.label}»: a building is ordered on the map, not by a word`);
+          assert.equal(T.k, x.arg, `${at}: «${x.label}» → ${T.k}`);
         }
+        // the village's building waits on the very spot, and his work of the season stays what it was
+        if (x.cmd === 'place' && r.r.tone !== 0) { const B = r.C.hero.build; assert.ok(B && B.k === x.arg, `${at}: «${x.label}» → ${JSON.stringify(B)}`); if (B.at) assert.ok(Math.hypot(B.at.x - o.args.x, B.at.y - o.args.y) < 25, `${at}: «${x.label}» → не там`); assert.equal(T && T.k, S.hero.task && S.hero.task.k, `${at}: a building took his season`); }
         if (x.cmd === 'home') {
           assert.ok(r.C.hero.home && r.C.hero.home.g === g.id, `${at}: «${x.label}» → no order`);
           const k = SIM.heroRoof(r.C) && SIM.heroRoof(r.C).build; assert.ok(k && (k.stage === 'ordered' || k.stage === 'frame' || k.stage === 'ready'), `${at}: «${x.label}» → roof ${JSON.stringify(k)}`);
@@ -93,10 +97,10 @@ for (let i = 0; i < ISL; i++) {
         }
       }
       // 4. the player follows the card once a month: its first deed
-      const x = A.acts.find(y => y.cmd === 'chief' || y.cmd === 'give' || y.cmd === 'feast' || y.k === 'share');
+      const x = A.acts.find(y => y.cmd === 'place' && mapOrder(SIM, S, y.arg) || y.cmd === 'chief' || y.cmd === 'give' || y.cmd === 'feast' || y.k === 'share');
       if (x) {
-        const o = orderOf(x, a); q(o.kind, o.args); tot.orders++; if (x.k === 'share') tot.share++;
-        if (x.cmd === 'chief' && BUILDS.includes(x.arg)) tot.builds[x.arg] = (tot.builds[x.arg] || 0) + 1;
+        const o = orderOf(x, a, S); q(o.kind, o.args); tot.orders++; if (x.k === 'share') tot.share++;
+        if (x.cmd === 'place') tot.builds[x.arg] = (tot.builds[x.arg] || 0) + 1;
         if (x.cmd === 'chief' && x.arg === 'raid') tot.raids++;
         if (x.cmd === 'chief' && x.arg === 'peace') tot.peace++;
         if (x.cmd === 'give') tot.giveN++;
@@ -223,8 +227,8 @@ for (const seed of [5000, 12919, 20838, 28757]) {
     SIM.step(S);
     const a = S._a.get(S.hero.id), g = a && S._g.get(a.group);
     if (!g || g.leader !== a.id || S.tick % 30 !== 20 || g.woodCell == null || SIM.seasonOf(S.tick, S.climate) === 0 || (S.tick % 360 >= 290 && S.tick % 360 <= 335)) continue;
-    const b = SIM.chiefCan(S, a, g).find(x => BUILDS.includes(x.k) && x.k !== 'field'); if (!b) continue;
-    const r = tryOrder(S, { kind: 'chief', args: { by: a.id, k: b.k } }); if (!r.ok) continue;
+    const b = mapOrder(SIM, S, ['granary', 'tower', 'workshop', 'bath', 'thing', 'market']); if (!b) continue;
+    const wood = g.wood; g.wood = 0; const r = tryOrder(S, { kind: 'raise', args: b }); g.wood = wood; if (!r.ok || !r.C.hero.build || r.C.hero.build.begun) continue;
     const C = r.C, gc = C._g.get(g.id), idle = () => { gc.wood = 0; for (const id of gc.members) { const m = C._a.get(id); if (m && m.id !== gc.leader && m.job === 'wood') m.job = 'farm'; } };
     idle(); SIM.step(C); idle(); // the journal says why a day later
     const A = SIM.heroAim(C, 'chief'), x = A.acts.find(y => y.cmd === 'haul');

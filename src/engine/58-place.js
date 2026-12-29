@@ -1,23 +1,15 @@
-/* ---------- КМ9.2 Место выбирает игрок: где ставить то, что велел глава ---------- */
-// Astra: «as chief I want to see on the map where the building goes and who carries what from where». A chief who orders
-// a granary, a bath, a workshop, a tower, a shrine or a new field is offered two or three places the village's own rule
-// allows (placeBy with many, fieldSpots — the same filters and scores, read only), each with its price in words: how far
-// from the middle of the village, from timber and from water, whose field it stands by, how good the soil is. The places
-// are marked on the map. If he does not choose, the village builds where its rule would (the place is chosen when the
-// building is begun, as before). A place chosen and then taken by the time the timber is in: the journal says so and the
-// building goes where the rule puts it.
-// Only the hero who decides is asked; a world without a playing hero does not change.
-
-const PLACE_KINDS = new Set(['field', 'granary', 'tower', 'workshop', 'bath', 'shrine']);
-const PLACE_N = 3;
-const STEPS = 16;                // steps in a world unit (a cell of 20 units is 240 m, about 1.35 steps to a metre)
-const stepsW = d => { const s = Math.max(50, Math.round(d * STEPS / 50) * 50); return `${s} ${pl(s, 'шаг', 'шага', 'шагов')}`; };
+/* ---------- КМ9.2 Место выбирает игрок: земля под то, что велел глава ---------- */
+// Astra: «as chief I want to see on the map where the building goes and who carries what from where». For a while the
+// village offered three numbered places in a card; now there is one way to build (Фаза А, docs/HERO.md): the chief sets the
+// building down on the ground himself (58-town-raise, «Строить»), and this file keeps what stands behind it: the open land
+// a field may take, and the place he chose — held till the building is begun, and said aloud in the journal if the ground
+// is taken by then (the building goes where the village's rule puts it).
 const COMPASS = ['к востоку', 'к юго-востоку', 'к югу', 'к юго-западу', 'к западу', 'к северо-западу', 'к северу', 'к северо-востоку'];
 const compassOf = (g, p) => COMPASS[((Math.round(Math.atan2(p.y - g.home.y, p.x - g.home.x) / (Math.PI / 4)) % 8) + 8) % 8];
 
 /* --- the places --- */
 // the open land fieldSpot would weigh, best first, the same filters and value, and its strip fits; read only
-function fieldSpots(S, g, n) {
+function fieldSpots(S, g, n, apart = PLACE_APART) {
   if (seasonOf(S.tick, S.climate) === 0) return [];
   const layout = villageLayout(S, g), hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N), all = [];
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
@@ -39,64 +31,14 @@ function fieldSpots(S, g, n) {
   const out = [];
   for (const o of all) {
     if (out.length >= n) break;
-    if (out.some(s => dist(s, o) < PLACE_APART)) continue;
+    if (out.some(s => dist(s, o) < apart)) continue;
     const shape = fieldStrip(S, o.c, o, o.strip.angle, o.strip.yard, layout.type);
     if (fieldFits(S, g, o, shape)) out.push({ kind: 'field', x: o.x, y: o.y, c: o.c, fert: o.t === 'r' ? 1 : 0.6, prog: 0, need: 40, strip: shape, ford: o.ford ? 1 : 0 });
   }
   return out;
 }
-function placeSpots(S, g, k) {
-  if (!PLACE_KINDS.has(k) || !g.home) return [];
-  if (k === 'field') return fieldSpots(S, g, PLACE_N);
-  return placeBy(S, g, k, g.home, PLACE_N) || [];
-}
-// the price of a place, in words
-function placeWords(S, g, k, p) {
-  const out = [], fc = nearestForest(S, p, g, false);
-  out.push(`до середины деревни ${stepsW(dist(p, g.home))}`);
-  if (fc != null && k !== 'field') out.push(`до строевого леса ${stepsW(dist(p, cellCenter(fc)))}`);
-  let w = riverDist(S, p.x, p.y);
-  for (const b of g._buildingViews.well || []) if (!b.dry) w = Math.min(w, dist(p, b));
-  for (const sp of S.springs || []) if (!sp.dry) w = Math.min(w, dist(p, sp));
-  if (w < 400 && k !== 'field') out.push(`до воды ${stepsW(w)}`);
-  const f = g.fields.filter(x => x.c !== p.c).reduce((b, x) => (!b || dist(x, p) < dist(b, p) ? x : b), null), O = f && f.owner && S._a.get(f.owner);
-  if (k === 'granary' && f) out.push(`до ближнего поля ${stepsW(dist(p, f))}`);
-  else if (f && dist(f, p) < 30) out.push(O ? `рядом поле ${nameCase(O, 'genitive')}` : 'рядом общее поле');
-  if (k === 'workshop' && g.stoneCell != null) out.push(`до камня ${stepsW(dist(p, cellCenter(g.stoneCell)))}`);
-  if (k === 'field') { out.push(p.fert >= 1 ? 'земля жирная, пойменная' : 'земля средняя, луговая'); if (p.ford) out.push('пахарям ходить вброд'); }
-  return out;
-}
-function placeLabel(S, g, p) {
-  const d = dist(p, g.home);
-  return d < 24 ? 'у самой середины деревни' : `${compassOf(g, p)} от середины${riverDist(S, p.x, p.y) < 40 ? ', у реки' : ''}`;
-}
-
-/* --- the question, when the chief has ordered --- */
-function askPlace(S, a, g, B) {
-  if (!deciding(S, a) || !PLACE_KINDS.has(B.k) || B.at || askOpen(S, 'place')) return;
-  const ps = placeSpots(S, g, B.k); if (ps.length < 2) return; // one place or none: nothing to choose
-  const keys = ['a', 'b', 'c'], opts = [], spots = [];
-  ps.forEach((p, i) => {
-    opts.push([keys[i], `${i + 1}. ${ucFirst(placeLabel(S, g, p))}`, `${ucFirst(placeWords(S, g, B.k, p).join('; '))}.${i ? '' : ' Так решили бы старшие.'}`]);
-    spots.push({ opt: keys[i], n: i + 1, x: Math.round(p.x), y: Math.round(p.y) });
-  });
-  ask(S, 'place', {
-    g2: g.id, o: B.o, bk: B.k, def: 'a', spots, sites: ps,
-    title: `Где ставить ${BUILD_ACC[B.k]}?`,
-    why: [`места отмечены на карте цифрами ${ps.map((_, i) => i + 1).join(', ')}`, B.k === 'field' ? 'поле займут, как только оттает и дойдут руки' : 'место держат до начала стройки; займут его раньше — поставят, где решат старшие', 'не выберете — поставят, где решат старшие'],
-    opts
-  });
-}
-function placeResolve(S, a, x, opt, late, said) {
-  const B = S.hero.build, g = S._g.get(x.g2), i = ['a', 'b', 'c'].indexOf(opt), p = x.sites && x.sites[i];
-  if (!B || B.o !== x.o || B.begun || !g || !g.home) return said('Поздно: стройку уже начали или отменили', false);
-  if (late) return said('Место выберут старшие');
-  if (!p) return said('Такого места нет', false);
-  B.at = p; const Pl = S.hero.placed || (S.hero.placed = {}); Pl[B.k] = (Pl[B.k] || 0) + 1;
-  const O = orderOpen(S, o => o.n === B.o), word = placeLabel(S, g, p);
-  if (O) { O.at = { x: p.x, y: p.y, n: i + 1, word }; O.h.push([S.tick, O.st, `место выбрано: ${word}`]); if (O.h.length > ORD_HIST) O.h.shift(); O.ch = S.tick; }
-  return said(`${ucFirst(BUILD_NOM[B.k])} поставят на месте ${i + 1}: ${word}`);
-}
+// where it is, in a word, for the journal
+const placeLabel = (S, g, p) => (dist(p, g.home) < 24 ? 'у самой середины деревни' : `${compassOf(g, p)} от середины${riverDist(S, p.x, p.y) < 40 ? ', у реки' : ''}`);
 
 /* --- heroBuildSite: the chosen place, if it is still free --- */
 function placeTake(S, g, B) {

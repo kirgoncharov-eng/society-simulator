@@ -43,7 +43,7 @@ for (let seed = 7000; isles < N && seed < 7600; seed += 13) {
           for (const q of SIM.heroAsks(W).asks) SIM.queueDayIntent(W, { id: `b${++n}`, day: W.tick, revision: 1, kind: 'answer', args: { ask: q.id, opt: q.def } }); SIM.step(W);
           if (W._a.get(x.who)?.group === g0 && W._a.get(pick.id)?.group === g0) { home = true; break; }
         }
-        if (change) { waited++; if (home) { back++; SIM.step(W); const p = Object.values(W.hero.mem || {}).find(q => q.type === 'farewell' && q.who.includes(x.who)); assert.ok(p, `${w}: вернулся молча`); clean(p.you, w); clean(p.why, w); if (p.back) self++; } } else if (home) kept++;
+        if (change) { waited++; if (home) { back++; SIM.step(W); const p = Object.values(W.hero.mem || {}).find(q => q.type === 'farewell' && q.who.includes(x.who)); assert.ok(p, `${w}: вернулся молча`); clean(p.you, w); clean(p.why, w); if (p.back) self++; } } else if (home && g.leader === x.L) kept++; // the chief may change on the very day he comes back
       }
     }
   }

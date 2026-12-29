@@ -7,7 +7,7 @@
 // coming all at once or in the same order in every life, each has its own twenty days in every sixty (yardDay), and the
 // die of drama says once a season whether it comes (yardSk). After a long silence the die is thrown once more (thirst).
 // In a list of scenes they come last (the file's name): a word's own scenes, the feast and the swans go before them.
-const yardDay = (S, key) => (S.tick + (hash32(key) >>> 0) % 60) % 60 < 20;
+const yardDay = (S, key) => (S.tick + (hash32(`${S.seed}|${key}`) >>> 0) % 60) % 60 < 20; // (by the island: with the key alone every life of every island had the same calendar)
 const yardSk = (S, x) => `${seasonKey(S)}:${x}`;
 const yardGroup = (S, a) => { const g = a.group && S._g.get(a.group); return g && !g.dead ? g : null; };
 const yardSpouse = (S, a) => { const p = a.spouse && S._a.get(a.spouse); return p && p.group === a.group && !unfree(p) ? p : null; };
@@ -240,7 +240,7 @@ sceneAdd({
 
 /* 9. A small camp or a poor village: one pot for all? */
 sceneAdd({
-  key: 'camp.pot', road: true, ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.7, pKey: c => c.sk,
+  key: 'camp.pot', road: true, ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.4, pKey: c => c.sk,
   when(S, a) {
     if (!yardDay(S, 'camp.pot') || a.wealth < 3) return null;
     const g = yardGroup(S, a); if (!g || g.members.length < 2 || (g.home && g.members.length > 9)) return null;
@@ -268,7 +268,7 @@ sceneAdd({
   when(S, a) {
     if (!yardDay(S, 'yard.sworn')) return null;
     const g = yardGroup(S, a); if (!g || Object.values(a.bonds || {}).filter(b => b[0] === 'sworn').length >= 2) return null;
-    const b = mirAdults(S, g, a).filter(m => m.sex === a.sex && !kin(m, a) && Math.abs(m.age - a.age) <= 15 && trustOf(S, m, a) >= 0.25 && (bondOf(m, a) || [])[0] !== 'sworn' && !echoMem(S, `sworn:${m.id}`)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0];
+    const b = mirAdults(S, g, a).filter(m => m.sex === a.sex && !kin(m, a) && Math.abs(m.age - a.age) <= 15 && trustOf(S, m, a) >= (S.tick - (S.hero.since || 0) < 360 ? 0.45 : 0.25) && (bondOf(m, a) || [])[0] !== 'sworn' && !echoMem(S, `sworn:${m.id}`)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0];
     if (!b) return null;
     // his enemies come with him: that is the price of a brother
     const foe = Object.entries(b.bonds || {}).filter(([id, x]) => +id !== a.id && (x[0] === 'enemy' || x[0] === 'rival') && S._a.has(+id) && S._a.get(+id).group === g.id).sort((x, y) => y[1][2] - x[1][2] || x[0] - y[0])[0];

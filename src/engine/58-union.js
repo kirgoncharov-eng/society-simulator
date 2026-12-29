@@ -85,6 +85,7 @@ function unionOut(S, U, gid, why) {
 function unionEnd(S, U, why) {
   for (const id of U.gs.slice()) if (id !== U.home) unionOut(S, U, id, why);
   const g = unionG(S, U.home); if (g && U.pot > 0) { g.treasury += U.pot; U.back[U.home] = r1((U.back[U.home] || 0) + U.pot); }
+  else if (U.pot > 0) U.lost = U.pot; // the hero's own village is no more: its part of the store is gone with it
   U.pot = 0; U.gs = []; U.ended = S.tick; U.endWhy = why;
   unionNote(S, U, `Договор кончился: ${why}`, 'end');
 }

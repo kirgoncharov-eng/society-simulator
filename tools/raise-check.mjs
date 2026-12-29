@@ -61,7 +61,7 @@ for (let i = 0; i < N; i++) {
     const V = SIM.heroRaise(S); if (!V || !V.mine.length) break;
     for (const m of V.mine) { assert.ok(m.line && !/undefined|NaN/.test(m.line)); for (const x of m.acts) assert.ok(x.label && (x.no || x.sub) && !/undefined|NaN/.test(x.label + x.sub + x.no), JSON.stringify(x)); }
     const m = V.mine[t % V.mine.length], x = m.acts.filter(y => !y.no)[t % 2] || m.acts.find(y => !y.no); if (!x) { day(S); continue; }
-    const T = SIM.restore(SIM.serialize(S)), args = { op: 'use', bid: m.bid, act: x.act, ...(x.to && { to: x.to }) }, id = S.hero.id, r = order(S, args); SIM.step(T); assert.ok(r.ok, r.why); assert.ok(r.said && !/undefined|NaN/.test(r.said), r.said); if (PRINT) console.log(`   ${x.label} → ${r.said}`);
+    const T = SIM.restore(SIM.serialize(S)), args = { op: 'use', bid: m.bid, act: x.act, ...(x.to && { to: x.to }) }, id = S.hero.id, r = order(S, args); SIM.step(T); if (!r.ok && /^вы не дома/.test(r.why)) continue; /* left with the caravan that very night */ assert.ok(r.ok, r.why); assert.ok(r.said && !/undefined|NaN/.test(r.said), r.said); if (PRINT) console.log(`   ${x.label} → ${r.said}`);
     C.used[x.act] = (C.used[x.act] || 0) + 1; const cost = { steam: 0.5, listen: 0, eve: 2, lend: 0 }[x.act]; if (S._a.has(id) && T._a.has(id)) assert.ok(Math.abs(grain(T) - grain(S) - cost) < 0.8, `${x.act}: ушло ${(grain(T) - grain(S)).toFixed(2)}`);
     if (x.act === 'steam' && S._a.has(x.to)) assert.ok((S._a.get(x.to).trust[id] || 0) >= (T._a.get(x.to).trust[id] || 0), 'после бани стало хуже');
     const again = SIM.heroRaise(S)?.mine.find(y => y.bid === m.bid)?.acts.find(y => y.act === x.act); if (again) assert.ok(again.no, `${x.act}: снова в тот же день`);

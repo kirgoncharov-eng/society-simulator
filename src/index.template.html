@@ -994,9 +994,32 @@ body.camp-setup #cardbox{display:none!important}
 }
 .ts-btn.ts-primary small{color:#4d3614}
 .ts-btn.ts-quiet{min-height:44px;font-size:15.5px;background:rgba(248,242,228,.84)}
-.ts-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ts-pair .ts-btn{padding:8px 10px;font-size:14.5px;min-height:54px;text-align:center}
-.ts-pair .ts-btn small{font-size:11px;line-height:1.25}
+.ts-scenarios{
+  margin-top:6px;padding-top:10px;
+  border-top:1px solid rgba(154,114,54,.32);
+}
+.ts-scenarios summary{
+  list-style:none;display:flex;align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;user-select:none;
+  font:600 12px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
+  color:#6c5536;padding:2px 0 6px;
+}
+.ts-scenarios summary::-webkit-details-marker{display:none}
+.ts-scenarios summary::after{content:"▾";font-size:11px;opacity:.75;transition:transform .15s}
+.ts-scenarios:not([open]) summary::after{transform:rotate(-90deg)}
+.ts-scenarios summary:hover{color:#3c2a12}
+.ts-scen-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ts-scen-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-height:44px;padding:6px 7px;border-radius:7px;cursor:pointer;text-align:center;
+  font:600 12.5px/1.15 "Source Serif 4",Georgia,serif;color:#3b2d1c;
+  background:rgba(249,243,230,.82);border:1px solid rgba(154,114,54,.44);
+  box-shadow:0 2px 6px rgba(44,32,16,.08),inset 0 1px 0 rgba(255,252,245,.7);
+  transition:border-color .14s,background .14s,transform .12s;
+}
+.ts-scen-btn:hover{border-color:#9e6f24;background:#fdf8ec;transform:translateY(-1px)}
+.ts-scen-btn small{font:400 10.5px/1.2 Inter,system-ui,sans-serif;color:#6c5a44}
+@media(max-width:420px){.ts-scen-row{grid-template-columns:1fr}}
 .ts-ver{
   position:fixed;left:clamp(20px,3vw,36px);bottom:18px;
   font:500 11.5px Inter,system-ui,sans-serif;color:#6b5942;opacity:.85;
@@ -1205,16 +1228,17 @@ body.campaign:not(.full-ui) #vhistx{
   box-shadow:0 2px 6px rgba(58,18,12,.32);
 }
 
-/* Campaign parchment drawer sits cleanly above bottom-left Hero Card */
+/* Campaign parchment drawer sits cleanly above bottom-left Hero Card (0px overlap via --hero-top) */
 @media(min-width:901px){
   body.title-screen:not(.exp):not(.atl) .stageband,
   body.camp-setup:not(.exp):not(.atl) .stageband,
   body.campaign:not(.full-ui):not(.exp):not(.atl) .stageband{inset:0!important}
   body.campaign:not(.full-ui):not(.exp):not(.atl) .panes{
-    left:16px;top:16px;bottom:136px;z-index:29;
+    left:16px;top:16px;bottom:var(--hero-top,212px);z-index:29;
+    max-height:calc(100vh - var(--hero-top,212px) - 16px);
   }
   body.campaign:not(.full-ui) .drawer-shell{
-    width:min(380px,calc(100vw - 440px));
+    width:min(376px,calc(100vw - 440px));height:100%;
   }
   body.campaign:not(.full-ui) .cardbox{
     top:68px;right:16px;max-height:calc(100vh - 220px);z-index:29;
@@ -1225,6 +1249,14 @@ body.campaign:not(.full-ui) #vhistx{
   body.campaign:not(.full-ui) #indPop{
     top:98px;z-index:30;
   }
+}
+@media(min-width:901px) and (max-width:1280px){
+  body.campaign:not(.full-ui) .drawer-shell{
+    width:min(342px,calc(100vw - 440px));
+  }
+  body.campaign:not(.full-ui) .camp-dtabs{flex-wrap:nowrap;gap:3px}
+  body.campaign:not(.full-ui) .camp-dtabs button{padding:0 7px;font-size:11.5px;white-space:nowrap}
+  .ec-chip .ec-lbl{display:none}
 }
 body.campaign:not(.full-ui) .v3lab .l3 .l3plaque,
 body.campaign:not(.full-ui) .v3lab .l3person.is-sel,
@@ -1284,6 +1316,43 @@ body.campaign:not(.full-ui) .hero-pane{display:flex;flex-direction:column;gap:9p
 .hs-hero-head .hero-stand{margin:0;font:600 11.5px/1.3 Inter,system-ui,sans-serif;color:#7a561e}
 .hs-fam{margin:0;padding-top:6px;border-top:1px dashed rgba(154,114,54,.28);font:500 12px/1.35 Inter,system-ui,sans-serif;color:#4a3b2a}
 
+/* 4 compact parchment subtabs inside #heroPane */
+.hs-subtabs{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+  padding:3px;border-radius:9px;
+  background:rgba(138,104,56,.11);border:1px solid rgba(154,114,54,.30);
+}
+body.campaign:not(.full-ui) .drawer-shell .hs-subtab,
+.hs-subtab{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:28px;padding:3px 4px;border-radius:7px;cursor:pointer;
+  background:transparent;border:1px solid transparent;color:#5d4b36;
+  font:600 11px/1.15 Inter,system-ui,sans-serif;text-align:center;
+}
+body.campaign:not(.full-ui) .drawer-shell .hs-subtab:hover,
+.hs-subtab:hover{color:#241a10;background:rgba(255,252,244,.55);border-color:rgba(154,114,54,.28)}
+body.campaign:not(.full-ui) .drawer-shell .hs-subtab.on,
+.hs-subtab.on{
+  background:linear-gradient(180deg,#f2d892,#d7aa52);border-color:#966820;color:#241809;
+  box-shadow:0 1px 4px rgba(40,28,10,.14);
+}
+.hs-subtab-b{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:15px;height:15px;padding:0 4px;border-radius:999px;
+  background:#8f5e1a;color:#fff8ea;font:700 9.5px/1 Inter,system-ui,sans-serif;
+}
+.hs-subtab-b.is-urg{background:#a6372e}
+.hs-tab-panel{display:flex;flex-direction:column;gap:8px}
+.hs-tab-panel[data-inactive="1"]{
+  position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;
+  clip:rect(0,0,0,0);clip-path:inset(50%);opacity:0;pointer-events:none;
+}
+.hero-pane{position:relative}
+.hero-word-fold > summary{cursor:pointer;list-style:none}
+.hero-word-fold > summary::-webkit-details-marker{display:none}
+.hero-word-fold > summary::after{content:" ▾";font-size:10px;opacity:.7;margin-left:4px}
+.hero-word-fold:not([open]) > summary::after{content:" ▸"}
+
 /* Framed parchment section cards inside #heroPane */
 body.campaign:not(.full-ui) .hero-pane > .rel,
 body.campaign:not(.full-ui) .hero-pane > details.rel,
@@ -1292,7 +1361,15 @@ body.campaign:not(.full-ui) .hero-pane > .say-card,
 body.campaign:not(.full-ui) .hero-pane > .hero-season,
 body.campaign:not(.full-ui) .hero-pane > .hero-power,
 body.campaign:not(.full-ui) .hero-pane > .hero-roles,
-body.campaign:not(.full-ui) .hero-pane > .hero-orders{
+body.campaign:not(.full-ui) .hero-pane > .hero-orders,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .rel,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > details.rel,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-form,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .say-card,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-season,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-power,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-roles,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-orders{
   margin:0;padding:10px 12px;border-radius:10px;
   background:rgba(255,251,242,.62);
   border:1px solid rgba(154,114,54,.30);
@@ -1304,7 +1381,14 @@ body.campaign:not(.full-ui) .hero-pane > .hero-form > b:first-child,
 body.campaign:not(.full-ui) .hero-pane > .hero-season > b:first-child,
 body.campaign:not(.full-ui) .hero-pane > .hero-power > b:first-child,
 body.campaign:not(.full-ui) .hero-pane > .hero-roles > b:first-child,
-body.campaign:not(.full-ui) .hero-pane > .hero-orders > b:first-child{
+body.campaign:not(.full-ui) .hero-pane > .hero-orders > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .rel > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > details.rel > summary > b,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-form > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-season > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-power > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-roles > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-orders > b:first-child{
   display:inline-block;margin-bottom:5px;
   font:700 10.5px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#7a561e;
 }
@@ -1407,6 +1491,74 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .cr-banner:hover{border-color:#966820;background:linear-gradient(180deg,#fffbf0,#f4ead1)}
 .cr-dot{color:#a87930;font-weight:700}
 .cr-pop{font:600 14px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#5e4930}
+
+/* Compact 5-resource village economy bar inside #campTop (49-economy-bar.js) */
+.camp-econ{
+  position:relative;pointer-events:auto;
+  display:flex;align-items:center;justify-content:center;
+}
+.camp-econ[hidden]{display:none}
+.ec-strip{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(250,244,229,.95),rgba(239,227,199,.94));
+  border:1.2px solid rgba(150,112,54,.60);
+  box-shadow:0 4px 14px rgba(34,24,10,.18),inset 0 1px 0 rgba(255,252,244,.75);
+}
+.ec-chip{
+  display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:1px 7px;border-radius:999px;
+  border:1px solid transparent;background:transparent;color:#3a2c1c;cursor:pointer;
+  font:600 11.5px/1.15 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;
+  transition:background .14s,border-color .14s,color .14s;
+}
+.ec-chip:hover,.ec-chip.is-open{background:rgba(164,122,58,.14);border-color:rgba(150,112,54,.44);color:#241809}
+.ec-chip .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;opacity:.88}
+.ec-chip .ec-val{font-weight:700}
+.ec-chip.is-ok .ec-ico{color:#7c5b24}
+.ec-chip.is-tight{
+  background:rgba(218,166,64,.22);border-color:rgba(176,124,34,.50);color:#65410c;
+}
+.ec-chip.is-tight .ec-ico{color:#9a6516}
+.ec-chip.is-short{
+  background:rgba(176,62,46,.16);border-color:rgba(164,54,40,.56);color:#7e2016;
+}
+.ec-chip.is-short .ec-ico{color:#a22e22}
+.ec-chip.is-short::after{
+  content:"";width:5px;height:5px;border-radius:50%;background:#b03526;margin-left:1px;flex-shrink:0;
+}
+.ec-mob-btn{
+  display:none;align-items:center;gap:5px;min-height:24px;padding:2px 10px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(250,244,229,.95),rgba(239,227,199,.94));
+  border:1.2px solid rgba(150,112,54,.60);color:#3a2c1c;cursor:pointer;
+  font:600 11.5px/1.15 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(34,24,10,.16);
+}
+.ec-mob-btn.is-tight{background:#f7e8c4;border-color:#b27e24;color:#65410c}
+.ec-mob-btn.is-short{background:#f5dcd4;border-color:#a6382a;color:#7e2016}
+.ec-mob-btn .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ec-pop{
+  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:35;
+  width:min(310px,calc(100vw - 24px));padding:10px 12px;border-radius:10px;
+  background:linear-gradient(180deg,#faf4e5,#efe3c7);
+  border:1.4px solid rgba(154,114,54,.70);color:#2c241b;text-align:left;
+  box-shadow:0 12px 28px rgba(28,20,8,.28),inset 0 0 0 1.5px rgba(255,252,244,.75);
+  font:12.5px/1.4 Inter,system-ui,sans-serif;
+}
+.ec-pop[hidden]{display:none}
+.ec-pop-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ec-pop-hd strong{font:700 14.5px/1.2 "Source Serif 4",Georgia,serif;color:#241a10}
+.ec-pop-st{font:700 10.5px/1 Inter,system-ui,sans-serif;padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+.ec-pop-st.is-ok{background:rgba(60,113,70,.14);color:#2b5d34}
+.ec-pop-st.is-tight{background:rgba(186,130,34,.20);color:#754a0c}
+.ec-pop-st.is-short{background:rgba(166,55,46,.16);color:#8a2319}
+.ec-pop-desc{margin:0 0 6px;color:#3d3022}
+.ec-pop-bn{margin:6px 0 0;padding:5px 8px;border-radius:7px;background:rgba(166,55,46,.09);border-left:3px solid #a8422f;font-size:12px;color:#5e2016}
+.ec-pop-bn.is-calm{background:rgba(60,113,70,.09);border-left-color:#4b7f46;color:#2b502a}
+.ec-pop-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.24)}
+.ec-pop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.ec-pop-row span{display:inline-flex;align-items:center;gap:5px;color:#4a3b2a}
+.ec-pop-row .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ec-pop-row b{font-variant-numeric:tabular-nums}
+.ec-pop-row.is-tight b{color:#7c4f0e}
+.ec-pop-row.is-short b{color:#9a261b}
 .camp-alerts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:none}
 .ca-pill{
   pointer-events:auto;display:inline-flex;align-items:center;gap:6px;
@@ -1496,6 +1648,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;min-height:24px;
   box-shadow:0 -2px 8px rgba(34,24,10,.14);
 }
+.chc-intents:hover{background:linear-gradient(180deg,#f7e1a2,#e5be6d);border-color:#8a5b16}
 .chc-body{
   display:flex;align-items:center;gap:12px;
   padding:9px 12px 9px 10px;border-radius:12px;
@@ -1801,7 +1954,7 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   body.camp-setup .plate{height:100svh;min-height:100svh}
   body.campaign:not(.full-ui) .plate{height:100svh;min-height:100svh}
   body.campaign:not(.full-ui) .drawer-shell{
-    position:fixed;inset:52px 8px 116px 8px;width:auto;z-index:34;
+    position:fixed;left:8px;right:8px;top:var(--top-b,84px);bottom:var(--now-a,224px);width:auto;z-index:34;
     display:flex;flex-direction:column;overflow:hidden;
   }
   body.campaign:not(.full-ui) .drawer-scroll{
@@ -1812,23 +1965,24 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   body.campaign:not(.full-ui) .camp-dtabs{flex-wrap:nowrap;overflow-x:auto;gap:4px}
   body.campaign:not(.full-ui) .camp-dtabs button{white-space:nowrap;padding:0 9px;font-size:11.5px}
   body.campaign:not(.full-ui) .cardbox{
-    position:fixed;inset:52px 8px 116px 8px;width:auto;max-height:none;margin:0;z-index:35;
+    position:fixed;left:8px;right:8px;top:var(--top-b,84px);bottom:var(--now-a,224px);width:auto;max-height:none;margin:0;z-index:35;
     overflow-y:auto;
   }
   body.campaign:not(.full-ui) .vhist{
-    position:fixed;inset:52px 8px 116px 8px;width:auto;max-width:none;max-height:none;z-index:36;
+    position:fixed;left:8px;right:8px;top:var(--top-b,84px);bottom:var(--now-a,224px);width:auto;max-width:none;max-height:none;z-index:36;
     overflow-y:auto;
   }
-  /* the time buttons stay above the card, the drawer and the story: on an iPad the card covered «Идти» */
-  body.campaign:not(.full-ui) .cardbox,
-  body.campaign:not(.full-ui) .vhist,
-  body.campaign:not(.full-ui) .drawer-shell{bottom:182px}
-  body.campaign:not(.full-ui):has(.camp-hud.has-intents) :is(.cardbox,.vhist,.drawer-shell){bottom:206px}
-  body.campaign:not(.full-ui):has(.camp-hud.has-roof) :is(.cardbox,.vhist,.drawer-shell){bottom:220px}
-  body.campaign:not(.full-ui):has(.camp-hud.has-roof.has-intents) :is(.cardbox,.vhist,.drawer-shell){bottom:244px}
   body.campaign:not(.full-ui) #indPop{
     position:fixed;left:8px;right:8px;top:auto;bottom:116px;transform:none;width:auto;max-width:none;max-height:calc(100svh - 178px);z-index:35;
   }
+}
+@media(max-width:640px){
+  .camp-top{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 6px}
+  .camp-top .camp-alerts{flex-basis:100%;justify-content:flex-start}
+  .cr-name{max-width:44vw}
+  .ec-strip{display:none}
+  .ec-mob-btn{display:inline-flex}
+  .ec-pop{left:auto;right:0;transform:none}
 }
 
 /* the question of a two-step deed, under its «Да: …» */
@@ -3286,7 +3440,7 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
   .camp-now,body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:8px}
   body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{width:min(404px,calc(100vw - 16px))}
   /* the window ends below «Моё дело», which keeps its title only while a window is open on a phone */
-  body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{max-height:max(150px,calc(100vh - var(--now-b,230px) - var(--aim-b,84px)));overflow:auto}
+  body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{max-height:max(108px,calc(100vh - var(--now-b,230px) - var(--aim-b,84px)));overflow:auto}
   /* the line about a finished deed lies over the village's name for its few seconds, not under «Моё дело» */
   .camp-top{z-index:30}
   .ca-toast{position:fixed;top:46px;left:8px;right:8px;border-radius:9px;background:#f4f8ee;font-size:13px;line-height:1.3}
@@ -3991,24 +4145,27 @@ body.full-ui .tale-name,body.full-ui .tale-log-txt{color:var(--ink)}
         <div id="tsSlotsList"></div>
         <div class="ts-slots-ft"><button type="button" data-ts="loadfile">Загрузить из файла…</button></div>
       </div>
-      <button type="button" class="ts-btn" data-ts="winter">
-        <span>Одна зима</span>
-        <small>Свергнуть вождя к весне. Отдельная игра на 15 минут</small>
-      </button>
-      <div class="ts-pair">
-        <button type="button" class="ts-btn ts-quiet" data-ts="roof">
-          <span>Первая крыша</span>
-          <small>Постой до холодов · 3 мин</small>
-        </button>
-        <button type="button" class="ts-btn ts-quiet" data-ts="roha">
-          <span>Утро Рохи и Миро</span>
-          <small>Живой день: лес и поле</small>
-        </button>
-      </div>
       <button type="button" class="ts-btn ts-quiet" data-ts="observe">
         <span>Наблюдать за островом</span>
         <small>Режим летописца, линзы карты и опыты «Атласа Эпох»</small>
       </button>
+      <details class="ts-scenarios" open>
+        <summary>Отдельные сценарии</summary>
+        <div class="ts-scen-row">
+          <button type="button" class="ts-scen-btn" data-ts="winter">
+            <span>Одна зима</span>
+            <small>15 мин · власть</small>
+          </button>
+          <button type="button" class="ts-scen-btn" data-ts="roof">
+            <span>Первая крыша</span>
+            <small>3 мин · постой</small>
+          </button>
+          <button type="button" class="ts-scen-btn" data-ts="roha">
+            <span>Утро Рохи и Миро</span>
+            <small>Живой день</small>
+          </button>
+        </div>
+      </details>
     </nav>
   </div>
   <span class="ts-ver" id="tsVer"></span>
@@ -4018,6 +4175,7 @@ body.full-ui .tale-name,body.full-ui .tale-log-txt{color:var(--ink)}
 <div class="camp-hud" id="campHud" hidden aria-label="Интерфейс кампании">
   <div class="camp-top" id="campTop">
     <div id="campRibbon"></div>
+    <div class="camp-econ" id="campEconomy" hidden role="region" aria-label="Хозяйство деревни"></div>
     <div class="camp-alerts" id="campAlerts"></div>
   </div>
   <div class="ds-lead" id="daySceneLead" hidden role="region" aria-label="Ориентир живого дня"></div>

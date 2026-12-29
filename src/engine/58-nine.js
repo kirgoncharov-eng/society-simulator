@@ -79,7 +79,7 @@ function nineBegin(S, o = {}) {
   const foul = mix(['hush', 'rumor', 'sack'], 'pl'), run = R('run') < 0.45 ? c.id : red.id, sq = R('sack') < 0.4 && twist !== 'tried' ? c.id : D('sq', sus.filter(m => m !== c)).id;
   W.plans = ['calm', 'snow', ...foul, R('fl') < 0.6 ? 'flee' : 'calm', 'calm']; W.run = run; W.sq = sq; if (R('early') < 0.4) [W.plans[0], W.plans[1]] = ['snow', 'calm'];
   const held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() }; if (held.asks.length) H.held = held; H.asks = [];
-  (H.nines || (H.nines = [])).push({ t: S.tick, kind, twist, how: '' }); W.plan = W.plans[0]; H.stopT = S.tick;
+  (H.nines || (H.nines = [])).push({ t: S.tick, kind, twist, how: '' }); W.plan = W.plans[0]; if (o.wait) paceNote(S); else H.stopT = S.tick; // wait: it has come to him unasked, and the page has stopped the clock
   // the world knows of it at once: the chronicle, his life, and the one who lies there
   const x = nineX(S, W, 0), text = kind === 'barn' ? `Ночью у ${wG(a)} сгорел амбар: дверь подпёрли снаружи` : kind === 'beat' ? `${wA(v)} находят утром без памяти: ${fem(v, 'его', 'её')} ударили` : `${a.name} не верит, что ${o.dead.name} ${fem(o.dead, 'умер сам', 'умерла сама')}`;
   const ev = note(S, 'case', text, a.x, a.y, g.hue, { who: [a.id, ...(v ? [v.id] : [])], gs: [g.id] }); bio(S, a, 'case', kind === 'barn' ? `Ночью сожгли амбар: пропало ${fmtM(lost)} зерна` : kind === 'beat' ? `Ночью ударили ${wA(v)}` : `Узнаёт: ${x.whom.replace('кто убил', 'кто-то убил')}`, ev.id);
@@ -97,7 +97,7 @@ function nineComes(S) {
   const H = S.hero, a = heroDeciding(S), age = S.tick - H.since; if (!a || !a.group || age < NINE_AGE / 2) return;
   const G = H.grief, sad = G && S.tick - G.t >= 4 && S.tick - G.t <= 14 && dramaRoll(S, `nine:grief:${G.id}`) < 0.5, due = !sad && age >= NINE_AGE && (S.tick + a.id * 7) % 30 === 0 && dramaRoll(S, `nine:come:${a.id}:${S.tick}`) < NINE_ODDS;
   if (!sad && !due || a.captive || (H.asks || []).some(q => !q.side) || (H.woo && S.tick - H.woo.at < 60) || (H.winter && S.tick - (H.winter.at || H.winter.t0 || 0) < 60)) return;
-  const g = S._g.get(a.group); if (!g || g.sick || !nineCan(S)) return;
+  const g = S._g.get(a.group); if (!g || g.sick || !paceMay(S, 'plain') || !nineCan(S)) return;
   nineBegin(S, { wait: 1, ...(sad ? { dead: G, how: G.how } : {}) });
 }
 function nineX(S, W, qid, more) {

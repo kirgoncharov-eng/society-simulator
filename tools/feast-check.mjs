@@ -34,7 +34,7 @@ const answerRest = W => { for (const x of SIM.heroAsks(W.S).asks) if (x.k !== 's
 const order = ['a', 'd', 'c', 'e', 'b', 'c', 'd', 'a'];
 let k = 0;
 const tally = { scenes: 0, a: 0, b: 0, c: 0, d: 0, e: 0, hop: [0, 0], kept: 0, broken: 0, heroKept: 0 };
-for (const [seed, young] of [[4242], [5151], [6161], [7171, 1], [8181, 1]]) {
+for (const [seed, young] of [[4242], [5151], [6161], [7171, 1], [8181, 1], [1717], [2121]]) {
   const W = start(seed, young), T = start(seed, young), { S } = W;
   let twinChecked = false;
   while (S.tick < 30 + YEARS * 360 && !S.hero.dead) {
@@ -46,7 +46,7 @@ for (const [seed, young] of [[4242], [5151], [6161], [7171, 1], [8181, 1]]) {
     if (!x) continue;
     W.seen.add(x.id);
     const sc = SIM.heroScenes(S).open.find(s => s.ask === x.id);
-    if (sc.key !== 'feast.boast') { W.q('answer', { ask: x.id, opt: x.def }); continue; }
+    if (sc.key !== 'feast.boast') { W.q('answer', { ask: x.id, opt: x.def }); if (!twinChecked) T.q('answer', { ask: x.id, opt: x.def }); continue; } // any other scene the twin lives through too
     tally.scenes++;
     // 1. bound to a real feast
     const F = S.hero.feast, a = S._a.get(S.hero.id), role = r => sc.cast.find(c => c.role === r).id;

@@ -19,9 +19,9 @@ const feudOn = (m, B) => !!B && !!m.feud && !m.feud.done && m.feud.g === B.id;
 
 // one voter: the score (yes above 0) and the reasons that moved him, strongest first
 function assentVote(S, g, m, kind, o) {
-  const L = S._a.get(g.leader), r = [];
+  const L = o.by || S._a.get(g.leader), r = []; // o.by: a villager's word, not the chief's (58-propose)
   const add = (v, why) => { if (v) r.push([v, why]); };
-  if (L && m !== L) add(0.3 * ((m.trust && m.trust[L.id]) || 0), (m.trust && m.trust[L.id] || 0) > 0 ? 'верят вождю' : 'не верят вождю');
+  if (L && m !== L) add((o.by ? 0.5 : 0.3) * ((m.trust && m.trust[L.id]) || 0), `${(m.trust && m.trust[L.id] || 0) > 0 ? 'верят' : 'не верят'} ${o.by ? 'вам' : 'вождю'}`);
   const B = o.B;
   if (kind === 'raid') {
     add(-0.12, 'война — это смерти');
@@ -62,22 +62,23 @@ function assentVote(S, g, m, kind, o) {
     else if (k === 'thing') add(g.gov === 'assembly' ? 0.4 : 0.1, 'место схода нужно всем');
     else commonVote(S, g, m, k, add); // 58-town-raise
   }
+  if (o.more) o.more(m, add);
   const s = r.reduce((t, [v]) => t + v, 0);
   return { s, why: r.filter(([v]) => (s > 0) === (v > 0)).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0])).map(([, w]) => w) };
 }
 // the gathering: who is for and against and why (the chief who puts it is for it)
 function assentCount(S, g, kind, o) {
-  const L = S._a.get(g.leader), yes = [], no = [], forW = {}, agW = {};
+  const L = o.by || S._a.get(g.leader), yes = [], no = [], forW = {}, agW = {}, said = {};
   const hard = [];
   for (const m of assentVoters(S, g)) {
     if (m === L) { yes.push(m); continue; }
     const v = assentVote(S, g, m, kind, o), W = v.s > 0 ? forW : agW;
     (v.s > 0 ? yes : no).push(m);
     if (v.s < ASSENT_HARD) hard.push(m);
-    if (v.why[0]) W[v.why[0]] = (W[v.why[0]] || 0) + 1;
+    if (v.why[0]) { W[v.why[0]] = (W[v.why[0]] || 0) + 1; said[m.id] = v.why[0]; }
   }
   const top = W => Object.entries(W).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 3);
-  return { yes, no, hard, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
+  return { yes, no, hard, said, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
 }
 const assentWhy = W => W.map(([w, c]) => `${w} (${c})`).join('; ');
 const ASSENT_ACC = { workshop: 'мастерскую', mill: 'мельницу', tavern: 'корчму', tower: 'дозорную вышку', chapel: 'часовню у дороги', bath: 'баню', smithy: 'кузню' };
@@ -117,7 +118,7 @@ function assent(S, g, kind, o) {
 }
 // beginSite: a big building in a village with a veche is begun only if the gathering agrees
 function assentBuild(S, g, site) {
-  if (!site || !ASSENT_BIG.has(site.kind) || site.repair || !g.members) return true;
+  if (!site || !ASSENT_BIG.has(site.kind) || site.repair || site.agreed || !g.members) return true; // agreed: the gathering has said yes already (58-propose)
   return assent(S, g, 'build', { k: site.kind });
 }
 // the rights of the chief of g, in words (the hero's tab)

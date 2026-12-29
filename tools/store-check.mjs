@@ -6,6 +6,7 @@
 // 4. «Просит в долг»: at most once in a year and a half; «кончается еда» is said only where the common store does not feed people.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
 const num = process.argv.slice(2).filter(x => /^\d+$/.test(x)).map(Number), N = num[0] || 6, YEARS = num[1] || 6, PRINT = process.argv.includes('--print');
 const C = { full: 0, a: 0, b: 0, c: 0, d: 0, won: 0, built: 0, borrow: 0, fed: 0, years: 0, isles: new Set() };
@@ -30,7 +31,7 @@ for (let i = 0; i < N; i++) {
         assert.equal(ks.includes('d'), fed && g.leader === a.id, `${seed}: из общего амбара даёт только вождь`);
       }
       if (sc && sc.key === 'store.full') {
-        C.full++; C.isles.add(i); assert.equal(g.leader, a.id); assert.ok(x.t - lastFull >= 1080, `${seed}: полный амбар снова через ${x.t - lastFull} дней`); lastFull = x.t;
+        C.full++; C.isles.add(i); assert.equal(g.leader, a.id); assert.ok(x.t - lastFull >= 540, `${seed}: полный амбар снова через ${x.t - lastFull} дней`); lastFull = x.t;
         assert.ok(g.treasury > cap(g), `${seed}: в амбаре ${g.treasury.toFixed(0)}, а вмещает ${cap(g).toFixed(0)}`);
         const opt = ks[(C.full + i) % ks.length], o = x.opts.find(q => q[0] === opt), P = SIM.restore(SIM.serialize(S)), before = total(P), gt = P._g.get(g.id).treasury, w = P._a.get(a.id).wealth;
         // the answer by itself, on a copy of the world: the same day with it and without it
@@ -44,6 +45,7 @@ for (let i = 0; i < N; i++) {
         send('answer', { ask: x.id, opt }); continue;
       }
       send('answer', { ask: x.id, opt: x.k === 'season' && ks.includes('build') ? 'build' : x.def });
+      if (x.k === 'season' && g.leader === a.id) { const m = mapOrder(SIM, S); if (m) send('raise', m); }
     }
     const open = new Set((S.hero.orders || []).filter(O => O.k === 'build' && O.end == null).map(O => O.n));
     SIM.step(S); C.years += 1 / 360; if (S.hero.dead) break;

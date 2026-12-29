@@ -29,7 +29,7 @@ const stopAt = result.world.tick, other = (ask.opts.find(o => o[0] !== ask.def) 
 // A postponed question need not stop the next day, but a queued answer must be applied before resuming.
 const postponed = playback(SIM.restore(SIM.serialize(S)), 1, null, null);
 assert.equal(postponed.world.tick, stopAt + 1);
-assert.equal(postponed.ask, undefined);
+assert.notEqual(postponed.ask, ask.id); // another question of its own may stop that day
 assert.ok(SIM.queueDayIntent(S, { id: 'refuse', day: S.tick, revision: 1, kind: 'answer', args: { ask: ask.id, opt: other } }));
 const prepared = SIM.prepareDay(S);
 const done = playback(S, 1, null, SIM.commitPreparedDay(S, prepared.end)).world;
@@ -53,7 +53,7 @@ function playTo(w, day, stop) {
   while (w.tick < day) {
     const x = first(w);
     if (x && x.c === stop && stop) break;
-    if (x) send(w, 'answer', { ask: x.id, opt: x.def });
+    if (x) send(w, 'answer', { ask: x.id, opt: x.k === 'wed' ? 'no' : x.def }); // a bride moves out: this is about the lodging
     SIM.step(w);
   }
 }

@@ -16,6 +16,7 @@
 // 3. With --old: the world without a hero is the previous build's, byte for byte.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -50,6 +51,8 @@ function order(S, kind, args) {
   const r = C.intentResults.o; return { C, ok: r && r.status === 'submitted' && r.result && r.result.ok, why: r && r.result && r.result.why };
 }
 
+// the gifts by the rule (58-chief chiefGift), from the store the card has read: a cart that comes that very night adds to both
+const gifts = v => Math.round(Math.min(4, Math.max(1, v * 0.08), Math.max(0, v) * 0.3) * 10) / 10;
 // 1. the price
 const T = { cards: 0, priced: 0, house: 0, after: 0, peace: 0, own: 0, both: 0 }, lines = [];
 for (const seed of [5000, 12919, 20838, 28757]) {
@@ -57,19 +60,20 @@ for (const seed of [5000, 12919, 20838, 28757]) {
     const h0 = hash(SIM, S), A = SIM.heroAim(S, 'chief'); T.cards++;
     assert.equal(hash(SIM, S), h0, `${seed} д${S.tick}: reading the card changed the world`);
     for (const x of A.acts) {
-      if (x.cmd !== 'chief') continue;
+      if (x.cmd !== 'chief' && x.cmd !== 'place') continue;
       const at = `${seed} д${S.tick} «${x.label}»`, wood = Math.floor(g.wood || 0), tre = g.treasury, oldK = S.hero.task && S.hero.task.k;
       const fam = x.label.match(/избу семье (\S+) (отложат|начнут только после)/), left = x.label.match(/на неё останется (\d+) \S+, а нужно (\d+)/);
       const peace = x.label.match(/в общем (?:амбаре|запасе) останется ([\d,]+) \S+ на (\d+)/), own = /своё дело сезона — .* — бросите/.test(x.label);
       if (!fam && !peace && !own && !/брёвен вместе не хватит/.test(x.label)) continue;
       T.priced++; if (lines.length < 6) lines.push(at);
-      const r = order(S, 'chief', { by: a.id, k: x.arg }); assert.ok(r.ok, `${at}: refused: ${r.why}`);
+      const spot = x.cmd === 'place' && mapOrder(SIM, S, x.arg); if (x.cmd === 'place' && !spot) continue;
+      const r = spot ? order(S, 'raise', spot) : order(S, 'chief', { by: a.id, k: x.arg }); assert.ok(r.ok, `${at}: refused: ${r.why}`); if (spot && !r.C.hero.build) continue; // the veche said no
       if (own) { assert.notEqual(r.C.hero.task.k, oldK, `${at}: his own work goes on`); T.own++; }
-      if (peace) { assert.equal(peace[1], fmt(Math.max(0, tre - r.C.hero.task.gift)), `${at}: the granary after the gifts`); T.peace++; }
+      if (peace) { assert.equal(peace[1], fmt(Math.max(0, tre - gifts(tre))), `${at}: the granary after the gifts`); T.peace++; }
       if (fam && BUILDS.includes(x.arg)) {
         // the next building begun is the ordered one, not the family's house
-        const C = r.C, gc = C._g.get(g.id), was = gc.site && gc.site.id;
-        let site = null;
+        const C = r.C, gc = C._g.get(g.id), was = g.site && g.site.id; // ordered on the map it may begin the very same day
+        let site = gc.site && gc.site.id !== was ? gc.site : null;
         for (let d = 0; d < 200 && !site; d++) { SIM.step(C); if (gc.site && gc.site.id !== was) site = gc.site; }
         if (!site) continue; // not begun in time (winter, harvest): nothing to compare
         assert.notEqual(site.kind, 'house', `${at}: the family's house was begun first`);

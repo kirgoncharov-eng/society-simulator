@@ -22,11 +22,15 @@ const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);
 // the chronicle. His memory is a copy: it never keeps an event in the world's archive, because the archive feeds the
 // world's own decisions (precedents, legends), and a hero who only looks must not change the world.
 const KNOW_KEEP = new Set(['self', 'told', 'deal', 'kin']);
+// (a secret he was told is a page of its own, and takes its place in the budget of stops: 58-chronicler paceTell)
 function heroLearn(S, H, id, t, how) {
   if (H.ev[id]) return;
   H.ev[id] = [t, how];
-  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
+  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (how === 'told' && ev && ev.secret && H.decide) paceTell(S, id, false); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
 }
+// a secret of his own doing: he is guilty of it, or it is his own word or evening told to nobody else. It is no news to him,
+// and the page does not stop to say «вам рассказали»
+const ownSecret = (ev, a) => (ev.guilty || []).includes(a.id) || ev.secret === 'confidence' && (ev.author === a.id || (ev.who || [])[0] === a.id);
 // the end of every day: what the hero came to know today
 function heroDay(S) {
   const H = S.hero, a = S._a.get(H.id);
@@ -34,8 +38,9 @@ function heroDay(S) {
   const g = a.group && S._g.get(a.group);
   for (let id = H.last + 1; id <= (S.evId || 0); id++) {
     const ev = eventById(S, id); if (!ev) continue;
-    if (ev.secret) { if (ev.know && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, (ev.guilty || []).includes(a.id) ? 'self' : 'told'); continue; }
+    if (ev.secret) { if (ev.know && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, ownSecret(ev, a) ? 'self' : 'told'); continue; }
     const how = heroSees(S, a, ev);
+    if (H.decide && paceClaims(S, a, ev)) paceTell(S, id, /^(battle|ransom|exile)$/.test(ev.type));
     if (how) heroLearn(S, H, id, S.tick, how);
     else if (!ev.quiet && ev.x !== undefined) {
       // news of another community walks to him; a quiet small deed never does
@@ -68,9 +73,10 @@ function heroDay(S) {
 // сын», the page an heir turns over years later says whose. The ids are negative, so they never meet the world's event ids; the page reads
 // them through the same memory as the events he took part in. Every hook is behind S.hero and draws no random number.
 const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь', frost: 'мороз: не вышел из метели' };
+const LIFE_SOFT = new Set(['sea', 'grown', 'built', 'word', 'farewell', 'near', 'call', 'elder']); // told by a line, never by a stop (the page: 49-life LIFE_LINE)
 function heroLife(S, type, text, o) {
   const H = S.hero; if (!H || H.dead) return;
-  const id = H.lifeId = (H.lifeId || 0) - 1; heroHalt(S);
+  const id = H.lifeId = (H.lifeId || 0) - 1; if (!LIFE_SOFT.has(type) || o.back) paceTell(S, id, type === 'death'); // a line over the map stops nothing, and is not counted as if it had
   H.ev[id] = [S.tick, 'self'];
   const m = (H.mem || (H.mem = {}))[id] = Object.assign({ t: S.tick, type, text, why: '' }, o);
   for (const k in m) if (m[k] === undefined) delete m[k]; // a save keeps the same page

@@ -60,7 +60,7 @@ for (const seed of SEEDS) {
     if (U.levy !== undefined && U.levy !== last) { last = U.levy; levy++; if (U.notes[U.notes.length - 1].text.startsWith('Сбор полон')) full++; else for (const id of U.gs) assert.ok(U.paid[id] > 0 || S._g.get(id).treasury <= 0.1, `«${id}» не положила свою долю`); }
     assert.ok(U.pot <= maxPot(S, U) + 1e-9, 'сбор не копится сверх нужного');
     assert.ok(U.pot >= -1e-9, 'сбор не в минусе');
-    assert.ok(Math.abs(U.pot - (sum(U.paid) - sum(U.got) - sum(U.back))) < 0.5, `сбор сходится: ${U.pot} против ${sum(U.paid)} − ${sum(U.got)} − ${sum(U.back)}`);
+    assert.ok(Math.abs(U.pot - (sum(U.paid) - sum(U.got) - sum(U.back) - (U.lost || 0))) < 0.5, `сбор сходится: ${U.pot} против ${sum(U.paid)} − ${sum(U.got)} − ${sum(U.back)}`);
   }
   T.levies += levy;
   const helps = S.events.filter(e => e.type === 'aid' && e.id > ev0 && /^Общий сбор кормит/.test(e.text));

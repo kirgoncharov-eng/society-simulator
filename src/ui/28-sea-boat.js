@@ -66,18 +66,72 @@ function seaBoatMake(T) {
   }
   G.userData.M = M; G.visible = false; G.scale.setScalar(SEAB_K); V3.scene.add(G); return SEAB.g = G;
 }
+// true when the whole hull footprint (bow, stern, beam) sits over genuine open water, clear of banks/bluffs
+function seaHullWet(x, y, ux, uy) {
+  const lim = WATER_Y - 0.55;
+  return gh(x, y) <= lim
+    && gh(x + ux * 7.6, y + uy * 7.6) <= lim
+    && gh(x - ux * 7.6, y - uy * 7.6) <= lim
+    && gh(x - uy * 3.2, y + ux * 3.2) <= lim
+    && gh(x + uy * 3.2, y - ux * 3.2) <= lim;
+}
 // how the boat of this world lies today: on the stocks, or in the water by the beach
 function seaBoatRest(B, p) {
-  if (!B) return null; const key = `${B.x},${B.y},${B.dx},${B.dy},${p >= 1}`, C = SEAB.cache && SEAB.cache.h === V3.heights ? SEAB.cache : (SEAB.cache = { h: V3.heights }); if (C[key]) return { ...C[key], p };
-  let r = 0; const n = Math.hypot(B.dx, B.dy) || 1, ux = B.dx / n, uy = B.dy / n; while (r < 46 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.2) r += 1; // the water's edge
-  const out = p >= 1 ? r + 6.5 : Math.max(-6, r - 13), x = B.x + ux * out, y = B.y + uy * out; C[key] = { x, y, ang: Math.atan2(uy, ux), edge: r, afloat: p >= 1, dry: p >= 1 ? 0 : Math.max(WATER_Y + 0.6, gh(x, y)) + 1.9 }; return { ...C[key], p };
+  if (!B) return null;
+  const key = `${B.x},${B.y},${B.dx},${B.dy},${p >= 1}`;
+  const C = SEAB.cache && SEAB.cache.h === V3.heights ? SEAB.cache : (SEAB.cache = { h: V3.heights });
+  if (C[key]) return { ...C[key], p };
+  const n = Math.hypot(B.dx, B.dy) || 1;
+  let ux = B.dx / n, uy = B.dy / n, r = 0;
+  // Find true shoreline along (ux, uy) up to 120 units
+  while (r < 120 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.15) r += 1;
+  // Fallback if the stored direction did not reach water (e.g. steep headland): scan 8 directions for nearest water
+  if (r >= 120 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.15) {
+    let bestR = 121, bestUx = ux, bestUy = uy;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, dx = Math.cos(a), dy = Math.sin(a);
+      let d = 0;
+      while (d < bestR && gh(B.x + dx * d, B.y + dy * d) > WATER_Y + 0.15) d += 2;
+      if (d < bestR) { bestR = d; bestUx = dx; bestUy = dy; }
+    }
+    if (bestR <= 120) { r = bestR; ux = bestUx; uy = bestUy; }
+  }
+  let out = p >= 1 ? r + 8.5 : Math.max(-6, r - 13);
+  if (p >= 1) {
+    // Push smoothly seaward until the entire hull clears steep banks & shallows
+    while (out < r + 42 && !seaHullWet(B.x + ux * out, B.y + uy * out, ux, uy)) out += 1.5;
+  }
+  const x = B.x + ux * out, y = B.y + uy * out;
+  let dry = 0, slope = 0;
+  if (p < 1) {
+    const h0 = gh(x, y), hF = gh(x + ux * 4.5, y + uy * 4.5), hB = gh(x - ux * 4.5, y - uy * 4.5);
+    dry = Math.max(WATER_Y + 0.4, Math.min(h0, (hF + hB) * 0.5)) + 1.45;
+    slope = Math.max(-0.18, Math.min(0.18, Math.atan2(hF - hB, 9) * 0.65));
+  }
+  C[key] = { x, y, ang: Math.atan2(uy, ux), edge: r, afloat: p >= 1, dry, slope };
+  return { ...C[key], p };
 }
 // she rides the water: her place, her roll and pitch at this moment; by a storm they come from the waves under her
 function seaBoatPlace(P, now, G = SEAB.g || seaBoatMake(THREE)) {
-  const p = P.p ?? 1, done = p >= 1, wild = P.wild ?? (S && S.weather && S.weather.kind === 'storm' ? 0.6 : 0.25), t = reduce ? 0 : now / 1000, W = done && SEAW.k > 0.02; let y = P.dry, rz = 0, rx = 0; G.rotation.order = 'YXZ';
-  if (W) { const c = Math.cos(P.ang), s = Math.sin(P.ang), h = (f, a) => seaWaveH(P.x + f * c - a * s, P.y + f * s + a * c, t), b = h(-6, 0), f = h(6, 0), l = h(0, -3), r = h(0, 3); y = WATER_Y + 0.5 + (b + f + l + r) / 4; rz = Math.atan2(f - b, 12) * 0.9; rx = -Math.atan2(r - l, 6) * 0.8; }
-  else if (done) { y = WATER_Y + 0.35 + Math.sin(t * 1.25) * 0.2 * (1 + wild * 3); rz = Math.sin(t * 1.05 + 0.6) * (0.02 + wild * 0.1); rx = Math.sin(t * 0.83) * (0.025 + wild * 0.1); }
-  G.position.set(P.x, y, P.y); G.rotation.set(rx, -P.ang, rz); G.updateMatrixWorld(true); return G;
+  const p = P.p ?? 1, done = p >= 1, wild = P.wild ?? (S && S.weather && S.weather.kind === 'storm' ? 0.6 : 0.25), t = reduce ? 0 : now / 1000, W = done && SEAW.k > 0.02;
+  let px = P.x, pz = P.y, y = P.dry, rz = P.slope || 0, rx = 0;
+  G.rotation.order = 'YXZ';
+  if (W) {
+    const c = Math.cos(P.ang), s = Math.sin(P.ang), h = (f, a) => seaWaveH(px + f * c - a * s, pz + f * s + a * c, t), b = h(-6, 0), f = h(6, 0), l = h(0, -3), r = h(0, 3);
+    y = WATER_Y + 0.35 + (b + f + l + r) / 4; rz = Math.atan2(f - b, 12) * 0.9; rx = -Math.atan2(r - l, 6) * 0.8;
+  } else if (done) {
+    // Safety slide off steep shore/shallow bank if an afloat boat pose lands over dry ground
+    if (V3.heights && gh(px, pz) > WATER_Y - 0.35) {
+      const gx = gh(px + 2, pz) - gh(px - 2, pz), gz = gh(px, pz + 2) - gh(px, pz - 2);
+      const gl = Math.hypot(gx, gz);
+      const sx = gl > 0.01 ? -gx / gl : Math.cos(P.ang), sz = gl > 0.01 ? -gz / gl : Math.sin(P.ang);
+      for (let step = 0; step < 20 && gh(px, pz) > WATER_Y - 0.45; step++) { px += sx * 2; pz += sz * 2; }
+    }
+    y = WATER_Y + 0.08 + Math.sin(t * 1.25) * 0.14 * (1 + wild * 1.8);
+    rz = Math.sin(t * 1.05 + 0.6) * (0.02 + wild * 0.08);
+    rx = Math.sin(t * 0.83) * (0.025 + wild * 0.08);
+  }
+  G.position.set(px, y, pz); G.rotation.set(rx, -P.ang, rz); G.updateMatrixWorld(true); return G;
 }
 /* --- the sea that has risen: a surface of its own round the boat, only for the scenes of a storm --- */
 const SEAW = { k: 0, want: 0, m: null, x: 0, z: 0, a: 0 };

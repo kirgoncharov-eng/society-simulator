@@ -92,7 +92,7 @@ function paintRaiseSite3D(p, st) {
 }
 function raiseGeo3D(kind, st, look) {
   const p = yardPaint3D(THREE, formRoll3D('raise ' + kind));
-  if (st) paintRaiseSite3D(p, st); else p.at(0, 0, 0, 0, () => RAISE_FORMS[kind](p, look), RAISE_SCALE[kind] || 1);
+  if (st) paintRaiseSite3D(p, st); else p.at(0, 0, 0, 0, () => (RAISE_FORMS[kind] || RAISE_FORMS.larder)(p, look), RAISE_SCALE[kind] || 1); // a kind added elsewhere without a form of its own is still a house, not an error
   return p.finish();
 }
 

@@ -5,6 +5,7 @@
 // The world asks a chief where its rule chose for him. All of it survives save/load.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -31,6 +32,7 @@ function answer(S, seen, pick, log) {
     else if (x.k === 'wed') opt = 'yes';
     else if (ANS[x.k]) opt = ANS[x.k];
     order(S, 'answer', { ask: x.id, opt });
+    if (x.k === 'season' && opt === 'build') { const m = mapOrder(SIM, S); if (m) { order(S, 'raise', m); log.map = (log.map || 0) + 1; } } // the council names it, the map takes it
   }
 }
 const newLog = () => ({ asks: {}, offered: {}, picks: {}, cases: {}, turn: 0 });
@@ -51,6 +53,8 @@ for (let seed = 5000; seed < 5000 + SEEDS; seed++) {
   let built = 0, saved = false;
   for (let d = 0; d < 360 * 3; d++) {
     answer(S, seen, pick, log);
+    // since Фаза А a chief builds from the map on any day, and the council is called seldom: once a year he looks there himself
+    if (d % 360 === 45) { const m = mapOrder(SIM, S); if (m) { order(S, 'raise', m); log.map = (log.map || 0) + 1; } }
     SIM.step(S);
     const a = S._a.get(L.id); if (!a || a.group !== g.id || g.leader !== a.id || g.dead) break;
     if (S.hero.build && S.hero.build.begun && S.hero.build.counted !== S.hero.build.begun) { S.hero.build.counted = S.hero.build.begun; built++; }

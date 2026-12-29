@@ -17,7 +17,6 @@
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
-const SCENE_FULL = 4;               // so many times has the clock stopped for him within a year: the rest waits aside
 const SCENE_WAIT = 30;              // days a scene that can wait stays aside (sceneNow)
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
@@ -131,10 +130,12 @@ function scenesDay(S) {
   // eight questions a year are a life; more are a queue. What follows from his own great deed (def.over: the chief he has put
   // down) waits neither for the year nor for a neighbour's quiet request that lies unanswered on the page's list
   // over: 1 (what villages decide between them, 58-scenes-hand) passes a neighbour's request, but not the year's eighth question
-  const full = chronOn(S) && taleYear(S) >= CHRON_TOP, busy = Z && Z.open.length > 0 || full;
+  const still = paceStill(S); // the clock has not stopped for two and a half months: neither a full year nor a pause holds anybody then
+  if (still && paceRaise(S, a)) return; // …and first of all what already waits aside is brought up (58-chronicler)
+  const full = chronOn(S) && !still && taleYear(S) >= CHRON_TOP, busy = Z && Z.open.length > 0 || full;
   if (busy && Z && Z.open.some(sc => (SCENES[sc.key] || {}).over)) return;
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
-  const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
+  const young = paceYoung(S), onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
@@ -143,10 +144,12 @@ function scenesDay(S) {
     if (mutOn(S) && !key.startsWith('mut.') && def.over !== true) continue; // his place is at stake: the well, the guests and the old tales can wait a month
     if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.same ? 0 : def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue; // same: he has just said where he goes tonight
-    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
-    if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < (still && def.ambient ? paceRest(S, def.cool) : def.cool * (thirst && def.cool < 720 ? 0.5 : 1))) continue;
+    if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold || !paceSide(S) && !still)) continue;
+    if (young && def.ambient && !paceOwnWork(S, key)) continue; // the first months are about the work he has chosen (58-chronicler paceYoung)
     const c = def.when(S, a);
     if (!c) continue;
+    if (scenePace(S, def, c) === 'later') continue; // it cannot wait aside, and the month is full: it comes in a quieter week, if it is still true then
     if (def.p !== undefined && !(thirst && !def.pKey)) {
       // a scene that may or may not come: with pKey the die is thrown once for that thing (one vow), not every day
       const pk = def.pKey ? `p:${key}:${def.pKey(c)}` : null, M = sceneState(S).mem;
@@ -154,23 +157,34 @@ function scenesDay(S) {
       else if (pk && !M[pk] && thirst && !(`${pk}:thirst` in M)) M[pk] = (M[`${pk}:thirst`] = dramaRoll(S, `${pk}:thirst`) < def.p ? 1 : 0); // Ш6: a long silence gives the thing one more chance
       if (pk ? !M[pk] : dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     }
-    if (sceneOpen(S, def, c, a)) return;
+    if (sceneOpen(S, def, c, a)) { if (young && paceOwnWork(S, key)) H.workN = (H.workN || 0) + 1; return; }
   }
 }
-// «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
-// a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
-// unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
+// «Меньше остановок»: does this scene stop the clock? It would like to if it is over by tomorrow (days: 1 or 2), is marked
+// now, or is the next moment of a thing the player himself has just taken up (follow); after a long silence any scene would.
+// Whether it may is the budget's to say (58-chronicler paceMay). The rest waits aside: SCENE_WAIT days on the page's list of
+// what waits for his word; an evening of a chapter (PACE_STEP_KEY) its own days, for the chapter does not stand still.
 function sceneNow(S, def, c) {
+  if (paceStill(S)) return true;
   if (typeof def.now === 'function') return !!def.now(S, c); // it stops the clock in a calm year and waits aside in a crowded one
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   if ((def.days || ASK_DAYS.scene) > 8) return false; // what can wait for more than a week waits aside, whatever came the day before
-  if (heroHalts(S) >= SCENE_FULL) return false; // a crowded year: what happened next can wait for him aside
   const p = def.follow && S.scenes && S.scenes.done[0];
   if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
 }
+// 'now' — the clock stops; 'aside' — it waits; 'later' — it could not wait and may not stop: not today
+function scenePace(S, def, c) {
+  const kind = paceKind(S, def.key, c);
+  if (PACE_SEA_KEY.test(def.key)) return 'now'; // whether the boat comes at all is asked once, when it comes (58-sea-sails sailDay)
+  if (kind === 'grave' && (def.now || (def.days || ASK_DAYS.scene) <= 2)) return 'now';
+  if (!sceneNow(S, def, c)) return 'aside';
+  if (paceMay(S, kind)) return 'now';
+  return (def.days || ASK_DAYS.scene) <= 2 && !PACE_STEP_KEY.test(def.key) ? 'later' : 'aside';
+}
 // cast the roles, check the world, ask the hero
-function sceneOpen(S, def, c, a) {
+// own: the hero has gone there by his own order (58-neighbours, 58-dusk): the card opens and nothing has stopped him
+function sceneOpen(S, def, c, a, own) {
   const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
   if (def.private) sc.privateTo = a.id;
   for (const role in def.roles || {}) {
@@ -194,10 +208,10 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def, c);
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = own || scenePace(S, def, c) !== 'aside', step = !now && PACE_STEP_KEY.test(def.key);
   if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
-    ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
+    ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + (step ? Math.max(PACE_WAIT, def.days || ASK_DAYS.scene) : SCENE_WAIT), side: 1 }), ...(own && { own: 1 }), ...(now && !own && paceKind(S, def.key, c) === 'grave' && { grave: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   sceneHide(S, sc, def, x);
   Z.open.push(sc);

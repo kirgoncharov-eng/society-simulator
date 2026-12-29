@@ -149,6 +149,7 @@ function quietSeason(S, a, g) {
 function seasonPick(S, a, x, opt, said) {
   const H = S.hero, g = a.group && S._g.get(a.group);
   if (!g || !g.home) return said('Поздно: вы не в деревне', false);
+  if (opt === 'build' || opt === 'build2') opt = 'rule'; // «Строить» at the council: he rules on, and the place is shown on the map (49-raise)
   const T = { k: opt === 'help2' ? 'help' : opt, s: x.s, key: H.seasonAsked, t: S.tick, w0: a.wealth, got: 0, days: 0, logs0: H.logs || 0, st0: a.status };
   if (opt === 'hostWork') {
     const lodging = currentLodging(S, a, g);
@@ -272,6 +273,9 @@ function seasonDay(S) {
   wordDay(S); // «Слово героя»: the word goes on after him too (58-word)
   const H = S.hero, a = heroDeciding(S);
   if (!a) return;
+  // a save from before Фаза А: a season of building was a season of ruling with an order in hand, and the place is no question any more
+  if (H.task && H.task.k === 'build') H.task.k = a.htask = 'rule';
+  if (H.asks && H.asks.some(x => x.k === 'place')) H.asks = H.asks.filter(x => x.k !== 'place');
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
   if (a.spouse && g && g.home) heroHouseKeep(S, g, a);
