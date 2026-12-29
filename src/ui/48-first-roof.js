@@ -1,7 +1,7 @@
 /* ---------- КМ1.5: короткий вход «Первая крыша» в обычную кампанию ---------- */
 // a known day of a known island: this one still sleeps in a hut of branches, and one house of the village would take him in.
 // The rules of the world change, and then another is found (hero-camera-check opens the scene and goes red without him)
-const FIRST_ROOF = { seed: 3141, day: 210, hero: 51, rent: 1.5 };
+const FIRST_ROOF = { seed: 1876, day: 210, hero: 58, rent: 1.5 };
 let roofRun = null;
 function roofCard(title, details, actions = '') {
   const box = $('focus');

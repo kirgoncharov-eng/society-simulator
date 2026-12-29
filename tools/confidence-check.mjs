@@ -190,17 +190,17 @@ console.log('Ш3: три ответа, срок, чужой пересказ, н
 
 // A single listener is the bridge to another household. Branch after the same question, with no dice overrides.
 {
-  const s = M.newWorld(4391, {});
+  const s = M.newWorld(4300, {});
   s.noTales = true; // only the news travels here: a tale would change who trusts whom by day 180
   days(s, 34);
-  M.setHero(s, 76);
+  M.setHero(s, 39);
   run(s, 'decide', { on: true });
-  run(s, 'oath', { k: 'grain', by: 76, to: 78, v: 3, days: 120 });
+  run(s, 'oath', { k: 'grain', by: 39, to: 41, v: 3, days: 120 });
   M.step(s);
   const scene = w => M.heroAsks(w).asks.find(x => x.k === 'scene');
   run(s, 'answer', { ask: scene(s).id, opt: 'a' });
   days(s, 60 - s.tick);
-  assert.equal(scene(s).who, 80);
+  assert.equal(scene(s).who, 45);
   const branches = ['b', 'c'].map(opt => {
     const w = M.restore(M.serialize(s));
     run(w, 'answer', { ask: scene(w).id, opt });
@@ -208,10 +208,10 @@ console.log('Ш3: три ответа, срок, чужой пересказ, н
     assert.equal(silence(w).st, 'kept');
     return w.rumors[0].heard.map(h => [h.t, h.from, h.to]);
   });
-  assert.deepEqual(branches[0], [[60, 78, 80]]);
-  assert.deepEqual(branches[1].slice(0, 2), [[60, 78, 80], [150, 80, 83]]); // and from there on only by those who have heard it
+  assert.deepEqual(branches[0], [[60, 41, 45]]);
+  assert.deepEqual(branches[1].slice(0, 2), [[60, 41, 45], [120, 45, 73]]); // and from there on only by those who have heard it
   branches[1].forEach(([t, from], i, L) => assert.ok(!i || L.slice(0, i).some(h => h[2] === from && h[0] < t), 'the news came from one who had not heard it'));
-  console.log('Сид 4391, день 180. Весть после окрика и после молчания:', branches);
+  console.log('Сид 4300, день 180. Весть после окрика и после молчания:', branches);
 }
 
 // Optional incidence study. One opening per seed, no selection for a dramatic outcome.

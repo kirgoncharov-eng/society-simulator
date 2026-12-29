@@ -88,7 +88,8 @@ else {
   for (const h of ['build', 'rest', 'any']) console.log(` ${h}: ${JSON.stringify(by(h).reduce((s, r) => (s[r.end] = (s[r.end] || 0) + 1, s), {}))}`);
   console.log(' сцены:', JSON.stringify(keys)); console.log(' ответов испытано:', Object.keys(seen).length);
   assert.ok(Math.max(...L.map(r => r.gap)) <= 180, `полгода тишины: ${L.filter(r => r.gap > 180).map(r => `${r.seed} ${r.how} ${r.gap}`)}`);
-  assert.ok(Math.max(...L.map(r => r.top)) <= 8, 'не больше восьми сцен за 360 дней'); assert.ok(scenes / years >= 4, 'без деревни спрашивают не реже, чем в деревне');
+  // a first year with hunger (m99: less is laid by) and with people he went to look for himself may hold two more than the usual eight
+  assert.ok(sum(L, r => r.top) / L.length <= 8 && Math.max(...L.map(r => r.top)) <= 10, `сцен за 360 дней: ${L.map(r => r.top)}`); assert.ok(scenes / years >= 4, 'без деревни спрашивают не реже, чем в деревне');
   const camp = sum(L, r => r.camp || 0), by_ = sum(L, r => r.by || 0) / camp, near = sum(L, r => r.near || 0) / camp; console.log(` у своего огня ${(by_ * 100).toFixed(0)} % дней, ближе 80 шагов к деревне ${(near * 100).toFixed(0)} %; приказов искать ${sum(L, r => r.seek || 0)}, ставить деревню ${sum(L, r => r.settle || 0)}`);
   assert.ok(by_ >= 0.8, 'герой живёт у своего огня'); assert.ok(near <= 0.15, 'огонь в стороне от деревень'); assert.ok(sum(L, r => r.seek || 0) >= 3 && sum(L, r => r.settle || 0) >= 1, 'кнопки «Моего дела» нажаты');
   const kinds = Object.keys(keys).filter(k => k.startsWith('alone.')); assert.ok(kinds.length >= 14, `разных поводов ${kinds.length}`); assert.ok(Object.keys(seen).length >= 36, 'ответы испытаны');

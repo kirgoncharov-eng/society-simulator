@@ -137,11 +137,12 @@ function raiseSpot(S, k, common) {
   if (V.why || (business ? !FOUND_SHOPS.includes(k) || foundTerms(S, V, k).no : !RAISE[k])) return null;
   const base = V.at, ang0 = V.h && V.h.angle !== undefined ? V.h.angle : 0;
   let best = null, bv = -1e9;
-  for (let r = 11; r <= RAISE_FAR - 4; r += 4) {
-    for (let i = 0; i < 16; i++) {
-      const t = ang0 + i * Math.PI / 8, x = Math.round((base.x + Math.cos(t) * r) * 10) / 10, y = Math.round((base.y + Math.sin(t) * r) * 10) / 10;
+  // a wide look first; in a crowded village a closer one, with the door turned aside too: «no room» is said only when there is none
+  for (const [step, n, turns] of [[4, 16, 1], [2, 40, 3]]) if (!best) for (let r = 11; r <= RAISE_FAR - (n > 16 ? 1 : 4); r += step) {
+    for (let i = 0; i < n * turns; i++) {
+      const t = ang0 + (i % n) * Math.PI * 2 / n, x = Math.round((base.x + Math.cos(t) * r) * 10) / 10, y = Math.round((base.y + Math.sin(t) * r) * 10) / 10;
       // the door looks at the hero's house
-      const want = Math.atan2(-(base.x - x), base.y - y), angle = Math.round((want - ang0) / (Math.PI / 4)) * Math.PI / 4 + ang0;
+      const want = Math.atan2(-(base.x - x), base.y - y), angle = (Math.round((want - ang0) / (Math.PI / 4)) + Math.floor(i / n)) * Math.PI / 4 + ang0;
       const c = business ? foundSpot(S, V, k, x, y, angle) : raiseCheck(S, k, x, y, angle); if (!c.ok) continue;
       const v = -r * 0.6 + c.good.length * 6 - c.bad.length * 5 - c.against.length * 9; if (v > bv) { bv = v; best = { x, y, angle }; }
     }

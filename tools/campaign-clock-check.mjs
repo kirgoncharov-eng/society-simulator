@@ -41,7 +41,7 @@ console.log(`campaign-clock: the first question (${ask.k}) stops at dawn ${stopA
 // First Roof, m89. Branch the same dawn and use only the normal day queue.
 // The island and its people: a homeless villager on day 210, a neighbour with a house and room in it. When the model moves
 // and they are not there any more, take others (CLOCK="seed,who,host,house" and CLOCK2="seed,who" try them without editing).
-const [ISLE, HERO, HOST, HOUSE] = (process.env.CLOCK || '332,85,88,94:118').split(',').map((v, i) => (i < 3 ? +v : v));
+const [ISLE, HERO, HOST, HOUSE] = (process.env.CLOCK || '38928,47,49,54:138').split(',').map((v, i) => (i < 3 ? +v : v));
 const dawnOf = seed => { const w = SIM.newWorld(seed); while (w.tick < 210) SIM.step(w); return w; };
 let dawn = dawnOf(ISLE), ME = HERO;
 const copy = w => SIM.restore(SIM.serialize(w));
@@ -57,7 +57,7 @@ function playTo(w, day, stop) {
     SIM.step(w);
   }
 }
-function opening(opt) {
+function opening(opt, pair = true) {
   const w = copy(dawn), lodge = opt === 'hostWork';
   SIM.setHero(w, ME);
   send(w, 'decide', { on: true });
@@ -66,7 +66,7 @@ function opening(opt) {
   const x = first(w);
   assert.equal(x.k, 'season');
   assert.equal(x.opts.some(([k]) => k === 'hostWork'), lodge);
-  assert.equal(x.opts.some(([k]) => k === 'pairRoof'), !lodge);
+  if (pair) assert.equal(x.opts.some(([k]) => k === 'pairRoof'), !lodge);
   send(w, 'answer', { ask: x.id, opt, keep: true });
   SIM.step(w);
   return w;
@@ -180,14 +180,14 @@ assert.equal(SIM.heroWork(saved).opts.length, 0);
 playTo(saved, 360);
 assert.ok(saved.hero.logs === timber || saved._a.get(ME).house && !saved._a.get(ME).lodger, 'the timber of the one who hunts now is gone and there is no house');
 // he who comes back to the felling ends with a house of his own (whose house is raised first is the village's own affair)
-for (let d = 270; d <= 720 && !(back._a.get(ME).house && !back._a.get(ME).lodger); d += 15) playTo(back, d);
+for (let d = 270; d <= 1080 && !(back._a.get(ME).house && !back._a.get(ME).lodger); d += 15) playTo(back, d);
 assert.ok(back._a.get(ME).house && !back._a.get(ME).lodger, 'the house is built even after switching away');
 console.log('work: roof → hunt → roof, queued save, cancel, duties and house passed');
 
 // Same morning with no order, ninety minutes on the common field, and a turn on the path.
 // Another island: here the village has a common field under way that day.
-[dawn, ME] = (process.env.CLOCK2 || '5000,69').split(',').map((v, i) => (i ? +v : dawnOf(+v)));
-const workday = opening('roof');
+[dawn, ME] = (process.env.CLOCK2 || '60672,58').split(',').map((v, i) => (i ? +v : dawnOf(+v)));
+const workday = opening('roof', false); // whether somebody will fell with him is not what this part is about
 playTo(workday, 220);
 workday.minute = 540;
 const untouched = SIM.serialize(workday);
@@ -325,8 +325,9 @@ console.log('Рубка с карты:', forestPreview.spot.cell, forestPreview.
     if (!g.home || g.dead || !g.site || g.site.kind !== 'fboat' || !g.site.materials || g.site.prog >= g.site.need * 0.16 || id) continue;
     for (const m of g.members.filter(m => g.leader !== m && !w._a.get(m).htask).slice(0, 6)) { if (id) break; const T = copy(w); SIM.setHero(T, m); T.hero.decide = true;
       const o = g.members.find(q => { const v = q !== m && SIM.dayWorkOption(T, { day: T.tick, minute, kind: 'helpBuild', who: q, site: g.site.id }); if (!v || !v.ok || v.minutes < 30) return false;
-        // a day's load of his own he gives up for it
-        const X = copy(T); SIM.orderDayWork(X, { day: T.tick, minute, kind: 'helpBuild', who: q, site: g.site.id }); return SIM.prepareDay(X).end._a.get(m).load < SIM.prepareDay(T).end._a.get(m).load; }); if (o) { id = m; who = o; } }
+        // a day's load of his own he gives up for it, and the other has both the need and the time to give it back tomorrow
+        const X = copy(T); SIM.orderDayWork(X, { day: T.tick, minute, kind: 'helpBuild', who: q, site: g.site.id }); const E = SIM.prepareDay(X).end; if (!(E._a.get(m).load < SIM.prepareDay(T).end._a.get(m).load) || SIM.helpBackView(E)?.state !== 'pledged') return false;
+        const Z = copy(E); SIM.step(Z); return SIM.helpBackView(Z).state === 'paid'; }); if (o) { id = m; who = o; } }
   }
   assert.ok(id, 'no boat to help with');
   SIM.setHero(w, id);

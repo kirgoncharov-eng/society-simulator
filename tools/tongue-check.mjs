@@ -52,7 +52,7 @@ function sail(S, w, host) {
 }
 const land = S => { let d = 0; while (live(S) && S.sea.st !== 'calm' && !(open(S) && open(S).sc.key === 'sea.home') && d++ < 20) day(S); return live(S); };
 
-for (let seed = +(process.env.SEED || 5000); isles < N && seed < 9000; seed += 77) {
+for (let seed = +(process.env.SEED || 5539); isles < N && seed < 9000; seed += 77) {
   const S = SIM.newWorld(seed, {}); for (let d = 0; d < 480; d++) SIM.step(S); const w = `остров ${seed}`;
   const h = S.agents.filter(a => a.group && a.age > 19 && a.age < 32 && (S._g.get(a.group) || {}).home).sort((p, q) => S._g.get(q.group).members.length - S._g.get(p.group).members.length || p.id - q.id)[0]; if (!h) continue;
   SIM.setHero(S, h.id); send(S, 'decide', { on: true }); send(S, 'sea', { by: h.id, op: 'open' }); SIM.step(S); for (let d = 0; d < 20 && live(S); d++) day(S); if (!live(S)) continue; quiet(S); SIM.step(S);

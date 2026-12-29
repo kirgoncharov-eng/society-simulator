@@ -57,7 +57,7 @@ for (const seed of SEEDS) {
   }
 }
 // the same evening after a save; the page left for a month; thinking better of it; the question «выйдете за меня?»
-{ at = 'сохранение:'; const S = SIM.newWorld(27, {}); while (S.tick < 800) SIM.step(S); const l = []; for (const a of S.agents) { if (a.spouse || a.age < 18 || !a.group || a.captive) continue; const T = SIM.restore(SIM.serialize(S)); SIM.setHero(T, a.id); T.hero.decide = true; const c = SIM.courtChoices(T, a.id, 6).map(x => SIM.wooCan(T, x.id)).find(q => q && q.ok && q.rname); if (c) { l.push([T, c]); if (l.length > 2) break; } }
+{ at = 'сохранение:'; const S = SIM.newWorld(6, {}); while (S.tick < 800) SIM.step(S); const l = []; for (const a of S.agents) { if (a.spouse || a.age < 18 || !a.group || a.captive) continue; const T = SIM.restore(SIM.serialize(S)); SIM.setHero(T, a.id); T.hero.decide = true; const c = SIM.courtChoices(T, a.id, 6).map(x => SIM.wooCan(T, x.id)).find(q => q && q.ok && q.rname); if (c) { l.push([T, c]); if (l.length > 2) break; } }
   if (!l.length) fail('не с кем проверить');
   for (const [T, c] of l) {
     const st = SIM.serialize(T); SIM.wooBegin(T, c.id); const R1 = die(5), go = (Q, R) => { const m = choose(SIM.wooView(Q), 'kind', R); return SIM.wooAct(Q, m); }; go(T, R1); const mid = SIM.serialize(T), A = SIM.restore(mid), B = SIM.restore(mid), x = play(A, 'kind', die(9)), y = play(B, 'kind', die(9)); if (JSON.stringify(x) !== JSON.stringify(y) || SIM.serialize(A) !== SIM.serialize(B)) fail('один и тот же вечер пошёл по-разному');

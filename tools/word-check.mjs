@@ -75,7 +75,7 @@ function play(seed, text) {
   return { S, W: S.hero.word, v: SIM.wordView(S), maxHeld, proofs: checked.size, riteN };
 }
 
-const fish = play(12919, 'мёртвые смотрят из реки'), nonsense = play(20838, 'кукареку'), fri = play(5000, 'рыба в пятницу священна');
+const fish = play(6, 'мёртвые смотрят из реки'), nonsense = play(20838, 'кукареку'), fri = play(5000, 'рыба в пятницу священна');
 for (const [name, r] of [['мёртвые', fish], ['кукареку', nonsense], ['рыба', fri]])
   console.log(`«${name}»: держались до ${r.maxHeld}, держатся ${r.v.holders} в ${r.v.villages.length} дер., толкований ${r.v.readings.length}, бед связали ${r.proofs}, дней слова ${r.riteN}, цена ${r.W.cost ? r.W.cost.days + ' дн., ' + Math.round(r.W.cost.food * 10) / 10 + ' мер' : 'нет'}`);
 assert.ok(fish.maxHeld > nonsense.maxHeld, 'a word with a hook spreads wider than nonsense');

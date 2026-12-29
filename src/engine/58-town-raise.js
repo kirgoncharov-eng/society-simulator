@@ -139,7 +139,7 @@ function commonCheck(S, k, x, y, angle = 0) {
 function commonSpot(S, k) {
   const V = raiseHero(S); if (V.why || !COMMON[k]) return null; const { g } = V;
   if (k === 'field') { if (commonMay(S, V.a, g, k)) return null; const q = fieldLand(S, g)[0], st = q || commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: q && q.strip && q.strip.angle || 0 } : null; }
-  if (COMMON_LINE.has(k)) { const st = commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: st.angle || 0 } : null; }
+  if (COMMON_LINE.has(k)) { if (commonMay(S, V.a, g, k)) return null; const st = commonLine(S, g, k); return st ? { x: st.x, y: st.y, angle: st.angle || 0 } : null; }
   const plan = g.plan, ang0 = plan ? Math.atan2(plan.uy, plan.ux) : 0; let best = null, bv = -1e9;
   for (let r = 14; r <= 134; r += 8) for (let i = 0; i < 16; i++) {
     const t = ang0 + i * Math.PI / 8, x = Math.round((g.home.x + Math.cos(t) * r) * 10) / 10, y = Math.round((g.home.y + Math.sin(t) * r) * 10) / 10, c = commonCheck(S, k, x, y, ang0); if (!c.ok) { if (r === 14 && i === 0 && commonMay(S, V.a, g, k)) return null; continue; }

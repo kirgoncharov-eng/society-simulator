@@ -95,7 +95,8 @@ console.log(`standing: ${walks} walks from all round reach the yards; every one 
 // 3. roads cross at the gates: the roads as they were when the ring was laid out, and as they run now it stands
 const roadCrossings = trails => trails.filter(t => !t.trace && t.level === 'road').flatMap(t => crossings(poly, t.pts));
 for (const [when, list] of [['laid out', roadsThen], ['standing', roadCrossings(S.trails)]]) {
-  for (const c of list) assert.ok(wall.gates.some(q => dist(q, c) < q.width / 2 + 3), `a road crosses the ring at (${Math.round(c.x)}, ${Math.round(c.y)}) with no gate (${when})`);
+  // a trail is drawn on a grid of four steps, so where it runs along the fence to its gate the line may touch the posts one step early
+  for (const c of list) assert.ok(wall.gates.some(q => dist(q, c) < q.width / 2 + 4), `a road crosses the ring at (${Math.round(c.x)}, ${Math.round(c.y)}) with no gate (${when})`);
   console.log(`roads (${when}): ${list.length} crossings of the ring, all at gates`);
   const tracks = (when === 'standing' ? S.trails : tracksThen).filter(t => !t.trace && t.level === 'track').flatMap(t => crossings(poly, t.pts));
   console.log(`  tracks (${when}): ${tracks.filter(c => wall.gates.some(q => dist(q, c) < q.width / 2 + 3)).length} of ${tracks.length} crossings at gates`);

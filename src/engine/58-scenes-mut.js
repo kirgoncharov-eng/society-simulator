@@ -165,7 +165,7 @@ mutTalk('fear', {
   ctx(S, a, N, c) { const g = S._g.get(N.C.g), men = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16 && m.id !== a.spouse && m !== N.m && !N.C.his.includes(m.id) && !(mutV(N.C, m.id) && mutV(N.C, m.id).lvl < 1) && (m.trust[a.id] || 0) > 0.35).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id).slice(0, 2);
     c.men = men.map(m => m.id); c.mt = mutNames(S, c.men, 'accusative'); c.thr = N.v.by.some(b => b.w === 'threat') ? 1 : 0; c.p = clamp(0.4 + 0.35 * c.t + 0.12 * N.v.lvl, 0.15, 0.8); return c; },
   title: '{V} сначала закрывает ставни, потом здоровается',
-  why: [(S, c) => c.thr ? '' : '{V} боится: {R} сильнее многих и обид не забывает'],
+  why: [(S, c) => c.thr ? '{R} уже {R?грозил|грозила} {V.dat}, и {V} это помнит' : '{V} боится: {R} сильнее многих и обид не забывает'],
   opts: [
     { id: 'a', label: 'Попросить {=mt} ночевать у {V.gen} до схода', then: 'Бояться станет нечего, и пугать {V.acc} дальше бесполезно. Но ваши люди не выспятся.', need: (S, c) => c.men.length > 1, do: [['mut', 'men'], ['sway', 'V', 2, 'shield']],
       say: 'Двое приходят с топорами и своим хлебом. Ночью {R} проходит мимо, видит огонь и дальше идёт быстрее' },

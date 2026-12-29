@@ -7,7 +7,7 @@ const GAMES = +(process.argv[2] || 40), WITHIN = 0.08, NEXT = 0.2;
 const die = s => { let x = s >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 const avg = l => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), pct = x => (100 * x).toFixed(0) + '%';
 const errs = [], lines = new Set();
-for (const [seed, g] of [[6, 50], [4999, 60]]) {
+for (const [seed, g] of [[6, 50], [1395, 77]]) {
   const S0 = SIM.newWorld(seed, {}); while (S0.tick < 1110) SIM.step(S0);
   const str = SIM.serialize(S0), where = SIM.winterWhere(S0).find(x => x.g === g), within = [], next = [];
   let prev = null;

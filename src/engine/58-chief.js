@@ -19,7 +19,7 @@ const HER_BUILD = new Set(['tower', 'workshop', 'bath', 'fboat']); // «на н�
 const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 // the barn is far from its bottom: such a village waits for no more fields or boats, and grain given to it is of no use
 const BARN_RICH = 0.6;
-const barnRich = g => g.treasury > g.members.length * 5 && g.treasury > BARN_RICH * storeCap(g);
+const barnRich = (g, slack = 1) => g.treasury > g.members.length * 5 * slack && g.treasury > BARN_RICH * storeCap(g) * slack;
 function chiefBuildNeed(S, g, k, slack = 0) {
   if (k !== 'field' && g.site && (g.site.build || g.site.kind) === k) return ''; // it is being built already
   const n = g.members.length + slack, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
@@ -165,9 +165,9 @@ function chiefPrice(S, a, g, k) {
 }
 const chiefGift = g => Math.round(Math.min(4, Math.max(1, g.treasury * 0.08), Math.max(0, g.treasury) * 0.3) * 10) / 10;
 // how much he would give to the common granary now, 0 if he cannot
-function chiefGive(S, a, g) {
+function chiefGive(S, a, g, slack = 1) {
   const H = S.hero;
-  if (!a || !g || g.leader !== a.id || a.wealth < CHIEF_GIVE_MIN || barnRich(g) || S.tick - (H.giveT ?? -1e9) < CHIEF_GIVE_COOL) return 0;
+  if (!a || !g || g.leader !== a.id || a.wealth < CHIEF_GIVE_MIN || barnRich(g, slack) || S.tick - (H.giveT ?? -1e9) < CHIEF_GIVE_COOL) return 0;
   return Math.round(Math.min(a.wealth - 2, Math.max(3, g.members.length * 0.5)) * 10) / 10;
 }
 
@@ -212,8 +212,9 @@ function giveCmd(S, o) {
   const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
   if (!a || !deciding(S, a)) return { ok: false, why: 'раздаёт сам герой' };
   if (!g || !g.home || g.leader !== a.id) return { ok: false, why: 'в общий амбар от себя даёт глава' };
-  // as much as the card said, if he still has it: the village may have grown by a mouth since morning
-  const can = chiefGive(S, a, g), v = can && o.v > 0 ? Math.min(o.v, Math.round((a.wealth - 2) * 10) / 10) : can;
+  // as much as the card said, if he still has it: the village may have grown by a mouth since morning,
+  // and a sheaf or two may have filled the barn just over the line: what the card offered is still taken
+  const can = chiefGive(S, a, g, o.v > 0 ? 1.1 : 1), v = can && o.v > 0 ? Math.min(o.v, Math.round((a.wealth - 2) * 10) / 10) : can;
   if (!(v > 0)) return { ok: false, why: a.wealth < CHIEF_GIVE_MIN ? `у вас меньше ${CHIEF_GIVE_MIN} мер` : barnRich(g) ? 'общий амбар и так полон: лишнее в нём только портится' : 'вы уже давали в этом месяце' };
   a.wealth -= v; g.treasury += v; g.grain = (g.grain || 0) + v; H.giveT = S.tick;
   const n = g.members.length, hungry = g.treasury - v < n * 1.5;

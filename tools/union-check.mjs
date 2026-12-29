@@ -32,7 +32,7 @@ for (const seed of SEEDS) {
   for (let d = 0; d < 360 * 15 && !g0; d++) {
     SIM.step(S);
     if (d % 30) continue;
-    g0 = S.groups.find(g => g.home && !g.dead && S._a.get(g.leader) && S.alliances.filter(x => x.a === g.id || x.b === g.id).length >= 2) || null;
+    g0 = S.groups.find(g => g.home && !g.dead && S._a.get(g.leader) && S.alliances.filter(x => (x.a === g.id || x.b === g.id) && [x.a, x.b].every(id => S._g.get(id) && !S._g.get(id).dead && S._g.get(id).home)).length >= 2) || null;
   }
   if (!g0) { console.log(`union: ${seed}: за 15 лет ни у кого двух союзов`); continue; }
   T.isles++;
@@ -55,7 +55,8 @@ for (const seed of SEEDS) {
   const ev0 = S.evId;
   let levy = 0, last = -1, full = 0;
   const maxPot = (S, U) => U.gs.reduce((s, id) => s + S._g.get(id).members.length, 0) * 1.5 + U.gs.reduce((s, id) => s + S._g.get(id).treasury, 0) * 0.08 + 50;
-  while (S.tick < (YEARS + 2) * 360 && S._a.has(hid) && U.ended === undefined) {
+  const until = Math.max((YEARS + 2) * 360, S.tick + YEARS * 360); // a treaty signed late has its years too
+  while (S.tick < until && S._a.has(hid) && U.ended === undefined) {
     answerAll(S); SIM.step(S);
     if (U.levy !== undefined && U.levy !== last) { last = U.levy; levy++; if (U.notes[U.notes.length - 1].text.startsWith('Сбор полон')) full++; else for (const id of U.gs) assert.ok(U.paid[id] > 0 || S._g.get(id).treasury <= 0.1, `«${id}» не положила свою долю`); }
     assert.ok(U.pot <= maxPot(S, U) + 1e-9, 'сбор не копится сверх нужного');
@@ -72,10 +73,11 @@ for (const seed of SEEDS) {
   const a = S._a.get(hid), g = a && S._g.get(a.group);
   if (U.ended === undefined && g && g.leader === hid && g.id === U.home) {
     const pot = U.pot, rests = Object.fromEntries(U.gs.map(id => [id, S._g.get(id).treasury]));
+    const twin = SIM.restore(SIM.serialize(S)); SIM.step(twin); // the same day without leaving: what the store loses by itself (eating, spoiling) is not the treaty's doing
     const r = act(S, 'pact', { by: hid, op: 'leave', g: g.id });
     assert.ok(r.ok, r.why); assert.notEqual(U.ended, undefined, 'договор кончился');
     assert.ok(U.pot === 0 && U.gs.length === 0, 'сбор роздан');
-    assert.ok(Object.keys(rests).every(id => S._g.get(+id).treasury >= rests[id] - 3), 'каждый забрал своё');
+    assert.ok(Object.keys(rests).every(id => S._g.get(+id).treasury >= Math.min(rests[id], (twin._g.get(+id) || { treasury: 0 }).treasury) - 3), 'каждый забрал своё');
     lines.push(`конец: ${U.notes[U.notes.length - 1].text}; в сборе было ${pot}`);
   }
   if (U.ended !== undefined) T.ended++;
