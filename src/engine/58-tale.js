@@ -16,6 +16,7 @@
 //   log: [{ t, text, you?, ev, me }] (you: the same words to the player), ev, end, endT, far }
 const TALES = {};                   // key -> definition
 const TALE_FIRST = 60;              // days of a hero's life before the first tale may begin (an heir: half of it)
+const TALE_SPREAD = 150;            // …and up to so many more, by the life: the first tale does not begin on the same evening on every island (Фаза А)
 const TALE_GAP = 330;               // days between the beginnings of two tales around the hero
 const TALE_OPEN = 2;                // tales around the hero at once
 const TALE_AGAIN = 360 * 9;         // years before the same tale comes to the same line again
@@ -176,7 +177,7 @@ function taleTick(S, T, a) {
   if (s.check) { const r = s.check(S, T, a); if (r) return taleRun(S, T, r); }
   if (S.tick < T.due) return;
   const ask = s.scene && !T.far && !T.asked && a.group === T.g;
-  if (ask && !T.up && (s.scene.now || s.scene.days <= 2) && (T.log.some(l => l.me) || heroHalts(S) >= TALE_FULL)) return taleRun(S, T, s.alone(S, T, a)); // he was asked and let it go its own way (or the year is full): it does not stop the clock, he hears how it ended
+  if (ask && !T.up && (s.scene.now || s.scene.days <= 2) && (T.log.some(l => l.me) || heroHalts(S) >= TALE_FULL && !paceStill(S) || !paceMay(S, 'plain'))) return taleRun(S, T, s.alone(S, T, a)); // he was asked and let it go its own way (or the year is full): it does not stop the clock, he hears how it ended
   const year = ask ? taleYear(S) : 0;
   if (ask && (year >= CHRON_TOP || year > CHRON_YEAR && !s.scene.follow && !s.hot)) { // a full year is not a queue
     if (s.skip) return taleRun(S, T, s.alone(S, T, a));
@@ -187,6 +188,8 @@ function taleTick(S, T, a) {
 }
 const taleYear = S => (S.scenes ? S.scenes.done.filter(sc => S.tick - sc.t < 360).length + S.scenes.open.length : 0);
 const taleFind = (S, def, g, a, far) => { const f = def.find(S, g, a, far); return f && !taleTwins(S, Object.values(f.cast)) ? f : null; };
+// Фаза А: in the first year of a line only some of the tales are about, and not the same ones for every life
+const taleDie = (S, k) => hash01(hash32(`${S.seed}|сказ|${k}`)), taleEarly = (S, k) => S.tick - (S.hero.since || 0) >= 360 || (S.hero.line || []).length > 0 || taleDie(S, k) < 0.55;
 // a pattern in the world that asks to be told: around the hero, and now and then in another village
 function taleSeek(S, a) {
   const Z = taleState(S), H = S.hero, near = Z.open.filter(T => !T.far), heir = (H.line || []).length > 0;
@@ -195,7 +198,7 @@ function taleSeek(S, a) {
     for (const k in TALES) {
       const def = TALES[k], u = Z.used[k];
       if (far ? !def.far || S.tick - ((Z.used[`far:${k}`] || {}).t ?? -1e9) < 2160 : u && S.tick - u.t < (def.again || TALE_AGAIN)) continue;
-      if (Z.open.some(T => T.k === k && !T.far === !far)) continue;
+      if (Z.open.some(T => T.k === k && !T.far === !far) || !far && !taleEarly(S, k)) continue;
       const f = taleFind(S, def, g, a, far); if (!f) continue;
       L.push([def, f, (def.w || 1) * (f.s || 1) / (1 + (far || !u ? 0 : u.n))]);
     }
@@ -203,7 +206,7 @@ function taleSeek(S, a) {
   };
   const pick = (L, key) => { let r = dramaRoll(S, key) * L.reduce((s, x) => s + x[2], 0); for (const x of L) { r -= x[2]; if (r <= 0) return x; } return L[L.length - 1]; };
   const g = a.group && S._g.get(a.group), hold = chronPace(S, a).hold;
-  if (g && !g.dead && near.length < TALE_OPEN && S.tick - (H.since || 0) >= (heir ? TALE_FIRST / 2 : TALE_FIRST) && S.tick - Z.last >= TALE_GAP * (1 + near.length) && hold !== 'quiet' && hold !== 'swan' && taleYear(S) < CHRON_YEAR - 1) {
+  if (g && !g.dead && near.length < TALE_OPEN && S.tick - (H.since || 0) >= (heir ? TALE_FIRST / 2 : TALE_FIRST + taleDie(S, 'начало') * TALE_SPREAD) && S.tick - Z.last >= TALE_GAP * (1 + near.length) && hold !== 'quiet' && hold !== 'swan' && taleYear(S) < CHRON_YEAR - 1) {
     const L = fit(g, 0);
     if (L.length && dramaRoll(S, `tale:begin:${S.tick}`) < 0.5) { const x = pick(L, `tale:pick:${S.tick}`); taleStart(S, x[0], x[1], g, 0); }
   }

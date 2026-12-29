@@ -19,16 +19,6 @@ const CHIEF_K = ['rule', 'build', 'raid', 'peace', 'retinue'];
 const SHARE_LVL = { low: 0.05, high: 0.4 };
 const RET_GIFT = 1.5;            // grain a chief gives a new retainer to set him up
 const RAID_PREP = 15;            // days to gather and arm the band before the question «go?»
-const BUILD_WHY = {
-  field: 'Новое поле: больше хлеба с будущей жатвы. Если чистой земли нет — расчищают лес.',
-  granary: 'Амбар: хлеб лежит дольше, запас на зиму больше.',
-  palisade: 'Частокол: набегу труднее взять деревню.',
-  tower: 'Дозорная вышка: врасплох не застанут.',
-  workshop: 'Мастерская: орудия, а с ними и урожай.',
-  bath: 'Баня: хворых меньше.',
-  shrine: 'Святилище: деревня крепче держится вместе.',
-  fboat: 'Лодка: рыбаки кормят деревню.'
-};
 const BUILD_ACC = { field: 'новое поле', granary: 'амбар', palisade: 'частокол', tower: 'дозорную вышку', workshop: 'мастерскую', bath: 'баню', shrine: 'святилище', fboat: 'лодку' };
 const BUILD_NOM = { field: 'новое поле', granary: 'амбар', palisade: 'частокол', tower: 'дозорная вышка', workshop: 'мастерская', bath: 'баня', shrine: 'святилище', fboat: 'лодка' };
 const roleSkillJob = j => ['farm', 'wood', 'build', 'stone', 'craft', 'gather', 'hay'].includes(j);
@@ -53,36 +43,20 @@ function chiefSite(S, g, k) {
   if (k === 'bath') { const t = placeBy(S, g, 'tower'); return placeBy(S, g, 'bath') || (t && { ...t, kind: 'bath', need: BUILD_KINDS.bath.need }); }
   return placeBy(S, g, k);
 }
-function chiefBuilds(S, g) {
-  const n = g.members.length, out = [];
-  if (g.fields.length < Math.ceil(n / 2.2) + 1 && seasonOf(S.tick, S.climate) !== 0) out.push('field');
-  if (!g.granary && n >= 4) out.push('granary');
-  if (!g.walls && g.houses.length >= 3 && (g.threat || 0) > 0.2) out.push('palisade');
-  if (!fortOf(g, 'tower') && (g.threat || 0) > 0.3) out.push('tower');
-  if (!g.workshop && g.stoneCell != null && n >= 5) out.push('workshop');
-  if (!buildOf(g, 'bath') && n >= 8) out.push('bath');
-  if (!g.shrine && n >= 6) out.push('shrine');
-  if ((g.landing || g.shoreAt) && (g.fboats || 0) < Math.ceil(n / 6)) out.push('fboat');
-  // Дело вождя: the order is shuffled by the day and the village, not by the world's dice — the hero's sheet and
-  // «Моё дело» read these offers, and a read must not move the world (a chief on the hunt could shift it before)
-  let h = (S.tick * 2654435761 + g.id * 40503) >>> 0;
-  for (let i = out.length - 1; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + i) >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
-  return out.filter(k => k === 'field' || chiefSite(S, g, k)).slice(0, 2);
-}
-const chiefHeld = (S, g) => { const B = S.hero && S.hero.build; return B && B.hand && !B.begun && B.g === g.id ? B.k : null; };
 const buildNeed = (g, k) => { const K = BUILD_KINDS[k]; return k === 'field' || !K ? 0 : (K.wood || 0); };
 // jobs: what the chief ordered is begun first, once the timber is in (it waits for the thaw like any building)
 function heroBuildSite(S, g) {
   const B = S.hero.build, a = heroDeciding(S);
-  if (!a || B.begun || B.g !== g.id || g.leader !== a.id) return false;
+  if (!a || B.begun || B.g !== g.id || g.leader !== a.id && !B.folk) return false; // folk: the gathering took it up from a villager (58-propose)
   const mine = B.at ? placeTake(S, g, B) : null; // КМ9.2: the place the chief chose, if it is still free
   const site = mine || chiefSite(S, g, B.k);
+  if (site && B.folk) site.agreed = 1;
   if (!site) { orderBuildTry(S, g, B, null, false); return false; } // КМ9.1: why it was not begun goes into the journal
   if (B.k === 'field') g.site = site;
   else if (!beginSite(S, g, site)) { if (mine && placeGround(S, g, site)) placeLost(S, B, 'место заняли'); orderBuildTry(S, g, B, site, false); return false; }
   B.begun = S.tick; B.site = g.site && g.site.id;
   orderBuildTry(S, g, B, site, true);
-  B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
+  if (!B.folk) B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
   return true;
 }
 // a workshop is of stone too: what is short is said on the card, and it is carried in for the ordered one as the timber is
@@ -136,17 +110,11 @@ function roleOptions(S, a, g) {
   if (R.includes('chief')) {
     const un = unhappy(S, g);
     opts.push(['rule', 'Править: держать порядок', `Разбирать ссоры, следить за работой, говорить с недовольными. Сейчас недовольных ${un} из ${n - 1}.`]);
-    // what he has laid out on the map himself (58-town-raise) the council does not put another building in place of: it may only be
-    // gone on with. He takes his word back where he gave it: «Строить»
-    const HB = S.hero.build, held = chiefHeld(S, g), bs = chiefBuilds(S, g).filter(k => !held || k === held); data.build = bs;
-    const pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
+    // what the village waits for him to raise: said at the council, and built in one place only, «Строить» on the map (58-town-raise)
+    const HB = S.hero.build && S.hero.build.g === g.id ? S.hero.build : null, wait = HB ? [] : chiefNeeds(S, a, g).filter(x => x.build && !commonNo(S, a, g, x.k)).slice(0, 2);
+    if (wait.length) { data.wait = wait[0].k; opts.push(['build', 'Строить: выбрать место на карте', `Деревня ждёт: ${wait.map(x => x.text).join('; ')}. Править будете как прежде, а где ставить, укажете сами.`]); }
     const priced = data.priced = []; // совет при цене: the options whose price is said
     const say = (o, P) => { if (P.length) priced.push(o); return priceSay(P); }; // o: what is chosen (b:<kind>, raid:<id>, peace:<id>)
-    bs.forEach((k, i) => {
-      const need = buildNeed(g, k);
-      if (pend && pend.bk !== k) priced.push('b:' + k); // the word he gave before is dropped: that is a price too
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${stoneShort(g, k) ? ` Камня ${stoneShort(g, k)}: сначала наносят.` : ''}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
-    });
     const B = raidTarget(S, g);
     if (B && n >= 5) {
       const h = S.hostility[key(g.id, B.id)] || 0, nb = warband(S, g).length; data.raid = B.id;
@@ -181,15 +149,6 @@ function roleOptions(S, a, g) {
 function rolePick(S, a, g, x, opt, T) {
   const H = S.hero;
   if (opt === 'rule') { T.un0 = unhappy(S, g); return null; }
-  if (opt === 'build' || opt === 'build2') {
-    const k = (x.build || [])[opt === 'build2' ? 1 : 0]; if (!k || g.leader !== a.id) return 'Поздно: вы больше не глава';
-    const held = chiefHeld(S, g); if (held && held !== k) return `Место под ${BUILD_ACC[held]} вы уже выбрали на карте. Передумали — откажитесь от стройки там же, в «Строить»`; // a council called before he laid it out
-    const prev = H.build; H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k;
-    if (prev && !prev.begun && prev.k === k && prev.g === g.id && prev.at) { H.build.at = prev.at; if (prev.hand) H.build.hand = 1; } // the same order again keeps its place
-    orderBuild(S, a, g, H.build); // КМ9.1
-    askPlace(S, a, g, H.build); // КМ9.2: where it goes
-    return null;
-  }
   if (opt === 'raid') { const B = S._g.get(x.raid); if (!B || !B.home || B.dead) return 'Поздно: идти некуда'; T.g2 = B.id; return null; }
   if (opt === 'peace') {
     const B = S._g.get(x.peace); if (!B || !B.home || B.dead) return 'Поздно: мириться не с кем';
@@ -264,20 +223,6 @@ function roleEnd(S, a, g, T, lines) {
   if (T.k === 'rule') {
     const un = g ? unhappy(S, g) : 0;
     lines.push(un < (T.un0 || 0) ? `в деревне спокойнее: недовольных ${un}, было ${T.un0}` : un > (T.un0 || 0) ? `недовольных прибавилось: ${un}, было ${T.un0 || 0}` : `порядок держится: недовольных ${un}`);
-  } else if (T.k === 'build') {
-    const B = H.build, k = T.bk;
-    if (B && B.k === k && B.begun) {
-      const st = g && g.site && g.site.id === B.site ? g.site : null;
-      lines.push(st && st.need ? `${BUILD_NOM[k]}: стройка идёт, готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `вы затеяли ${BUILD_ACC[k]} — ${k === 'field' ? 'поле готово к пахоте' : 'поставили'}`);
-      H.build = null;
-    } else if (B && B.k === k) {
-      const need = g ? buildNeed(g, k) : 0;
-      const ot = orderTail(S, B.o); // КМ9.1: the journal's reason
-      if (ot) lines.push(ot); else lines.push(g && g.wood < need ? `${BUILD_NOM[k]}: брёвен ${Math.floor(g.wood)} из ${need}, ждут леса` : T.s === 0 ? `${BUILD_NOM[k]}: начнут, как сойдёт мороз` : `${BUILD_NOM[k]}: пока не начали — ждут очереди`);
-    } else {
-      const O = lastBuild(S, k); // it ended within the season: the order has already left his hands (58-orders, orderBuilt)
-      lines.push(O && O.st === 'done' ? `${BUILD_DONE[k]} — по вашему слову` : O && O.rk === 'left' ? O.why : 'ваше распоряжение о стройке отменено');
-    }
   } else if (T.k === 'raid') {
     if (!T.war && !(T.notes || []).length) lines.push(T.off ? 'вы отложили поход' : 'поход не собрался');
   } else if (T.k === 'peace') {
@@ -465,16 +410,14 @@ function heroRoles(S) {
   return v;
 }
 // what a role's season has come to so far, for the goal bar
-const lastBuild = (S, k) => ((S.hero && S.hero.orders) || []).filter(O => O.k === 'build' && O.bk === k).pop() || null;
+function buildTail(S, g, B) {
+  const ot = orderTail(S, B.o); if (ot) return ot; // КМ9.1: the journal's reason
+  if (B.begun) { const st = g.site && g.site.id === B.site ? g.site : null; return st && st.need ? `${BUILD_NOM[B.k]}: готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `${BUILD_NOM[B.k]}: начали`; }
+  const need = buildNeed(g, B.k); return g.wood < need ? `${BUILD_NOM[B.k]}: брёвен ${Math.floor(g.wood)} из ${need}` : `${BUILD_NOM[B.k]}: скоро начнут`;
+}
 function roleTail(S, a, g, T) {
   if (!g) return '';
   if (T.k === 'rule') return `недовольных ${unhappy(S, g)} из ${g.members.length - 1}`;
-  if (T.k === 'build') {
-    const B = S.hero.build; if (!B || B.k !== T.bk) { const O = lastBuild(S, T.bk); return O && O.st === 'done' ? BUILD_DONE[T.bk] : ''; }
-    const ot = orderTail(S, B.o); if (ot) return ot; // КМ9.1: the journal's reason
-    if (B.begun) { const st = g.site && g.site.id === B.site ? g.site : null; return st && st.need ? `${BUILD_NOM[B.k]}: готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `${BUILD_NOM[B.k]}: начали`; }
-    const need = buildNeed(g, B.k); return g.wood < need ? `${BUILD_NOM[B.k]}: брёвен ${Math.floor(g.wood)} из ${need}` : `${BUILD_NOM[B.k]}: скоро начнут`;
-  }
   if (T.k === 'raid') {
     const B = S._g.get(T.g2);
     if (T.war) { const w = S.wars.find(x => x.id === T.war); return w && w.phase === 'march' ? `войско идёт на «${B ? B.name : ''}»` : (T.notes || []).slice(-1)[0] || 'войско вернулось'; }

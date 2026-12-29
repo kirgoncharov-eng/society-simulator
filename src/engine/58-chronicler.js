@@ -1,6 +1,11 @@
 /* ---------- Ш6 «Летописец»: ритм сцен, голос хроники, чёрные лебеди (docs/CAMPAIGN_V2.md, «Изюминки» 6 и 9) ---------- */
 // The chronicler is the hand that keeps the drama of a hero's life in measure. It writes nothing for a world without a
 // hero (мир без героя не меняется), and everything it keeps lives in S.chron, made on the hero's first day.
+// 0. The one budget of stops (Фаза А, paceMay below): whoever wants to stop the clock — a question, a scene, a tale, a boat
+//    at the shore, the season's work and its council, a chapter's evening, a page of the family — asks here first. Any
+//    thirty days hold three stops, any year nine; only trouble (death, illness, war, fire, hunger) comes unasked. What may
+//    not stop the clock waits aside. And the other way round: after two and a half months without a stop the next thing
+//    that has to do with the hero's own work, house, debts and people is asked aloud (paceStill).
 // 1. The rhythm (chronPace, read by scenesDay): the village's own requests (ambient scenes) are held
 //    - for CHRON_QUIET days after a heavy turn: a word of the hero broken, a hidden roll lost, a death in his family —
 //      after a hard fork a quiet season;
@@ -30,6 +35,139 @@ const SWAN_WAIT = 20;               // a swan's scene that never came: the swan 
 const SEASON_INS = ['Зимой', 'Весной', 'Летом', 'Осенью'];
 
 const chronOn = S => !!(S.hero && !S.noChronicler);
+
+/* --- 0. the one budget of stops --- */
+const PACE_DAYS = 30, PACE_MONTH = 3;  // any thirty days: three stops at most
+const PACE_YEAR = 9, PACE_ROOM = 6, PACE_ROOM1 = 4;    // any 360 days: nine; the last three places are kept for the turns of great chapters. Trouble is not counted here: a hungry winter must not leave the rest of the year dumb. ROOM1: in the first year of a life, when every season asks too
+const PACE_APART = 12;                 // days between a stop and one that could have waited
+const PACE_STILL = 75;                 // so long without a stop: what comes now is asked aloud, and what waits aside is brought up
+const PACE_LONE = 45;                  // …for one who lives without a village
+const PACE_FULL = 115;                 // …for one whose year has had its nine already
+const PACE_SOON = 8;                   // …when it has waited aside a week already: he has seen it and let it be
+const PACE_WAIT = 10;                  // days at least that a thing put aside by the budget waits there
+const PACE_SIDE = 3, PACE_SIDE_YEAR = 14; // and what waits aside is not a heap either: requests that nobody has to make
+// trouble asks nobody: it stops the clock whatever the month was
+const PACE_GRAVE = new Set(['brink', 'kid', 'war', 'threat', 'fall']);
+const PACE_GRAVE_KEY = /^(swan\.(fire|murrain)|woods\.storm|alone\.(first|hunger|winter|wolf)|sail\.raid|elder\.raid|hungry\.(?!go$)|dusk\.|isle\.|voy\.)/;
+// the beginning, the crossroads and the end of a great chapter. Everything between them is an evening of it: it waits aside, and
+// the same roads and doors stand in «Моё дело»
+const PACE_TURN_KEY = /^(elder\.(meet|won|lost|tie|call)|mut\.(sign|meet|won)|crown\.what|call\.come|sail\.(first|drift|guest)|sea\.|swan\.|alone\.|feast\.boast|ties\.wedding)/; // (a feast is once a year, and the cup does not wait till next week; the wedding of his own kin waits even less)
+const PACE_STEP_KEY = /^(elder|mut|hungry|hand|call|sail)\./;
+// a voyage and a visit over the sea are one evening after another: once begun they go on to their end, and nobody comes home to an
+// empty shore because the month has been full (it was full of the voyage itself)
+const PACE_SEA_KEY = /^(sail\.|sea\.home$)/;
+const PACE_MUST = new Set(['oath', 'exile', 'hered', 'wed', 'will', 'band', 'season', 'pledge', 'feud']); // a turn of his own life
+const paceCount = (S, days) => ((S.hero && S.hero.halts) || []).filter(t => S.tick - t < days).length;
+const paceYear = S => { const H = S.hero, G = new Set(H.graves || []); return (H.halts || []).filter(t => S.tick - t < 360 && !G.has(t)).length; };
+// a great chapter is under way: two of the month's three places are kept for its turns
+const paceChapter = S => elderOn(S) || mutOn(S) || hgrOn(S);
+const paceLast = S => { const H = S.hero, L = H.halts || []; return L.length ? L[L.length - 1] : H.since || 0; };
+const paceKind = (S, key, c) => (PACE_GRAVE_KEY.test(key) ? 'grave' : PACE_TURN_KEY.test(key) || key === 'elder.go' && c && c.first ? 'turn' : 'plain');
+// may the clock be stopped today for a thing of this kind: 'grave' | 'turn' | 'plain'
+function paceMay(S, kind) {
+  if (!chronOn(S) || kind === 'grave' || S.sea && (seaAway(S) || seaGuest(S))) return true; // on a voyage every hour is his own
+  const m = paceCount(S, PACE_DAYS), y = paceYear(S);
+  const gap = S.tick - paceLast(S); if (gap >= paceLong(S)) return true; // a silence like that comes four times a year at most: no other ceiling is needed
+  if (kind === 'turn') return m < PACE_MONTH && y < PACE_YEAR;
+  return m < (paceChapter(S) ? 1 : PACE_MONTH - 1) && gap >= PACE_APART && y < (S.tick - (S.hero.since || 0) < 360 ? PACE_ROOM1 : PACE_ROOM);
+}
+// the house is in mourning: silence is right then
+const paceMourns = S => !!(S.chron && S.chron.grief.length && S.tick - S.chron.grief[S.chron.grief.length - 1].t < CHRON_QUIET);
+// a long silence: the clock has not stopped for two and a half months, and nothing great is going on
+// (by one's own fire or in a camp on the road there are few voices, and what they say is not put aside for so long)
+const paceLong = S => { const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); return paceYear(S) >= PACE_YEAR ? PACE_FULL : g && g.home ? PACE_STILL : PACE_LONE; };
+const paceStill = S => chronOn(S) && !!S.hero.decide && !S.hero.dead && !paceMourns(S) && !tableOn(S) && S.tick - paceLast(S) >= paceLong(S);
+// …and the longer it lasts, the sooner a thing that has been before may come again (a share of its usual rest)
+const paceEase = S => (!paceStill(S) ? 1 : S.tick - paceLast(S) < PACE_STILL + 20 ? 0.5 : 0.12);
+// what rests for years stays rare: half a rest is the least (a full granary, a chief's great matter)
+const paceRest = (S, cool) => Math.max(cool * paceEase(S), Math.min(cool, cool >= 720 ? cool / 2 : 0));
+// The first months of a life speak of the work he has chosen (Фаза А). They used to be the same evenings for a hunter, a
+// builder and a ploughman; now until his own work has spoken twice — or four months have passed — what the village asks
+// anybody about waits, and the season's own case comes soon and aloud
+const PACE_YOUNG = 120, PACE_YOUNG_N = 2;
+const WORK_SCENE = {
+  roof: /^(near\.(build|hands)|yard\.threshold|woods\.storm)/, hunt: /^(woods\.|tempt\.hoard)/, field: /^(stray\.|ties\.(store|borrow)|ryad\.)/, serve: /^(store\.|ties\.store|vouch\.)/,
+  canvass: /^(power\.|crown\.|well\.talk|mut\.sign)/, court: /^(heart\.|yard\.parent|near\.court)/, help: /^(near\.|debt\.|ties\.)/, rule: /^(store\.|court\.|power\.|crown\.)/, learn: /^near\./
+};
+const paceYoung = S => { const H = S.hero; return chronOn(S) && !H.dead && !!H.task && !!WORK_SCENE[H.task.k] && S.tick - (H.since || 0) < PACE_YOUNG && (H.workN || 0) < PACE_YOUNG_N; };
+const paceOwnWork = (S, key) => !!(S.hero.task && WORK_SCENE[S.hero.task.k] && WORK_SCENE[S.hero.task.k].test(key));
+// is there room aside for one more request that nobody has to make
+const paceSide = S => { if (!chronOn(S)) return true; const L = (S.hero.sides || []).filter(t => S.tick - t < 360); return L.length < PACE_SIDE_YEAR && L.filter(t => S.tick - t < PACE_DAYS).length < PACE_SIDE; };
+// the clock stops (halt) or something is put aside (side): counted in one place
+function paceNote(S, side, grave) {
+  const H = S.hero; if (grave) H.graves = (H.graves || []).filter(t => S.tick - t < 360 && t !== S.tick).concat(S.tick);
+  const k = side ? 'sides' : 'halts'; H[k] = (H[k] || []).filter(t => S.tick - t < 360 && (side || t !== S.tick)).concat(S.tick);
+  if (!side) H.stopT = S.tick;
+}
+// an event of the world the page stops for (49-life lifeClaims: the family's weddings and quarrels, his stand against the chief,
+// his village's war, a secret he was told): it takes its place in the budget too
+const PACE_WARD = /опекун|взять .*детей|к себе осиротевш/;
+function paceClaims(S, a, ev) {
+  const H = S.hero, ids = [...(ev.who || []), ...(ev.author ? [ev.author] : []), ...(ev.against || [])], me = ids.includes(a.id), L = H.last1;
+  if (ev.type === 'case' && ev.court && /(^|\. )Вы решаете /.test(ev.text || '')) return false;
+  if (ev.type === 'marriage' && me) return false; // he has said yes himself: the wedding is what came of it
+  const N = H.nine; if (N && (ev.type === 'case' || ev.type === 'exile') && ev.t >= N.t0 && ev.t <= N.at) return false;
+  if (ev.type === 'marriage' || ev.type === 'case') return ids.some(id => { const m = S._a.get(id); return m && (m === a || m.id === a.spouse || m.mother === a.id || m.father === a.id); });
+  const W = H.winter; if (W && W.camp && ev.t >= W.t0 && ev.t <= W.t0 + 90 && (ev.type === 'coup' || ev.type === 'exile')) return false;
+  if (ev.type === 'coup') return (ev.who || [])[0] === a.id;
+  if (ev.type === 'exile') return me;
+  if (ev.type === 'ransom' && L && /^(war|threat)$/.test(L.k) && !L.late && ev.t - L.t < 3) return false;
+  if (ev.type === 'battle' || ev.type === 'ransom') return me || !!a.group && (ev.gs || []).slice(0, 2).includes(a.group) && !ev.causes;
+  return ev.type === 'rite' && me && PACE_WARD.test(ev.text || '');
+}
+// …and if there is no place left, it comes as a letter (the page asks H.soft before it stops, 49-choice): a wedding of a grown
+// daughter in a month that has had its three is good news to read, not a fourth halt. Death and war stop the clock always
+function paceTell(S, id, grave) {
+  if (grave || paceMay(S, 'turn')) { paceNote(S, 0, grave); return true; }
+  const H = S.hero; H.soft = [...(H.soft || []), id].slice(-24); return false;
+}
+/* --- what came of an answer: a word in passing, or a turn of life --- */
+// An answer has its price and its thanks, and they are told while the days go on (the page: 49-came). The clock stands still
+// for the outcome only where life has turned: somebody has died, somebody is driven out or has gone, the village has another
+// chief, a great chapter begins or ends, or a gamble has cost him a good part of what he had. Told in one word (H.last1.turn).
+const TURN_KEY = /^(elder\.(won|lost|tie)|mut\.(meet|won)|hungry\.(rain|open|spring)|dusk\.(bed|eve)|sea\.home)$/, TURN_ASK = new Set(['brink', 'war', 'threat', 'exile', 'fall', 'hered']);
+const TURN_LOSS = 6, TURN_SHARE = 0.35; // a heavy loss: so many measures and such a share of his grain
+function turnLook(S, a, x) {
+  const sc = x.k === 'scene' && S.scenes && S.scenes.open.find(q => q.id === x.scene), g = a.group && S._g.get(a.group);
+  return { key: sc ? sc.key : '', sc, w: a.wealth, g: a.group, L: g ? g.leader : 0, ids: [...new Set([a.spouse, x.who, x.w2, x.f, x.m, ...(sc ? Object.values(sc.cast) : []), ...S.agents.filter(m => m.mother === a.id || m.father === a.id).map(m => m.id)])].filter(id => id != null && S._a.has(id)), free: !a.captive };
+}
+function turnWord(S, a, x, T) {
+  if (!S._a.has(a.id) || S.hero.dead || T.ids.some(id => !S._a.has(id))) return 'death';
+  const g = a.group && S._g.get(a.group);
+  if (T.g !== a.group || T.free && a.captive) return 'exile';
+  if (g && T.L && g.leader !== T.L) return 'power';
+  if (TURN_ASK.has(x.k)) return x.k === 'exile' ? 'exile' : x.k === 'brink' ? 'death' : 'power';
+  if (TURN_KEY.test(T.key)) return 'chapter';
+  const lost = T.w - a.wealth; if (T.sc && T.sc.roll && !T.sc.roll.win && lost >= TURN_LOSS && lost >= T.w * TURN_SHARE) return 'loss';
+  return '';
+}
+// how near a waiting question is to what the hero lives by now: his work, what is being built, his debts, his own people
+function paceNear(S, a, x) {
+  if (x.k === 'hands' || x.k === 'boss') return 4;                                   // his building
+  if (x.k === 'case') return 4;                                                      // the work of his season
+  if (x.k === 'ryadIn' || x.k === 'pledge') return 3;                                // grain and debts
+  const sc = x.k === 'scene' && S.scenes && S.scenes.open.find(q => q.ask === x.id), who = sc ? Object.values(sc.cast) : [x.who];
+  const own = who.map(id => S._a.get(id)).filter(Boolean).reduce((n, m) => Math.max(n, m.id === a.spouse || kin(m, a) ? 3 : bondOf(a, m) || bondOf(m, a) ? 2 : 0), 0);
+  return own + (sc && sc.work ? 2 : 0) + (sc && (SCENES[sc.key] || {}).tale ? 1 : 0);
+}
+// the silence has lasted: the nearest of what waits aside is brought up, and the clock stops for it
+function paceRaise(S, a) {
+  if (!paceStill(S) || !paceMay(S, 'plain')) return false;
+  const L = (S.hero.asks || []).filter(x => x.side && S.tick - x.t >= PACE_SOON && x.until - S.tick >= 1).map(x => [x, paceNear(S, a, x)]).sort((p, q) => q[1] - p[1] || p[0].until - q[0].until || p[0].id - q[0].id);
+  if (!L.length) return false;
+  const x = L[0][0]; delete x.side; delete x.council; x.raised = [S.tick, S.hero.stopT ?? null, S.hero.stopW ?? null]; x.until = Math.max(x.until, S.tick + 4); S.hero.stopW = S.tick; paceNote(S); return true;
+}
+// …and if his answer to it was on its way already (given in the evening, it comes into force after this very day), nothing
+// has been stopped: the place in the budget is given back, or the silence would begin anew over a card he never saw
+function paceUnraise(S, x) {
+  if (!x.raised || x.raised[0] !== S.tick) return; const H = S.hero; H.halts = (H.halts || []).filter(t => t !== S.tick);
+  for (const [k, v] of [['stopT', x.raised[1]], ['stopW', x.raised[2]]]) if (v === null) delete H[k]; else H[k] = v;
+}
+// for the page and the checks: how the year stands
+function heroPace(S) {
+  if (!S.hero) return null; const on = chronOn(S);
+  return { on, soft: (S.hero.soft || []).slice(), month: paceCount(S, PACE_DAYS), year: paceYear(S), quiet: S.tick - paceLast(S), room: on ? paceMay(S, 'turn') : true, still: on && paceStill(S), top: [PACE_MONTH, PACE_YEAR, PACE_STILL] };
+}
 function chronState(S, a) {
   return S.chron || (S.chron = { sk: seasonKey(S), lines: [], swans: [], heavy: -1e9, last: -1e9, swan: null, grief: [], snap: chronSnap(S, a) });
 }
@@ -42,6 +180,7 @@ function chronPace(S, a) {
   const C = S.chron, Z = S.scenes, t = S.tick;
   if (C.swan) return { hold: 'swan', thirst: false };
   if (t - C.heavy < CHRON_QUIET) return { hold: 'quiet', thirst: false };
+  if (paceStill(S)) return { hold: '', thirst: true }; // a silence that has lasted too long is broken by whoever has something to say
   if (Z && Z.done.filter(sc => t - sc.t < CHRON_DENSE).length + Z.open.length >= 2) return { hold: 'dense', thirst: false };
   // a tale around the hero needs room for its steps (Ш8): the village asks less while it goes
   if (Z && Z.done.filter(sc => t - sc.t < 360 && !sc.work).length + Z.open.length >= CHRON_YEAR - taleRoom(S)) return { hold: 'full', thirst: false };

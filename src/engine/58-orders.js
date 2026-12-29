@@ -48,7 +48,7 @@ function orderBuild(S, a, g, B) {
   // the same building ordered again: the old order goes on, and its history says it was repeated
   if (old && old.bk === B.k && old.g === g.id) { B.o = old.n; old.h.push([S.tick, old.st, 'вы повторили распоряжение']); if (old.h.length > ORD_HIST) old.h.shift(); old.rep = (old.rep || 0) + 1; old.ch = S.tick; return old; }
   if (old) orderSet(S, old, 'off', `заменено: вы велели ставить ${BUILD_ACC[B.k]}`, 'replaced');
-  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k, ...(ASSENT_BIG.has(B.k) && g.wantH !== undefined && livingHouses(g).length < g.wantH && { homeless: 1 }) }); // КМ10.3: begun while families have no roof
+  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k, ...(B.folk && { folk: 1 }), ...(ASSENT_BIG.has(B.k) && g.wantH !== undefined && livingHouses(g).length < g.wantH && { homeless: 1 }) }); // КМ10.3: begun while families have no roof
   B.o = O.n;
   orderBuildDay(S, a, g, O);
   return O;
@@ -61,13 +61,15 @@ function orderBuildTry(S, g, B, site, ok) {
   O.begun = S.tick; O.site = g.site && g.site.id; O.c = g.site && g.site.c; O.fb0 = g.fboats || 0;
   orderSet(S, O, 'work', `начали в ${ordYear(S.tick)}${O.at && B.at ? `, ${O.at.word}` : ''}`, 'begun');
 }
+// «солеварня» → «солеварню», «дозорная вышка» → «дозорную вышку»: the adjectives and the first noun, no farther
+const accWord = w => { let done = 0; return w.split(' ').map(p => { if (done) return p; if (/(ая|яя)$/.test(p)) return p.replace(/ая$/, 'ую').replace(/яя$/, 'юю'); done = 1; return p.replace(/а$/, 'у').replace(/я$/, 'ю'); }).join(' '); };
 const siteWord = (S, st) => {
   if (!st) return '';
   if (st.kind === 'house') { const h = st.forH && S._a.get(st.forH); return h ? `избу ${nameCase(h, 'dative')}` : 'избу'; }
   if (st.kind === 'field') return 'новое поле';
   if (st.kind === 'clear') return 'росчисть под поле';
   if (BUILD_ACC[st.kind]) return BUILD_ACC[st.kind];
-  const K = BUILD_KINDS[st.kind]; return K && K.word ? K.word : 'другую стройку';
+  const K = BUILD_KINDS[st.kind]; return K && K.word ? accWord(K.word) : 'другое';
 };
 // the village an order was given in is gone: emptied, merged into another, or on the move
 function goneWhy(S, a, O) {
@@ -126,10 +128,12 @@ function builtNow(S, g, O) {
 function orderBuilt(S, a, g, O, ok) {
   const H = S.hero; if (H.build && H.build.o === O.n) H.build = null;
   if (!a || !H.decide || a.group !== g.id) return;
-  const w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — по вашему слову` : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
-  heroLife(S, 'built', `${w.replace(' — по вашему слову', '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `велено в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
+  if (ok && O.folk) proposeDone(S, a, g, O);
+  const by = O.folk ? 'по вашему почину' : 'по вашему слову', w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — ${by}` : O.bk === 'well' ? 'Копали колодец, а до воды не докопались' : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
+  heroLife(S, 'built', `${w.replace(` — ${by}`, '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `${O.folk ? 'решено на сходе' : 'велено'} в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
 }
 function orderBuildDay(S, a, g, O) {
+  if (O.folk && !O.begun && S.hero.build && S.hero.build.o === O.n) { const h = S._g.get(O.g); if (h && h.home && !h.dead && commonOne(O.bk) && commonStands(h, O.bk)) { proposeBack(S, a, h, O); return orderSet(S, O, 'off', 'деревня поставила раньше и без вас', 'stands'); } }
   const og = S._g.get(O.g);
   if (!og || !og.home || og.dead) return orderSet(S, O, 'off', goneWhy(S, a, O), 'gone');
   if (O.begun) {
@@ -143,11 +147,11 @@ function orderBuildDay(S, a, g, O) {
     }
     const ok = builtNow(S, og, O);
     orderBuilt(S, a, og, O, ok);
-    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', 'стройку бросили недостроенной', 'left');
+    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', O.bk === 'well' ? 'копали, а до воды не докопались: место сухое' : 'стройку бросили недостроенной', 'left'); // a dug well that found no water is not a work left half-done
   }
   const B = S.hero.build;
   if (!a) return orderSet(S, O, 'off', 'вас не стало: распоряжение никто не исполнил', 'dead');
-  if (og.leader !== a.id) { const L = S._a.get(og.leader); return orderSet(S, O, 'off', `вы больше не глава${L ? `: теперь решает ${L.name}` : ''}`, 'notchief'); }
+  if (og.leader !== a.id && !O.folk) { const L = S._a.get(og.leader); return orderSet(S, O, 'off', `вы больше не глава${L ? `: теперь решает ${L.name}` : ''}`, 'notchief'); }
   if (!B || B.o !== O.n) return orderSet(S, O, 'off', 'распоряжение снято', 'lost');
   const [why, rk] = buildWait(S, og, O);
   return orderSet(S, O, 'wait', why, rk);
@@ -262,7 +266,7 @@ function ordersDay(S) {
 /* --- for the page --- */
 function heroOrders(S) {
   const H = S.hero; if (!H) return null;
-  const v = O => ({ n: O.n, k: O.k, t: O.t, what: O.what, rep: O.rep || 0, st: O.st, stWord: O.k === 'share' && O.st === 'work' ? 'в силе' : ORD_ST[O.st], why: O.why, end: O.end, late: O.late ? 1 : 0, at: O.at || null, lost: O.lost ? 1 : 0, hands: O.hands || null, boss: O.boss ? O.boss.name : null, ch: O.ch || O.t, h: O.h.map(([t, st, why]) => ({ t, st, why })) });
+  const v = O => ({ n: O.n, k: O.k, t: O.t, folk: O.folk || 0, what: O.what, rep: O.rep || 0, st: O.st, stWord: O.k === 'share' && O.st === 'work' ? 'в силе' : ORD_ST[O.st], why: O.why, end: O.end, late: O.late ? 1 : 0, at: O.at || null, lost: O.lost ? 1 : 0, hands: O.hands || null, boss: O.boss ? O.boss.name : null, ch: O.ch || O.t, h: O.h.map(([t, st, why]) => ({ t, st, why })) });
   const all = (H.orders || []).map(v), open = all.filter(O => O.end == null).reverse(), closed = all.filter(O => O.end != null).sort((p, q) => q.end - p.end || q.n - p.n);
   // the line for the goal bar: the open order whose state changed last, or one that has just ended
   const fresh = closed.find(O => S.tick - O.end <= 20), top = fresh || open.slice().sort((p, q) => q.ch - p.ch || q.n - p.n)[0] || null;

@@ -18,6 +18,7 @@ const islands = +(process.argv[2] || 2), years = +(process.argv[3] || 3);
 const oldPath = (process.argv.find(x => x.startsWith('--old=')) || '').slice(6);
 const md5 = s => createHash('md5').update(s).digest('hex');
 const SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']); // a scene is aside or not by its own hurry (stops-check)
+const GRAVE = new Set(['brink', 'kid', 'war', 'threat', 'fall', 'oath']);
 const KINDS = new Set(['court', 'place', 'hands', 'boss', 'season', 'case', 'war', 'threat', 'exile', 'hered', 'band', 'wed', 'retainer', 'faith', 'lodge', 'pledge', 'ryadIn', 'feud', 'fall']);
 const tot = { asks: 0, side: 0, council: 0, atCouncil: 0, late: 0, stops: 0, restore: 0 };
 
@@ -33,7 +34,7 @@ for (let i = 0; i < islands; i++) {
     for (const x of M.heroAsks(S).asks) {
       if (!seen.has(x.id)) {
         seen.set(x.id, x); tot.asks++;
-        assert.equal(!!x.side, x.k === 'scene' ? !!x.side : SIDE.has(x.k) && !x.urgent, `${x.k}: сбоку только то, что без спешки`);
+        if (GRAVE.has(x.k)) assert.ok(!x.side, `${x.k}: беда не ждёт сбоку`); else if (x.side && x.k !== 'scene' && !SIDE.has(x.k)) assert.ok(x.left >= 10, `${x.k}: отложено директором ритма только на ${x.left} дн.`); // Фаза А: what may not stop the clock this month waits aside, and has time to be seen (58-chronicler paceMay)
         if (x.side) tot.side++; else tot.stops++;
         if (x.k === 'case' && x.urgent) assert.ok(!x.side && x.council == null && x.until - x.t <= 3, `срочный случай не ждёт неделями: ${x.title}`);
         else if (x.k === 'case') assert.ok(x.council == null && x.until - x.t <= 20, `дело сезона ждёт не дольше 20 дней: ${x.title}`);

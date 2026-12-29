@@ -67,7 +67,9 @@ function measure() {
     assert.equal(one.hero.daylife, undefined);
     assert.equal(two.rng, one.rng, 'world dice on island ' + seed);
     assert.deepEqual(two.stats.asks, one.stats.asks, 'same answers on island ' + seed);
-    assert.deepEqual(two.agents.map(a => [a.id, a.wealth, a.trust]), one.agents.map(a => [a.id, a.wealth, a.trust]));
+    // two answers of one morning may be heard in another order: the sum is the same, the last binary digit need not be
+    const folk = w => w.agents.map(a => [a.id, +a.wealth.toFixed(9), Object.fromEntries(Object.entries(a.trust).map(([k, v]) => [k, +v.toFixed(9)]))]);
+    assert.deepEqual(folk(two), folk(one));
     assert.deepEqual(ruled, plain, 'scene days, lines and options on island ' + seed);
   }
   const annual = c => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v * 360 / manual.days]));

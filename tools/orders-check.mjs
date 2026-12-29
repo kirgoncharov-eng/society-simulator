@@ -6,6 +6,7 @@
 // plays on the previous build: the world (everything but S.hero) must be byte for byte the same.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
@@ -45,9 +46,11 @@ function play(M, seed, plan, journal) {
   const r = { seed, plan, name: a.name, village: S._g.get(gid).name, won, accepted: 0, given: { build: 0 }, turn: 0 };
   if (!won || S._g.get(gid).leader !== by) return { r, S };
   assert.ok(act(S, 'share', { by, lvl: 'low' }).ok);
-  const seen = new Set(), rot = ['build', 'raid', 'peace', 'retinue', 'build2', 'rule'];
+  const seen = new Set(), rot = ['build', 'raid', 'peace', 'retinue', 'build', 'rule'];
+  const order = S => { const x = S._a.has(by) && S._g.get(gid)?.leader === by && !S.hero.build && mapOrder(M, S); if (!x) return; const z = act(S, 'raise', x); if (z && z.ok) r.given.build++; };
   const t0 = S.tick;
   while (S.tick - t0 < 360 * YEARS) {
+    if (plan === 'astra' && (S.tick - t0) % 90 === 45) order(S); // Astra builds every season
     for (const x of (S.hero.asks || []).slice()) {
       if (seen.has(x.id)) continue; seen.add(x.id);
       if (x.k === 'place' || x.k === 'hands' || x.k === 'boss') continue; // КМ9.2, КМ9.3: the place, the hands and the foreman are left to the village's rule (the questions lapse)
@@ -59,7 +62,8 @@ function play(M, seed, plan, journal) {
       } else if (x.k === 'wed') opt = 'yes';
       else if (x.k === 'war') opt = r.turn % 3 === 2 ? 'c' : 'b';
       const res = act(S, 'answer', { ask: x.id, opt });
-      if (res && res.ok && x.k === 'season' && (opt === 'build' || opt === 'build2')) r.given.build++;
+      // the council only names what the village waits for: he goes to the map and says where
+      if (res && res.ok && x.k === 'season' && opt === 'build') order(S);
       if (res && res.ok) r.accepted++;
     }
     M.step(S);

@@ -45,8 +45,7 @@ function choiceCard(x) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   CHOICE.shown.add(x.id); CHOICE.open = x.id;
   const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
-  if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
+  box.classList.remove('dock-side');
   if (x.k === 'scene' && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
   const days = x.left, def = ((x.opts.find(o => o[0] === x.def) || [])[1] || '').replace(/^«([^«»]*)»$/, '$1');
   const who = x.who != null && S._a.get(x.who);
@@ -226,13 +225,23 @@ function choiceAside() {
   sideAsksRender(); // on a pause no day comes to draw it
   return true;
 }
+// Фаза А: a page of the family the month has no place for (58-chronicler paceTell) comes as a letter: read it now, later or never
+function lifeSoft() {
+  const P = SIM.heroPace(S); if (!P || !P.soft.length) return; lifeTick();
+  LIFE.q = LIFE.q.filter(([id]) => {
+    if (!P.soft.includes(id)) return true; const e = visibleEvent(id); if (!e) return true;
+    campNote(`<em>Ваша жизнь · ${esc(eventDate(e))}</em><p>${esc(e.id < 0 && e.you ? e.you : e.text)}</p><button type="button" class="cn-more" data-life-read="${e.id}">Прочитать</button>`, 14000);
+    return false;
+  });
+}
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-life-read]'); if (!b || !S || !heroOn()) return; const e = visibleEvent(+b.dataset.lifeRead); if (e) { noteDone(); lifeCard(e); } });
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   if (seaTick()) return;
   choiceStale();
   if (cameTick()) return; // what came of the last answer, before the next question (49-came)
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
-  if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
+  if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function') { lifeSoft(); if (lifeStop()) return; } // ИВ1
   yearTick();
   ffTick();
   sideAsksRender();

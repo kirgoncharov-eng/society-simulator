@@ -23,6 +23,7 @@ function life(seed, { told = 0, sudden = false, chief = false, way = 0, end = 33
   if (sudden) { a.life = a.age; for (let d = 0; d < 3 && !H.dead; d++) SIM.step(S); L.fire = H.fire; return L; }
   const t0 = S.tick; for (let d = 0; d < end + 170 && !H.dead; d++) {
     a.wealth = Math.max(a.wealth, 12); a.energy = Math.max(a.energy, 0.6); for (const id of big.members) { const m = S._a.get(id); if (m && m.wealth < 3) m.wealth = 3; } big.treasury = Math.max(big.treasury, big.members.length * 4); // no hunger: it has its own check
+    if (H.asks) H.asks = H.asks.filter(x => x.k !== 'brink'); // no illness and no river before his time either (danger-check): this is about the last year of one who lives to its end
     const C = H.dusk, open = (S.scenes && S.scenes.open) || [];
     for (const x of SIM.heroAsks(S).asks) { const sc = open.find(q => q.ask === x.id), mine = sc && /^(dusk|age)\./.test(sc.key); if (mine) { seen.add(sc.key); L.keys.push(sc.key); if (sc.key === 'dusk.sign') L.sign ||= S.tick; if (sc.key === 'dusk.bed') L.bed ||= S.tick; if (sc.key === 'dusk.eve') { L.eve ||= S.tick; L.circle = SIM.duskCircle(S).slice(); }
       clean(x.title, sc.key); (x.why || []).forEach(w => clean(w, sc.key)); clean(x.about, `${sc.key} просто`); x.opts.forEach(o => { clean(o[1], sc.key); clean(o[2], sc.key); clean(JSON.stringify(o[3] || '').replace(/[{}[\]"]/g, '').replace(/null/g, ''), sc.key); }); }

@@ -14,6 +14,7 @@
 //    a tab of «Моё дело» chosen while the days run stays chosen (with the background worker).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mapOrder } from './by-map.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,7 @@ function pickHero(S, kind) {
 // a deed as the page sends it: the same kind and arguments as heroOrder
 function orderOf(S, x, a) {
   if (x.k === 'work') { const W = SIM.heroWork(S), p = W.opts.find(o => o.opt === x.opt); return p && { kind: 'work', args: { by: a.id, since: W.since, opt: p.opt, who: p.who } }; }
+  if (x.cmd === 'place') { const args = mapOrder(SIM, S, x.arg); return args && { kind: 'raise', args }; } // «Строить» on the map
   if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; if (x.need) args.need = x.need; return { kind: x.cmd, args }; }
   if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };
   if (x.k === 'sure') return { kind: x.cmd, args: { by: a.id } };

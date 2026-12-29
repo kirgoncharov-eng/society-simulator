@@ -9,11 +9,19 @@ const stonesNb = (S, a, skip) => { const g = S._g.get(a.group); return mirAdults
 // what moved last since the number the hero knows, and whose word it was
 const stonesNews = Z => (Z.seenT == null ? null : Z.hist.find(h => h.t > Z.seenT) || null);
 
+// Фаза А: the talk of the hill begins with the hero: he has been there himself (or passed by it) — or, much later, somebody
+// brings the talk home. It used to come to every life on the same spring evening.
+const STONES_WALK = 12, STONES_TALK = 400, STONES_LATE = 700;
+function stonesHeard(S, Z) {
+  const F = (S.hero.found || {})['p' + Z.p]; if (F != null && S.tick - F >= STONES_WALK) return true;
+  return S.tick - Z.t >= STONES_TALK + hash01(hash32(`${S.seed}|холм с камнями|${Z.t}`)) * STONES_LATE;
+}
+
 /* 1. The number does not come out */
 sceneAdd({
   key: 'stones.first', ambient: true, who: 'nb', near: ['nb'], at: stonesPos,
   when(S, a) {
-    const Z = stonesAt(0, 150)(S, a); if (!Z) return null;
+    const Z = stonesAt(0, 30)(S, a); if (!Z || !stonesHeard(S, Z)) return null;
     const p = placeById(S, Z.p), ids = stonesNb(S, a, [Z.keeper]).sort((x, y) => x.age - y.age || x.id - y.id).slice(0, 4).map(m => m.id);
     return ids.length ? { ids, place: p.name, n: stoneW(Z.n), other: stoneW(Z.n - 1), holes: stoneHoles(Z.n), dir: FIND_DIR[(Math.round(Math.atan2(p.y - lookFrom(S, a).y, p.x - lookFrom(S, a).x) / (Math.PI / 4)) + 8) % 8], km: kmW(Math.hypot(p.x - lookFrom(S, a).x, p.y - lookFrom(S, a).y)) } : null;
   },

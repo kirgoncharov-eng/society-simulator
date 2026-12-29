@@ -57,12 +57,13 @@ function builtFor(S, g, b) {
   const kinOf = id => id === a.id ? 'self' : id === a.spouse ? 'spouse' : id === a.father || id === a.mother ? 'parent' : S.agents.some(c => c.id === id && (c.father === a.id || c.mother === a.id)) ? 'child' : null;
   const O = (H.orders || []).find(O => O.k === 'build' && O.g === g.id && O.bk === b.kind && O.begun != null && b.built >= O.begun && b.built <= (O.end || S.tick));
   const ruled = (H.ruled || []).some(r => r.g === g.id && b.built >= r.from && b.built <= r.to);
-  const k = own != null ? kinOf(own) : null;
+  const k = own != null ? kinOf(own) : null, folk = b.folk === a.id || O && O.folk; // the gathering took it up from him (58-propose)
   if (k === 'self') out.mine = `${yours} ${word}`;
   else if (k === 'spouse' || k === 'parent' || k === 'child') out.mine = `${word} вашей семьи`;
+  else if (folk) out.mine = `${word} — по вашему почину`;
   else if (O) out.mine = `${word} — по вашему слову`; // approvedBy is only the head of the day: not «your word»
   else if (ruled) out.mine = `${word} — при вас`;
-  const how = `${put} в ${y}${O ? ' по вашему слову' : ''}${ruled ? ', когда вы были главой' : ''}`;
+  const how = `${put} в ${y}${folk ? ' по вашему почину' : O ? ' по вашему слову' : ''}${ruled ? ', когда вы были главой' : ''}`;
   out.line = `${capW(out.mine && !out.mine.startsWith(word) ? out.mine : word)}: ${how}${b.state && b.state !== 'standing' ? `; теперь ${{ f: { worn: 'обветшала', burned: 'сгорела' }, n: { worn: 'обветшало', burned: 'сгорело' }, p: { worn: 'обветшали', burned: 'сгорели' } }[gn]?.[b.state] || out.state}` : ''}${b.mends ? `, чинили ${b.mends} ${pl(b.mends, 'раз', 'раза', 'раз')}` : ''}`;
   return out;
 }

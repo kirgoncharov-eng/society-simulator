@@ -1,7 +1,8 @@
 /* ---------- Сцена на глазах: a question of the campaign is played in the village, not in a form (docs/HERO.md) ---------- */
 // When the card of a question about people opens over the 3D village, the camera goes to them: the one who has come stands
 // at the hero's door, his words over his head, the choices aside. After the answer the night passes and the same people show
-// what came of it: who is closer to the hero now, who is further, what it cost; then the time goes on by itself.
+// what came of it: who is closer to the hero now, who is further, what it cost. An ordinary outcome stops nothing: the days
+// run on while it is seen (the plaque of 49-came); only a turn of life holds the clock for its card.
 // Only the show. The question, the choices and every word are the engine's; the card is 49-scene's; the walk, the light, the
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
@@ -15,7 +16,7 @@ const stageAway = (x, a) => { const sc = x && x.k === 'scene' ? sceneForAsk(x) :
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
   { const x = duskFilm(); if (x) return x; } // the fire of the hero who has died (49-dusk)
-  if (STG.phase === 'sent' || STG.phase === 'end') return STG.x;
+  if (STG.phase === 'sent' || STG.phase === 'end' || STG.phase === 'soft') return STG.x;
   const box = $('focus'); if (!box || box.hidden) return null;
   const life = CHOICE.open == null && LIFE.open && STG_LIFE.test(LIFE.open.type) && !LIFE.open.secret && box.querySelector('.life-moment') ? LIFE.open : null; if (CHOICE.open == null && !life) return null;
   if (!S || !S.hero || !heroOn() || WIN.on || WOO.on || NINE.on || !V3.on || !V3.ready || V3.ctxLost || innerWidth <= 820 || !V3.houseById) return null;
@@ -95,7 +96,7 @@ function stageActors() { if (V3.actors && STG.set) for (const id of STG.set.goal
 function stageClose(keep) {
   if (!STG.on) return;
   stageActors();
-  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; STG.film = null; document.body.classList.remove('stage-on', 'stage-dark', 'stage-film'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
+  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; STG.film = null; document.body.classList.remove('stage-on', 'stage-dark', 'stage-film', 'stage-soft'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
   const box = $('focus'); if (!keep && box.querySelector('.sg-end')) { box.hidden = true; box.classList.remove('cm-wide'); }
   const fly = V3.fly; winTownCam(false); if (fly) V3.fly = fly; // a click that leaves the stage for a place on the map goes there
   winTownReset(); routineWorld = null;
@@ -118,12 +119,15 @@ function stageDraw() {
   el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, x && x.label ? { label: x.war && x.war.led && x.war.led.includes(id) && !(STG.film && STG.film.done) ? '' : x.label.get(id) || '', tone: x.war && x.war.led && x.war.led.includes(id) ? 'bad' : '' } : stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${STG.set.goals.has(me.id) ? tok(me, { label: '', tone: '' }, 'wn-me') : ''}${(STG.set.tags || []).filter(q => STG.set.goals.has(q[0])).map(([id, text]) => `<div class="wn-tok sg-tag" data-tok="${id}"><strong>${esc(text)}</strong></div>`).join('')}</div>${STG.set.beats && !(STG.film && STG.film.done) ? '<div class="sg-cap"><b></b><button type="button" data-stage-skip>Пропустить</button></div>' : ''}`;
   STG.live = false;
 }
-function stageFree() { const b = $('focus').getBoundingClientRect(), film = document.body.classList.contains('stage-film'), wide = !film && b.width && b.left > innerWidth * 0.4; return { l: 14, r: (wide ? b.left : innerWidth) - 14, t: 14, b: innerHeight - (film ? 92 : 14) }; }
+function stageFree() { const b = $('focus').getBoundingClientRect(), film = document.body.classList.contains('stage-film'), wide = !film && b.width && b.left > innerWidth * 0.4, q = STG.phase === 'soft' && $('cameSoft') ? $('cameSoft').getBoundingClientRect() : null; return { l: 14, r: (wide ? b.left : q && q.width && q.left > innerWidth * 0.4 ? q.left : innerWidth) - 14, t: 14, b: innerHeight - (film ? 92 : 14) }; }
 // a frame of the stage; false: nothing is played, the campaign draws its own
 function stageFrame(now) {
   // never left standing: the card of the end was closed by something else, or the night did not come back
   if (STG.phase === 'end' && ($('focus').hidden || !$('focus').querySelector('.sg-end'))) stageDone();
   if (STG.phase === 'sent' && now - STG.sentAt > 20000) { stageClose(); resumeTime(); }
+  // Фаза А: what came of an ordinary answer is seen on the same people while the days run on: the clock and the panels live as
+  // in the village; the next question, a card or the end of the plaque takes the stage away
+  if (STG.phase === 'soft') { if (!CAME.soft || !$('focus').hidden || CHOICE.open != null || !S.hero || S.hero.dead || !S._g.get(STG.g)) stageClose(true); else { const raw = Math.max(0, now - (STG.softT || now)); STG.softT = now; advanceViewClock(Math.min(1000, raw)); if (now - lastUi > 350) { ui(); lastUi = now; } if (STG.phase !== 'soft') return false; } }
   const x = stageFor(); if (!x) { if (STG.on) stageClose(); return false; }
   if (!STG.on || STG.ask !== x.id) { STG.phase = ''; stageOpen(x); }
   if (window.__winterFast && STG.live && winIdle(now)) return true;
@@ -152,8 +156,13 @@ function stageOutcome(x, label) {
     if (!last || last.title !== x.title || S.tick - last.t > 2 || !S._a.has(S.hero.id)) { stageDone(); return; }
     CHOICE.saidT = last.t; const now = stageLook(), text = choiceSaid(last), moves = cameMoves(was, now);
     const feast = stageWed(x); if (feast) { stageActors(); STG.x = feast; STG.ask = feast.id; STG.g = S._a.get(S.hero.id).group; townCut(STG.set = stageSet(feast)); STG.run++; }
-    STG.phase = 'end'; STG.end = { text, moves, label };
-    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, last.goal).replace('data-came-next', 'data-stage-next');
+    STG.end = { text, moves, label }; const box = $('focus');
+    if (!last.turn) { // told in passing: the people stand there with ▲ and ▼ over them, and the time goes on
+      STG.phase = 'soft'; STG.softT = 0; box.hidden = true; box.classList.remove('cm-wide'); document.body.classList.remove('stage-dark'); document.body.classList.add('stage-soft'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id));
+      if (STG.set.after) STG.set.after(); cameSoft(label, text, was, now, moves, last.goal); stageDraw(); dayAdvanced(true); if (!stopForChoice()) resumeTime(); heroGuideRender(true); return;
+    }
+    STG.phase = 'end'; CAME.hard++;
+    box.innerHTML = cameHtml(label, text, was, now, moves, last.goal).replace('data-came-next', 'data-stage-next');
     box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id)); if (STG.set.after) STG.set.after();
     winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); stageDraw();
     box.querySelector('.sg-next').addEventListener('animationend', stageDone, { once: true });
@@ -165,4 +174,5 @@ function stageDone() {
   dayAdvanced(true); if (!stopForChoice()) resumeTime(); heroGuideRender(true);
 }
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-stage-next]')) stageDone(); });
+document.addEventListener('pointerdown', ev => { if (STG.phase === 'soft' && ev.target.tagName === 'CANVAS') cameGone(); }, true); // a touch of the map gives the map back
 window.__labStage = () => ({ on: STG.on, phase: STG.phase, ask: STG.ask, key: STG.set && STG.set.key, cast: STG.set ? STG.set.cast.filter(id => STG.set.goals.has(id)) : [], live: STG.live, film: STG.film ? { t: STG.film.t, i: STG.film.i, done: !!STG.film.done } : null, war: STG.x && STG.x.war || null, extra: STG.set && STG.set.extra ? STG.set.extra.size : 0 });

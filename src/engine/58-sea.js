@@ -13,6 +13,15 @@
 const SEA_WARM = 90;      // days of the other island counted in one day here until it has caught up
 const SEA_OLD = 14;       // years: an island is settled no more than so long ago (it has to be counted from its first day)
 const SEA_CALM = 42;      // days a hero lives before he hears of the sea: first he chooses what he does in his first season
+const SEA_FROM = 120, SEA_TILL = 690; // Фаза А: and the day of the fire is not the same for every life: somewhere in the first two years…
+// …sooner for one who looks at the water: he fishes, his village lives by the sea and has a pier or boats, he has walked along the shore
+function seaWait(S, a) {
+  const Z = S.sea, H = S.hero, g = a.group && S._g.get(a.group); let d = SEA_FROM + hash01(hash32(`${S.seed}|огонь за морем|${Z.t}`)) * (SEA_TILL - SEA_FROM), by = 1;
+  if (a.job === 'fish' || ((a.xp || {}).fish || 0) > 0.35) by *= 0.5;
+  if (g && (g.landing || g.shoreAt)) by *= (g.fboats || 0) || (g.builds || []).some(b => b.kind === 'pier' && b.state !== 'ruin') ? 0.65 : 0.85;
+  if (Object.keys(H.found || {}).some(k => { const p = k[0] === 'p' && placeById(S, +k.slice(1)); return p && p.kind === 'sea'; })) by *= 0.7;
+  return Math.max(SEA_CALM, d * by);
+}
 const SEA_NEED = 60;      // evenings of one pair of hands in a boat
 const SEA_SEATS = 6;      // places in it
 const SEA_CREW = 4;       // so many he may take with him: one place stays empty for whoever comes back
@@ -128,6 +137,13 @@ function seaOpen(S) {
 }
 const seaAway = S => !!(S.sea && !S.sea.guest && S.sea.trip && S.sea.trip.hero === S.hero?.id && S.sea.st !== 'ready');
 const seaGuest = S => !!(S.sea && S.sea.guest);
+// who this person is to the hero when the sea has brought them together: a guest from over it is no neighbour (the page asks)
+function seaWord(S, m) {
+  const Z = S.sea; if (!Z || !m) return null;
+  if (Z.guest) return m.guest ? { label: 'Из вашей лодки', role: 'В гостях, как и вы' } : { label: fem(m, 'Здешний', 'Здешняя'), role: '' };
+  if (!m.guest) return null; const V = Z.sail; if (V && V.k === 'drift') return { label: 'Вынесло на берег', role: 'Откуда, пока не понять' };
+  const name = V && (V.with && !V.ids.includes(m.id) ? V.with.name : V.name); return { label: `${fem(m, 'Приплыл', 'Приплыла')} из-за моря`, role: name ? `«${name}», за морем` : 'Из-за моря' };
+}
 const seaAsk = S => (S.scenes ? S.scenes.open.find(sc => /^(voy|isle|sea|sail)\./.test(sc.key)) : null) || null;
 function seaDay(S) {
   const Z = S.sea; if (Z.guest) { guestDay(S); return; }

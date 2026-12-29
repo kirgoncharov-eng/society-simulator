@@ -210,15 +210,15 @@ const CASES = {
     bump(L, a, -0.1); if (n) a.rep = Math.max(-1, (a.rep || 0) - 0.03); return `вы не послушали старосту ${acc(L)}`;
   } },
   /* ---- working for the village ---- */
-  dispute: { on: ['serve', 'canvass', 'rule', 'elder'], cool: 720, make(S, a, g, T) {
+  dispute: { on: ['serve', 'canvass', 'rule', 'elder', 'field'], cool: 720, make(S, a, g, T) {
     const ms = caseAdults(S, g, a).filter(m => m.id !== g.leader); if (ms.length < 3) return null;
     let best = null, bv = 9;
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
-    const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(dramaRoll(S, 'case') * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
+    const [p, q] = best, Q = quarrelsNow(S, g).filter(x => T.k !== 'field' || x.crop); if (!Q.length) return null; const what = Q[Math.floor(dramaRoll(S, 'case') * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
     const home = [p, q].find(m => homeWord(a, m)), then = (w, l) => (home === w ? `Дома будет мир. А ${l.name} скажет всем, что своих вы не судите.` : home === l ? `Деревня такое помнит долго. ${l.name} тоже.` : `${w.name} станет вам другом, ${l.name} обидится.`);
     return { who: p.id, w2: q.id, quarrel: what.t, title: `${p.name} и ${q.name} спорят ${what.t}`, def: 'c',
-      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : (w => w[0].toLowerCase() + w.slice(1))(headWord(a, S._a.get(g.leader))) + ' велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
+      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : T.k === 'field' ? 'вы пашете рядом, и оба зовут вас в свидетели' : (w => w[0].toLowerCase() + w.slice(1))(headWord(a, S._a.get(g.leader))) + ' велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
       opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, then(p, q)], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, then(q, p)],
         ['c', 'Помирить', `${ucFirst(plainOdds(Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)))}. Если помирите, вас зауважает вся деревня. Если нет, оба будут недовольны.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -250,8 +250,9 @@ const CASES = {
   // the word he is sent with depends on how the two villages live now: a threat, a plea for grain, or a look round
   errand: { on: ['serve'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 500), L = S._a.get(g.leader); if (!o || !L || L === a) return null;
+    if (S.tick - (S.hero.since || 0) < 360 && hostOf(S, g, o) <= 0.2 && ((L.trust[a.id] || 0) < 0.2 || hash01(hash32(`${S.seed}|поручение`)) < 0.55)) return null; // in his first year a chief sends to strangers only one he trusts already — and not every chief
     const own = ownAmong(S, a, o.members, 1)[0], h = hostOf(S, g, o), L2 = S._a.get(o.leader), per = q => q.treasury / Math.max(1, q.members.length); // his own people live there: it is not a strange village
-    const msg = h > 0.2 ? 'threat' : per(g) < 3 && per(o) > 6 ? 'beg' : S.hero.errand === 'look' ? 'gift' : 'look', G = (now, odds, win, lose, yes, no) => ({ now, odds: odds || '', win: win || [], lose: lose || [], ...(yes && { yes, no }) });
+    const msg = h > 0.2 ? 'threat' : per(g) < 3 && per(o) > 6 ? 'beg' : S.hero.errand === 'look' || S.hero.errand !== 'gift' && dramaRoll(S, `errand:${o.id}`) < 0.5 ? 'gift' : 'look', G = (now, odds, win, lose, yes, no) => ({ now, odds: odds || '', win: win || [], lose: lose || [], ...(yes && { yes, no }) });
     const v = Math.min(20, Math.round(o.treasury * 0.12)), pb = clamp(0.4 + 0.6 * (L2 ? L2.trust[a.id] || 0 : 0) + (own ? 0.12 : 0) + 0.2 * (a.rep || 0), 0.15, 0.85), more = [`${L.name} станет доверять вам больше`, 'good'], less = [`${L.name} станет доверять вам меньше`, 'bad'];
     const opts = msg === 'threat' ? [['a', 'Передать слово в слово', 'Вы только вестник. Встретят вас всё равно как хозяина этих слов.', G([more, ['деревни станут враждебнее', 'bad']])],
       ['c', 'Передать то же самое, но по-людски', `Может выйти мир. А может выйти разговор с ${ins(L)}.`, G([], plainOdds(0.6, ['обойдётся', 'раскроется']), [['вражда между деревнями утихнет', 'good'], more], [less, ['вражда немного утихнет', 'good']], 'обойдётся', 'раскроется')]]
@@ -382,32 +383,36 @@ const CASES = {
 };
 const sexW0 = (a, m, f) => (a.sex === 'f' ? f : m);
 
+const caseOwn = (c, T) => (CASES[c].on === 'any' || !CASES[c].on.includes(T.k) ? 2 : c === 'errand' ? 1 : 0); // an errand is anybody's too: every second life began with one
 // a case during the season: drawn from what can happen to this hero now
 function seasonCase(S, a, g, T) {
   if (hgrHard(S)) return; // the hungry winter has its own thieves and its own beggars (58-scenes-hungry)
   if (tableOn(S)) return; // while the winter against the chief (or the evenings, or the nine days) goes on no question is put to him: it would be lost unheard (59-day-intents)
-  if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP) return;
+  const still = paceStill(S), ease = paceEase(S), young = paceYoung(S); // a long silence, or the first months of a life: his own work is what speaks first (58-chronicler)
+  if (askOpen(S, 'case') || askOpen(S, 'season') || !still && ((T.cases || 0) >= CASE_MAX || !paceSide(S)) || S.tick - (T.caseT ?? T.t) < (still ? CASE_GAP / 3 : young ? CASE_GAP / 2 : CASE_GAP)) return;
   const dry = !T.cases && S.tick - T.t >= CASE_DRY; // half a season and nothing told: it does not wait for luck any more
-  if (dramaRoll(S, 'case') > (dry ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < CASE_LAST) return;
+  if (!still && dramaRoll(S, 'case') > (dry || young ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < (still ? 2 : CASE_LAST)) return;
   const can = [];
   const seen = S.hero.caseT || (S.hero.caseT = {});
-  for (const [c, C] of Object.entries(CASES)) if ((C.on === 'any' || C.on.includes(T.k)) && !(seen[c] !== undefined && S.tick - seen[c] < (C.cool || CASE_COOL))) can.push(c);
+  for (const [c, C] of Object.entries(CASES)) if ((C.on === 'any' || C.on.includes(T.k)) && !(seen[c] !== undefined && S.tick - seen[c] < (C.cool || CASE_COOL) * ease)) can.push(c);
   // try them in a random order; the first that fits the village as it is now
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(dramaRoll(S, 'case') * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   can.sort((p, q) => (seen[p] === undefined ? 0 : 1) - (seen[q] === undefined ? 0 : 1)); // what this life has not seen yet comes first
+  if (young) can.sort((p, q) => caseOwn(p, T) - caseOwn(q, T)); // …and in the first months what comes of his own work, not what may come to anybody
   for (const c of can) {
-    if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
+    if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; if (young) S.hero.workN = (S.hero.workN || 0) + 1; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
-    if (q.urgent && (S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) continue; // time has just stopped for him: chance does not stop it again so soon
+    if (q.urgent && (!paceMay(S, 'plain') || S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP || wncEve(S))) continue; // time has just stopped for him: chance does not stop it again so soon
     // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
     const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
-    if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;
+    if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME * ease) continue;
     if (whoK) { same[whoK] = S.tick; for (const k in same) if (S.tick - same[k] >= CASE_SAME) delete same[k]; }
     T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick;
-    ask(S, 'case', Object.assign(q, { c }));
+    const own = young && caseOwn(c, T) < 2; if (own) S.hero.workN = (S.hero.workN || 0) + 1;
+    ask(S, 'case', Object.assign(q, { c, ...(own && { fresh: 1 }) })); // fresh: the first word of his own work is said aloud, not left on the list (58-choice pacedAsk)
     return;
   }
-  T.caseT = S.tick - (dry ? CASE_GAP - 6 : 0); // nothing fits: wait another gap
+  T.caseT = S.tick - (still ? CASE_GAP / 3 - 3 : dry ? CASE_GAP - 6 : 0); // nothing fits: wait another gap
 }
 function caseResolve(S, a, x, opt, said) {
   if (x.c === 'winterStay') return answerWinter(S, a, x, opt, said);
