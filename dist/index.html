@@ -1019,9 +1019,32 @@ body.camp-setup #cardbox{display:none!important}
 }
 .ts-btn.ts-primary small{color:#4d3614}
 .ts-btn.ts-quiet{min-height:44px;font-size:15.5px;background:rgba(248,242,228,.84)}
-.ts-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ts-pair .ts-btn{padding:8px 10px;font-size:14.5px;min-height:54px;text-align:center}
-.ts-pair .ts-btn small{font-size:11px;line-height:1.25}
+.ts-scenarios{
+  margin-top:6px;padding-top:10px;
+  border-top:1px solid rgba(154,114,54,.32);
+}
+.ts-scenarios summary{
+  list-style:none;display:flex;align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;user-select:none;
+  font:600 12px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
+  color:#6c5536;padding:2px 0 6px;
+}
+.ts-scenarios summary::-webkit-details-marker{display:none}
+.ts-scenarios summary::after{content:"▾";font-size:11px;opacity:.75;transition:transform .15s}
+.ts-scenarios:not([open]) summary::after{transform:rotate(-90deg)}
+.ts-scenarios summary:hover{color:#3c2a12}
+.ts-scen-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ts-scen-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-height:44px;padding:6px 7px;border-radius:7px;cursor:pointer;text-align:center;
+  font:600 12.5px/1.15 "Source Serif 4",Georgia,serif;color:#3b2d1c;
+  background:rgba(249,243,230,.82);border:1px solid rgba(154,114,54,.44);
+  box-shadow:0 2px 6px rgba(44,32,16,.08),inset 0 1px 0 rgba(255,252,245,.7);
+  transition:border-color .14s,background .14s,transform .12s;
+}
+.ts-scen-btn:hover{border-color:#9e6f24;background:#fdf8ec;transform:translateY(-1px)}
+.ts-scen-btn small{font:400 10.5px/1.2 Inter,system-ui,sans-serif;color:#6c5a44}
+@media(max-width:420px){.ts-scen-row{grid-template-columns:1fr}}
 .ts-ver{
   position:fixed;left:clamp(20px,3vw,36px);bottom:18px;
   font:500 11.5px Inter,system-ui,sans-serif;color:#6b5942;opacity:.85;
@@ -1230,16 +1253,17 @@ body.campaign:not(.full-ui) #vhistx{
   box-shadow:0 2px 6px rgba(58,18,12,.32);
 }
 
-/* Campaign parchment drawer sits cleanly above bottom-left Hero Card */
+/* Campaign parchment drawer sits cleanly above bottom-left Hero Card (0px overlap via --hero-top) */
 @media(min-width:901px){
   body.title-screen:not(.exp):not(.atl) .stageband,
   body.camp-setup:not(.exp):not(.atl) .stageband,
   body.campaign:not(.full-ui):not(.exp):not(.atl) .stageband{inset:0!important}
   body.campaign:not(.full-ui):not(.exp):not(.atl) .panes{
-    left:16px;top:16px;bottom:136px;z-index:29;
+    left:16px;top:16px;bottom:var(--hero-top,212px);z-index:29;
+    max-height:calc(100vh - var(--hero-top,212px) - 16px);
   }
   body.campaign:not(.full-ui) .drawer-shell{
-    width:min(380px,calc(100vw - 440px));
+    width:min(376px,calc(100vw - 440px));height:100%;
   }
   body.campaign:not(.full-ui) .cardbox{
     top:68px;right:16px;max-height:calc(100vh - 220px);z-index:29;
@@ -1250,6 +1274,14 @@ body.campaign:not(.full-ui) #vhistx{
   body.campaign:not(.full-ui) #indPop{
     top:98px;z-index:30;
   }
+}
+@media(min-width:901px) and (max-width:1280px){
+  body.campaign:not(.full-ui) .drawer-shell{
+    width:min(342px,calc(100vw - 440px));
+  }
+  body.campaign:not(.full-ui) .camp-dtabs{flex-wrap:nowrap;gap:3px}
+  body.campaign:not(.full-ui) .camp-dtabs button{padding:0 7px;font-size:11.5px;white-space:nowrap}
+  .ec-chip .ec-lbl{display:none}
 }
 body.campaign:not(.full-ui) .v3lab .l3 .l3plaque,
 body.campaign:not(.full-ui) .v3lab .l3person.is-sel,
@@ -1309,6 +1341,43 @@ body.campaign:not(.full-ui) .hero-pane{display:flex;flex-direction:column;gap:9p
 .hs-hero-head .hero-stand{margin:0;font:600 11.5px/1.3 Inter,system-ui,sans-serif;color:#7a561e}
 .hs-fam{margin:0;padding-top:6px;border-top:1px dashed rgba(154,114,54,.28);font:500 12px/1.35 Inter,system-ui,sans-serif;color:#4a3b2a}
 
+/* 4 compact parchment subtabs inside #heroPane */
+.hs-subtabs{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+  padding:3px;border-radius:9px;
+  background:rgba(138,104,56,.11);border:1px solid rgba(154,114,54,.30);
+}
+body.campaign:not(.full-ui) .drawer-shell .hs-subtab,
+.hs-subtab{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:28px;padding:3px 4px;border-radius:7px;cursor:pointer;
+  background:transparent;border:1px solid transparent;color:#5d4b36;
+  font:600 11px/1.15 Inter,system-ui,sans-serif;text-align:center;
+}
+body.campaign:not(.full-ui) .drawer-shell .hs-subtab:hover,
+.hs-subtab:hover{color:#241a10;background:rgba(255,252,244,.55);border-color:rgba(154,114,54,.28)}
+body.campaign:not(.full-ui) .drawer-shell .hs-subtab.on,
+.hs-subtab.on{
+  background:linear-gradient(180deg,#f2d892,#d7aa52);border-color:#966820;color:#241809;
+  box-shadow:0 1px 4px rgba(40,28,10,.14);
+}
+.hs-subtab-b{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:15px;height:15px;padding:0 4px;border-radius:999px;
+  background:#8f5e1a;color:#fff8ea;font:700 9.5px/1 Inter,system-ui,sans-serif;
+}
+.hs-subtab-b.is-urg{background:#a6372e}
+.hs-tab-panel{display:flex;flex-direction:column;gap:8px}
+.hs-tab-panel[data-inactive="1"]{
+  position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;
+  clip:rect(0,0,0,0);clip-path:inset(50%);opacity:0;pointer-events:none;
+}
+.hero-pane{position:relative}
+.hero-word-fold > summary{cursor:pointer;list-style:none}
+.hero-word-fold > summary::-webkit-details-marker{display:none}
+.hero-word-fold > summary::after{content:" ▾";font-size:10px;opacity:.7;margin-left:4px}
+.hero-word-fold:not([open]) > summary::after{content:" ▸"}
+
 /* Framed parchment section cards inside #heroPane */
 body.campaign:not(.full-ui) .hero-pane > .rel,
 body.campaign:not(.full-ui) .hero-pane > details.rel,
@@ -1317,7 +1386,15 @@ body.campaign:not(.full-ui) .hero-pane > .say-card,
 body.campaign:not(.full-ui) .hero-pane > .hero-season,
 body.campaign:not(.full-ui) .hero-pane > .hero-power,
 body.campaign:not(.full-ui) .hero-pane > .hero-roles,
-body.campaign:not(.full-ui) .hero-pane > .hero-orders{
+body.campaign:not(.full-ui) .hero-pane > .hero-orders,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .rel,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > details.rel,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-form,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .say-card,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-season,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-power,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-roles,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-orders{
   margin:0;padding:10px 12px;border-radius:10px;
   background:rgba(255,251,242,.62);
   border:1px solid rgba(154,114,54,.30);
@@ -1329,7 +1406,14 @@ body.campaign:not(.full-ui) .hero-pane > .hero-form > b:first-child,
 body.campaign:not(.full-ui) .hero-pane > .hero-season > b:first-child,
 body.campaign:not(.full-ui) .hero-pane > .hero-power > b:first-child,
 body.campaign:not(.full-ui) .hero-pane > .hero-roles > b:first-child,
-body.campaign:not(.full-ui) .hero-pane > .hero-orders > b:first-child{
+body.campaign:not(.full-ui) .hero-pane > .hero-orders > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .rel > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > details.rel > summary > b,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-form > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-season > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-power > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-roles > b:first-child,
+body.campaign:not(.full-ui) .hero-pane .hs-tab-panel > .hero-orders > b:first-child{
   display:inline-block;margin-bottom:5px;
   font:700 10.5px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#7a561e;
 }
@@ -1432,6 +1516,74 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .cr-banner:hover{border-color:#966820;background:linear-gradient(180deg,#fffbf0,#f4ead1)}
 .cr-dot{color:#a87930;font-weight:700}
 .cr-pop{font:600 14px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#5e4930}
+
+/* Compact 5-resource village economy bar inside #campTop (49-economy-bar.js) */
+.camp-econ{
+  position:relative;pointer-events:auto;
+  display:flex;align-items:center;justify-content:center;
+}
+.camp-econ[hidden]{display:none}
+.ec-strip{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(250,244,229,.95),rgba(239,227,199,.94));
+  border:1.2px solid rgba(150,112,54,.60);
+  box-shadow:0 4px 14px rgba(34,24,10,.18),inset 0 1px 0 rgba(255,252,244,.75);
+}
+.ec-chip{
+  display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:1px 7px;border-radius:999px;
+  border:1px solid transparent;background:transparent;color:#3a2c1c;cursor:pointer;
+  font:600 11.5px/1.15 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;
+  transition:background .14s,border-color .14s,color .14s;
+}
+.ec-chip:hover,.ec-chip.is-open{background:rgba(164,122,58,.14);border-color:rgba(150,112,54,.44);color:#241809}
+.ec-chip .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;opacity:.88}
+.ec-chip .ec-val{font-weight:700}
+.ec-chip.is-ok .ec-ico{color:#7c5b24}
+.ec-chip.is-tight{
+  background:rgba(218,166,64,.22);border-color:rgba(176,124,34,.50);color:#65410c;
+}
+.ec-chip.is-tight .ec-ico{color:#9a6516}
+.ec-chip.is-short{
+  background:rgba(176,62,46,.16);border-color:rgba(164,54,40,.56);color:#7e2016;
+}
+.ec-chip.is-short .ec-ico{color:#a22e22}
+.ec-chip.is-short::after{
+  content:"";width:5px;height:5px;border-radius:50%;background:#b03526;margin-left:1px;flex-shrink:0;
+}
+.ec-mob-btn{
+  display:none;align-items:center;gap:5px;min-height:24px;padding:2px 10px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(250,244,229,.95),rgba(239,227,199,.94));
+  border:1.2px solid rgba(150,112,54,.60);color:#3a2c1c;cursor:pointer;
+  font:600 11.5px/1.15 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(34,24,10,.16);
+}
+.ec-mob-btn.is-tight{background:#f7e8c4;border-color:#b27e24;color:#65410c}
+.ec-mob-btn.is-short{background:#f5dcd4;border-color:#a6382a;color:#7e2016}
+.ec-mob-btn .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ec-pop{
+  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:35;
+  width:min(310px,calc(100vw - 24px));padding:10px 12px;border-radius:10px;
+  background:linear-gradient(180deg,#faf4e5,#efe3c7);
+  border:1.4px solid rgba(154,114,54,.70);color:#2c241b;text-align:left;
+  box-shadow:0 12px 28px rgba(28,20,8,.28),inset 0 0 0 1.5px rgba(255,252,244,.75);
+  font:12.5px/1.4 Inter,system-ui,sans-serif;
+}
+.ec-pop[hidden]{display:none}
+.ec-pop-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.ec-pop-hd strong{font:700 14.5px/1.2 "Source Serif 4",Georgia,serif;color:#241a10}
+.ec-pop-st{font:700 10.5px/1 Inter,system-ui,sans-serif;padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+.ec-pop-st.is-ok{background:rgba(60,113,70,.14);color:#2b5d34}
+.ec-pop-st.is-tight{background:rgba(186,130,34,.20);color:#754a0c}
+.ec-pop-st.is-short{background:rgba(166,55,46,.16);color:#8a2319}
+.ec-pop-desc{margin:0 0 6px;color:#3d3022}
+.ec-pop-bn{margin:6px 0 0;padding:5px 8px;border-radius:7px;background:rgba(166,55,46,.09);border-left:3px solid #a8422f;font-size:12px;color:#5e2016}
+.ec-pop-bn.is-calm{background:rgba(60,113,70,.09);border-left-color:#4b7f46;color:#2b502a}
+.ec-pop-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.24)}
+.ec-pop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.ec-pop-row span{display:inline-flex;align-items:center;gap:5px;color:#4a3b2a}
+.ec-pop-row .ec-ico{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ec-pop-row b{font-variant-numeric:tabular-nums}
+.ec-pop-row.is-tight b{color:#7c4f0e}
+.ec-pop-row.is-short b{color:#9a261b}
 .camp-alerts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:none}
 .ca-pill{
   pointer-events:auto;display:inline-flex;align-items:center;gap:6px;
@@ -1521,6 +1673,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;min-height:24px;
   box-shadow:0 -2px 8px rgba(34,24,10,.14);
 }
+.chc-intents:hover{background:linear-gradient(180deg,#f7e1a2,#e5be6d);border-color:#8a5b16}
 .chc-body{
   display:flex;align-items:center;gap:12px;
   padding:9px 12px 9px 10px;border-radius:12px;
@@ -1826,7 +1979,7 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   body.camp-setup .plate{height:100svh;min-height:100svh}
   body.campaign:not(.full-ui) .plate{height:100svh;min-height:100svh}
   body.campaign:not(.full-ui) .drawer-shell{
-    position:fixed;inset:52px 8px 116px 8px;width:auto;z-index:34;
+    position:fixed;left:8px;right:8px;top:var(--top-b,84px);bottom:var(--now-a,224px);width:auto;z-index:34;
     display:flex;flex-direction:column;overflow:hidden;
   }
   body.campaign:not(.full-ui) .drawer-scroll{
@@ -1837,23 +1990,24 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   body.campaign:not(.full-ui) .camp-dtabs{flex-wrap:nowrap;overflow-x:auto;gap:4px}
   body.campaign:not(.full-ui) .camp-dtabs button{white-space:nowrap;padding:0 9px;font-size:11.5px}
   body.campaign:not(.full-ui) .cardbox{
-    position:fixed;inset:52px 8px 116px 8px;width:auto;max-height:none;margin:0;z-index:35;
+    position:fixed;left:8px;right:8px;top:var(--top-b,84px);bottom:var(--now-a,224px);width:auto;max-height:none;margin:0;z-index:35;
     overflow-y:auto;
   }
   body.campaign:not(.full-ui) .vhist{
-    position:fixed;inset:52px 8px 116px 8px;width:auto;max-width:none;max-height:none;z-index:36;
+    position:fixed;left:8px;right:8px;top:var(--top-b,84px);bottom:var(--now-a,224px);width:auto;max-width:none;max-height:none;z-index:36;
     overflow-y:auto;
   }
-  /* the time buttons stay above the card, the drawer and the story: on an iPad the card covered «Идти» */
-  body.campaign:not(.full-ui) .cardbox,
-  body.campaign:not(.full-ui) .vhist,
-  body.campaign:not(.full-ui) .drawer-shell{bottom:182px}
-  body.campaign:not(.full-ui):has(.camp-hud.has-intents) :is(.cardbox,.vhist,.drawer-shell){bottom:206px}
-  body.campaign:not(.full-ui):has(.camp-hud.has-roof) :is(.cardbox,.vhist,.drawer-shell){bottom:220px}
-  body.campaign:not(.full-ui):has(.camp-hud.has-roof.has-intents) :is(.cardbox,.vhist,.drawer-shell){bottom:244px}
   body.campaign:not(.full-ui) #indPop{
     position:fixed;left:8px;right:8px;top:auto;bottom:116px;transform:none;width:auto;max-width:none;max-height:calc(100svh - 178px);z-index:35;
   }
+}
+@media(max-width:640px){
+  .camp-top{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 6px}
+  .camp-top .camp-alerts{flex-basis:100%;justify-content:flex-start}
+  .cr-name{max-width:44vw}
+  .ec-strip{display:none}
+  .ec-mob-btn{display:inline-flex}
+  .ec-pop{left:auto;right:0;transform:none}
 }
 
 /* the question of a two-step deed, under its «Да: …» */
@@ -3311,7 +3465,7 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
   .camp-now,body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:8px}
   body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{width:min(404px,calc(100vw - 16px))}
   /* the window ends below «Моё дело», which keeps its title only while a window is open on a phone */
-  body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{max-height:max(150px,calc(100vh - var(--now-b,230px) - var(--aim-b,84px)));overflow:auto}
+  body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{max-height:max(108px,calc(100vh - var(--now-b,230px) - var(--aim-b,84px)));overflow:auto}
   /* the line about a finished deed lies over the village's name for its few seconds, not under «Моё дело» */
   .camp-top{z-index:30}
   .ca-toast{position:fixed;top:46px;left:8px;right:8px;border-radius:9px;background:#f4f8ee;font-size:13px;line-height:1.3}
@@ -4016,24 +4170,27 @@ body.full-ui .tale-name,body.full-ui .tale-log-txt{color:var(--ink)}
         <div id="tsSlotsList"></div>
         <div class="ts-slots-ft"><button type="button" data-ts="loadfile">Загрузить из файла…</button></div>
       </div>
-      <button type="button" class="ts-btn" data-ts="winter">
-        <span>Одна зима</span>
-        <small>Свергнуть вождя к весне. Отдельная игра на 15 минут</small>
-      </button>
-      <div class="ts-pair">
-        <button type="button" class="ts-btn ts-quiet" data-ts="roof">
-          <span>Первая крыша</span>
-          <small>Постой до холодов · 3 мин</small>
-        </button>
-        <button type="button" class="ts-btn ts-quiet" data-ts="roha">
-          <span>Утро Рохи и Миро</span>
-          <small>Живой день: лес и поле</small>
-        </button>
-      </div>
       <button type="button" class="ts-btn ts-quiet" data-ts="observe">
         <span>Наблюдать за островом</span>
         <small>Режим летописца, линзы карты и опыты «Атласа Эпох»</small>
       </button>
+      <details class="ts-scenarios" open>
+        <summary>Отдельные сценарии</summary>
+        <div class="ts-scen-row">
+          <button type="button" class="ts-scen-btn" data-ts="winter">
+            <span>Одна зима</span>
+            <small>15 мин · власть</small>
+          </button>
+          <button type="button" class="ts-scen-btn" data-ts="roof">
+            <span>Первая крыша</span>
+            <small>3 мин · постой</small>
+          </button>
+          <button type="button" class="ts-scen-btn" data-ts="roha">
+            <span>Утро Рохи и Миро</span>
+            <small>Живой день</small>
+          </button>
+        </div>
+      </details>
     </nav>
   </div>
   <span class="ts-ver" id="tsVer"></span>
@@ -4043,6 +4200,7 @@ body.full-ui .tale-name,body.full-ui .tale-log-txt{color:var(--ink)}
 <div class="camp-hud" id="campHud" hidden aria-label="Интерфейс кампании">
   <div class="camp-top" id="campTop">
     <div id="campRibbon"></div>
+    <div class="camp-econ" id="campEconomy" hidden role="region" aria-label="Хозяйство деревни"></div>
     <div class="camp-alerts" id="campAlerts"></div>
   </div>
   <div class="ds-lead" id="daySceneLead" hidden role="region" aria-label="Ориентир живого дня"></div>
@@ -47450,6 +47608,8 @@ const UI_ICON_BODY = {
   orchard: '<path d="M8 14V8.5M8 8.5a3.7 3.7 0 1 0 0-5.8 3.7 3.7 0 0 0 0 5.8zM6.4 5h.01M9.6 6h.01"/>',
   herd: '<path d="M4 11V8.5c0-1.4 1.2-2.5 3-2.5h3c1.5 0 2.5 1 2.5 2.5V11M5 11v2.5M11 11v2.5M4 8.5L2.5 7.2M12.5 7.5l1.2-1"/>',
   anvil: '<path d="M3 7.5h10c0 2.2-1.8 3.2-3.5 3.2H6.5C4.5 10.7 3 9.5 3 7.5zM6 10.7L4.5 13.5h7L10 10.7M3 7.5L1.8 6.5h2.5"/>',
+  cloth: '<path d="M4 3.5h8v9H4zM4 6.5h8M4 9.5h8M6.7 3.5v9M9.3 3.5v9"/>',
+  salt: '<path d="M8 2.4l4.4 4.2-1.6 6.2H5.2L3.6 6.6 8 2.4zM5.6 7.4h4.8M6.5 10.2h3"/>',
   inn: '<path d="M3 4h10M4.5 4v9.5M4.5 6.5h6.5v4.5H4.5zM7 8.8h1.5"/>',
   chain: '<path d="M6.5 9.5l3-3M5.2 12.2a2.4 2.4 0 0 1 0-3.4l1.2-1.2a2.4 2.4 0 0 1 3.4 0M10.8 3.8a2.4 2.4 0 0 1 0 3.4L9.6 8.4a2.4 2.4 0 0 1-3.4 0"/>',
   heart: '<path d="M8 13.2S3 9.8 3 6.2a2.8 2.8 0 0 1 5-1.7 2.8 2.8 0 0 1 5 1.7c0 3.6-5 7-5 7z"/>',
@@ -59652,18 +59812,72 @@ function seaBoatMake(T) {
   }
   G.userData.M = M; G.visible = false; G.scale.setScalar(SEAB_K); V3.scene.add(G); return SEAB.g = G;
 }
+// true when the whole hull footprint (bow, stern, beam) sits over genuine open water, clear of banks/bluffs
+function seaHullWet(x, y, ux, uy) {
+  const lim = WATER_Y - 0.55;
+  return gh(x, y) <= lim
+    && gh(x + ux * 7.6, y + uy * 7.6) <= lim
+    && gh(x - ux * 7.6, y - uy * 7.6) <= lim
+    && gh(x - uy * 3.2, y + ux * 3.2) <= lim
+    && gh(x + uy * 3.2, y - ux * 3.2) <= lim;
+}
 // how the boat of this world lies today: on the stocks, or in the water by the beach
 function seaBoatRest(B, p) {
-  if (!B) return null; const key = `${B.x},${B.y},${B.dx},${B.dy},${p >= 1}`, C = SEAB.cache && SEAB.cache.h === V3.heights ? SEAB.cache : (SEAB.cache = { h: V3.heights }); if (C[key]) return { ...C[key], p };
-  let r = 0; const n = Math.hypot(B.dx, B.dy) || 1, ux = B.dx / n, uy = B.dy / n; while (r < 46 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.2) r += 1; // the water's edge
-  const out = p >= 1 ? r + 6.5 : Math.max(-6, r - 13), x = B.x + ux * out, y = B.y + uy * out; C[key] = { x, y, ang: Math.atan2(uy, ux), edge: r, afloat: p >= 1, dry: p >= 1 ? 0 : Math.max(WATER_Y + 0.6, gh(x, y)) + 1.9 }; return { ...C[key], p };
+  if (!B) return null;
+  const key = `${B.x},${B.y},${B.dx},${B.dy},${p >= 1}`;
+  const C = SEAB.cache && SEAB.cache.h === V3.heights ? SEAB.cache : (SEAB.cache = { h: V3.heights });
+  if (C[key]) return { ...C[key], p };
+  const n = Math.hypot(B.dx, B.dy) || 1;
+  let ux = B.dx / n, uy = B.dy / n, r = 0;
+  // Find true shoreline along (ux, uy) up to 120 units
+  while (r < 120 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.15) r += 1;
+  // Fallback if the stored direction did not reach water (e.g. steep headland): scan 8 directions for nearest water
+  if (r >= 120 && gh(B.x + ux * r, B.y + uy * r) > WATER_Y + 0.15) {
+    let bestR = 121, bestUx = ux, bestUy = uy;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, dx = Math.cos(a), dy = Math.sin(a);
+      let d = 0;
+      while (d < bestR && gh(B.x + dx * d, B.y + dy * d) > WATER_Y + 0.15) d += 2;
+      if (d < bestR) { bestR = d; bestUx = dx; bestUy = dy; }
+    }
+    if (bestR <= 120) { r = bestR; ux = bestUx; uy = bestUy; }
+  }
+  let out = p >= 1 ? r + 8.5 : Math.max(-6, r - 13);
+  if (p >= 1) {
+    // Push smoothly seaward until the entire hull clears steep banks & shallows
+    while (out < r + 42 && !seaHullWet(B.x + ux * out, B.y + uy * out, ux, uy)) out += 1.5;
+  }
+  const x = B.x + ux * out, y = B.y + uy * out;
+  let dry = 0, slope = 0;
+  if (p < 1) {
+    const h0 = gh(x, y), hF = gh(x + ux * 4.5, y + uy * 4.5), hB = gh(x - ux * 4.5, y - uy * 4.5);
+    dry = Math.max(WATER_Y + 0.4, Math.min(h0, (hF + hB) * 0.5)) + 1.45;
+    slope = Math.max(-0.18, Math.min(0.18, Math.atan2(hF - hB, 9) * 0.65));
+  }
+  C[key] = { x, y, ang: Math.atan2(uy, ux), edge: r, afloat: p >= 1, dry, slope };
+  return { ...C[key], p };
 }
 // she rides the water: her place, her roll and pitch at this moment; by a storm they come from the waves under her
 function seaBoatPlace(P, now, G = SEAB.g || seaBoatMake(THREE)) {
-  const p = P.p ?? 1, done = p >= 1, wild = P.wild ?? (S && S.weather && S.weather.kind === 'storm' ? 0.6 : 0.25), t = reduce ? 0 : now / 1000, W = done && SEAW.k > 0.02; let y = P.dry, rz = 0, rx = 0; G.rotation.order = 'YXZ';
-  if (W) { const c = Math.cos(P.ang), s = Math.sin(P.ang), h = (f, a) => seaWaveH(P.x + f * c - a * s, P.y + f * s + a * c, t), b = h(-6, 0), f = h(6, 0), l = h(0, -3), r = h(0, 3); y = WATER_Y + 0.5 + (b + f + l + r) / 4; rz = Math.atan2(f - b, 12) * 0.9; rx = -Math.atan2(r - l, 6) * 0.8; }
-  else if (done) { y = WATER_Y + 0.35 + Math.sin(t * 1.25) * 0.2 * (1 + wild * 3); rz = Math.sin(t * 1.05 + 0.6) * (0.02 + wild * 0.1); rx = Math.sin(t * 0.83) * (0.025 + wild * 0.1); }
-  G.position.set(P.x, y, P.y); G.rotation.set(rx, -P.ang, rz); G.updateMatrixWorld(true); return G;
+  const p = P.p ?? 1, done = p >= 1, wild = P.wild ?? (S && S.weather && S.weather.kind === 'storm' ? 0.6 : 0.25), t = reduce ? 0 : now / 1000, W = done && SEAW.k > 0.02;
+  let px = P.x, pz = P.y, y = P.dry, rz = P.slope || 0, rx = 0;
+  G.rotation.order = 'YXZ';
+  if (W) {
+    const c = Math.cos(P.ang), s = Math.sin(P.ang), h = (f, a) => seaWaveH(px + f * c - a * s, pz + f * s + a * c, t), b = h(-6, 0), f = h(6, 0), l = h(0, -3), r = h(0, 3);
+    y = WATER_Y + 0.35 + (b + f + l + r) / 4; rz = Math.atan2(f - b, 12) * 0.9; rx = -Math.atan2(r - l, 6) * 0.8;
+  } else if (done) {
+    // Safety slide off steep shore/shallow bank if an afloat boat pose lands over dry ground
+    if (V3.heights && gh(px, pz) > WATER_Y - 0.35) {
+      const gx = gh(px + 2, pz) - gh(px - 2, pz), gz = gh(px, pz + 2) - gh(px, pz - 2);
+      const gl = Math.hypot(gx, gz);
+      const sx = gl > 0.01 ? -gx / gl : Math.cos(P.ang), sz = gl > 0.01 ? -gz / gl : Math.sin(P.ang);
+      for (let step = 0; step < 20 && gh(px, pz) > WATER_Y - 0.45; step++) { px += sx * 2; pz += sz * 2; }
+    }
+    y = WATER_Y + 0.08 + Math.sin(t * 1.25) * 0.14 * (1 + wild * 1.8);
+    rz = Math.sin(t * 1.05 + 0.6) * (0.02 + wild * 0.08);
+    rx = Math.sin(t * 0.83) * (0.025 + wild * 0.08);
+  }
+  G.position.set(px, y, pz); G.rotation.set(rx, -P.ang, rz); G.updateMatrixWorld(true); return G;
 }
 /* --- the sea that has risen: a surface of its own round the boat, only for the scenes of a storm --- */
 const SEAW = { k: 0, want: 0, m: null, x: 0, z: 0, a: 0 };
@@ -60501,6 +60715,153 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
     shown++;
   }
 }
+
+/* ---------- Unified 2D Screen-Space Pin De-Conflicter (Фаза А) ---------- */
+// Keeps Вы > urgent pins > neighbors/oaths/notices > passive 3D labels separated from each other
+// and out of HUD panels (#campTop, #campTopRight, #campHeroCard, #campAim, #campTimeDock, #drawerShell).
+// Uses CSS `translate` (independent of `left`/`top` and `transform`) with jitter-free base rect tracking.
+const PIN_LAYOUT = (() => {
+  const HUD_SEL = ['#campTop', '#campTopRight', '#campHeroCard', '#campTimeDock', '#campAim', '#campNow', '#campAsks.now-open', '#campNote.now-open', '#campChances.now-open', '#campSeasonReport.now-open', '#campChronVoice.now-open', '#drawerShell', '#cardbox'];
+  let hudCache = { t: 0, rects: [] };
+
+  function hudRects(pad = 6) {
+    const now = performance.now();
+    if (now - hudCache.t < 110) return hudCache.rects;
+    const out = [];
+    if (typeof plate === 'undefined' || !plate) return out;
+    const pr = plate.getBoundingClientRect();
+    if (!pr.width || !pr.height) return out;
+    const drawerClosed = document.body.classList.contains('drawer-closed');
+    for (const sel of HUD_SEL) {
+      if (sel === '#drawerShell' && drawerClosed) continue;
+      const el = document.querySelector(sel);
+      if (!el || el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      out.push({
+        x1: r.left - pr.left - pad,
+        y1: r.top - pr.top - pad,
+        x2: r.right - pr.left + pad,
+        y2: r.bottom - pr.top + pad
+      });
+    }
+    hudCache = { t: now, rects: out };
+    return out;
+  }
+
+  function overlaps(a, b, pad = 4) {
+    return a.x1 - pad < b.x2 && a.x2 + pad > b.x1 && a.y1 - pad < b.y2 && a.y2 + pad > b.y1;
+  }
+
+  function pinPrio(el) {
+    const cl = el.classList;
+    if (cl.contains('is-hero')) return 0; // Вы — always highest
+    if (cl.contains('scene-pin') || (cl.contains('oath-pin') && cl.contains('is-urgent'))
+      || (cl.contains('vm-tag') && cl.contains('is-last'))
+      || cl.contains('is-hot') || cl.contains('is-active') || cl.contains('is-need') || cl.contains('is-rival')) return 1;
+    if (cl.contains('ds-pin') || cl.contains('vm-tag') || cl.contains('oath-pin')
+      || cl.contains('chance-pin') || cl.contains('ds-yard-tag') || cl.contains('ds-wood-tag')) return 2;
+    return 3; // passive 3D labels (l3landing, l3person, l3, l3old)
+  }
+
+  const SLOTS = [
+    [0, 0], [0, -32], [0, 32], [-44, -26], [44, -26], [0, -62], [0, 62],
+    [-58, 24], [58, 24], [-86, 0], [86, 0], [0, -92], [0, 92], [-72, -56], [72, -56]
+  ];
+
+  let lastResolve = 0;
+  function resolve(force) {
+    if (typeof plate === 'undefined' || !plate) return;
+    if (document.body.classList.contains('stage-on') || document.body.classList.contains('stroll-on')
+      || document.body.classList.contains('winter-on') || document.body.classList.contains('woo-town')
+      || document.body.classList.contains('title-screen')) return;
+    const now = performance.now();
+    if (!force && now - lastResolve < 90) return;
+    lastResolve = now;
+
+    const pr = plate.getBoundingClientRect();
+    const pw = pr.width, ph = pr.height;
+    if (pw < 100 || ph < 100) return;
+
+    const nodes = plate.querySelectorAll('#dayScenePins:not([hidden]) > *, .vm-box:not([hidden]) > .vm-tag:not([hidden]), .oath-pins > .oath-pin, .scene-pins > .scene-pin, .chance-pins > .chance-pin, #v3lab:not([hidden]) > .l3landing, #v3lab:not([hidden]) > .l3person, #v3lab:not([hidden]) > .l3old');
+    if (!nodes.length) return;
+
+    const items = [];
+    for (const el of nodes) {
+      if (el.hidden || el.style.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const prevDx = el._pinDx || 0, prevDy = el._pinDy || 0;
+      const bx1 = r.left - pr.left - prevDx, by1 = r.top - pr.top - prevDy;
+      items.push({
+        el, prio: pinPrio(el),
+        bx1, by1, bw: r.width, bh: r.height
+      });
+    }
+    if (!items.length) return;
+
+    items.sort((a, b) => a.prio - b.prio || a.by1 - b.by1);
+    const placed = hudRects(6).slice();
+
+    for (const it of items) {
+      const { el, prio, bx1, by1, bw, bh } = it;
+      let chosen = null;
+      const slots = prio === 3 ? SLOTS.slice(0, 3) : SLOTS;
+      for (const [ox, oy] of slots) {
+        const x1 = bx1 + ox, y1 = by1 + oy, x2 = x1 + bw, y2 = y1 + bh;
+        if (x1 < 6 || x2 > pw - 6 || y1 < 6 || y2 > ph - 6) continue;
+        const box = { x1, y1, x2, y2 };
+        if (!placed.some(p => overlaps(box, p, 4))) {
+          chosen = { ox, oy, box };
+          break;
+        }
+      }
+
+      if (chosen) {
+        el._pinDx = chosen.ox;
+        el._pinDy = chosen.oy;
+        el.style.translate = (chosen.ox || chosen.oy) ? `${chosen.ox}px ${chosen.oy}px` : '';
+        if (el.dataset.pinHide === '1') { el.style.opacity = ''; el.dataset.pinHide = ''; }
+        placed.push(chosen.box);
+      } else if (prio === 3) {
+        // Passive marker blocked by higher-priority pins/HUD: hide cleanly rather than overlapping
+        el._pinDx = 0; el._pinDy = 0;
+        el.style.translate = '';
+        el.style.opacity = '0';
+        el.dataset.pinHide = '1';
+      } else if (prio === 0) {
+        // Hero pin always stays visible at its base spot
+        el._pinDx = 0; el._pinDy = 0;
+        el.style.translate = '';
+        placed.push({ x1: bx1, y1: by1, x2: bx1 + bw, y2: by1 + bh });
+      } else {
+        // Fallback: pick slot with minimum overlap area
+        let best = { ox: 0, oy: 0, area: Infinity, box: { x1: bx1, y1: by1, x2: bx1 + bw, y2: by1 + bh } };
+        for (const [ox, oy] of SLOTS.slice(0, 9)) {
+          const x1 = Math.max(6, Math.min(pw - bw - 6, bx1 + ox));
+          const y1 = Math.max(6, Math.min(ph - bh - 6, by1 + oy));
+          const box = { x1, y1, x2: x1 + bw, y2: y1 + bh };
+          let area = 0;
+          for (const p of placed) {
+            const ix = Math.min(box.x2, p.x2) - Math.max(box.x1, p.x1);
+            const iy = Math.min(box.y2, p.y2) - Math.max(box.y1, p.y1);
+            if (ix > 0 && iy > 0) area += ix * iy;
+          }
+          if (area < best.area) best = { ox: Math.round(x1 - bx1), oy: Math.round(y1 - by1), area, box };
+        }
+        el._pinDx = best.ox;
+        el._pinDy = best.oy;
+        el.style.translate = (best.ox || best.oy) ? `${best.ox}px ${best.oy}px` : '';
+        placed.push(best.box);
+      }
+    }
+  }
+
+  setInterval(() => resolve(false), 140);
+  return { hudRects, resolve };
+})();
 /* ---------- Камера живёт у двора ---------- */
 // С высоты, где видна вся округа, деревня — пятнышко, а люди — точки. Поэтому в кампании камера стоит низко у двора
 // героя, лицом к деревне: двор ближе к зрителю, за ним соседние избы, поля и дорога. Весь остров — по кнопке.
@@ -63345,7 +63706,7 @@ function goneCardHtml(id) {
 // The campaign is on while S.hero is alive. Then the feed, the «Тлеющие угли» and the director's stops read what the hero
 // knows (SIM.heroKnowledge, SIM.knowsEv), never the whole S. His orders go through the day-boundary queue
 // (mainRunner.queueIntent): the engine applies them by the same rules as for anybody. The observer mode is untouched.
-const HERO_UI = { cmd: 0, form: null, deathSeen: null, introSeen: null, pick: null, msg: '' };
+const HERO_UI = { cmd: 0, form: null, deathSeen: null, introSeen: null, pick: null, msg: '', subtab: 'yard' };
 const heroOn = () => !!(S && S.hero && !S.hero.dead && S._a.has(S.hero.id));
 const heroA = () => (S && S.hero ? S._a.get(S.hero.id) : null);
 const sexW = (a, m, f) => (a && a.sex === 'f' ? f : m);
@@ -63687,7 +64048,7 @@ function ryadForm(a, g) {
     ${judgeHint(d)}
     <div class="fbtn"><button type="button" class="main" data-hero-send="ryad">Рядиться</button><button type="button" data-hero-form="">Не сейчас</button></div></div>`;
 }
-function heroActions(a, g) {
+function heroActions(a, g, opts = {}) {
   if (HERO_UI.form) {
     if (HERO_UI.form.type === 'mill' && g && g.home) return millForm(a, g);
     if (HERO_UI.form.type === 'ryad' && g && g.home) return ryadForm(a, g);
@@ -63701,12 +64062,20 @@ function heroActions(a, g) {
     if (!(mill && mill.mill) && S.river && g.fields.length && a.wealth >= 2) acts.push(`<button type="button" data-hero-form="mill" title="Вложить зерно и работу в общую мельницу; община будет платить вам зерном каждый год">Вклад в мельницу</button>`);
   }
   const own = heroOwnActs(a, g);
-  // leaving one's people, the road and the guide's stan are a different life: folded away, not the first thing a new player sees
+  // leaving one's people, the road and the guide's stan are a different life: moved to «Вести и тайны» when split
   const canMove = g && g.home && g.leader !== a.id && (a.spouse || heroKids(a).small.length) && !(g.thirst || g.sick);
   const moreActs = `${canMove ? '<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню">Перебраться с семьёй</button>' : ''}${own.acts}`;
-  const risky = g && moreActs ? `<details class="hero-more"><summary>Другие пути — переехать, уйти из общины, стать проводником</summary><div class="fbtn">${moreActs}</div></details>` : '';
+  const risky = !opts.hideOther && g && moreActs ? `<details class="hero-more"><summary>Другие пути — переехать, уйти из общины, стать проводником</summary><div class="fbtn">${moreActs}</div></details>` : '';
   return `<div class="rel"><b>Что можно сделать</b>${acts.length || (!g && own.acts) ? `<div class="fbtn">${acts.join('')}${g ? '' : own.acts}</div>` : '<p class="note">Пока своим нечего предложить: живите и ждите, цель вверху подскажет следующий шаг.</p>'}${own.html}
     ${HERO_UI.pick ? `<p class="note">Выберите человека на карте или в списке: ${HERO_UI.pickList || ''}</p>` : ''}${risky}</div>`;
+}
+function heroOtherPathsHtml(a, g) {
+  if (!g) return '';
+  const own = heroOwnActs(a, g);
+  const canMove = g.home && g.leader !== a.id && (a.spouse || heroKids(a).small.length) && !(g.thirst || g.sick);
+  const moreActs = `${canMove ? '<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню">Перебраться с семьёй</button>' : ''}${own.acts}`;
+  if (!moreActs) return '';
+  return `<details class="rel hero-more"><summary><b>Другие пути</b> <small class="note">переехать, уйти из общины, проводник</small></summary><div class="fbtn">${moreActs}</div></details>`;
 }
 function heroWrongHtml() {
   const how = S.hero.onWrong || '';
@@ -63776,12 +64145,25 @@ function pickList(kind, a, g) {
 
 /* ----- the pane ----- */
 let heroKey = '';
+const HERO_SUBTABS = [
+  ['yard', 'Двор и дело'],
+  ['family', 'Семья и род'],
+  ['power', 'Власть и слова'],
+  ['news', 'Вести и тайны']
+];
+function heroSetSubtab(tab) {
+  if (!HERO_SUBTABS.some(([k]) => k === tab)) return;
+  HERO_UI.subtab = tab;
+  heroRender(true);
+  if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+}
 function heroRender(force) {
   const el = $('heroPane'); if (!el || !S) return;
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}|${typeof talesRenderKey === 'function' ? talesRenderKey() : ''}`;
+  const sub = HERO_SUBTABS.some(([id]) => id === HERO_UI.subtab) ? HERO_UI.subtab : 'yard';
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${sub}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}|${typeof talesRenderKey === 'function' ? talesRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -63795,36 +64177,67 @@ function heroRender(force) {
   const work = typeof seasonParts === 'function' && seasonParts(a), list = `<ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol>`;
   const pathHtml = !path.length ? '' : work ? `<details class="rel hero-path"><summary><b>Путь жизни</b> <small class="note">${cur ? `веха ${path.indexOf(cur) + 1} из ${path.length}: ${esc(cur.title.toLowerCase())}` : 'пройден'}</small></summary>${list}</details>`
     : `<div class="rel hero-path"><b>Путь жизни</b>${list}</div>`;
-  el.innerHTML = `${heroHead(a, g)}
-    ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
-    ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+
+  const fullUi = document.body.classList.contains('full-ui');
+  const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;
+  const oathCnt = oathV ? oathV.open : 0;
+  const oathUrg = !!(oathV && oathV.given.some(o => o.dueIn != null && o.dueIn <= 7));
+  const subBar = `<div class="hs-subtabs" role="tablist" aria-label="Разделы героя">${HERO_SUBTABS.map(([id, lbl]) => {
+    const badge = id === 'power' && oathCnt > 0 ? `<em class="hs-subtab-b${oathUrg ? ' is-urg' : ''}">${oathCnt}</em>` : '';
+    return `<button type="button" role="tab" class="hs-subtab${sub === id ? ' on' : ''}" data-hero-subtab="${id}" aria-selected="${sub === id}">${esc(lbl)}${badge}</button>`;
+  }).join('')}</div>`;
+
+  const panel = (id, body) => `<div class="hs-tab-panel" role="tabpanel" data-hero-panel="${id}" data-inactive="${sub === id ? '0' : '1'}"${sub === id ? '' : ' inert'}>${body}</div>`;
+
+  // 1. Двор и дело
+  const yardHtml = `
+    ${typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
-    ${typeof heroTalesHtml === 'function' ? heroTalesHtml() : ''}
-    ${typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
-    ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
+    ${fullUi && typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
     ${typeof heroBusinessHtml === 'function' ? heroBusinessHtml() : ''}
     ${typeof heroDaylifeHtml === 'function' ? heroDaylifeHtml(a, g) : ''}
-    ${typeof heroChronicleHtml === 'function' ? heroChronicleHtml() : ''}
-    ${pathHtml}
-    ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
-    ${typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : ''}
-    ${typeof chiefOrdersHtml === 'function' ? chiefOrdersHtml() : ''}
-    ${typeof heroUnionHtml === 'function' ? heroUnionHtml(a) : ''}
-    ${!work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
-    ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
-    ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
-    ${heroFamily(a, g)}
-    ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
-    ${heroActions(a, g)}
     ${heroSpendHtml(a)}
-    ${heroWordHtml(a)}
+    ${heroActions(a, g, { hideOther: true })}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
     ${heroRights(a)}
+    ${pathHtml}
+    ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${heroSettingsHtml(a)}`;
+
+  // 2. Семья и род
+  const famBody = heroFamily(a, g) || `<div class="rel"><b>Семья</b><p class="note">${a.spouse ? 'Семья под одной крышей.' : `${sexW(a, 'Не женат', 'Не замужем')}. Посвататься можно через карточку жителя на карте.`}</p></div>`;
+
+  // 3. Власть и слова
+  const powerBlocks = [
+    typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : '',
+    typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : '',
+    typeof chiefOrdersHtml === 'function' ? chiefOrdersHtml() : '',
+    typeof heroUnionHtml === 'function' ? heroUnionHtml(a) : '',
+    typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : '',
+    typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : '',
+    typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''
+  ].filter(Boolean).join('') || '<div class="rel"><b>Власть и слова</b><p class="note">Сейчас нет открытых слов и сходов.</p></div>';
+
+  // 4. Вести и тайны
+  const wordInner = heroWordHtml(a);
+  const wordFolded = wordInner ? `<details class="rel hero-word-fold"${HERO_UI.wordDraft ? ' open' : ''}><summary><b>Ваше слово</b> <small class="note">сказать деревне</small></summary>${wordInner}</details>` : '';
+  const newsHtml = `
+    ${typeof heroTalesHtml === 'function' ? heroTalesHtml() : ''}
     ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
+    ${typeof heroChronicleHtml === 'function' ? heroChronicleHtml() : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
-    ${heroSettingsHtml(a)}
-    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к двору героя (C)">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
+    ${heroOtherPathsHtml(a, g)}
+    ${wordFolded}`;
+
+  el.innerHTML = `${heroHead(a, g)}
+    ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
+    ${subBar}
+    ${panel('yard', yardHtml)}
+    ${panel('family', famBody)}
+    ${panel('power', powerBlocks)}
+    ${panel('news', newsHtml)}
+    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к двору героя (C)">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${fullUi ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
   const ended = S.hero && S.hero.dead;
@@ -64004,11 +64417,19 @@ function heroPlaceActs(g, kind, extra) {
 }
 
 /* ----- clicks ----- */
+// Switching to «Власть и слова» before 49-oaths.js opens #heroOathsPanel (zero duplicate panel!)
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-word],[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
+  const oa = ev.target.closest && ev.target.closest('[data-oaths-open]');
+  if (oa && S && heroOn()) {
+    HERO_UI.subtab = 'power';
+  }
+}, true);
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-hero-subtab],[data-hero-word],[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
   if (!t || !S) return;
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const ds = t.dataset;
+  if (ds.heroSubtab) { heroSetSubtab(ds.heroSubtab); return; }
   if (ds.heroBe) { heroBecome(+ds.heroBe); return; }
   if (ds.heroFollow !== undefined && a) { if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(a.id); return; }
   if (ds.heroIntro !== undefined) { heroIntro(); return; }
@@ -64026,10 +64447,15 @@ document.addEventListener('click', ev => {
   }
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
-  if (ds.heroForm !== undefined) { HERO_UI.form = ds.heroForm ? { type: ds.heroForm } : null; HERO_UI.pick = null; openHeroPane(); return; }
-  if (ds.heroPick) { HERO_UI.pick = ds.heroPick; HERO_UI.form = null; HERO_UI.pickList = g ? pickList(ds.heroPick, a, g) : ''; heroRender(true); return; }
-  if (ds.heroWith) { HERO_UI.form = { type: 'ryad', kind: HERO_UI.pick || 'share', to: +ds.heroWith }; HERO_UI.pick = null; openHeroPane(); return; }
-  if (ds.heroDeal) { const [kind, to, field] = ds.heroDeal.split(':'); HERO_UI.form = { type: 'ryad', kind, to: +to, ...(field != null && { field: +field }) }; HERO_UI.pick = null; openHeroPane(); return; }
+  if (ds.heroForm !== undefined) {
+    HERO_UI.form = ds.heroForm ? { type: ds.heroForm } : null; HERO_UI.pick = null;
+    if (ds.heroForm === 'guardian' || ds.heroForm === 'court' || ds.heroForm === 'move') HERO_UI.subtab = 'family';
+    else if (ds.heroForm) HERO_UI.subtab = 'yard';
+    openHeroPane(); return;
+  }
+  if (ds.heroPick) { HERO_UI.pick = ds.heroPick; HERO_UI.form = null; HERO_UI.subtab = 'yard'; HERO_UI.pickList = g ? pickList(ds.heroPick, a, g) : ''; heroRender(true); return; }
+  if (ds.heroWith) { HERO_UI.form = { type: 'ryad', kind: HERO_UI.pick || 'share', to: +ds.heroWith }; HERO_UI.pick = null; HERO_UI.subtab = 'yard'; openHeroPane(); return; }
+  if (ds.heroDeal) { const [kind, to, field] = ds.heroDeal.split(':'); HERO_UI.form = { type: 'ryad', kind, to: +to, ...(field != null && { field: +field }) }; HERO_UI.pick = null; HERO_UI.subtab = 'yard'; openHeroPane(); return; }
   if (ds.heroCancel) { heroCancel(ds.heroCancel); return; }
   if (ds.heroSure) { HERO_UI.sure = ds.heroSure; heroRender(true); return; }
   if (ds.heroCmd) {
@@ -67177,6 +67603,318 @@ function duskFireHtml(H) {
 }
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-dusk-next]') && STG.film && STG.set && STG.set.beats) { const b = STG.set.beats[STG.film.i]; if (b) STG.film.t = Math.max(STG.film.t, b.t); } });
 window.__labDusk = { no: duskNo, first: () => DUSKV.no, fire: () => S && S.hero && S.hero.fire, at: () => DUSKV.at, seen: () => DUSKV.seen, on: () => STG.on && STG.x && STG.x.k === 'dusk' };
+/* ---------- Полоса 5 ресурсов хозяйства деревни (Фаза А · ISLEBORN) ---------- */
+// Pure read-only UI strip inside #campTop showing the 5 core village economy loops:
+//   1. Еда (зерно и припас на месяцы)
+//   2. Лес (брёвна и дрова)
+//   3. Тепло / ткань (шерсть и одежда к зиме)
+//   4. Орудия (мастерская, кузня, износ)
+//   5. Заготовки / соль (сохранность рыбы и мяса)
+// Reads SIM.economyView(S, g) when available (Codex PR #340), or falls back to a strict read-only adapter over g.
+// Never mutates S or S.rng; zero jargon or percentages (Rule 8, AGENTS.md).
+
+const ECONOMY_BAR = (() => {
+  let lastKey = '';
+  let openKey = null; // null | 'food' | 'wood' | 'cloth' | 'tools' | 'salt' | 'all'
+  let lastView = null;
+
+  const STATUS_LABEL = {
+    ok: 'В достатке',
+    tight: 'Впритык',
+    short: 'Нехватка'
+  };
+
+  function normState(raw) {
+    const s = String(raw || '').toLowerCase();
+    if (s === 'short' || s === 'low' || s === 'bad' || s === 'scarce' || s === 'danger' || s === 'deficit' || s === 'crisis') return 'short';
+    if (s === 'tight' || s === 'warn' || s === 'thin' || s === 'mid' || s === 'strain') return 'tight';
+    return 'ok';
+  }
+
+  function fmtCount(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '0';
+    if (n > 0 && n < 1) return '<1';
+    return String(Math.round(n));
+  }
+
+  function fmtMonths(m) {
+    const n = Number(m);
+    if (!Number.isFinite(n) || n <= 0) return '0 мес';
+    if (n < 1) return '<1 мес';
+    if (n < 10) return `${String(Math.round(n * 10) / 10).replace('.', ',')} мес`;
+    return `${Math.round(n)} мес`;
+  }
+
+  function hasBuild(g, kind) {
+    const bs = g && g.builds;
+    if (!Array.isArray(bs)) return false;
+    return bs.some(b => b && b.kind === kind && b.state !== 'ruin' && b.state !== 'burned');
+  }
+
+  function buildFallbackView(S0, g) {
+    const n = Math.max(1, (g.members || []).length);
+    const season = typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function'
+      ? SIM.seasonOf(S0.tick, S0.climate)
+      : Math.floor(((S0.tick || 0) % 360) / 90);
+    const coldSoon = season === 3 || season === 0;
+
+    const hasGranary = hasBuild(g, 'granary');
+    const hasDrybarn = hasBuild(g, 'drybarn');
+    const hasLoom = hasBuild(g, 'loom');
+    const hasWorkshop = hasBuild(g, 'workshop');
+    const hasSmithy = hasBuild(g, 'smithy');
+    const hasSmoke = hasBuild(g, 'smokehouse');
+    const hasSalt = hasBuild(g, 'saltern');
+
+    // 1. Food (months of supply for village)
+    const treas = Math.max(0, g.treasury || 0);
+    const months = treas / n;
+    const foodSt = (months < 2.5 || (g.hungryM || 0) > 0) ? 'short' : months < 5.0 ? 'tight' : 'ok';
+    const foodWhy = foodSt === 'short'
+      ? 'Общего припаса до новой жатвы в обрез — деревне грозит голод.'
+      : !hasGranary
+        ? 'Зерно хранится в ямах и сыреет — нужен амбар.'
+        : !hasDrybarn && (g.fields || []).length >= 2
+          ? 'Снопы сохнут под открытым небом — с овином урожай сохранится лучше.'
+          : `Общий запас: ${typeof measW === 'function' ? measW(treas) : `${Math.round(treas)} мер`} на ${n} чел. (${fmtMonths(months)}).`;
+
+    // 2. Wood (logs & firewood)
+    const wood = Math.max(0, g.wood || 0);
+    const woodNeed = Math.max(8, n * (season === 0 ? 1.5 : 1.1));
+    const woodSt = wood < Math.max(4, n * 0.45) ? 'short' : wood < woodNeed ? 'tight' : 'ok';
+    const woodWhy = woodSt === 'short'
+      ? (g.woodCell == null ? 'Ближний лес сведён — дрова и брёвна приходится возить издалека.' : 'Брёвен и дров не хватает на стройку и топки.')
+      : woodSt === 'tight'
+        ? 'Леса хватает на очаги, но на крупную стройку придётся нарубить ещё.'
+        : `В запасе ${fmtCount(wood)} возов брёвен и дров — хватит на очаги и починку.`;
+
+    // 3. Cloth & warmth
+    const cloth = Math.max(0, g.cloth || 0);
+    const wool = Math.max(0, g.wool || 0);
+    const flock = (g.goats || 0) + (g.sheep || 0);
+    const clothNeed = Math.max(2, n * (coldSoon ? 0.55 : 0.4));
+    const clothSt = cloth < Math.max(1, n * 0.2) ? 'short' : cloth < clothNeed ? 'tight' : 'ok';
+    const clothWhy = clothSt !== 'ok'
+      ? (!hasLoom && wool >= 1
+          ? 'Шерсть лежит в мешках без дела — нужна ткацкая изба.'
+          : flock < 3
+            ? 'Мало скота на шерсть — к зиме дворам не хватит тёплой одежды.'
+            : 'К зиме не хватает тёплой ткани — нужна ткацкая изба и пряжа.')
+      : `Полотна в запасе: ${fmtCount(cloth)}${wool >= 1 ? `, и шерсти ещё на ${fmtCount(wool * 2)}` : ''}. Дворы одеты к холодам.`;
+
+    // 4. Tools & craft
+    const tools = Math.max(0, g.tools || 0);
+    const iron = Math.max(0, g.ironTools || 0);
+    const toolsNeed = Math.max(3, n * 0.7);
+    const toolsSt = tools < Math.max(2, n * 0.35) ? 'short' : tools < toolsNeed ? 'tight' : 'ok';
+    const toolsWhy = toolsSt !== 'ok'
+      ? (!hasWorkshop
+          ? 'Нет мастерской — чинить и ладить орудия почти некому.'
+          : 'Орудий не хватает на всех работников — труд в поле и лесу идёт медленнее.')
+      : (!hasSmithy && iron < 1
+          ? `Орудий ${fmtCount(tools)}, но все каменные — с кузней работа пойдёт быстрее.`
+          : `Орудий ${fmtCount(tools)}${iron >= 1 ? ` (из них железных: ${fmtCount(iron)})` : ''} — руки обеспечены.`);
+
+    // 5. Preserves & salt (fish/meat longevity)
+    const salt = Math.max(0, g.salt || 0);
+    const fresh = Math.max(0, g.freshFood || 0);
+    const cured = Math.max(0, g.curedFood || 0);
+    const saltSt = (salt < 0.5 && !hasSmoke && cured < n * 0.3) ? 'short'
+      : (salt < Math.max(1.5, n * 0.25) && !hasSmoke) ? 'tight'
+      : 'ok';
+    const saltVal = salt >= 0.5 ? fmtCount(salt) : (hasSmoke ? (cured >= 1 ? fmtCount(cured) : 'дым') : 'нет');
+    const saltWhy = saltSt === 'short'
+      ? (fresh > n * 0.5
+          ? 'Свежая рыба и мясо быстро портятся — нужна коптильня или солеварня.'
+          : 'Соли и коптильни нет — свежий улов и дичь не переживают дороги в зиму.')
+      : saltSt === 'tight'
+        ? 'Соли впритык — для долгого припаса пригодится солеварня или коптильня.'
+        : hasSmoke && salt < 0.5
+          ? `Коптильня бережёт улов и мясо в дыму${cured >= 1 ? ` (заготовок: ${fmtCount(cured)})` : ''}.`
+          : `Соли в запасе: ${fmtCount(salt)}${hasSmoke ? ', работает и коптильня' : ''} — рыба и мясо хранятся долго.`;
+
+    const items = [
+      { key: 'food', name: 'Еда', icon: 'grain', val: fmtMonths(months), state: foodSt, why: foodWhy },
+      { key: 'wood', name: 'Лес', icon: 'forest', val: fmtCount(wood), state: woodSt, why: woodWhy },
+      { key: 'cloth', name: 'Тепло', icon: 'cloth', val: fmtCount(cloth), state: clothSt, why: clothWhy },
+      { key: 'tools', name: 'Орудия', icon: 'anvil', val: fmtCount(tools), state: toolsSt, why: toolsWhy },
+      { key: 'salt', name: 'Соль', icon: 'salt', val: saltVal, state: saltSt, why: saltWhy }
+    ];
+
+    // Pick the single clearest village bottleneck
+    let bottleneck = '';
+    if (foodSt === 'short') bottleneck = 'Главное узкое место: не хватает еды до новой жатвы.';
+    else if (!hasGranary && months >= 2.5) bottleneck = 'Без амбара зерно сыреет в ямах и убывает.';
+    else if (clothSt === 'short' && coldSoon) bottleneck = 'К зиме не хватает тёплой ткани — нужна ткацкая изба.';
+    else if (woodSt === 'short') bottleneck = 'Деревне не хватает леса и дров на очаги и срубы.';
+    else if (toolsSt === 'short') bottleneck = !hasWorkshop ? 'Нет мастерской — работникам не хватает орудий.' : 'Орудия износились быстрее, чем их чинят.';
+    else if (saltSt === 'short') bottleneck = 'Без соли и коптильни рыба и мясо быстро портятся.';
+    else if (clothSt === 'short') bottleneck = !hasLoom ? 'К холодам не хватает ткани — нужна ткацкая изба.' : 'Мало шерсти на тёплую одежду.';
+    else if (!hasSmoke && !hasSalt && fresh > n * 0.4) bottleneck = 'Рыба и мясо портятся без соли и дыма.';
+
+    return { items, bottleneck, calm: !bottleneck };
+  }
+
+  function adaptEngineView(ev, S0, g) {
+    if (!ev || typeof ev !== 'object') return buildFallbackView(S0, g);
+    const fb = buildFallbackView(S0, g);
+    const mapOne = (key, fbItem) => {
+      const src = ev[key];
+      if (!src || typeof src !== 'object') return fbItem;
+      const state = normState(src.status || src.state || src.level || src.tone || fbItem.state);
+      let val = fbItem.val;
+      if (src.short != null && src.short !== '') val = String(src.short);
+      else if (key === 'food' && Number.isFinite(src.months)) val = fmtMonths(src.months);
+      else if (key === 'salt' && Number.isFinite(src.stock)) val = src.stock >= 0.5 ? fmtCount(src.stock) : (Number.isFinite(src.smoked) && src.smoked >= 1 ? fmtCount(src.smoked) : 'нет');
+      else if (Number.isFinite(src.stock)) val = key === 'food' ? fmtMonths(src.stock / Math.max(1, ev.adults || 1)) : fmtCount(src.stock);
+      else if (Number.isFinite(src.value)) val = key === 'food' ? fmtMonths(src.value) : fmtCount(src.value);
+      else if (Number.isFinite(src.amount)) val = key === 'food' ? fmtMonths(src.amount) : fmtCount(src.amount);
+      else if (Number.isFinite(src.qty)) val = fmtCount(src.qty);
+      const hint = typeof src.bottleneck === 'string' && src.bottleneck ? ` ${src.bottleneck}` : '';
+      const why = (src.why || src.note || src.tip || src.text || fbItem.why) + hint;
+      const name = src.label || src.name || fbItem.name;
+      return { ...fbItem, name, val, state, why };
+    };
+    const items = fb.items.map(it => mapOne(it.key, it));
+    const rawBn = ev.bottleneck;
+    const bottleneck = typeof rawBn === 'string'
+      ? rawBn
+      : rawBn && typeof rawBn === 'object'
+        ? [rawBn.text || rawBn.why || rawBn.label || rawBn.note, rawBn.buildHint].filter(Boolean).join(' ')
+        : '';
+    return { items, bottleneck, calm: !bottleneck };
+  }
+
+  function readView(S0, g) {
+    if (typeof SIM !== 'undefined' && typeof SIM.economyView === 'function') {
+      try {
+        return adaptEngineView(SIM.economyView(S0, g), S0, g);
+      } catch (e) {
+        return buildFallbackView(S0, g);
+      }
+    }
+    return buildFallbackView(S0, g);
+  }
+
+  function iconSvg(name) {
+    if (typeof uiIcon === 'function') return uiIcon(name, 'ec-ico');
+    return '';
+  }
+
+  function worstItem(items) {
+    return items.find(x => x.state === 'short') || items.find(x => x.state === 'tight') || items[0];
+  }
+
+  function renderPopover(view) {
+    if (!openKey || !view) return '<div class="ec-pop" id="campEconPop" hidden></div>';
+    if (openKey === 'all') {
+      const rows = view.items.map(it => `<div class="ec-pop-row is-${it.state}">
+        <span>${iconSvg(it.icon)}${esc(it.name)}</span>
+        <b>${esc(it.val)} · ${esc(STATUS_LABEL[it.state] || '')}</b>
+      </div>`).join('');
+      const bn = view.bottleneck
+        ? `<p class="ec-pop-bn">${esc(view.bottleneck)}</p>`
+        : '<p class="ec-pop-bn is-calm">Хозяйство деревни в равновесии: дворы обеспечены всем нужным.</p>';
+      return `<div class="ec-pop" id="campEconPop" role="dialog" aria-label="Хозяйство деревни">
+        <div class="ec-pop-hd"><strong>Хозяйство деревни</strong></div>
+        <div class="ec-pop-list">${rows}</div>
+        ${bn}
+      </div>`;
+    }
+    const it = view.items.find(x => x.key === openKey);
+    if (!it) return '<div class="ec-pop" id="campEconPop" hidden></div>';
+    const bn = view.bottleneck
+      ? `<p class="ec-pop-bn">${esc(view.bottleneck)}</p>`
+      : '<p class="ec-pop-bn is-calm">Хозяйство в равновесии: узких мест сейчас нет.</p>';
+    return `<div class="ec-pop" id="campEconPop" role="dialog" aria-label="${esc(it.name)}">
+      <div class="ec-pop-hd">
+        <strong>${esc(it.name)}: ${esc(it.val)}</strong>
+        <span class="ec-pop-st is-${it.state}">${esc(STATUS_LABEL[it.state] || '')}</span>
+      </div>
+      <p class="ec-pop-desc">${esc(it.why)}</p>
+      ${bn}
+    </div>`;
+  }
+
+  function update(force) {
+    const el = $('campEconomy');
+    if (!el || !S) return;
+    const isCamp = typeof heroOn === 'function' && heroOn()
+      && !document.body.classList.contains('full-ui')
+      && !document.body.classList.contains('title-screen')
+      && !document.body.classList.contains('camp-setup')
+      && !document.body.classList.contains('exp')
+      && !document.body.classList.contains('atl');
+    const a = isCamp && typeof heroA === 'function' ? heroA() : null;
+    const g = a && a.group != null && S._g ? S._g.get(a.group) : null;
+    const show = !!(isCamp && g && g.home);
+
+    el.hidden = !show;
+    if (!show) {
+      openKey = null;
+      lastKey = '';
+      lastView = null;
+      return;
+    }
+
+    const view = readView(S, g);
+    lastView = view;
+    const sig = [
+      g.id, Math.floor((S.tick || 0) / 1),
+      view.items.map(x => `${x.key}:${x.val}:${x.state}`).join(','),
+      view.bottleneck, openKey || ''
+    ].join('|');
+    if (!force && sig === lastKey) return;
+    lastKey = sig;
+
+    const chips = view.items.map(it => {
+      const active = openKey === it.key;
+      const tip = `${it.name}: ${it.val} (${STATUS_LABEL[it.state]}). ${it.why}`;
+      return `<button type="button" class="ec-chip is-${it.state}${active ? ' is-open' : ''}" data-econ-k="${it.key}" aria-expanded="${active}" title="${esc(tip)}">
+        ${iconSvg(it.icon)}<span class="ec-lbl">${esc(it.name)}</span><span class="ec-val">${esc(it.val)}</span>
+      </button>`;
+    }).join('');
+
+    const w = worstItem(view.items);
+    const mobTxt = w.state === 'short'
+      ? `${w.name}: нехватка`
+      : w.state === 'tight'
+        ? `${w.name}: впритык`
+        : `Хозяйство · ${view.items[0].val}`;
+    const mobBtn = `<button type="button" class="ec-mob-btn is-${w.state}" data-econ-k="all" aria-expanded="${openKey === 'all'}" title="Показать все 5 ресурсов хозяйства деревни">
+      ${iconSvg(w.icon)}<span>${esc(mobTxt)}</span>
+    </button>`;
+
+    el.innerHTML = `<div class="ec-strip" role="group" aria-label="Пять ресурсов деревни">${chips}</div>${mobBtn}${renderPopover(view)}`;
+  }
+
+  function close() {
+    if (!openKey) return;
+    openKey = null;
+    update(true);
+  }
+
+  document.addEventListener('click', ev => {
+    const btn = ev.target.closest && ev.target.closest('[data-econ-k]');
+    if (btn) {
+      ev.stopPropagation();
+      const k = btn.dataset.econK;
+      openKey = openKey === k ? null : k;
+      update(true);
+      return;
+    }
+    if (openKey && (!ev.target.closest || !ev.target.closest('#campEconomy'))) {
+      close();
+    }
+  });
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && openKey) close();
+  });
+
+  return { update, close, view: () => lastView };
+})();
 /* ---------- КМ11.3 Тайны на местности: на странице ---------- */
 // The hero pane: what you have found (newest first) and what lies near that you have not seen, with «Сходить
 // посмотреть». A letter when a walk or a day brings a new place. The map names a place only once you have been there.
@@ -67790,10 +68528,11 @@ function nowSit(el, n) {
   const card = $('campHeroCard'), r = card && card.getBoundingClientRect(), h0 = r && r.height ? Math.round(innerHeight - r.top) : 16;
   // on a narrow screen the clock's buttons lie on the hero's card too: first they, then the windows
   const dock = innerWidth <= 900 && $('campTimeDock'), h = h0 + (dock && dock.offsetHeight ? dock.offsetHeight + 8 : 0), d = `${h0 + 8}px`;
-  const a = `${h + 8}px`, b = `${h + 8 + (n ? el.offsetHeight + 8 : 0)}px`, st = document.body.style;
+  const a = `${h + 8}px`, b = `${h + 8 + (n ? el.offsetHeight + 8 : 0)}px`, ht = `${h0 + 10}px`, st = document.body.style;
   if (st.getPropertyValue('--now-a') !== a) st.setProperty('--now-a', a);
   if (st.getPropertyValue('--now-b') !== b) st.setProperty('--now-b', b);
   if (st.getPropertyValue('--dock-a') !== d) st.setProperty('--dock-a', d);
+  if (st.getPropertyValue('--hero-top') !== ht) st.setProperty('--hero-top', ht);
   // …and «Моё дело» stands under the village's name and what is written below it
   if (innerWidth <= 900 && $('campTop')) {
     const t = `${Math.round($('campTop').getBoundingClientRect().bottom) + 6}px`;
@@ -67809,7 +68548,7 @@ function nowSit(el, n) {
   // above or below them moves in the same frame, not at the next look a quarter of a second later
   if (typeof ResizeObserver === 'undefined') return;
   NOW.sizes ??= new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }); NOW.sized ??= new WeakSet();
-  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
+  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim'), $('campEconomy')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
 }
 // a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
 setInterval(() => {
@@ -73380,7 +74119,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.nightLights = [];
   if (!isMob3) {
     for (let i = 0; i < 4; i++) {
-      const pl = new T.PointLight(0xffa452, 0, 42, 1.75);
+      const pl = new T.PointLight(0xffa452, 0, 64, 1.55);
       pl.visible = false;
       V3.scene.add(pl);
       V3.nightLights.push(pl);
@@ -74800,9 +75539,10 @@ function updateAtmosphere3D(W0, now) {
     hor.lerp(new THREE.Color(0xead6ac), drought * 0.38);
   }
   if (night > 0.05) {
-    hor.lerp(new THREE.Color(0x1b273b), night * 0.80);
-    mid.lerp(new THREE.Color(0x121d30), night * 0.84);
-    zen.lerp(new THREE.Color(0x0a111f), night * 0.88);
+    // Painted northern moonlight sky — deep indigo, never pitch black
+    hor.lerp(new THREE.Color(0x263854), night * 0.78);
+    mid.lerp(new THREE.Color(0x1a2a42), night * 0.82);
+    zen.lerp(new THREE.Color(0x111d30), night * 0.85);
   }
   V3.scene.background = hor;
   if (!V3.scene.fog) V3.scene.fog = new THREE.Fog(hor.clone(), 900, 3200);
@@ -74820,26 +75560,29 @@ function updateAtmosphere3D(W0, now) {
   if (eveningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xff8e3a), eveningK * 0.85);
   if (winter) sunCol.lerp(new THREE.Color(0xffb487), Math.max(morningK * 0.45, eveningK * 0.80));
   if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), rain * 0.62 + storm * 0.16);
+  if (night > 0.05) sunCol.lerp(new THREE.Color(0x9ec0ea), night * 0.82);
   V3.sun.color.copy(sunCol);
-  const duskDim = Math.max(0.22, 1 - night * 0.84);
-  const baseSun = (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.12) * (winter ? 0.86 : 1);
+  const duskDim = Math.max(0.38, 1 - night * 0.62);
+  const baseSun = Math.max(night > 0.05 ? 0.62 : 0.45, (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.12) * (winter ? 0.86 : 1));
   V3.sun.intensity = baseSun;
 
   // Cool slate-lavender shadow fill vs warm ochre bounce (signature of 01-explore-clean.jpg!)
   const hemiSky = new THREE.Color(winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
   if (morningK > 0.1) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
   if (eveningK > 0.1) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
-  V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain));
+  if (night > 0.05) hemiSky.lerp(new THREE.Color(0x6e90c4), night * 0.72);
+  V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain * (1 - night * 0.5)));
   const hemiGnd = new THREE.Color(winter ? 0x6c7a82 : autumn ? 0xa68c5e : 0x8e7c56);
   hemiGnd.lerp(new THREE.Color(0x5a625c), rain * 0.52);
   if (morningK > 0.1) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
   if (eveningK > 0.1) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
+  if (night > 0.05) hemiGnd.lerp(new THREE.Color(0x3e485c), night * 0.72);
   V3.hemi.groundColor.copy(hemiGnd);
-  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.64);
-  V3.fillLight.color.setHex(eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
-  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.70);
+  V3.hemi.intensity = Math.max(0.74, (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.42));
+  V3.fillLight.color.setHex(night > 0.35 ? 0x7fa6d6 : eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
+  V3.fillLight.intensity = Math.max(0.32, (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.36));
   if ('environmentIntensity' in V3.scene) {
-    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.70);
+    V3.scene.environmentIntensity = Math.max(0.16, (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.38));
   }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
@@ -74938,13 +75681,17 @@ function updateAtmosphere3D(W0, now) {
       for (const [x,y,z,k] of [...V3.bonfires, ...(V3.lamps || [])]) { // lamps: the candles of a table (49-woo-town)
         hotSpots.push({ x, z, yOff: y - gh(x,z) + 1.6, pwr: hearthK * 88 * k * flick, prio: 1 });
       }
-      if (dist < 280) for (const id of V3.hearths) {
+      if (dist < 320) for (const id of V3.hearths) {
         const front = V3.kit.flues.get(id)?.front;
         if (!front || !front.lit) continue;
         const {x,z} = front, d2 = (x-tg.x)**2 + (z-tg.z)**2;
-        if (d2 > 65**2) continue;
+        if (d2 > 120**2) continue;
         const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(now * 0.006 + x * 1.7);
-        hotSpots.push({x,z,yOff: 2.7, pwr: hearthK * 27 * pulse, prio: 1});
+        hotSpots.push({x,z,yOff: 3.4, pwr: hearthK * 56 * pulse, prio: 1});
+      }
+      // Guarantee a warm torch/hearth accent near camera target in quiet night scenes so silhouettes stay readable
+      if (!hotSpots.length && hearthK > 0.12 && dist < 340) {
+        hotSpots.push({ x: tg.x, z: tg.z, yOff: 5.5, pwr: hearthK * 62 * flick, prio: 3 });
       }
     }
     // 3. Close-up working smithy forge glow
@@ -75730,12 +76477,17 @@ function render3D(now) {
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
 function labels3D(W0) {
-  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
+  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [];
+  const placed3D = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(4).slice() : [];
   const hit3D = (x1, y1, x2, y2, pad = 4) => placed3D.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
-  // the marks a player presses («Сцена», «На уме») come first: names give way to them instead of lying under them
-  for (const pin of plate.querySelectorAll('.scene-pin,.chance-pin')) if (pin.style.visibility !== 'hidden') {
-    const px = parseFloat(pin.style.left), py = parseFloat(pin.style.top), pw = pin.offsetWidth / 2;
-    if (pw) placed3D.push({ x1: px - pw, y1: py - pin.offsetHeight, x2: px + pw, y2: py });
+  // All interactive marks (Вы, neighbors, scenes, oaths, notices) come first so passive 3D labels never sit under them
+  const pr = plate.getBoundingClientRect();
+  for (const pin of plate.querySelectorAll('.scene-pin,.chance-pin,.oath-pin,#dayScenePins:not([hidden])>*,.vm-box:not([hidden])>.vm-tag:not([hidden])')) {
+    if (pin.hidden || pin.style.visibility === 'hidden') continue;
+    const r = pin.getBoundingClientRect();
+    if (r.width > 1 && r.height > 1) {
+      placed3D.push({ x1: r.left - pr.left, y1: r.top - pr.top, x2: r.right - pr.left, y2: r.bottom - pr.top });
+    }
   }
   const put = (x, y, z, html, cls, bw = 80, bh = 24, force = false) => {
     v.set(x, y, z).project(V3.cam);
@@ -75755,7 +76507,7 @@ function labels3D(W0) {
   if (!sceneFocus && typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = !sceneFocus && firstLanding(W0);
-  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26, true);
+  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 114, 26, false);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
     `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18, true);
   if (!sceneFocus) for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
@@ -75776,6 +76528,7 @@ function labels3D(W0) {
   if (!sceneFocus && typeof appendHeroLandmarkLabels3D === 'function') appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!sceneFocus && typeof appendRiverSpotLabels3D === 'function') appendRiverSpotLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
+  if (typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.resolve) PIN_LAYOUT.resolve(false);
 }
 function updateHoverRing3D(e) {
   if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;
@@ -77464,7 +78217,7 @@ function initLightPasses3D(T) {
         dd = dot(v, v); f = max(0.0, 1.0 - dd / 210.0);
         wide += f * f * max(0.0, dot(v, n) - 0.25 - d * 0.0012) / (dd + 2.0) * 6.2;
       }
-      gl_FragColor = vec4(clamp(1.0 - small / 7.0 * 1.35, 0.0, 1.0), clamp(1.0 - wide / 7.0 * 1.15, 0.0, 1.0), 1.0, clamp(d / 3000.0, 0.0, 1.0));
+      gl_FragColor = vec4(clamp(1.0 - small / 7.0 * 1.35, 0.28, 1.0), clamp(1.0 - wide / 7.0 * 1.15, 0.34, 1.0), 1.0, clamp(d / 3000.0, 0.0, 1.0));
     }`);
   // Eight-bit distance is too coarse to keep edges, so the smoothing reads the depth itself.
   P.softMat = pass({ tShade: { value: P.shade.texture }, tDepth: { value: V3.postRT.depthTexture }, uTexel: { value: new T.Vector2(1, 1) }, uNear: { value: 2 }, uFar: { value: 6200 } }, `
@@ -77789,7 +78542,7 @@ function initPainterly3D(T) {
           vec2 sh = texture2D(tShade, vUv).rg;
           float ao = sh.x * mix(1.0, sh.y, 0.90);
           ao = mix(1.0, ao, uShade * (1.0 - isGlow) * (1.0 - smoothstep(700.0, 2200.0, camDist)));
-          vec3 aoTint = mix(mix(vec3(0.21, 0.17, 0.19), vec3(0.30, 0.38, 0.52), uWinter), vec3(0.12, 0.14, 0.26), max(uNight, uEvening * 0.5));
+          vec3 aoTint = mix(mix(vec3(0.21, 0.17, 0.19), vec3(0.30, 0.38, 0.52), uWinter), vec3(0.24, 0.28, 0.42), max(uNight, uEvening * 0.5));
           col *= mix(aoTint, vec3(1.0), ao);
         }
         // The bank, the reeds and the lit windows lie upside down on quiet water
@@ -77840,7 +78593,7 @@ function initPainterly3D(T) {
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
-        vec3 nightShadow = vec3(0.008, 0.013, 0.025);
+        vec3 nightShadow = vec3(0.024, 0.036, 0.062);
         col += mix(nightShadow, baseShadow, dayK) * shMask;
 
         // Hand-tinted watercolor pigment harmony: rich honey-ochre autumn without cartoon neon oversaturation!
@@ -77868,7 +78621,7 @@ function initPainterly3D(T) {
         mistCol = mix(mistCol, vec3(0.82, 0.81, 0.76), uMorning * 0.88);
         mistCol = mix(mistCol, vec3(0.54, 0.35, 0.34), uEvening * 0.75);
         mistCol = mix(mistCol, vec3(0.42, 0.46, 0.48), uRain * 0.86);
-        mistCol = mix(mistCol, vec3(0.05, 0.08, 0.14), uNight * 0.85);
+        mistCol = mix(mistCol, vec3(0.09, 0.14, 0.24), uNight * 0.80);
         float mistStrength = mix(0.13, 0.36, max(uRain * 0.92, uMorning * 0.72)) * uStrength;
         // Light aerial wash behind nearby roofs separates the playing plane
         // from the village beyond. The island overview keeps its own fog.
@@ -77913,7 +78666,7 @@ function initPainterly3D(T) {
         if (uShade > 0.0 || uGlow > 0.0) {
           vec3 g0 = gl_FragColor.rgb;
           vec3 deep = g0 * g0 * (3.0 - 2.0 * g0);
-          g0 = mix(g0, deep, mix(0.34, 0.20, max(uNight, uRain * 0.7)));
+          g0 = mix(g0, deep, mix(0.34, 0.08, max(uNight, uRain * 0.7)));
           float gl0 = dot(g0, vec3(0.299, 0.587, 0.114)), sat0 = max(g0.r, max(g0.g, g0.b)) - min(g0.r, min(g0.g, g0.b));
           g0 = mix(vec3(gl0), g0, 1.0 + 0.15 * (1.0 - smoothstep(0.20, 0.62, sat0)) * (1.0 - uRain * 0.55));
           g0.b += clamp(min(g0.r, g0.g) - g0.b, 0.0, 1.0) * 0.11; // straw and dry grass, not lemon
@@ -80387,27 +81140,34 @@ const DAY_SCENE = (() => {
     const rs = heroRoofStats();
     const parts = [];
     const shownIds = new Set();
-    const placedPins = [];
+    const placedPins = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(6).slice() : [];
 
     const wPin = plate.clientWidth || window.innerWidth || 1000;
     const hPin = plate.clientHeight || window.innerHeight || 700;
     const isNarrow = wPin <= 760;
-    const topSafe = isNarrow ? 144 : 124;
+    const topSafe = isNarrow ? 144 : 108;
     const botSafe = isNarrow ? 210 : 112;
     const clampX = (x, bw) => {
       const half = Math.min((bw || 180) * 0.5 + 10, wPin * 0.5 - 12);
       return Math.max(half, Math.min(wPin - half, x));
     };
-    const tryPlace = (rawX, cy, labelLen, isHero) => {
-      if (cy < (isHero ? (isNarrow ? 116 : 64) : topSafe) || cy > hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe)) return null;
+    const tryPlace = (rawX, rawY, labelLen, isHero) => {
+      const minY = isHero ? (isNarrow ? 104 : 58) : topSafe;
+      const maxY = hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe);
+      if (rawY < minY - 24 || rawY > maxY + 24) return null;
       const bw = Math.min(isNarrow ? Math.min(250, wPin - 24) : 260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
       const cx = clampX(rawX, bw);
-      const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
-      for (const r of placedPins) {
-        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return null;
+      const offsets = isHero ? [0, -32, 32] : [0, -32, 32, -62, 62];
+      for (const dy of offsets) {
+        const cy = rawY + dy;
+        if (cy < minY || cy > maxY) continue;
+        const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
+        if (!placedPins.some(r => x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6)) {
+          placedPins.push({ x1, y1, x2, y2 });
+          return { x: cx, y: cy };
+        }
       }
-      placedPins.push({ x1, y1, x2, y2 });
-      return cx;
+      return null;
     };
 
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
@@ -80416,10 +81176,10 @@ const DAY_SCENE = (() => {
       const hsp = hp && projectWorld(hp.x, hp.y, headLift3D(9.2));
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
-        const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
-        if (hx != null) {
+        const hPos = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
+        if (hPos) {
           shownIds.add(h.id);
-          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
+          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hPos.x.toFixed(0)}px;top:${hPos.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b>${heroSub ? `<span>${esc(heroSub)}</span>` : ''}
           </button>`);
         }
@@ -80437,11 +81197,11 @@ const DAY_SCENE = (() => {
       const sub = capFirst(neighbourReturnWork(c.a.id)) || (isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
         : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле'));
-      const sx = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
-      if (sx == null) continue;
+      const pos = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
+      if (!pos) continue;
       shownIds.add(c.a.id);
       neighborShown++;
-      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
+      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
       </button>`);
     }
@@ -80454,14 +81214,14 @@ const DAY_SCENE = (() => {
         const p = personPos(item.a.id);
         const sp = p && projectWorld(p.x, p.y, headLift3D(7.6));
         if (!sp) continue;
-        const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
-        if (sx == null) continue;
+        const pos = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
+        if (!pos) continue;
         shownIds.add(item.a.id);
         neighborShown++;
         const markHtml = item.badge
           ? `<i class="ds-pin-badge">${item.badge}</i>`
           : '<i class="ds-pin-dot"></i>';
-        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px" title="Открыть карточку жителя">
+        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="Открыть карточку жителя">
           ${markHtml}<b>${esc(item.a.name)}</b><span>${esc(item.sub)}</span>
         </button>`);
       }
@@ -80532,6 +81292,7 @@ const DAY_SCENE = (() => {
     st.shownPinIds = shownIds;
     wrap.hidden = parts.length === 0;
     wrap.innerHTML = parts.join('');
+    if (typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.resolve) PIN_LAYOUT.resolve(true);
 
     // Keep the inspect pop anchored nicely near the inspected neighbor or forest spot
     positionInspectPop();
@@ -83811,6 +84572,7 @@ const CAMP_HUD = (() => {
     const build = roof.r && roof.r.live !== 'own' ? roof.r.build : null;
     const ownSite = build && (build.stage === 'frame' || build.stage === 'ready') ? build : null; // ИВ0: the engine's own mark (forH), not site.owner
     const showForestHint = !a.house && g && g.home && isRoofTask
+      && typeof SIM.heroAim !== 'function'
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
@@ -83837,8 +84599,10 @@ const CAMP_HUD = (() => {
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
-      drawerClosed, activeTab, menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
+      drawerClosed, activeTab, typeof HERO_UI !== 'undefined' ? HERO_UI.subtab : '', menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
     ].join('|');
+
+    if (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.update) ECONOMY_BAR.update(force);
 
     if (!force && key === campKey) return;
     campKey = key;
@@ -83950,7 +84714,9 @@ const CAMP_HUD = (() => {
         ? (k.grown.length + k.small.length ? `Семья · ${1 + famCount}` : sexW(a, 'Женат', 'Замужем'))
         : (k.grown.length + k.small.length ? `Детей · ${k.grown.length + k.small.length}` : sexW(a, 'Один', 'Одна'));
       const portHtml = portraitSvg(a, { tag: 'hud' });
-      const openHero = !drawerClosed && activeTab === 'hero';
+      const heroSub = typeof HERO_UI !== 'undefined' ? HERO_UI.subtab : 'yard';
+      const openHero = !drawerClosed && activeTab === 'hero' && heroSub !== 'power';
+      const openWords = !drawerClosed && activeTab === 'hero' && heroSub === 'power';
       const openChron = !drawerClosed && activeTab === 'chron';
       const openFates = !drawerClosed && activeTab === 'fates';
 
@@ -83995,7 +84761,7 @@ const CAMP_HUD = (() => {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
                   <span>Герой</span>
                 </button>
-                <button type="button" class="chc-ico${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Мои слова и тайны${oathOpen ? ` (${oathOpen} в силе)` : ''}">
+                <button type="button" class="chc-ico${openWords ? ' on' : ''}${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Власть, слова и обещания${oathOpen ? ` (${oathOpen} в силе)` : ''}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
                   <span>Слова</span>
                   ${oathOpen ? `<em class="chc-badge${oathUrg ? ' is-urg' : ''}">${oathOpen}</em>` : ''}
@@ -84062,17 +84828,27 @@ const CAMP_HUD = (() => {
   }
 
   /* ----- 6. Event handlers ----- */
+  function closeRaiseIfOpen() {
+    if (typeof RAISE_UI !== 'undefined' && (RAISE_UI.open || RAISE_UI.k) && typeof raiseOpen === 'function') {
+      raiseOpen(false);
+    }
+  }
+
   function openDrawerTab(pane, toggleIfOpen) {
     const btn = document.querySelector(`.ptabs [data-p="${pane}"]`);
     if (!btn) return;
+    closeRaiseIfOpen();
     const isClosed = document.body.classList.contains('drawer-closed');
     const isSame = btn.classList.contains('on');
-    if (toggleIfOpen && !isClosed && isSame) {
+    const wasWords = pane === 'hero' && typeof HERO_UI !== 'undefined' && HERO_UI.subtab === 'power';
+    if (toggleIfOpen && !isClosed && isSame && !wasWords) {
       document.body.classList.add('drawer-closed');
     } else {
+      if (pane === 'hero' && wasWords && typeof HERO_UI !== 'undefined') HERO_UI.subtab = 'yard';
       if (isClosed) btn.click();
       else if (!isSame) btn.click();
       else document.body.classList.remove('drawer-closed');
+      if (pane === 'hero' && typeof heroRender === 'function') heroRender(true);
     }
     updateCampaignHud(true);
   }
@@ -84264,6 +85040,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'pickforest') {
+          closeRaiseIfOpen();
           if (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.pickNearestForest === 'function') {
             DAY_SCENE.pickNearestForest();
             updateCampaignHud(true);
@@ -84364,6 +85141,12 @@ const CAMP_HUD = (() => {
       });
     }
 
+    // Ensure no two overlays stay open: entering stroll, picking forest, or opening oaths collapses «Строить»
+    document.addEventListener('click', ev => {
+      const ov = ev.target.closest && ev.target.closest('[data-stroll],[data-oaths-open],[data-camp="pickforest"]');
+      if (ov) closeRaiseIfOpen();
+    }, true);
+
     // Watch #focus changes to decorate hero chooser / campaign cards & sync setup state
     const box = $('focus');
     if (box) {
@@ -84371,7 +85154,10 @@ const CAMP_HUD = (() => {
         if (titleActive && !introOpen && !box.hidden) {
           closeTitleScreen(false);
         }
-        if (!box.hidden) decorateFocusCard();
+        if (!box.hidden) {
+          closeRaiseIfOpen();
+          decorateFocusCard();
+        }
         else if (document.body.classList.contains('camp-setup') && !heroOn()) {
           document.body.classList.remove('camp-setup');
         }

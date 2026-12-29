@@ -774,7 +774,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.nightLights = [];
   if (!isMob3) {
     for (let i = 0; i < 4; i++) {
-      const pl = new T.PointLight(0xffa452, 0, 42, 1.75);
+      const pl = new T.PointLight(0xffa452, 0, 64, 1.55);
       pl.visible = false;
       V3.scene.add(pl);
       V3.nightLights.push(pl);
@@ -2194,9 +2194,10 @@ function updateAtmosphere3D(W0, now) {
     hor.lerp(new THREE.Color(0xead6ac), drought * 0.38);
   }
   if (night > 0.05) {
-    hor.lerp(new THREE.Color(0x1b273b), night * 0.80);
-    mid.lerp(new THREE.Color(0x121d30), night * 0.84);
-    zen.lerp(new THREE.Color(0x0a111f), night * 0.88);
+    // Painted northern moonlight sky — deep indigo, never pitch black
+    hor.lerp(new THREE.Color(0x263854), night * 0.78);
+    mid.lerp(new THREE.Color(0x1a2a42), night * 0.82);
+    zen.lerp(new THREE.Color(0x111d30), night * 0.85);
   }
   V3.scene.background = hor;
   if (!V3.scene.fog) V3.scene.fog = new THREE.Fog(hor.clone(), 900, 3200);
@@ -2214,26 +2215,29 @@ function updateAtmosphere3D(W0, now) {
   if (eveningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xff8e3a), eveningK * 0.85);
   if (winter) sunCol.lerp(new THREE.Color(0xffb487), Math.max(morningK * 0.45, eveningK * 0.80));
   if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), rain * 0.62 + storm * 0.16);
+  if (night > 0.05) sunCol.lerp(new THREE.Color(0x9ec0ea), night * 0.82);
   V3.sun.color.copy(sunCol);
-  const duskDim = Math.max(0.22, 1 - night * 0.84);
-  const baseSun = (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.12) * (winter ? 0.86 : 1);
+  const duskDim = Math.max(0.38, 1 - night * 0.62);
+  const baseSun = Math.max(night > 0.05 ? 0.62 : 0.45, (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.12) * (winter ? 0.86 : 1));
   V3.sun.intensity = baseSun;
 
   // Cool slate-lavender shadow fill vs warm ochre bounce (signature of 01-explore-clean.jpg!)
   const hemiSky = new THREE.Color(winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
   if (morningK > 0.1) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
   if (eveningK > 0.1) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
-  V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain));
+  if (night > 0.05) hemiSky.lerp(new THREE.Color(0x6e90c4), night * 0.72);
+  V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain * (1 - night * 0.5)));
   const hemiGnd = new THREE.Color(winter ? 0x6c7a82 : autumn ? 0xa68c5e : 0x8e7c56);
   hemiGnd.lerp(new THREE.Color(0x5a625c), rain * 0.52);
   if (morningK > 0.1) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
   if (eveningK > 0.1) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
+  if (night > 0.05) hemiGnd.lerp(new THREE.Color(0x3e485c), night * 0.72);
   V3.hemi.groundColor.copy(hemiGnd);
-  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.64);
-  V3.fillLight.color.setHex(eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
-  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.70);
+  V3.hemi.intensity = Math.max(0.74, (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.42));
+  V3.fillLight.color.setHex(night > 0.35 ? 0x7fa6d6 : eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
+  V3.fillLight.intensity = Math.max(0.32, (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.36));
   if ('environmentIntensity' in V3.scene) {
-    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.70);
+    V3.scene.environmentIntensity = Math.max(0.16, (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.38));
   }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
@@ -2332,13 +2336,17 @@ function updateAtmosphere3D(W0, now) {
       for (const [x,y,z,k] of [...V3.bonfires, ...(V3.lamps || [])]) { // lamps: the candles of a table (49-woo-town)
         hotSpots.push({ x, z, yOff: y - gh(x,z) + 1.6, pwr: hearthK * 88 * k * flick, prio: 1 });
       }
-      if (dist < 280) for (const id of V3.hearths) {
+      if (dist < 320) for (const id of V3.hearths) {
         const front = V3.kit.flues.get(id)?.front;
         if (!front || !front.lit) continue;
         const {x,z} = front, d2 = (x-tg.x)**2 + (z-tg.z)**2;
-        if (d2 > 65**2) continue;
+        if (d2 > 120**2) continue;
         const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(now * 0.006 + x * 1.7);
-        hotSpots.push({x,z,yOff: 2.7, pwr: hearthK * 27 * pulse, prio: 1});
+        hotSpots.push({x,z,yOff: 3.4, pwr: hearthK * 56 * pulse, prio: 1});
+      }
+      // Guarantee a warm torch/hearth accent near camera target in quiet night scenes so silhouettes stay readable
+      if (!hotSpots.length && hearthK > 0.12 && dist < 340) {
+        hotSpots.push({ x: tg.x, z: tg.z, yOff: 5.5, pwr: hearthK * 62 * flick, prio: 3 });
       }
     }
     // 3. Close-up working smithy forge glow
@@ -3124,12 +3132,17 @@ function render3D(now) {
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
 function labels3D(W0) {
-  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
+  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [];
+  const placed3D = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(4).slice() : [];
   const hit3D = (x1, y1, x2, y2, pad = 4) => placed3D.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
-  // the marks a player presses («Сцена», «На уме») come first: names give way to them instead of lying under them
-  for (const pin of plate.querySelectorAll('.scene-pin,.chance-pin')) if (pin.style.visibility !== 'hidden') {
-    const px = parseFloat(pin.style.left), py = parseFloat(pin.style.top), pw = pin.offsetWidth / 2;
-    if (pw) placed3D.push({ x1: px - pw, y1: py - pin.offsetHeight, x2: px + pw, y2: py });
+  // All interactive marks (Вы, neighbors, scenes, oaths, notices) come first so passive 3D labels never sit under them
+  const pr = plate.getBoundingClientRect();
+  for (const pin of plate.querySelectorAll('.scene-pin,.chance-pin,.oath-pin,#dayScenePins:not([hidden])>*,.vm-box:not([hidden])>.vm-tag:not([hidden])')) {
+    if (pin.hidden || pin.style.visibility === 'hidden') continue;
+    const r = pin.getBoundingClientRect();
+    if (r.width > 1 && r.height > 1) {
+      placed3D.push({ x1: r.left - pr.left, y1: r.top - pr.top, x2: r.right - pr.left, y2: r.bottom - pr.top });
+    }
   }
   const put = (x, y, z, html, cls, bw = 80, bh = 24, force = false) => {
     v.set(x, y, z).project(V3.cam);
@@ -3149,7 +3162,7 @@ function labels3D(W0) {
   if (!sceneFocus && typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = !sceneFocus && firstLanding(W0);
-  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26, true);
+  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 114, 26, false);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
     `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18, true);
   if (!sceneFocus) for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
@@ -3170,6 +3183,7 @@ function labels3D(W0) {
   if (!sceneFocus && typeof appendHeroLandmarkLabels3D === 'function') appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!sceneFocus && typeof appendRiverSpotLabels3D === 'function') appendRiverSpotLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
+  if (typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.resolve) PIN_LAYOUT.resolve(false);
 }
 function updateHoverRing3D(e) {
   if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;

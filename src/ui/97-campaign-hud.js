@@ -470,6 +470,7 @@ const CAMP_HUD = (() => {
     const build = roof.r && roof.r.live !== 'own' ? roof.r.build : null;
     const ownSite = build && (build.stage === 'frame' || build.stage === 'ready') ? build : null; // ИВ0: the engine's own mark (forH), not site.owner
     const showForestHint = !a.house && g && g.home && isRoofTask
+      && typeof SIM.heroAim !== 'function'
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
@@ -496,8 +497,10 @@ const CAMP_HUD = (() => {
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
-      drawerClosed, activeTab, menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
+      drawerClosed, activeTab, typeof HERO_UI !== 'undefined' ? HERO_UI.subtab : '', menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
     ].join('|');
+
+    if (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.update) ECONOMY_BAR.update(force);
 
     if (!force && key === campKey) return;
     campKey = key;
@@ -609,7 +612,9 @@ const CAMP_HUD = (() => {
         ? (k.grown.length + k.small.length ? `Семья · ${1 + famCount}` : sexW(a, 'Женат', 'Замужем'))
         : (k.grown.length + k.small.length ? `Детей · ${k.grown.length + k.small.length}` : sexW(a, 'Один', 'Одна'));
       const portHtml = portraitSvg(a, { tag: 'hud' });
-      const openHero = !drawerClosed && activeTab === 'hero';
+      const heroSub = typeof HERO_UI !== 'undefined' ? HERO_UI.subtab : 'yard';
+      const openHero = !drawerClosed && activeTab === 'hero' && heroSub !== 'power';
+      const openWords = !drawerClosed && activeTab === 'hero' && heroSub === 'power';
       const openChron = !drawerClosed && activeTab === 'chron';
       const openFates = !drawerClosed && activeTab === 'fates';
 
@@ -654,7 +659,7 @@ const CAMP_HUD = (() => {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
                   <span>Герой</span>
                 </button>
-                <button type="button" class="chc-ico${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Мои слова и тайны${oathOpen ? ` (${oathOpen} в силе)` : ''}">
+                <button type="button" class="chc-ico${openWords ? ' on' : ''}${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Власть, слова и обещания${oathOpen ? ` (${oathOpen} в силе)` : ''}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
                   <span>Слова</span>
                   ${oathOpen ? `<em class="chc-badge${oathUrg ? ' is-urg' : ''}">${oathOpen}</em>` : ''}
@@ -721,17 +726,27 @@ const CAMP_HUD = (() => {
   }
 
   /* ----- 6. Event handlers ----- */
+  function closeRaiseIfOpen() {
+    if (typeof RAISE_UI !== 'undefined' && (RAISE_UI.open || RAISE_UI.k) && typeof raiseOpen === 'function') {
+      raiseOpen(false);
+    }
+  }
+
   function openDrawerTab(pane, toggleIfOpen) {
     const btn = document.querySelector(`.ptabs [data-p="${pane}"]`);
     if (!btn) return;
+    closeRaiseIfOpen();
     const isClosed = document.body.classList.contains('drawer-closed');
     const isSame = btn.classList.contains('on');
-    if (toggleIfOpen && !isClosed && isSame) {
+    const wasWords = pane === 'hero' && typeof HERO_UI !== 'undefined' && HERO_UI.subtab === 'power';
+    if (toggleIfOpen && !isClosed && isSame && !wasWords) {
       document.body.classList.add('drawer-closed');
     } else {
+      if (pane === 'hero' && wasWords && typeof HERO_UI !== 'undefined') HERO_UI.subtab = 'yard';
       if (isClosed) btn.click();
       else if (!isSame) btn.click();
       else document.body.classList.remove('drawer-closed');
+      if (pane === 'hero' && typeof heroRender === 'function') heroRender(true);
     }
     updateCampaignHud(true);
   }
@@ -923,6 +938,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'pickforest') {
+          closeRaiseIfOpen();
           if (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.pickNearestForest === 'function') {
             DAY_SCENE.pickNearestForest();
             updateCampaignHud(true);
@@ -1023,6 +1039,12 @@ const CAMP_HUD = (() => {
       });
     }
 
+    // Ensure no two overlays stay open: entering stroll, picking forest, or opening oaths collapses «Строить»
+    document.addEventListener('click', ev => {
+      const ov = ev.target.closest && ev.target.closest('[data-stroll],[data-oaths-open],[data-camp="pickforest"]');
+      if (ov) closeRaiseIfOpen();
+    }, true);
+
     // Watch #focus changes to decorate hero chooser / campaign cards & sync setup state
     const box = $('focus');
     if (box) {
@@ -1030,7 +1052,10 @@ const CAMP_HUD = (() => {
         if (titleActive && !introOpen && !box.hidden) {
           closeTitleScreen(false);
         }
-        if (!box.hidden) decorateFocusCard();
+        if (!box.hidden) {
+          closeRaiseIfOpen();
+          decorateFocusCard();
+        }
         else if (document.body.classList.contains('camp-setup') && !heroOn()) {
           document.body.classList.remove('camp-setup');
         }

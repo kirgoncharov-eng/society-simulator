@@ -366,3 +366,150 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
     shown++;
   }
 }
+
+/* ---------- Unified 2D Screen-Space Pin De-Conflicter (Фаза А) ---------- */
+// Keeps Вы > urgent pins > neighbors/oaths/notices > passive 3D labels separated from each other
+// and out of HUD panels (#campTop, #campTopRight, #campHeroCard, #campAim, #campTimeDock, #drawerShell).
+// Uses CSS `translate` (independent of `left`/`top` and `transform`) with jitter-free base rect tracking.
+const PIN_LAYOUT = (() => {
+  const HUD_SEL = ['#campTop', '#campTopRight', '#campHeroCard', '#campTimeDock', '#campAim', '#campNow', '#campAsks.now-open', '#campNote.now-open', '#campChances.now-open', '#campSeasonReport.now-open', '#campChronVoice.now-open', '#drawerShell', '#cardbox'];
+  let hudCache = { t: 0, rects: [] };
+
+  function hudRects(pad = 6) {
+    const now = performance.now();
+    if (now - hudCache.t < 110) return hudCache.rects;
+    const out = [];
+    if (typeof plate === 'undefined' || !plate) return out;
+    const pr = plate.getBoundingClientRect();
+    if (!pr.width || !pr.height) return out;
+    const drawerClosed = document.body.classList.contains('drawer-closed');
+    for (const sel of HUD_SEL) {
+      if (sel === '#drawerShell' && drawerClosed) continue;
+      const el = document.querySelector(sel);
+      if (!el || el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      out.push({
+        x1: r.left - pr.left - pad,
+        y1: r.top - pr.top - pad,
+        x2: r.right - pr.left + pad,
+        y2: r.bottom - pr.top + pad
+      });
+    }
+    hudCache = { t: now, rects: out };
+    return out;
+  }
+
+  function overlaps(a, b, pad = 4) {
+    return a.x1 - pad < b.x2 && a.x2 + pad > b.x1 && a.y1 - pad < b.y2 && a.y2 + pad > b.y1;
+  }
+
+  function pinPrio(el) {
+    const cl = el.classList;
+    if (cl.contains('is-hero')) return 0; // Вы — always highest
+    if (cl.contains('scene-pin') || (cl.contains('oath-pin') && cl.contains('is-urgent'))
+      || (cl.contains('vm-tag') && cl.contains('is-last'))
+      || cl.contains('is-hot') || cl.contains('is-active') || cl.contains('is-need') || cl.contains('is-rival')) return 1;
+    if (cl.contains('ds-pin') || cl.contains('vm-tag') || cl.contains('oath-pin')
+      || cl.contains('chance-pin') || cl.contains('ds-yard-tag') || cl.contains('ds-wood-tag')) return 2;
+    return 3; // passive 3D labels (l3landing, l3person, l3, l3old)
+  }
+
+  const SLOTS = [
+    [0, 0], [0, -32], [0, 32], [-44, -26], [44, -26], [0, -62], [0, 62],
+    [-58, 24], [58, 24], [-86, 0], [86, 0], [0, -92], [0, 92], [-72, -56], [72, -56]
+  ];
+
+  let lastResolve = 0;
+  function resolve(force) {
+    if (typeof plate === 'undefined' || !plate) return;
+    if (document.body.classList.contains('stage-on') || document.body.classList.contains('stroll-on')
+      || document.body.classList.contains('winter-on') || document.body.classList.contains('woo-town')
+      || document.body.classList.contains('title-screen')) return;
+    const now = performance.now();
+    if (!force && now - lastResolve < 90) return;
+    lastResolve = now;
+
+    const pr = plate.getBoundingClientRect();
+    const pw = pr.width, ph = pr.height;
+    if (pw < 100 || ph < 100) return;
+
+    const nodes = plate.querySelectorAll('#dayScenePins:not([hidden]) > *, .vm-box:not([hidden]) > .vm-tag:not([hidden]), .oath-pins > .oath-pin, .scene-pins > .scene-pin, .chance-pins > .chance-pin, #v3lab:not([hidden]) > .l3landing, #v3lab:not([hidden]) > .l3person, #v3lab:not([hidden]) > .l3old');
+    if (!nodes.length) return;
+
+    const items = [];
+    for (const el of nodes) {
+      if (el.hidden || el.style.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      const prevDx = el._pinDx || 0, prevDy = el._pinDy || 0;
+      const bx1 = r.left - pr.left - prevDx, by1 = r.top - pr.top - prevDy;
+      items.push({
+        el, prio: pinPrio(el),
+        bx1, by1, bw: r.width, bh: r.height
+      });
+    }
+    if (!items.length) return;
+
+    items.sort((a, b) => a.prio - b.prio || a.by1 - b.by1);
+    const placed = hudRects(6).slice();
+
+    for (const it of items) {
+      const { el, prio, bx1, by1, bw, bh } = it;
+      let chosen = null;
+      const slots = prio === 3 ? SLOTS.slice(0, 3) : SLOTS;
+      for (const [ox, oy] of slots) {
+        const x1 = bx1 + ox, y1 = by1 + oy, x2 = x1 + bw, y2 = y1 + bh;
+        if (x1 < 6 || x2 > pw - 6 || y1 < 6 || y2 > ph - 6) continue;
+        const box = { x1, y1, x2, y2 };
+        if (!placed.some(p => overlaps(box, p, 4))) {
+          chosen = { ox, oy, box };
+          break;
+        }
+      }
+
+      if (chosen) {
+        el._pinDx = chosen.ox;
+        el._pinDy = chosen.oy;
+        el.style.translate = (chosen.ox || chosen.oy) ? `${chosen.ox}px ${chosen.oy}px` : '';
+        if (el.dataset.pinHide === '1') { el.style.opacity = ''; el.dataset.pinHide = ''; }
+        placed.push(chosen.box);
+      } else if (prio === 3) {
+        // Passive marker blocked by higher-priority pins/HUD: hide cleanly rather than overlapping
+        el._pinDx = 0; el._pinDy = 0;
+        el.style.translate = '';
+        el.style.opacity = '0';
+        el.dataset.pinHide = '1';
+      } else if (prio === 0) {
+        // Hero pin always stays visible at its base spot
+        el._pinDx = 0; el._pinDy = 0;
+        el.style.translate = '';
+        placed.push({ x1: bx1, y1: by1, x2: bx1 + bw, y2: by1 + bh });
+      } else {
+        // Fallback: pick slot with minimum overlap area
+        let best = { ox: 0, oy: 0, area: Infinity, box: { x1: bx1, y1: by1, x2: bx1 + bw, y2: by1 + bh } };
+        for (const [ox, oy] of SLOTS.slice(0, 9)) {
+          const x1 = Math.max(6, Math.min(pw - bw - 6, bx1 + ox));
+          const y1 = Math.max(6, Math.min(ph - bh - 6, by1 + oy));
+          const box = { x1, y1, x2: x1 + bw, y2: y1 + bh };
+          let area = 0;
+          for (const p of placed) {
+            const ix = Math.min(box.x2, p.x2) - Math.max(box.x1, p.x1);
+            const iy = Math.min(box.y2, p.y2) - Math.max(box.y1, p.y1);
+            if (ix > 0 && iy > 0) area += ix * iy;
+          }
+          if (area < best.area) best = { ox: Math.round(x1 - bx1), oy: Math.round(y1 - by1), area, box };
+        }
+        el._pinDx = best.ox;
+        el._pinDy = best.oy;
+        el.style.translate = (best.ox || best.oy) ? `${best.ox}px ${best.oy}px` : '';
+        placed.push(best.box);
+      }
+    }
+  }
+
+  setInterval(() => resolve(false), 140);
+  return { hudRects, resolve };
+})();

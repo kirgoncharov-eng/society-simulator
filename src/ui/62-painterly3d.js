@@ -227,7 +227,7 @@ function initPainterly3D(T) {
           vec2 sh = texture2D(tShade, vUv).rg;
           float ao = sh.x * mix(1.0, sh.y, 0.90);
           ao = mix(1.0, ao, uShade * (1.0 - isGlow) * (1.0 - smoothstep(700.0, 2200.0, camDist)));
-          vec3 aoTint = mix(mix(vec3(0.21, 0.17, 0.19), vec3(0.30, 0.38, 0.52), uWinter), vec3(0.12, 0.14, 0.26), max(uNight, uEvening * 0.5));
+          vec3 aoTint = mix(mix(vec3(0.21, 0.17, 0.19), vec3(0.30, 0.38, 0.52), uWinter), vec3(0.24, 0.28, 0.42), max(uNight, uEvening * 0.5));
           col *= mix(aoTint, vec3(1.0), ao);
         }
         // The bank, the reeds and the lit windows lie upside down on quiet water
@@ -278,7 +278,7 @@ function initPainterly3D(T) {
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
-        vec3 nightShadow = vec3(0.008, 0.013, 0.025);
+        vec3 nightShadow = vec3(0.024, 0.036, 0.062);
         col += mix(nightShadow, baseShadow, dayK) * shMask;
 
         // Hand-tinted watercolor pigment harmony: rich honey-ochre autumn without cartoon neon oversaturation!
@@ -306,7 +306,7 @@ function initPainterly3D(T) {
         mistCol = mix(mistCol, vec3(0.82, 0.81, 0.76), uMorning * 0.88);
         mistCol = mix(mistCol, vec3(0.54, 0.35, 0.34), uEvening * 0.75);
         mistCol = mix(mistCol, vec3(0.42, 0.46, 0.48), uRain * 0.86);
-        mistCol = mix(mistCol, vec3(0.05, 0.08, 0.14), uNight * 0.85);
+        mistCol = mix(mistCol, vec3(0.09, 0.14, 0.24), uNight * 0.80);
         float mistStrength = mix(0.13, 0.36, max(uRain * 0.92, uMorning * 0.72)) * uStrength;
         // Light aerial wash behind nearby roofs separates the playing plane
         // from the village beyond. The island overview keeps its own fog.
@@ -351,7 +351,7 @@ function initPainterly3D(T) {
         if (uShade > 0.0 || uGlow > 0.0) {
           vec3 g0 = gl_FragColor.rgb;
           vec3 deep = g0 * g0 * (3.0 - 2.0 * g0);
-          g0 = mix(g0, deep, mix(0.34, 0.20, max(uNight, uRain * 0.7)));
+          g0 = mix(g0, deep, mix(0.34, 0.08, max(uNight, uRain * 0.7)));
           float gl0 = dot(g0, vec3(0.299, 0.587, 0.114)), sat0 = max(g0.r, max(g0.g, g0.b)) - min(g0.r, min(g0.g, g0.b));
           g0 = mix(vec3(gl0), g0, 1.0 + 0.15 * (1.0 - smoothstep(0.20, 0.62, sat0)) * (1.0 - uRain * 0.55));
           g0.b += clamp(min(g0.r, g0.g) - g0.b, 0.0, 1.0) * 0.11; // straw and dry grass, not lemon
