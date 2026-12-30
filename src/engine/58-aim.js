@@ -7,7 +7,7 @@
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', dusk: 'Успеть', hungry: 'Голодная зима', hold: 'Удержать власть', free: 'Ваша воля', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', dusk: 'Успеть', hungry: 'Голодная зима', hold: 'Удержать власть', free: 'Ваша воля', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове', craft: 'Своё дело', builder: 'Поднять деревню' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_SUPPER = 0.1; // measures eaten and lost before the order is carried out: with exactly the price at hand the deed would be refused
 const AIM_LOW = 3;
@@ -198,6 +198,8 @@ function aimOf(S, key, a, g) {
   if (key === 'mut') return mutAim(S, a, g, out, push); // «Против вас» (58-mut)
   if (key === 'dusk') return duskAim(S, a, g, out, push); // «Успеть» (58-dusk)
   if (key === 'elder') return elderAim(S, a, g, out, push); // «Старший на острове» (58-elder)
+  if (key === 'craft') return craftAim(S, a, g, out, push); // «Своё дело» (58-aim-craft)
+  if (key === 'builder') return builderAim(S, a, g, out, push); // «Поднять деревню»
   if (key === 'chief') return chiefAim(S, a, g, out, push); // Дело вождя (58-chief)
   if (key === 'bread') {
     const n = kidsOf(S, a), sp = a.spouse && S._a.get(a.spouse), chief = g.leader === a.id, sh = S.hero.share || 'mid';
@@ -320,6 +322,8 @@ function heroAim(S, pick) {
   if (R && !R.quiet && R.you && !mutOn(S) && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
+  if (craftAimOn(S, a, g)) open.push('craft'); // a trade and a village raised by his thought: as good a life as any other (58-aim-craft)
+  if (builderAimOn(S, a, g)) open.push('builder');
   if (dry && !wayOut) open.push('water');
   // the chief's place is an aim only for one who has chosen it. For the rest it is the last tab, and never the first thing on
   // the screen: a man who lives in peace with his chief is not told that his life is about throwing him down

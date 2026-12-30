@@ -173,6 +173,7 @@ function heirGrown(S, k, a) {
 }
 // at the hero's death: his child carries on what concerns the family. The register already passes rights to heirs.
 function heroInherit(S, H0, H) {
+  familyShopInherit(S, H0, H); // The title and building-owned books follow the chosen heir.
   raiseInherit(S, H0, H); // «Строю сам»: what he raised and what he had begun
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
@@ -186,6 +187,7 @@ function heroInherit(S, H0, H) {
   if (H0.onWrong) H.onWrong = H0.onWrong;
   if (H0.decide) H.decide = 1;
   if (H0.leave) H.leave = { ...H0.leave }; // «Успеть»: with whom it was settled, or not (58-dusk)
+  craftInherit(S, H0, H); // his own trade: the buyers, the neighbours, whose thought the bath was (58-scenes-craft)
   nearInherit(S, H0, H); // «Соседи»: what the father did for others is returned to the heir
 }
 // the scripted «player» of tools/lineage-play.mjs and the hint on the page: the best match a person could court now

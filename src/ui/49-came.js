@@ -63,11 +63,25 @@ function cameSoft(label, text, was, now, moves, goal) {
     el.addEventListener('click', cameGone);
   }
   el.innerHTML = `<small>${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</small><p>${esc(text)}</p>${li ? `<ul>${li}</ul>` : ''}`; el.hidden = false; el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
-  if (CAME.soft) clearInterval(CAME.soft.run); const Q = CAME.soft = { text, day: S.tick, left: Math.min(5200, CAME_MS + li.length * 0.6), hold: false, at: performance.now(), run: 0 }; CAME.light++;
-  Q.run = setInterval(() => { const t = performance.now(), d = Math.min(1000, t - Q.at); Q.at = t; if (CAME.soft !== Q) { clearInterval(Q.run); return; } if (!Q.hold && !document.hidden) Q.left -= d; if (Q.left <= 0) cameGone(); }, 120);
+  if (CAME.soft) clearInterval(CAME.soft.run); const ms = Math.min(5200, CAME_MS + li.length * 0.6), Q = { text, day: S.tick, left: ms, full: ms }; CAME.light++; CAME.late = null; cameRun(Q); cameUnder();
   winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes');
 }
+function cameRun(Q) {
+  CAME.soft = Q; Q.hold = false; Q.m = null; Q.at = performance.now();
+  Q.run = setInterval(() => { const t = performance.now(), d = Math.min(1000, t - Q.at); Q.at = t; if (CAME.soft !== Q) { clearInterval(Q.run); return; } if (!Q.hold && !document.hidden) Q.left -= d; if (Q.left <= 0) cameGone(); }, 120);
+}
 function cameGone() { const Q = CAME.soft, el = $('cameSoft'); if (Q) clearInterval(Q.run); CAME.soft = null; if (el) { el.hidden = true; el.classList.remove('is-in'); } }
+// A window in the middle of the screen (the season's work, a great scene, the page of the year) opens right after an answer, and
+// the plaque lay over the hero's name in it. Now the window comes first: the plaque goes away the same moment. If it has hardly
+// been seen, it is shown again when the window closes (a new outcome takes its place); if it has been read, it is not
+const CAME_READ = 1600; // ms on the screen after which it counts as read
+const cameCentral = () => { const box = $('focus'); return !!box && !box.hidden && !box.classList.contains('dock-side'); };
+function cameUnder() {
+  const Q = CAME.soft, el = $('cameSoft'), L = CAME.late; if (!el) return;
+  if (cameCentral()) { if (Q) { if (Q.full - Q.left < CAME_READ) CAME.late = Q; cameGone(); } }
+  else if (L && !Q) { CAME.late = null; if (!S || S.tick - L.day > 3) return; L.left = L.full; cameRun(L); el.hidden = false; el.classList.add('is-in'); }
+}
+new MutationObserver(cameUnder).observe($('focus'), { attributes: true, attributeFilter: ['hidden', 'class'] });
 const CAME_CSS = `.came-soft{position:fixed;z-index:96;top:78px;left:50%;translate:-50% 0;width:min(440px,calc(100vw - 24px));box-sizing:border-box;padding:11px 16px 12px;border-radius:13px;border:1px solid rgba(120,96,56,.4);background:var(--p2,#fbf5e6);color:#2c241b;box-shadow:0 8px 28px rgba(10,8,4,.32);cursor:pointer}
 .came-soft[hidden]{display:none}.came-soft.is-in{animation:cameIn .32s ease-out}@keyframes cameIn{from{opacity:0;transform:translateY(-10px)}}.came-soft small{display:block;font:500 13px/1.3 Inter,system-ui,sans-serif;color:#6b5a40}.came-soft p{margin:3px 0 0;font:500 17px/1.36 "Source Serif 4",Georgia,serif}
 .came-soft ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px 7px}.came-soft li{padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.62);font:500 13.5px/1.35 Inter,system-ui,sans-serif}.came-soft li.yes{color:#2c6a42}.came-soft li.no{color:#96361f}
@@ -94,7 +108,7 @@ function cameTick() {
   const soft = !last.turn || w.aside || heldByPlayer; CAME.wait = null; CHOICE.saidT = last.t;
   if (w.k === 'wed') { const e = SIM.eventById(S, S._a.get(S.hero.id).marryEv); if (e && S.tick - e.t < 3) STG.wed = `${S.seed}:${e.id}`; } // he is told of his wedding here: no second card (49-life)
   if (soft) { const now = cameLook(w.ids); cameSoft(w.label, choiceSaid(last), w.was, now, cameMoves(w.was, now), last.goal); return false; } // the days run on
-  cameGone(); CAME.open = true; CAME.hard++;
+  cameGone(); CAME.late = null; CAME.open = true; CAME.hard++;
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const now = cameLook(w.ids), moves = cameMoves(w.was, now), box = $('focus');
   box.style.setProperty('--c', C.slate); box.classList.remove('dock-side'); box.classList.add('cm-wide'); box.innerHTML = cameHtml(w.label, choiceSaid(last), w.was, now, moves, last.goal); box.hidden = false; box.scrollTop = 0;
@@ -113,4 +127,4 @@ function cameDone() {
 }
 document.addEventListener('click', ev => { if (CAME.open && ev.target.closest && ev.target.closest('[data-came-next]')) cameDone(); });
 // tools/stage-check.mjs: is the card open, what is waited for, and the words for a change of mind
-window.__labCame = { open: () => CAME.open, soft: () => CAME.soft && { text: CAME.soft.text, day: CAME.soft.day, left: CAME.soft.left, hold: CAME.soft.hold }, count: () => ({ hard: CAME.hard, light: CAME.light }), wait: () => CAME.wait && { title: CAME.wait.title, aside: CAME.wait.aside }, phrase: (a, b, f, d) => camePhrase({ label: a, f }, { label: b, f }, d) };
+window.__labCame = { open: () => CAME.open, soft: () => CAME.soft && { text: CAME.soft.text, day: CAME.soft.day, left: CAME.soft.left, hold: CAME.soft.hold }, count: () => ({ hard: CAME.hard, light: CAME.light }), late: () => !!CAME.late, wait: () => CAME.wait && { title: CAME.wait.title, aside: CAME.wait.aside }, phrase: (a, b, f, d) => camePhrase({ label: a, f }, { label: b, f }, d) };
