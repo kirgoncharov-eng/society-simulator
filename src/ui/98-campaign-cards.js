@@ -583,6 +583,7 @@ const CAMP_CARDS = (() => {
           : (b.kind === 'well' && g.dirty > 0.35) ? 'Вода мутная: люди чаще болеют.' : '';
 
       const pActs = typeof heroPlaceActs === 'function' ? heroPlaceActs(g, b.kind) : '';
+      const raiseBlock = typeof raiseCardHtml === 'function' ? raiseCardHtml(g, b) : '';
       const bizBlock = typeof businessBuildSectionHtml === 'function' ? businessBuildSectionHtml(g, b) : '';
       put(el, `<div class="ci-wrap ci-place">
         ${placeVignetteSvg(b.kind)}
@@ -592,6 +593,7 @@ const CAMP_CARDS = (() => {
         </div>
         <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
         ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+        ${raiseBlock ? `<div class="ci-sec">${raiseBlock}</div>` : ''}
         ${bizBlock}
         ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
         <div class="ci-foot-acts">
