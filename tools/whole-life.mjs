@@ -19,11 +19,12 @@
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { winterPlayers, move, die } from './winter-players.mjs';
 import { nineMove } from './nine-players.mjs';
 import { courtingPlayers } from './courting-players.mjs';
 import { mapOrder } from './by-map.mjs';
-const A = process.argv.slice(2), SIM = createRequire(import.meta.url)(resolve(((A.find(x => x.startsWith('--sim=')) || '').slice(6)) || new URL('../dist/sim.cjs', import.meta.url).pathname)), [N = 6, YEARS = 45] = A.filter(x => /^\d+$/.test(x)).map(Number), READ = A.includes('--read'), SHORT = +((A.find(x => x.startsWith('--life=')) || '').slice(7) || 0), SEED = +((A.find(x => x.startsWith('--seed=')) || '').slice(7) || 5000), WHO = process.env.WHO || 'young', WAY = process.env.WAY || 'warm';
+const A = process.argv.slice(2), SIM = createRequire(import.meta.url)(resolve(((A.find(x => x.startsWith('--sim=')) || '').slice(6)) || fileURLToPath(new URL('../dist/sim.cjs', import.meta.url)))), [N = 6, YEARS = 45] = A.filter(x => /^\d+$/.test(x)).map(Number), READ = A.includes('--read'), SHORT = +((A.find(x => x.startsWith('--life=')) || '').slice(7) || 0), SEED = +((A.find(x => x.startsWith('--seed=')) || '').slice(7) || 5000), WHO = process.env.WHO || 'young', WAY = process.env.WAY || 'warm';
 const { choose } = courtingPlayers(SIM), pick = (R, l) => l[Math.floor(R() * l.length)], year = t => Math.floor(t / 360), SEAS = ['зима', 'весна', 'лето', 'осень'], at = S => `${year(S.tick)} г., ${SEAS[SIM.seasonOf(S.tick, S.climate)]}`;
 const LINE = new Set(['sea', 'grown', 'built', 'word', 'farewell', 'near', 'call', 'elder']); // told by a line over the map (49-life)
 // the world's events the page stops for (49-life lifeClaims), one measure for any build; what a build tells by a letter instead

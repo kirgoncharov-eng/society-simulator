@@ -59,7 +59,7 @@ function tradeMonth(S) {
     if (qy > best.sy) { qy = best.sy; V = qy * py; qx = V / px; }
     if (qx < 0.5 || qy < 0.3) continue;
     const L = S._a.get(A.leader);
-    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !m.sea && !unfree(m) && m !== L && m.age >= 18);
+    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !m.sea && !unfree(m) && m !== L && m.age >= 18 && !(S.hero?.shops?.length && familyWorkerAt(S, A, m)));
     if (!cands.length) continue;
     cands.sort((a, b) => ((b.xp.trade || 0) - (a.xp.trade || 0)) || (b.coop + b.ambition - a.coop - a.ambition));
     const m = cands[0];
@@ -82,7 +82,7 @@ function caravans(S, traders) {
         if (!walkedNear(a, H.home, 120) || H.members.length < 4 || rnd(S) > 0.25 || (S.raidCool || {})[key(H.id, A.id)] > S.tick) continue;
         S.raidCool = S.raidCool || {}; S.raidCool[key(H.id, A.id)] = S.tick + 360;
         const good = c.phase === 'go' ? c.x : c.y, q = c.phase === 'go' ? c.qx : c.qy;
-        addStock(H, good, q); S.stats.raids++; A.raided = S.tick;
+        addStock(H, good, q); if (c.familyCargo) familyCargoDeliver(H, c); S.stats.raids++; A.raided = S.tick;
         S.hostility[key(H.id, A.id)] = Math.min(2, (S.hostility[key(H.id, A.id)] || 0) + 0.4);
         const killed = rnd(S) < 0.3, LH = S._a.get(H.leader);
         log(S, 'raid', `Люди «${H.name}» грабят караван «${A.name}»${killed ? `, купец ${a.name} убит` : ''}`, a.x, a.y, H.hue, { why: sent([`караван шёл в ${cells(Math.hypot(a.x - H.home.x, a.y - H.home.y))} от «${H.name}»`, `между деревнями ${hostWord(S.hostility[key(H.id, A.id)] || 0)}`, `добыча: ${qty(q, good)}`, 'теперь «' + A.name + '» выставит стражу']), who: [a.id, LH && LH.id].filter(Boolean), gs: [H.id, A.id] });
@@ -95,6 +95,7 @@ function caravans(S, traders) {
     if (c.phase === 'go') {
       if (!B || !B.home) { addStock(A, c.x, c.qx * 0.5); a.car = null; continue; }
       if (!a._travel?.arrived) continue;
+      if (B.familyWorks) familyNeighborSale(S, B, a);
       const pyNow = Math.sqrt(valueOf(A, c.y) * valueOf(B, c.y));
       let qy = Math.min(c.qx * c.px / pyNow, Math.max(0, stockOf(B, c.y) - needOf(B, c.y) * 0.8));
       if (qy < 0.2) { c.phase = 'back'; c.y = c.x; c.qy = c.qx * 0.7; c.failed = true; continue; }
@@ -136,7 +137,7 @@ function caravans(S, traders) {
         log(S, 'trade', `Купец ${a.name} становится богаче своего вождя ${nameCase(LA, 'genitive')}`, a.x, a.y, A.hue, { why: `После ${a.trades} ${pl(a.trades, 'каравана', 'караванов', 'караванов')} у него ${a.wealth.toFixed(0)}, а у вождя ${LA.wealth.toFixed(0)}. Восьмая часть каждой сделки оседает у купца. Богатство даёт вес и сторонников: рядом с вождём появляется вторая сила.`, who: [a.id, LA.id], gs: [A.id] });
       }
     } else if (a._travel?.arrived) {
-      addStock(A, c.y, c.qy); a.car = null;
+      addStock(A, c.y, c.qy); if (c.familyCargo) familyCargoDeliver(A, c); a.car = null;
     }
   }
   for (const k in S.routes) { const r = S.routes[k], dead = !S._g.has(r.a) || !S._g.has(r.b); if (S.tick - r.t > 360 * (dead ? 5 : 10)) delete S.routes[k]; }

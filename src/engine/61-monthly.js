@@ -187,6 +187,8 @@ function groupMonth(S, g) {
   const T0 = g.treasury; // Б3а: keep the composition of the food stock through distribution
   const fcap = storeCap(g, n); if (!thin && g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.55;
   if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) { g.tools *= 0.97; g.ironTools *= 0.97; }
+  if (g.familyWorks) for (const b of g.builds) if (b.familyWork && b.kind === 'loom' && b.inventory)
+    b.inventory = Math.min(b.inventory * 0.97, g.cloth || 0);
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
   const pool = thin ? 0 : clamp(g.treasury * 0.85, 0, n * 1.45); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
