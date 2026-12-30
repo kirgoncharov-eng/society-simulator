@@ -22,7 +22,7 @@ const html = join(root, 'dist/index.html');
 const SIM = require(join(root, 'dist/sim.cjs'));
 const { chromium } = require('playwright');
 const SEED = 12919, VILLAGE = 47, HOUSE = '47:119', HERO = 42;
-const WARM = 3, SHOT_WARM = 2, FRAMES = 12;
+const WARM = 2, SHOT_WARM = 2, FRAMES = 8;
 const SCENES = [
   { id: 'village-summer', tick: 1290, minute: 720, season: 2, kind: 'overview' },
   { id: 'hero-yard-autumn-evening', tick: 1380, minute: 1080, season: 3, kind: 'street' },
@@ -105,7 +105,7 @@ async function sample(page, scene, shot = false) {
       return result;
     };
     const clean = () => { clearTimeout(timeout); window.__vbFrames.hold(); r.render = render; for (const [k, fn] of original) gl[k] = fn; };
-    const timeout = setTimeout(() => { clean(); rej(Error('Timed out waiting for real WebGL frames')); }, 300000);
+    const timeout = setTimeout(() => { clean(); rej(Error(`Timed out waiting for real WebGL frames: ${series.length}/${frames} measured, ${i} intervals after first submit`)); }, 600000);
     const place = phase => {
       const off = shot ? 0 : (phase - 0.5) * 56; // fixed 56-world-unit pan plus a 40° arc, same path on both devices
       const angle = shot ? 0 : (phase - 0.5) * Math.PI * 2 / 9;
@@ -123,7 +123,10 @@ async function sample(page, scene, shot = false) {
         // Our RAF is after the application's own frame. The draw counters are from the just-rendered frame.
         if (last !== null && submits > 0) {
           i++;
-          if (i > warm) series.push({ ms: now - last, calls, triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures });
+          if (i > warm) {
+            series.push({ ms: now - last, calls, triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures });
+            if (!shot && (series.length === 1 || series.length % 2 === 0)) console.info(`visual-bench: frame ${series.length}/${frames}`);
+          }
         }
         if (submits > 0) last = now;
         calls = triangles = submits = 0;
@@ -162,7 +165,7 @@ async function run() {
   const report = { model: SIM.MODEL.v, seed: SEED, village: VILLAGE, hero: HERO, house: HOUSE,
     htmlSha256: createHash('sha256').update(readFileSync(html)).digest('hex'), browser: browser.version(), platform: `${os.platform()} ${os.arch()}`, cpu: os.cpus()[0]?.model,
     warmupFrames: WARM, screenshotWarmupFrames: SHOT_WARM, cameraPassFrames: FRAMES, capture: 'raw WebGL canvas; no HUD; full picture; native profile resolution; clock paused',
-    scenes: scenes.map(({ snap, ...s }) => s), screenshots: [], profiles: [] };
+    scenes: scenes.map(({ snap, ...s }) => s), screenshots: [], profiles: [], errors: [] };
   try {
     for (const p of profiles) {
       const { id, ...context } = p;
@@ -190,7 +193,10 @@ async function run() {
         });
         const page = await ctx.newPage(), errors = [];
         page.on('pageerror', e => errors.push({ type: 'pageerror', message: String(e) }));
-        page.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED/.test(m.text())) errors.push({ type: 'console', message: m.text() }); });
+        page.on('console', m => {
+          if (m.text().startsWith('visual-bench: ')) console.error(m.text());
+          if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED/.test(m.text())) errors.push({ type: 'console', message: m.text() });
+        });
         await page.goto(pathToFileURL(html).href + '?seed=' + SEED, { waitUntil: 'load' });
         await page.waitForFunction(() => !!(window.__v3?.()?.ready && window.__v3?.()?.on && window.__v3().ren), null, { timeout: 60000, polling: 200 });
         console.error(`visual-bench: ${id} renderer ready`);
@@ -202,10 +208,13 @@ async function run() {
         const m = await sample(page, scene);
         report.profiles.push({ id, viewport: p.viewport, deviceScaleFactor: p.deviceScaleFactor, ...m, errors });
         if (m.mobileMode !== (id === 'mobile')) throw Error(`Unexpected ${id} renderer mode: ${m.mobileMode}`);
+      } catch (e) {
+        report.errors.push({ profile: id, message: String(e), jsErrors: errors });
+        console.error(e.stack || e);
       } finally { await ctx.close(); }
     }
   } finally { await browser.close(); }
   console.log(JSON.stringify(report, null, 2));
-  if (report.profiles.some(p => p.errors.length)) process.exitCode = 1;
+  if (report.errors.length || report.profiles.some(p => p.errors.length)) process.exitCode = 1;
 }
 run().catch(e => { console.error(e.stack || e); process.exitCode = 1; });
