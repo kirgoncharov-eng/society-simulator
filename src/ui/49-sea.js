@@ -38,7 +38,7 @@ function seaTick() {
   seaEnter(''); return true;
 }
 function seaEnter(mode) {
-  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); if (typeof ffEnd === 'function' && CHOICE.ff) ffEnd();
+  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   closeFocus(true); $('focus').hidden = true; CHOICE.open = null; focusEv = null; if (seaIs3D()) { winTownCam(true); if (V3.seed !== S.seed) rebuildStatic(S, performance.now()); rebuildObstacles3D(S); SEAB.cache = null; } winTownReset(); // a saga just loaded: the land first, then the places on it
   SEA.on = true; SEA.run++; SEA.err = ''; SEA.pose = SEA.sails = SEA.glow = SEA.at = SEA.end = SEA.x = SEA.set = null; SEA.thick = 0; SEA.root = seaRootSeed(); SEA.keep = { shown: new Set(CHOICE.shown), last: new Set(CHOICE.lastCall), seed: S.seed };
   document.body.classList.add('sea-on', 'stage-on'); seaRoot().hidden = false; seaLoop(mode, SEA.run);
@@ -107,8 +107,8 @@ document.addEventListener('click', ev => { const b = !SEA.on && ev.target.closes
 function seaTag(W0) {
   if (!W0.sea || W0.sea.guest || SEA.on) return null; const key = `${W0.seed}|${W0.tick}|${W0.hero ? W0.hero.id : 0}`; if (SEA.tagKey === key) return SEA.tag; SEA.tagKey = key;
   const V = SIM.seaView(W0), w = seaAside(); SEA.tag = null; if (!V || !V.known && !w || !V.spot || V.away) return null; const B = V.boat;
-  if (w && SEA.noted !== w.id) { SEA.noted = w.id; if (typeof campNote === 'function' && !CHOICE.ff) campNote(`<em>За морем</em><p>${esc(w.title)}.</p><button type="button" class="cn-more" data-sea="open">Посмотреть</button>`); }
-  if (V.st === 'ready' && SEA.told !== `${W0.seed}:${W0.sea.n}` && !V.wait && !/зимой/.test(V.no)) { SEA.told = `${W0.seed}:${W0.sea.n}`; if (typeof campNote === 'function' && !CHOICE.ff) campNote(`<em>За морем</em><p>${W0.sea.n ? 'Лодка снова готова выйти в море.' : 'Лодка готова. Осталось решить, кто сядет на вёсла.'}</p><button type="button" class="cn-more" data-sea="open">Собраться</button>`); }
+  if (w && SEA.noted !== w.id) { SEA.noted = w.id; if (typeof campNote === 'function') campNote(`<em>За морем</em><p>${esc(w.title)}.</p><button type="button" class="cn-more" data-sea="open">Посмотреть</button>`); }
+  if (V.st === 'ready' && SEA.told !== `${W0.seed}:${W0.sea.n}` && !V.wait && !/зимой/.test(V.no)) { SEA.told = `${W0.seed}:${W0.sea.n}`; if (typeof campNote === 'function') campNote(`<em>За морем</em><p>${W0.sea.n ? 'Лодка снова готова выйти в море.' : 'Лодка готова. Осталось решить, кто сядет на вёсла.'}</p><button type="button" class="cn-more" data-sea="open">Собраться</button>`); }
   const need = V.isle.need, text = need && (B ? V.st !== 'build' && !V.wait : 1) ? `За морем ждут хлеб, ещё ${dayWord(need.left)}` : !B ? (V.isle.met ? `За морем «${V.isle.name}»` : 'За морем горит огонь') : V.st === 'build' ? `Лодка: ${B.step}${B.left ? `, ещё ${dayWord(B.left)}` : ''}` : V.wait ? `Лодку конопатят, ещё ${dayWord(V.wait)}` : /зимой/.test(V.no) ? 'Лодка ждёт весны' : 'Лодка готова', word = w ? 'Посмотреть' : !B ? (V.isle.met ? 'Плыть к ним' : 'Решить') : V.st === 'build' ? 'Кто поплывёт' : V.wait || /зимой/.test(V.no) ? 'Посмотреть' : 'Собраться';
   return SEA.tag = { key: 'sea', k: 'sea', sea: { text, word }, x: B ? B.x : V.spot.x, y: B ? B.y : V.spot.y };
 }

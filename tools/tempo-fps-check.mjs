@@ -1,5 +1,5 @@
 // ИВ5 «Темп не зависит от кадров»: node tools/tempo-fps-check.mjs [секунд=30] [--page=путь-к-index.html]
-// The campaign at «Дни» (a day a second) is played in 2D and 3D with the frames held to 60 and 15 a second, and in 2D at
+// The campaign at 1× (with a day of one second here: a finer count than two seconds a day) is played in 2D and 3D with the frames held to 60 and 15 a second, and in 2D at
 // 4 a second (a weak video card). Game days per second of play must agree within 10 %. Headless 3D draws slower than
 // 15 frames anyway: then it is the slowest case, and the point stands — fewer frames, not fewer days.
 // Needs a browser, so not in npm test. The world does not change: only the page's clock.
@@ -24,7 +24,7 @@ async function play(view, fps) {
     await p.goto('file://' + PAGE); await p.waitForTimeout(2500);
     await p.getByText('Новая сага', { exact: true }).click(); await p.waitForTimeout(800);
     await p.locator('button.hero-pick').nth(1).click(); await p.waitForTimeout(1500);
-    await p.getByText('Начать жить').click(); await p.waitForTimeout(1500);
+    await p.getByText('Начать жить').click(); await p.evaluate(() => window.__labTempo.dayMs(1000)); await p.waitForTimeout(1500);
     if (view === '2d') { await p.locator('button[data-camp="toggle3d"]').click(); await p.waitForTimeout(500); }
     const go = () => p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt]') || document.querySelector('#focus #go'); if (b) b.click(); else if (!document.getElementById('focus').hidden) document.getElementById('focus').hidden = true; window.__labTempo.play(); });
     for (let i = 0; i < 40; i++) { await go(); await p.waitForTimeout(250); } // past the landing

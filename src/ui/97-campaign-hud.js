@@ -875,36 +875,13 @@ const CAMP_HUD = (() => {
           }
           return;
         }
-        if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
-          if (act === 'go' && typeof choiceAside === 'function') choiceAside(); // an open question waits aside, not under a running clock
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          if (typeof ffEnd === 'function') ffEnd();
-          if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
-          updateCampaignHud(true);
-          return;
-        }
-        if (act === 'play') {
-          if (typeof ffEnd === 'function') ffEnd();
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          $('play')?.click();
-          updateCampaignHud(true);
-          return;
-        }
-        if (act === 'ff') {
-          if (typeof choiceAside === 'function') choiceAside();
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
-            ffEnd(); holdTime(true);
-            playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
-          } else if (typeof fastForward === 'function') {
-            fastForward();
-          }
+        if (act === 'pause' || act === 'go' || act === 'play' || act === 'ff') { // the pace has one owner (49-pace)
+          if (act === 'play') CAMP_SPEED.toggle(); else CAMP_SPEED.set(act === 'pause' || act === 'ff' && CAMP_SPEED.now === 12 ? 0 : act === 'ff' ? 12 : 1);
           updateCampaignHud(true);
           return;
         }
         if (act.startsWith('speed:')) {
           const mode = act.slice(6);
-          if (typeof ffEnd === 'function') ffEnd();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (mode === 'scene' && S && (S.minute || 0) < 360) {
             const rise = typeof SIM !== 'undefined' && typeof SIM.daylightHours === 'function'

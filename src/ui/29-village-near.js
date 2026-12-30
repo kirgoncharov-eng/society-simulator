@@ -2,7 +2,7 @@
 // What happened next door is not only news: while the door is open (some two weeks for a death or a dispute, as long as the
 // house is being raised), the notice stays over the house with the word «Пойти». A click sends the hero there with the next
 // morning, and the scene is played at once (49-stage). Beyond the frame the notice waits at its edge. While he is with a
-// neighbour, a quiet notice says how long. Only for one who waits for him the fast run gives way to the even pace.
+// neighbour, a quiet notice says how long. Only for a grief of one who waits for him the fast pace slows for a few seconds.
 // The view only reads SIM.heroNear and sends the ordinary command «near».
 const NEAR = { key: '', tags: [], view: null, sent: 0, sentT: 0, why: 0, whyT: 0, told: new Set(), here: null };
 const NEAR_ICON = { grief: 'death', build: 'home', court: 'court' };
@@ -45,14 +45,14 @@ function nearEdge(v) {
 }
 // without the 3D village (or while it is not seen) the same comes as a letter in «Вести»
 function nearNote(W0) {
-  const V = NEAR.view; if (!V || typeof V3 !== 'undefined' && V3.on && V3.ready || CHOICE.ff) return;
+  const V = NEAR.view; if (!V || typeof V3 !== 'undefined' && V3.on && V3.ready) return;
   for (const o of V.open) { const k = `${W0.seed}:${o.id}`; if (NEAR.told.has(k) || o.no || W0.tick - o.t > 6) continue; NEAR.told.add(k); campNote(`<em>Соседи</em><p>${esc(o.text)}</p><button type="button" class="cn-more" data-near="${o.id}">Пойти</button>`); }
 }
-// the fast run gives way when somebody waits for the hero: once for each occasion
-function nearFast() {
-  if (!CHOICE.ff || !S || !heroOn() || typeof SIM.heroNear !== 'function') return false;
-  const V = nearSeen(S), o = V && V.open.find(q => q.tie && !q.no && !NEAR.told.has(`ff${S.seed}:${q.id}`)); if (!o) return false;
-  NEAR.told.add(`ff${S.seed}:${o.id}`); ffEnd(); nearNote(S); return true;
+// a death in the house of a friend slows the fast pace for a few seconds, once for each: enough to see it and to go
+function nearGrief() {
+  if (CAMP_SPEED.now < 2) return;
+  const V = nearSeen(S), o = V && V.open.find(q => q.k === 'grief' && q.tie && !q.no && !NEAR.told.has(`slow${S.seed}:${q.id}`)); if (!o) return;
+  NEAR.told.add(`slow${S.seed}:${o.id}`); CAMP_SPEED.ease('grief');
 }
 document.addEventListener('click', async ev => {
   const b = ev.target.closest && ev.target.closest('[data-near]'); if (!b || !S || !heroOn()) return;

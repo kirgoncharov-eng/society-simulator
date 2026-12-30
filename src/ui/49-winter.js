@@ -35,7 +35,7 @@ function winRoot() {
 function winShow(on) {
   if (on !== WIN.on) winTownCam(on);
   WIN.on = on; document.body.classList.toggle('winter-on', on); winRoot().hidden = !on;
-  if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 async function startWinter(place) {
   if (WIN.busy) return;

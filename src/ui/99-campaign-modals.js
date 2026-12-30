@@ -545,9 +545,7 @@ const CAMP_MODALS = (() => {
         <div class="cm-pet-list">${rest.map(r => buildPetitionRowHtml(r, true)).join('')}</div>
       </div>` : '';
 
-      const footHint = x
-        ? `Через ${typeof dayWord === 'function' ? dayWord(Math.max(1, Math.round(x.left || 3))) : 'несколько дней'} решится само: «${(x.opts.find(o => o[0] === x.def) || [])[1] || ''}».`
-        : 'Не решите сейчас — просьбы останутся письмами сбоку до своего срока.';
+      const words = councilWords(x); // 49-choice: the council of the season, or the last day of what has waited too long
 
       box.innerHTML = `<div class="cm-modal cm-council-scroll cm-ornate">
         ${corners()}
@@ -556,8 +554,8 @@ const CAMP_MODALS = (() => {
           ${sceneSvg}
           <span class="cm-wax-seal" aria-hidden="true">${SEASON_GLYPH[sIdx] || '❖'}</span>
         </div>
-        <div class="cm-eyebrow">Совет сезона · ${esc(SEASON_NAMES[sIdx] || '')}, год ${yr}${g ? ` · «${esc(g.name)}»` : ''}</div>
-        <h3 class="cm-h3">${dropcapTitle(x ? 'Совет нового сезона' : 'Что ждёт вашего слова')}</h3>
+        <div class="cm-eyebrow">${esc(words.eyebrow)} · ${esc(SEASON_NAMES[sIdx] || '')}, год ${yr}${g ? ` · «${esc(g.name)}»` : ''}</div>
+        <h3 class="cm-h3">${dropcapTitle(words.title)}</h3>
         ${h ? `<div class="cm-hero-strip">
           <div class="cm-dframe gold small">${heroPort}</div>
           <div class="cm-hs-info">
@@ -569,7 +567,7 @@ const CAMP_MODALS = (() => {
         ${workSecHtml}
         ${petitionsHtml}
         <div class="cm-foot">
-          <span>${esc(footHint)}</span>
+          <span>${esc(words.foot)}</span>
           ${(!x || rest.length) ? `<button type="button" class="cm-btn-primary cm-council-go" data-cm-council-go>${x ? 'Остальное — потом' : goWord()}</button>` : `<button type="button" class="cm-link" data-cm-council-go>Подумать потом</button>`}
         </div>
       </div>`;
@@ -796,14 +794,12 @@ const CAMP_MODALS = (() => {
         <div class="cm-compass">${compassTxt}</div>
         <div class="cm-ev-acts">
           <button type="button" class="cm-btn-primary" id="go">${goWord()}</button>
-          <button type="button" class="cm-btn-sec" id="ff">До следующей вести »</button>
         </div>
       </div>`;
       box.hidden = false;
       const resume = () => { box.hidden = true; box.classList.remove('cm-wide'); resumeTime(); };
       $('go').onclick = resume;
       $('cmYrX').onclick = resume;
-      $('ff').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); fastForward(); };
     };
   }
 

@@ -14,6 +14,6 @@ await until(s => s.on, 'сошёл на берег'); assert.equal(await p.evalu
 const who = await p.evaluate(() => { const S = __lab(), g = S._g.get(S._a.get(S.hero.id).group), me = __labStroll.state(); return g.members.filter(i => i !== S.hero.id && S._a.get(i).age >= 16 && __v3().actors.has(i)).sort((x, y) => { const d = i => { const a = __v3().actors.get(i); return Math.hypot(a.x - me.x, a.z - me.y); }; return d(x) - d(y); })[0]; });
 await p.evaluate(i => __labStroll.meet(i), who); await until(s => s.with === who, 'подошёл'); await p.locator('[data-st=talk]').click(); await until(s => s.said && !s.busy, 'разговор'); assert.match(await p.locator('.st-know').innerText(), /1/, 'знакомство не посчитано');
 await p.locator('[data-st-leave]').click(); await p.locator('[data-st-home]').click(); await p.waitForFunction(() => __labTempo.state().playing && __lab().tick > 0, null, { polling: 200 }); assert.ok(await p.evaluate(() => Object.keys(__lab().hero.stroll.met).length === 1), 'мир забыл разговор на берегу');
-// the pace: a stir brings the even step back
-const pace = await p.evaluate(() => __labPace(30)); assert.ok(pace.rise > 2.5 && pace.rise <= 3, `тихие дни не разогнались: ${pace.rise}`); assert.equal(pace.stir, 1, 'после нажатия время не сбавило ход');
+// the pace has one owner (49-pace): the life that begins on the shore goes at 1×, and nothing hurries it by itself
+const pace = await p.evaluate(() => __labPace()); assert.deepEqual([pace.now, pace.k, pace.dayMs], [1, 1, [2000, 667, 167]], `на берегу время идёт не на 1×: ${JSON.stringify(pace)}`);
 assert.deepEqual(errors, []); await b.close(); console.log(`shore ok (${Math.round((Date.now() - T0) / 1000)} s)`);

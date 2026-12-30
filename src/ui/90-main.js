@@ -39,6 +39,7 @@ function dayAdvanced(completed) {
 }
 
 $('play').addEventListener('click', () => {
+  if (heroOn()) { CAMP_SPEED.toggle(); return; } // the campaign has its own panel (49-pace)
   playing = !playing;
   holdTime(!playing); // ИВ3: a pause by the player's own hand
   if (!playing) {
@@ -282,7 +283,7 @@ window.__labCam = () => ({
   gh: (x, z) => (typeof gh === 'function' && V3.heights ? gh(x, z) : 0)
 });
 window.__labAdvance = async days => {
-  playing = false;
+  playing = CAMP_SPEED.ran = false;
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();
   const target = S.tick + days;
