@@ -119,6 +119,7 @@ function meetYear(S) {
     const come = S.groups.filter(g => g.home && !g.dead && nearest(g) === f && (g === A || g === B || ((S.routes[key(g.id, A.id)] || S.routes[key(g.id, B.id)]) && Math.hypot(g.home.x - f.x, g.home.y - f.y) < 350)));
     if (come.length < 2) continue;
     f.last = S.tick; f.came = come.map(g => g.id); M.fairsHeld++;
+    if (come.some(g => g.familyWorks)) familyFairTrade(S, f, come);
     for (let i = 0; i < come.length; i++) for (let j = i + 1; j < come.length; j++) { const k = key(come[i].id, come[j].id); S.truce[k] = Math.max(S.truce[k] || 0, S.tick + 60); if (S.routes[k]) S.routes[k].n++; }
     if (f.last && !f.told) { f.told = true; log(S, 'market', `Первое торжище между «${A.name}» и «${B.name}»`, f.x, f.y, A.hue, { why: sent(['деревни часто меняются товаром', 'на ничьей земле, после жатвы', 'на время торга оружие не поднимают']), gs: come.map(g => g.id) }); }
   }
