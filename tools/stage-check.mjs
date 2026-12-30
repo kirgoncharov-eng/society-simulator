@@ -19,17 +19,27 @@ const DEV = {
   phone: { opt: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, place: 0, id: 55, stage: false },
 };
 // somebody of the village proposes to the hero, both free: the question and the day
-const proposal = page => page.evaluate(() => {
-  window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), free = a => { const s = a.spouse && S._a.get(a.spouse); if (s) s.spouse = null; a.spouse = null; return a; }, o = free(S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.sex !== me.sex && a.age > 17 && a.age < 50 && !(a.mother && a.mother === me.mother) && a.mother !== me.id && a.father !== me.id && me.mother !== a.id && me.father !== a.id)); free(me); if (H.woo) H.woo.ph = 'end';
+// (on the sixth day of a month the world weds people itself, and whoever was freed for the question would be taken by the morning: that day is let pass)
+const proposal = async page => { for (let i = 0; i < 6 && await page.evaluate(() => [4, 5].includes(window.__lab().tick % 30)); i++) await page.evaluate(async () => { window.__labPause(); window.__lab().hero.asks = []; window.__labWorker.reset(); document.getElementById('focus').hidden = true; try { await window.__labAdvance(1); } catch (e) { /* a day of its own */ } }); return page.evaluate(() => {
+  window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), free = a => { const s = a.spouse && S._a.get(a.spouse); if (s) s.spouse = null; a.spouse = null; return a; }, o = free(S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.sex !== me.sex && a.age >= 18 && a.age < 50 && !(a.mother && a.mother === me.mother) && !(a.father && a.father === me.father) && a.mother !== me.id && a.father !== me.id && me.mother !== a.id && me.father !== a.id)); free(me); if (H.woo) H.woo.ph = 'end';
   H.askId = (H.askId || 0) + 1; const f = me.sex === 'f' ? me : o, m = f === me ? o : me; H.asks = [{ id: H.askId, k: 'wed', t: S.tick, until: S.tick + 15, who: o.id, f: f.id, m: m.id, def: 'yes', title: me.sex === 'f' ? `${o.name} сватается к вам` : `${o.name} хочет пойти за вас`, why: [`${o.age | 0} лет`], opts: [['yes', 'Согласиться', 'Свадьба, общий двор.'], ['no', 'Отказать', 'Обидится.']] }];
   window.__labChoice.open = null; document.getElementById('focus').hidden = true; window.__labWorker.reset(); return { id: H.askId, who: o.id, day: S.tick, shown: window.__labLife.shown().length };
-});
+}); };
 // the hero is the chief, and the people want a man driven out
 const exile = page => page.evaluate(() => {
   window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), g = S._g.get(me.group), o = g.members.map(i => S._a.get(i)).find(a => a.id !== me.id && a.id !== me.spouse && a.age > 20 && a.mother !== me.id && a.father !== me.id && me.mother !== a.id && me.father !== a.id); g.leader = me.id; me.role = 'leader';
   H.askId = (H.askId || 0) + 1; H.asks = [{ id: H.askId, k: 'exile', t: S.tick, until: S.tick + 8, who: o.id, def: 'a', title: `${o.name}: люди требуют изгнать`, why: ['так решил сход'], opts: [['a', 'Изгнать', 'Он уйдёт'], ['b', 'Оставить', 'Останется']] }];
   window.__labChoice.open = null; document.getElementById('focus').hidden = true; window.__labWorker.reset(); return H.askId;
 });
+// Фаза Б: a window in the middle that opens right after an answer is not covered by the plaque of what came of it: the plaque
+// goes the same moment, and comes back when the window closes if it has hardly been seen
+async function under(page, name, shot) {
+  const press = id => page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, id), seen = () => page.evaluate(() => { const c = document.getElementById('cameSoft'), q = window.__labCame.soft(), f = document.getElementById('focus'); return { q: !!q, late: window.__labCame.late(), plaque: !!c && !c.hidden, card: !f.hidden && !f.classList.contains('dock-side') }; });
+  const w = await proposal(page); await press(w.id); await page.locator(`#focus [data-ask-opt="${w.id}:no"]`).click(); await page.waitForFunction(() => { const c = document.getElementById('cameSoft'); return window.__labCame.soft() && c && !c.hidden; });
+  const v = await proposal(page); await press(v.id); await page.waitForFunction(() => !document.getElementById('focus').hidden); const a = await seen(); assert.ok(a.card && !a.plaque, `${name}: плашка итога лежит поверх окна`); await shot('under');
+  if (a.late) { await page.waitForTimeout(400); assert.ok(!(await seen()).plaque); await page.locator('#focus [data-cm-close]').first().click(); await page.waitForFunction(() => { const c = document.getElementById('cameSoft'); return document.getElementById('focus').hidden && window.__labCame.soft() && !c.hidden; }); }
+  await page.evaluate(() => { window.__lab().hero.asks = []; window.__labChoice.open = null; document.getElementById('focus').hidden = true; }); await page.waitForFunction(() => !window.__labCame.soft(), null, { timeout: 12000 });
+}
 async function run(name, { opt, place, id, stage }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000); if (process.env.TRACE) page.on('console', m => console.log(name, m.text().slice(0, 200)));
   await page.addInitScript(f => { window.__noSea = 1; window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
@@ -66,6 +76,7 @@ async function run(name, { opt, place, id, stage }) {
     await calm(); const w = await proposal(page); await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, w.id);
     await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await page.waitForFunction(() => /свадьбу/.test((window.__labCame.soft() || {}).text || '')); await shot('yes');
     await page.waitForFunction(() => !window.__labCame.soft(), null, { timeout: 30000 }); for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.ok(!(await page.evaluate(n => window.__labLife.shown().slice(n), w.shown)).some(e => e.type === 'marriage'), `${name}: о свадьбе сказано дважды`); }
+    await calm(); await under(page, name, shot);
     // a turn of life holds the clock: the chief drives a man out of the village, and the card waits for «Дальше»
     await calm(); const ex = await exile(page); await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, ex); const h0 = await page.evaluate(() => window.__labCame.count().hard);
     await page.locator(`#focus [data-ask-opt="${ex}:a"]`).click(); await page.waitForFunction(() => window.__labCame.open() && document.querySelector('#focus .sg-end [data-came-next]')); await shot('turn');
@@ -116,6 +127,7 @@ async function run(name, { opt, place, id, stage }) {
     assert.equal(q.key, 'life.marriage', 'после «да» — свадьба у костра'); assert.ok(q.cast.includes(w.who), 'на своей свадьбе нет пары'); assert.match(await page.locator('#cameSoft p').textContent(), /свадьбу/); await boardClean(page, 'ipad, свадьба после «да»', await page.locator('#stage .wn-tok').count(), ['#focus']);
     await page.waitForFunction(() => window.__labStage().phase !== 'soft'); for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.ok(!(await page.evaluate(n => window.__labLife.shown().slice(n), w.shown)).some(e => e.type === 'marriage'), 'о свадьбе сказано дважды'); }
   }
+  await calm(); await under(page, name, shot);
   assert.deepEqual(errs, [], name);
   console.log(`${name}: «${x.title}» — ${e.text} ${Math.round((Date.now() - T0) / 1000)} с`);
 }

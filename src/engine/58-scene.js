@@ -356,6 +356,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'dusk') duskDo(S, sc, e[1], e[2]); // ['dusk', mode, x]: the last year of the hero (58-dusk)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
+    else if (k === 'craft') craftDo(S, sc, e[1], e[2], e[3]); // ['craft', mode, x, y]: the hero's shop among people (58-scenes-craft)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
     else if (k === 'alone') aloneDo(S, sc, e[1], e[2]); // ['alone', mode, x]: a life without a village (58-alone)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)

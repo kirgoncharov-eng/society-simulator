@@ -230,15 +230,15 @@ const RAISE_NAME = { swing: 'качели', well: 'колодец', bath: 'ба�
 // «Моё дело» and the council name what the village waits for: from there the way leads here, to the map. The council's
 // answer goes on by itself (58-roles takes it as «править»), and the sheet opens when its card has closed.
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-cmd^="place:"],[data-ask-opt$=":build"]'); if (!t || t.disabled || !S || !heroOn()) return;
-  if (t.dataset.heroCmd) { ev.stopPropagation(); ev.preventDefault(); raiseGoTo(t.dataset.heroCmd.split(':')[1]); return; }
+  const t = ev.target.closest && ev.target.closest('[data-hero-cmd^="place:"],[data-hero-cmd^="shop:"],[data-ask-opt$=":build"]'); if (!t || t.disabled || !S || !heroOn()) return;
+  if (t.dataset.heroCmd) { ev.stopPropagation(); ev.preventDefault(); const [how, k] = t.dataset.heroCmd.split(':'); raiseGoTo(k, how === 'shop'); return; }
   const x = choiceAsks().find(y => y.id === +t.dataset.askOpt.split(':')[0]), id = x && x.id, k = x && x.wait; if (!k) return;
   let n = 0; const run = setInterval(() => { if (++n > 80 || !S || !heroOn()) return clearInterval(run); if (CHOICE.sent.has(id) && $('focus').hidden) { clearInterval(run); raiseGoTo(k); } }, 100);
 }, true);
-function raiseGoTo(k) {
-  const V = raiseSeen(), x = V && V.common && V.common.kinds.find(y => y.k === k); RAISE_UI.tab = 'common'; RAISE_UI.seenTab = 1;
+function raiseGoTo(k, shop = false) {
+  const V = raiseSeen(), x = shop ? raiseBiz().find(r => r.kind === k) : V && V.common && V.common.kinds.find(y => y.k === k); RAISE_UI.tab = shop ? 'biz' : 'common'; RAISE_UI.seenTab = 1;
   if (!$('focus').hidden) { $('focus').hidden = true; if (typeof CHOICE !== 'undefined') CHOICE.open = null; }
-  raiseOpen(true); if (x && !x.no) raiseEnter(k, true);
+  raiseOpen(true); if (x && !x.no) raiseEnter(k, shop ? 'business' : true);
 }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /^(input|textarea|select)$/i.test(e.target.tagName || '') || !raiseCamp()) return;

@@ -17089,6 +17089,87 @@ function woodlandView(S, g) {
   const cr = g.cutRight && g.cutRight.until > S.tick ? { from: (S._g.get(g.cutRight.o) || {}).name || null, until: g.cutRight.until } : null;
   return { cutRight: cr, ban: ban ? { kind: ban.kind, since: ban.t, cells: ban.cells.length, by: (S._a.get(ban.by) || {}).name || null } : null, grove: gr ? { place: ((S.places || []).find(p => p.id === gr.place) || {}).name, since: gr.t } : null, assarts: g.fields.filter(f => f.assart).length, cleared: g.cleared || 0, cold: g.coldRun || 0 };
 }
+/* ---------- Мирные «Замыслы»: «Своё дело» and «Поднять деревню» (docs/HERO.md, Фаза Б) ---------- */
+// «Моё дело» (58-aim) led a man with a roof and a family to one more thing only: the chief's place. Here are two lives as good
+// as that one. Neither is pressed on him: they are tabs that stand beside «Вырастить детей», and the chief's place stays last.
+// - «Своё дело»: logs and grain → a smokehouse, a loom or a tavern → a season with an income → goods for another village.
+//   The step he is at and what holds it back are read from the business itself (58-business businessCanFound, the shop's books).
+// - «Поднять деревню»: for one who has once spoken at the gathering for a common building: what the village lacks now
+//   (commonAsks, economyView), what stands by his thought, and what stood by his father's.
+// Read-only, no random numbers, like the whole of heroAim.
+const CRAFT_SEE = new WeakMap(); // the spots for a shop are looked for once a day, not at every glance of the page
+function craftFound(S) {
+  const H = S.hero, a = S._a.get(H.id), k = `${S.tick}|${H.id}|${Math.round(a.wealth * 10)}|${Math.round((H.logs || 0) * 10)}|${H.build ? H.build.k : ''}`;
+  let M = CRAFT_SEE.get(S); if (!M || M.k !== k) CRAFT_SEE.set(S, M = { k, rows: businessCanFound(S) }); return M.rows;
+}
+const craftFrame = (S, a, g) => (g.familySite && g.builds.find(b => b.id === g.familySite && b.state === 'building' && b.owner && b.owner.id === a.id)) || null;
+function craftAimOn(S, a, g) {
+  if (g.leader === a.id || a.age < 18 || unfree(a) || a.bond) return false;
+  return craftOwn(a, g).length > 0 || !!craftFrame(S, a, g) || heroRoof(S).live === 'own';
+}
+// what the shop lacks today, in plain words; '' — it works
+function craftHalt(S, a, g, b) {
+  if (g.thin) return 'Деревня голодает: сейчас не до торговли.';
+  if (b.kind === 'smokehouse') return (g.wood || 0) < 2 ? 'Для коптильни нет дров: в общем запасе меньше двух брёвен.' : (g.freshFood || 0) < 0.1 && craftIdle(S, b) > 20 ? 'Коптить нечего: в общем запасе нет свежей рыбы и мяса.' : '';
+  if (b.kind === 'loom') return (g.wool || 0) >= 0.1 ? (g.treasury <= g.members.length || (g.grain || 0) < 0.1 ? 'Шерсть есть, но деревне нечем платить за работу: хлеба в обрез.' : '') : animalCount(g, 'sheep') >= 1 ? 'Ткать не из чего: шерсть кончилась, овец стригут летом.' : 'Ткать не из чего: овец в деревне нет.';
+  return (g.grain || 0) < 1 ? 'Варить пиво не из чего: зерна в общем запасе нет.' : '';
+}
+const CRAFT_STEP = n => `Шаг ${n} из 4: `;
+function craftAim(S, a, g, out, push) {
+  const C = S.hero.craft, own = craftOwn(a, g), site = craftFrame(S, a, g);
+  if (!own.length && site) {
+    out.goal = `${CRAFT_STEP(2)}поставить ${SHOP_ACC[site.kind]}`;
+    out.block = `Сейчас: ${site.prog / site.need < 0.01 ? 'место выбрано, стены ещё не начали' : `готово ${Math.min(99, Math.floor(100 * site.prog / site.need))} из 100`}. ${constructionSeason(S, g) === 'open' ? 'Строят каждый день, пока вы дома.' : 'Зимой строят медленнее.'}`;
+    push(aimWork(S, a, 'hunt')); push(aimWork(S, a, 'field')); return out;
+  }
+  if (own.length) {
+    const b = own.slice().sort((p, q) => q.earned - p.earned)[0], days = S.tick - (b.built ?? S.tick), rich = b.earned >= 1 && days >= 90, sold = (C && C.sales) || 0, halt = craftHalt(S, a, g, b), goods = b.kind !== 'tavern';
+    out.goal = !rich ? `${CRAFT_STEP(3)}прожить сезон с доходом` : goods && !sold ? `${CRAFT_STEP(4)}продать товар в другую деревню` : `${ucFirst(CRAFT_SHOPS[b.kind])} кормит ваш двор`;
+    const got = b.earned >= 0.1 ? `${ucFirst(CRAFT_SHOPS[b.kind])} принесла вам ${fmtM(b.earned)}` : `${ucFirst(CRAFT_SHOPS[b.kind])} пока ничего не принесла`, gave = b.kept >= 1 ? `, а деревне сберегла ${fmtM(b.kept)} еды` : b.made >= 1 ? `, а деревню одела: полотна ${measN(b.made)}` : '';
+    const next = !rich ? days < 90 ? ` Первый сезон кончится через ${90 - days} ${pl(90 - days, 'день', 'дня', 'дней')}.` : '' : goods && !sold ? (() => { const x = craftBuyers(S, a, g)[0]; return x ? ` В «${x.q.name}» ${b.kind === 'loom' ? 'не хватает одежды' : 'туго с едой'}: оттуда могут приехать.` : ' Соседям ваш товар пока не нужен, или его мало.'; })() : '';
+    out.block = halt || `Сейчас: ${got[0].toLowerCase() + got.slice(1)}${gave}.${next}`;
+    const Y = C && C.levy, P = C && C.pupil && S._a.get(C.pupil.id), L = Y && S._a.get(Y.L), n = [halt ? `${got}${gave}.` : '', Y ? `Вы платите долю в общий амбар${L && L.id === g.leader ? `, и ${L.name} на вашей стороне` : ''}.` : '', P ? `У вас в подмастерьях ${P.name}.` : ''].filter(Boolean).join(' ');
+    if (n) out.note = n; if (P) out.who = [P.id];
+    if (halt && b.kind === 'smokehouse') push(aimWork(S, a, 'hunt'));
+    push({ k: 'open', label: 'Мой герой' }); return out;
+  }
+  const rows = craftFound(S), ready = r => !!r.cmd && a.wealth >= r.price + 0.4 && (r.buy < 0.05 || g.wood >= r.buy + 1), rank = r => (ready(r) ? 0 : r.cmd || /брёвен|Зерна/.test(r.no) ? 1 : 2), L = rows.slice().sort((p, q) => rank(p) - rank(q) || q.income - p.income || p.price - q.price), x = L[0];
+  if (!x) { out.block = 'Для своего дела пока нет места.'; return out; }
+  if (ready(x)) { // (what is just enough tonight is short at dawn: supper is eaten, the village takes a log)
+    out.goal = `${CRAFT_STEP(2)}поставить ${SHOP_ACC[x.kind]}`; out.block = `Сейчас: всё для начала есть. ${x.why} Постройка обойдётся в ${fmtM(x.price)} зерна${x.own >= 0.1 ? ` и ваши брёвна: ${String(Math.round(x.own * 10) / 10).replace('.', ',')}` : ''}.`;
+    for (const r of L.filter(ready).slice(0, 3)) push({ k: 'cmd', cmd: 'shop', arg: r.kind, label: `Заложить ${SHOP_ACC[r.kind]}` });
+    return out;
+  }
+  out.goal = `${CRAFT_STEP(1)}накопить брёвна и зерно`;
+  out.block = rank(x) === 1 ? x.cmd || /Зерна/.test(x.no) ? `На ${SHOP_ACC[x.kind]} нужно зерна: ${measN(x.price)}${x.buy > 0 ? ' вместе с платой за лес' : ''}, у вас ${measN(a.wealth)}${x.cmd ? ': в обрез' : ''}.` : `На ${SHOP_ACC[x.kind]} нужно брёвен: ${x.wood}. В общем запасе только ${Math.floor(g.wood)}.` : x.no;
+  push(aimWork(S, a, 'hunt')); push(aimWork(S, a, 'field')); push(aimWork(S, a, 'serve', 'Работать на общину'));
+  return out;
+}
+
+/* --- «Поднять деревню» --- */
+const builderStands = (S, g, l) => (l || []).filter(x => x.g === g.id && g.builds.some(b => b.id === x.bid && b.state !== 'ruin'));
+function builderAimOn(S, a, g) {
+  if (g.leader === a.id || a.age < PROPOSE_AGE || unfree(a)) return false;
+  const P = S.hero.prop; return !!P && ((P.n || 0) > 0 || (P.stands || []).length > 0 || builderStands(S, g, P.dad).length > 0) || g.builds.some(b => b.by === a.id && b.raised && b.kind === 'well' && b.state !== 'ruin'); // a well he dug himself is drunk from by all
+}
+const BUILDER_LACK = { food: 'еды', wood: 'дров и брёвен', cloth: 'одежды', tools: 'орудий', salt: 'соли' };
+const BUILDER_SEE = new WeakMap();
+function builderSpot(S, k) { let M = BUILDER_SEE.get(S); if (!M || M.t !== S.tick || M.id !== S.hero.id) BUILDER_SEE.set(S, M = { t: S.tick, id: S.hero.id }); return M[k] === undefined ? M[k] = !!raiseSpot(S, k, true) : M[k]; }
+function builderAim(S, a, g, out, push) {
+  const P = S.hero.prop || {}, mine = builderStands(S, g, P.stands), dad = builderStands(S, g, P.dad), O = commonOrder(S, g), names = l => aimList([...new Set(l.map(x => BUILD_NOM[x.k]))]);
+  const N = [mine.length ? `По вашему почину ${mine.length > 1 ? 'стоят' : 'стоит'} ${names(mine)}.` : '', dad.length ? `От родителей осталось: ${names(dad)}.` : ''].filter(Boolean);
+  out.goal = mine.length ? 'Деревня стала лучше, и это заметно' : 'Построить то, чего деревне не хватает';
+  if (O) { out.block = `Сейчас: ${O.begun ? `строят ${BUILD_ACC[O.k]}, готово ${O.pct} из 100` : `скоро возьмутся за ${BUILD_ACC[O.k]}`}.`; if (N.length) out.note = N.join(' '); push({ k: 'open', label: 'Мой герой' }); return out; }
+  const L = commonAsks(S, a, g, proposeNo).filter(x => builderSpot(S, x.k)), E = economyView(S, g).bottleneck, rest = Object.entries(P.rest || {}).filter(([k, t]) => S.tick - t < PROPOSE_REST && PROPOSE_K.includes(k)).sort((p, q) => q[1] - p[1])[0];
+  if (L.length) out.block = `Деревне пригодится ${BUILD_NOM[L[0].k]}: ${L[0].why}.`;
+  else if (rest) out.block = `Про ${BUILD_ACC[rest[0]]} сход уже отказал. Снова предложить можно через ${raiseDays(rest[1] + PROPOSE_REST - S.tick)}.`;
+  else out.block = 'Сейчас: просить деревню не о чем, всё нужное стоит.';
+  if (E && BUILDER_LACK[E.k]) N.unshift(`Хуже всего в деревне с запасом ${BUILDER_LACK[E.k]}.`);
+  if (N.length) out.note = N.join(' ');
+  for (const x of L) push({ k: 'cmd', cmd: 'place', arg: x.k, label: `Предложить ${BUILD_ACC[x.k]}`, tip: x.why });
+  if (!L.length) push({ k: 'open', label: 'Мой герой' });
+  return out;
+}
 /* ---------- ИВ2 «Моё дело на главном экране»: one aim, the nearest obstacle with people and numbers, 2–3 deeds ---------- */
 // The main screen of the campaign is built round what the player is after, not round the engine's tabs. heroAim reads the
 // views the engine already has (heroRoof, courtChoices, heroPower, heroGathering, heroFavors, heroPromises, heroWork,
@@ -17098,7 +17179,7 @@ function woodlandView(S, g) {
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', dusk: 'Успеть', hungry: 'Голодная зима', hold: 'Удержать власть', free: 'Ваша воля', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', mut: 'Против вас', dusk: 'Успеть', hungry: 'Голодная зима', hold: 'Удержать власть', free: 'Ваша воля', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей', elder: 'Старший на острове', craft: 'Своё дело', builder: 'Поднять деревню' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_SUPPER = 0.1; // measures eaten and lost before the order is carried out: with exactly the price at hand the deed would be refused
 const AIM_LOW = 3;
@@ -17289,6 +17370,8 @@ function aimOf(S, key, a, g) {
   if (key === 'mut') return mutAim(S, a, g, out, push); // «Против вас» (58-mut)
   if (key === 'dusk') return duskAim(S, a, g, out, push); // «Успеть» (58-dusk)
   if (key === 'elder') return elderAim(S, a, g, out, push); // «Старший на острове» (58-elder)
+  if (key === 'craft') return craftAim(S, a, g, out, push); // «Своё дело» (58-aim-craft)
+  if (key === 'builder') return builderAim(S, a, g, out, push); // «Поднять деревню»
   if (key === 'chief') return chiefAim(S, a, g, out, push); // Дело вождя (58-chief)
   if (key === 'bread') {
     const n = kidsOf(S, a), sp = a.spouse && S._a.get(a.spouse), chief = g.leader === a.id, sh = S.hero.share || 'mid';
@@ -17411,6 +17494,8 @@ function heroAim(S, pick) {
   if (R && !R.quiet && R.you && !mutOn(S) && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
+  if (craftAimOn(S, a, g)) open.push('craft'); // a trade and a village raised by his thought: as good a life as any other (58-aim-craft)
+  if (builderAimOn(S, a, g)) open.push('builder');
   if (dry && !wayOut) open.push('water');
   // the chief's place is an aim only for one who has chosen it. For the rest it is the last tab, and never the first thing on
   // the screen: a man who lives in peace with his chief is not told that his life is about throwing him down
@@ -19736,7 +19821,7 @@ const WORK_SCENE = {
   canvass: /^(power\.|crown\.|well\.talk|mut\.sign)/, court: /^(heart\.|yard\.parent|near\.court)/, help: /^(near\.|debt\.|ties\.)/, rule: /^(store\.|court\.|power\.|crown\.)/, learn: /^near\./
 };
 const paceYoung = S => { const H = S.hero; return chronOn(S) && !H.dead && !!H.task && !!WORK_SCENE[H.task.k] && S.tick - (H.since || 0) < PACE_YOUNG && (H.workN || 0) < PACE_YOUNG_N; };
-const paceOwnWork = (S, key) => !!(S.hero.task && WORK_SCENE[S.hero.task.k] && WORK_SCENE[S.hero.task.k].test(key));
+const paceOwnWork = (S, key) => key.startsWith('craft.') || !!(S.hero.task && WORK_SCENE[S.hero.task.k] && WORK_SCENE[S.hero.task.k].test(key));
 // is there room aside for one more request that nobody has to make
 const paceSide = S => { if (!chronOn(S)) return true; const L = (S.hero.sides || []).filter(t => S.tick - t < 360); return L.length < PACE_SIDE_YEAR && L.filter(t => S.tick - t < PACE_DAYS).length < PACE_SIDE; };
 // the clock stops (halt) or something is put aside (side): counted in one place
@@ -19794,7 +19879,7 @@ function paceNear(S, a, x) {
   if (x.k === 'ryadIn' || x.k === 'pledge') return 3;                                // grain and debts
   const sc = x.k === 'scene' && S.scenes && S.scenes.open.find(q => q.ask === x.id), who = sc ? Object.values(sc.cast) : [x.who];
   const own = who.map(id => S._a.get(id)).filter(Boolean).reduce((n, m) => Math.max(n, m.id === a.spouse || kin(m, a) ? 3 : bondOf(a, m) || bondOf(m, a) ? 2 : 0), 0);
-  return own + (sc && sc.work ? 2 : 0) + (sc && (SCENES[sc.key] || {}).tale ? 1 : 0);
+  return own + (sc && (sc.work || sc.key.startsWith('craft.')) ? 2 : 0) + (sc && (SCENES[sc.key] || {}).tale ? 1 : 0);
 }
 // the silence has lasted: the nearest of what waits aside is brought up, and the clock stops for it
 function paceRaise(S, a) {
@@ -21634,6 +21719,7 @@ function duskFire(S, a, why) {
   }
   // what stands in the village because he once spoke of it at the gathering (58-propose)
   for (const x of (H.prop && H.prop.stands) || []) if (g && x.g === g.id && !L.some(q => q.k === 'folk') && g.builds.some(b => b.id === x.bid && b.state !== 'ruin')) { const m = all.filter(q => q.age >= 16 && q.id !== a.spouse && q.mother !== a.id && q.father !== a.id).sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0) || p.id - q.id)[0]; if (m) add(6.3, m, 'folk', 'good', DUSK_FOLK[x.k](fa, (p, q) => fem(m, p, q))); }
+  if (g) craftFire(S, a, g, all, add); // whom his shop fed and clothed (58-scenes-craft)
   if (ruled >= 360 && g) { const m = all.filter(x => x.age >= 40 && x.id !== a.spouse && x.mother !== a.id && x.father !== a.id).sort((x, y) => y.age - x.age || x.id - y.id)[0], y = Math.floor(ruled / 360); if (m) add(6.8, m, 'ruled', (m.res || 0) > 0.4 ? 'bad' : 'good', (m.res || 0) > 0.4 ? `${duskYrs(y, 1)} ты ${fa('был', 'была')} вождём. Легче не стало, но и хуже видали` : `${duskYrs(y, 1)} ты ${fa('был', 'была')} вождём, ${one('ru', ['и по ночам мы спали', 'и ругали мы тебя каждый день. Значит, было за что держаться', 'а в очереди к колодцу всё равно ' + fa('стоял', 'стояла') + ' как все'])}`); }
   // one line each, the weightiest; no source twice over; good and bad words both, if there were both
   L.sort((p, q) => q.w - p.w || p.id - q.id); const lines = [], src = {}, who = new Set(); const take = x => { lines.push(x); who.add(x.id); src[x.k] = (src[x.k] || 0) + 1; };
@@ -21655,7 +21741,7 @@ function duskTag(a, m, x) {
   if (m.id === a.spouse) return f('ваш муж', 'ваша жена'); if (m.mother === a.id || m.father === a.id) return f('ваш сын', 'ваша дочь');
   const T = { 'dusk.foe': good ? 'вы помирились в последний год' : 'помириться вы не успели', foe: 'вы были в ссоре', 'dusk.word': good ? 'слово вы всё-таки сдержали' : 'слово вы не сдержали', 'word.kept': 'слово вы сдержали', 'word.broken': 'слово вы не сдержали',
     'near.sit': 'вы были рядом в плохой день', 'near.dig': 'вы были рядом в плохой день', 'near.loaf': 'вы были рядом в плохой день', 'near.built': 'вы вместе ставили избу', 'near.logs': 'вы вместе ставили избу', 'near.feed': 'вы вместе ставили избу', debt: f('был у вас в долгу', 'была у вас в долгу'), friend: f('ваш друг', 'ваша подруга'), winter: 'вы спорили за место вождя',
-    ruled: 'вы были вождём', folk: 'строили по вашему почину', hungry: 'помнит голодную зиму', sea: f('плавал с вами', 'плавала с вами'), 'dusk.shore': duskFirst(m) ? 'из первых лодок' : '', 'dusk.gone': f('жил далеко', 'жила далеко'), 'dusk.teach': f('ваш ученик', 'ваша ученица'), 'dusk.thanks': f('когда-то выручил вас', 'когда-то выручила вас') };
+    ruled: 'вы были вождём', folk: 'строили по вашему почину', 'craft.smokehouse': f('ел из вашей коптильни', 'ела из вашей коптильни'), 'craft.loom': f('носит ваше полотно', 'носит ваше полотно'), 'craft.tavern': f('сидел в вашей корчме', 'сидела в вашей корчме'), hungry: 'помнит голодную зиму', sea: f('плавал с вами', 'плавала с вами'), 'dusk.shore': duskFirst(m) ? 'из первых лодок' : '', 'dusk.gone': f('жил далеко', 'жила далеко'), 'dusk.teach': f('ваш ученик', 'ваша ученица'), 'dusk.thanks': f('когда-то выручил вас', 'когда-то выручила вас') };
   if (k === 'dusk.blame') return `вы обвинили ${f('его', 'её')} зря`; return T[k] || '';
 }
 const DUSK_FOLK = {
@@ -23916,6 +24002,7 @@ function heroInherit(S, H0, H) {
   if (H0.onWrong) H.onWrong = H0.onWrong;
   if (H0.decide) H.decide = 1;
   if (H0.leave) H.leave = { ...H0.leave }; // «Успеть»: with whom it was settled, or not (58-dusk)
+  craftInherit(S, H0, H); // his own trade: the buyers, the neighbours, whose thought the bath was (58-scenes-craft)
   nearInherit(S, H0, H); // «Соседи»: what the father did for others is returned to the heir
 }
 // the scripted «player» of tools/lineage-play.mjs and the hint on the page: the best match a person could court now
@@ -29421,6 +29508,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'dusk') duskDo(S, sc, e[1], e[2]); // ['dusk', mode, x]: the last year of the hero (58-dusk)
     else if (k === 'near') nearDo(S, sc, e[1], e[2], e[3]); // ['near', mode, role, x]: a neighbour's house (58-neighbours)
     else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
+    else if (k === 'craft') craftDo(S, sc, e[1], e[2], e[3]); // ['craft', mode, x, y]: the hero's shop among people (58-scenes-craft)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
     else if (k === 'alone') aloneDo(S, sc, e[1], e[2]); // ['alone', mode, x]: a life without a village (58-alone)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
@@ -30146,6 +30234,341 @@ function callGives(S, sc, e, add) {
   else if (m === 'pay') add(`из общего запаса −${c.vt}`, 'pay'); else if (m === 'home') add(`−${countN(Math.max(1, c.nf || c.n))} в деревне`, 'pay');
   else if (m === 'sulk') add(`${S._a.get(sc.cast.m).name} затаит обиду`, 'bad'); else if (m === 'help') add(`${S._a.get(sc.cast.m).name} станет приходить на общую работу`, 'good'); else if (m === 'creed') add('в деревне останется одна вера', 'good');
 }
+/* ---------- «Общество отвечает на ваше дело»: the smokehouse, the loom, the tavern among people (docs/HERO.md, Фаза Б) ---------- */
+// A family business (58-business) earned in silence: nobody minded its smoke, nobody came to buy, the chief never asked what
+// falls to the common barn. Here the village answers. Not a new game beside the old one: ordinary scenes under the one budget
+// of 58-chronicler, and every one stands on a fact that can be checked in the world:
+// - smoke:  the hero's smokehouse works, and somebody else's living house is closer than CRAFT_SMOKE steps;
+// - buyer:  a living village within a trader's walk is short of what the shop has really made, and has goods to spare for it;
+// - share:  he is not the chief, and the shop has earned a noticeable sum since this was last spoken of;
+// - debt:   a villager with an empty larder, and the hero has something to lend;
+// - raw:    the shop has stood idle while what it needs is in the village: in the forest, in the herd, in a fisher's larder;
+// - heir:   the one who dealt with the father comes to the child (heir.craft).
+// Nothing comes from nowhere: goods go from store to store, logs are felled in the forest, wool given early is missing at the
+// summer shearing. What goes on for months (the levy, the pupil, the wool owed) lives in S.hero.craft and runs in craftDay.
+const CRAFT_SMOKE = 22;                 // steps: closer than this the smoke is in the windows
+const CRAFT_IDLE = 45;                  // days without a batch before anybody speaks of it
+const CRAFT_ASK = 3;                    // measures earned before the chief thinks of the common barn
+const CRAFT_LEVY = 0.2, CRAFT_WAGE = 0.3; // a fifth of the income; what a pupil gets a month
+const CRAFT_SHOPS = { smokehouse: 'коптильня', loom: 'ткацкая', tavern: 'корчма' };
+const CRAFT_GEN = { smokehouse: 'коптильни', loom: 'ткацкой', tavern: 'корчмы' }, CRAFT_IN = { smokehouse: 'в коптильне', loom: 'в ткацкой', tavern: 'в корчме' };
+const craftState = S => S.hero.craft || (S.hero.craft = { w: {}, folk: [], sales: 0 });
+const craftOwn = (a, g) => ((g && g.builds) || []).filter(b => b.familyWork && b.owner && b.owner.type === 'family' && b.owner.id === a.id && !b.closed && (b.state === 'standing' || b.state === 'worn') && CRAFT_SHOPS[b.kind]);
+const craftSum = (a, g) => craftOwn(a, g).reduce((s, b) => s + (b.earned || 0), 0);
+const craftIdle = (S, b) => { const w = S.hero.craft && S.hero.craft.w[b.id]; return w ? S.tick - w.t : 0; };
+const craftHome = (S, a) => { const g = yardGroup(S, a); return g && g.home && a.age >= 16 && !awayOf(S, a) && !g.thin ? g : null; };
+const craftFolk = (S, g, a) => mirAdults(S, g, a).filter(m => m.id !== a.spouse && m.mother !== a.id && m.father !== a.id && !awayOf(S, m));
+const craftMean = (L, x) => (L.length ? L.reduce((s, m) => s + (m.trust[x.id] || 0), 0) / L.length : 0);
+const craftLevy = S => { const C = S.hero.craft; return C && C.levy ? C.levy : null; };
+// how the gathering would take his side: what people think of him, whether he pays into the common barn
+const craftVoice = (S, g, a, o) => { const L = assentVoters(S, g).filter(m => m !== a && m !== o); return clamp(0.48 + 0.8 * (craftMean(L, a) - (o ? craftMean(L, o) : 0)) + (craftLevy(S) ? 0.15 : 0), 0.15, 0.9); };
+const craftLean = (S, g, kind) => { const v = economyView(S, g)[kind === 'loom' ? 'cloth' : 'food']; return v && (v.status === 'short' || v.status === 'tight') ? v.status : ''; };
+
+// each comes in its own weeks (yardDay), not all in one month. For the checks (tools/craft-path-check.mjs): the scene is tried
+// today, by the same conditions; null — there is no honest reason for it
+const CRAFT_NOW = new WeakSet(), craftHour = (S, key) => CRAFT_NOW.has(S) || yardDay(S, key);
+function craftTry(S, k) {
+  const a = S._a.get(S.hero.id), def = SCENES[k]; CRAFT_NOW.add(S);
+  try { const c = a && def && def.when(S, a); return c ? sceneOpen(S, def, c, a, 1) : null; } finally { CRAFT_NOW.delete(S); }
+}
+/* --- what the scenes read --- */
+// whose windows the smoke goes into: a living house of another family, the nearest first
+function craftSmoked(S, a, g, b) {
+  return g.houses.filter(h => !h.ruined && h.owner && dist(h, b) < CRAFT_SMOKE).map(h => [S._a.get(h.owner), dist(h, b)])
+    .filter(([m]) => m && m.group === g.id && m.age >= 18 && m !== a && m.id !== a.spouse && m.mother !== a.id && m.father !== a.id && !awayOf(S, m) && !unfree(m)).sort((p, q) => p[1] - q[1] || p[0].id - q[0].id).map(x => x[0]);
+}
+// a village that lacks what the shop makes, can be walked to, bears no war against us and has goods to spare
+const CRAFT_PAY = ['wood', 'salt', 'stone', 'tools', 'pots', 'food'], CRAFT_WORTH = { smokehouse: 1.3, loom: 3 };
+function craftBuyers(S, a, g) {
+  const out = [];
+  for (const b of craftOwn(a, g)) {
+    if (!CRAFT_WORTH[b.kind]) continue;
+    const cloth = b.kind === 'loom', made = cloth ? b.made || 0 : b.kept || 0, have = Math.min(cloth ? g.cloth || 0 : g.curedFood || 0, made); if (have < 3) continue;
+    for (const q of S.groups) {
+      if (q === g || q.dead || !q.home || q.thin && cloth || q.members.length < 4) continue;
+      const d = dist(q.home, g.home); if (d > 460 || (S.hostility[key(g.id, q.id)] || 0) > 0.5) continue;
+      const lack = craftLean(S, q, b.kind); if (!lack || !reach(S, g.home.x, g.home.y, q.home.x, q.home.y)) continue;
+      const B = q.members.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.wealth >= 2 && !unfree(m) && !awayOf(S, m) && !m.car && !m.war && !m.sea).sort((x, y) => (y.id === q.leader) - (x.id === q.leader) || y.wealth - x.wealth || x.id - y.id)[0]; if (!B) continue;
+      const x = Math.floor(Math.min(have * 0.6, 8, cloth ? Math.max(2, q.members.length * 0.4) : 8)); if (x < 2) continue;
+      let best = null;
+      for (const Y of CRAFT_PAY) {
+        if (Y === 'food' && !cloth) continue;
+        const spare = Math.floor(surplus(q, Y)), y = Math.min(spare, Math.max(1, Math.floor(x * CRAFT_WORTH[b.kind] / BASE[Y]))); if (y < 1 || y * BASE[Y] < x * CRAFT_WORTH[b.kind] * 0.5) continue;
+        const v = y * valueOf(g, Y); if (!best || v > best.v) best = { Y, y, v, more: Math.min(spare, y + Math.max(1, Math.round(y * 0.25))) };
+      }
+      if (best) out.push({ b, q, B, d, lack, x, ...best });
+    }
+  }
+  return out.sort((p, q) => (q.lack === 'short') - (p.lack === 'short') || p.d - q.d || p.q.id - q.q.id);
+}
+// the shop stands idle, and what it lacks is within reach. k: wood | fish | goat | wool; R: with whom to settle it
+function craftRaw(S, a, g) {
+  const L = craftFolk(S, g, a).filter(m => (m.trust[a.id] || 0) >= -0.1), by = f => L.filter(m => f(m) > 0).sort((p, q) => f(q) + (q.trust[a.id] || 0) - f(p) - (p.trust[a.id] || 0) || p.id - q.id)[0];
+  for (const b of craftOwn(a, g)) {
+    if (craftIdle(S, b) < CRAFT_IDLE) continue;
+    if (b.kind === 'smokehouse') {
+      const fresh = g.freshFood || 0;
+      if ((g.wood || 0) < 2 && fresh >= 0.5) {
+        if (g.woodCell == null || forestAvailable(S, g.woodCell, false) < 4) continue;
+        const R = by(m => (m.age < 60 ? (m.job === 'wood' ? 1 : 0) + ((m.xp && m.xp.wood) || 0) + 0.1 : 0)); if (R) return { b, k: 'wood', R, v: 3, all: 4, pay: 2 };
+      } else if (fresh < 0.1 && (g.wood || 0) >= 2 && (g.grain || 0) >= g.members.length + 4) {
+        const F = by(m => (m.job === 'fish' && m.wealth >= 5 ? 1 : 0)); if (F) return { b, k: 'fish', R: F, v: 3, all: 0, pay: 0.5 };
+        const H = by(m => (herdOf(m) >= 1.5 && (g.goats || 0) >= 2 ? herdOf(m) : 0)); if (H) return { b, k: 'goat', R: H, v: GOAT_VALUE, all: (g.herdC || 0) >= 1 && (g.goats || 0) >= 2 ? GOAT_VALUE : 0, pay: 0.5 };
+      }
+    } else if (b.kind === 'loom') {
+      const sheep = animalCount(g, 'sheep'); if ((g.wool || 0) >= 0.1 || sheep < 2 || seasonOf(S.tick, S.climate) === 2 || g.treasury < g.members.length + 1 || (g.grain || 0) < 1 || S.hero.craft.fleece) continue;
+      const R = by(m => ((m.livestock && m.livestock.sheep) || 0) + (m.job === 'herd' ? 0.5 : 0)); if (R) return { b, k: 'wool', R, v: Math.min(1.2, yardNum(sheep * 0.2)), all: Math.min(1.5, yardNum(sheep * 0.3)), pay: 0.5 };
+    }
+  }
+  return null;
+}
+
+/* --- the door: ['craft', mode, …] --- */
+function craftDo(S, sc, mode, x, y) {
+  const C = craftState(S), a = S._a.get(S.hero.id), g = S._g.get(a.group), c = sc.c; if (!g) return;
+  for (const id of Object.values(sc.cast)) if (id !== a.id) C.folk = [...C.folk.filter(i => i !== id), id].slice(-12); // those who had to do with his shop
+  if (mode === 'sell') {
+    const q = S._g.get(c.q); if (!q) return; const n = sceneVal(sc, x), p = sceneVal(sc, y);
+    if (c.cloth) { g.cloth -= n; q.cloth = (q.cloth || 0) + n; } else { g.curedFood -= n; g.treasury -= n; q.treasury += n; q.curedFood = (q.curedFood || 0) + n; }
+    addStock(q, c.Y, -p); addStock(g, c.Y, p); C.sales++; C.buyer = sc.cast.B;
+    log(S, 'trade', `«${q.name}» берёт ${c.cloth ? 'полотно' : 'копчёное'} у ${nameCase(a, 'genitive')}`, g.home.x, g.home.y, g.hue, { who: [a.id, sc.cast.B], gs: [g.id, q.id], why: sent([`в «${q.name}» ${c.cloth ? 'мало одежды' : 'туго с едой'}`, `в «${g.name}» привезли ${qty(p, c.Y)}`]) });
+  } else if (mode === 'levy') C.levy = { g: g.id, L: sc.cast.L, until: S.tick + 360, e: craftSum(a, g), paid: 0 };
+  else if (mode === 'pupil') C.pupil = { id: sc.cast.D, g: g.id, bid: c.bid, until: S.tick + 360 };
+  else if (mode === 'raw') {
+    const v = x === 'all' ? c.all : c.v, R = S._a.get(sc.cast.R);
+    if (c.k === 'wood') { const got = cutWood(S, g, g.woodCell, v, false); addStock(g, 'wood', got); S.stats.timberCut = (S.stats.timberCut || 0) + got; }
+    else if (c.k === 'wool') { g.wool = (g.wool || 0) + v; C.fleece = { g: g.id, v, y: g.shearYear ?? -1 }; }
+    else {
+      if (c.k === 'goat') { if (x === 'all') g.herdC -= 1; else R.herd -= 1; g.goats -= 1; }
+      animalFoodIn(g, v);
+      // measure for measure: the barn gives grain back. A fisher's catch leaves his own larder, so his store stays what it was
+      if (x !== 'all') { g.treasury -= v; g.grain -= v; if (c.k === 'goat') R.wealth += v; }
+    }
+  }
+}
+// …and the same told on the card
+function craftGives(S, sc, e, add) {
+  const c = sc.c, m = e[1];
+  if (m === 'sell') { add(`из общего запаса уйдёт ${c.cloth ? `полотна ${sceneVal(sc, e[2])}` : `${fmtM(sceneVal(sc, e[2]))} копчёного`}`, 'pay'); add(`в общий запас придёт ${qty(sceneVal(sc, e[3]), c.Y)}`, 'gain'); }
+  else if (m === 'levy') add('пятая часть дохода — в общий амбар, целый год', 'pay');
+  else if (m === 'pupil') add(`каждый месяц ${fmtM(CRAFT_WAGE)} за работу, целый год`, 'pay');
+  else if (m === 'raw') add(c.k === 'wood' ? `в общий запас лягут брёвна: ${e[2] === 'all' ? c.all : c.v}` : c.k === 'wool' ? `шерсть будет сейчас, но летом её настригут меньше` : 'коптильне будет что коптить', 'gain');
+}
+
+/* --- what goes on for months --- */
+function craftDay(S) {
+  const H = S.hero, a = H && H.decide && !H.dead && S._a.get(H.id), g = a && a.group && S._g.get(a.group); if (!g || g.dead) return;
+  const L = craftOwn(a, g); if (!L.length && !H.craft) return;
+  const C = craftState(S);
+  for (const b of L) { const w = C.w[b.id] || (C.w[b.id] = { p: b.processed || 0, t: S.tick }); if ((b.processed || 0) > w.p) { w.p = b.processed; w.t = S.tick; } }
+  // the wool given before its time is missing at the shearing
+  const F = C.fleece, fg = F && S._g.get(F.g); if (F && (!fg || fg.dead)) delete C.fleece; else if (F && (fg.shearYear ?? -1) > F.y) { const v = Math.min(F.v, fg.wool || 0); fg.wool = (fg.wool || 0) - v; F.v -= v; if (F.v < 0.01 || S.tick % 360 > 300) delete C.fleece; }
+  if (S.tick % 30 !== 7) return;
+  const Y = C.levy;
+  if (Y) {
+    const E = craftSum(a, g), T = S._a.get(Y.L);
+    if (Y.g !== g.id || !L.length) delete C.levy; // he has left, or there is nothing to pay from
+    else {
+      const v = Math.min(Math.max(0, E - Y.e) * CRAFT_LEVY, Math.max(0, a.wealth - 0.5)); Y.e = E;
+      if (v > 0) { a.wealth -= v; g.treasury += v; Y.paid += v; }
+      if (S.tick >= Y.until) {
+        delete C.levy; if (T && T !== a) bump(T, a, 0.1); a.rep = clamp((a.rep || 0) + 0.03, -1, 1);
+        const t = `Год ${fem(a, 'отдавал', 'отдавала')} в общий амбар долю со своего дела: ${fmtM(Y.paid)}`; bio(S, a, 'deal', t); note(S, 'deal', `${a.name}: год в общий амбар шла доля со своего дела`, g.home.x, g.home.y, g.hue, { who: [a.id, ...(T ? [T.id] : [])], gs: [g.id], why: `Всего ${fmtM(Y.paid)}.` });
+      }
+    }
+  }
+  const P = C.pupil, m = P && S._a.get(P.id);
+  if (P && (!m || m.group !== g.id || P.g !== g.id || !L.some(b => b.id === P.bid))) delete C.pupil;
+  else if (P && a.wealth < CRAFT_WAGE + 0.5) { delete C.pupil; bump(m, a, -0.1); note(S, 'deal', `${m.name} уходит из подмастерьев: платить нечем`, a.x, a.y, g.hue, { who: [a.id, m.id], gs: [g.id] }); }
+  else if (P) {
+    a.wealth -= CRAFT_WAGE; m.wealth += CRAFT_WAGE; a.energy = clamp((a.energy || 0) + 0.01, 0, 1); (m.xp || (m.xp = {})).craft = Math.min(1, (m.xp.craft || 0) + 0.03); m.skill = clamp(m.skill + 0.003, 0, 1);
+    if (S.tick >= P.until) { delete C.pupil; bump(m, a, 0.15); bond(S, m, a, 'friend', `${fem(a, 'взял', 'взяла')} в подмастерья в голодный год`, 0.5); note(S, 'deal', `${m.name} отработал${m.sex === 'f' ? 'а' : ''} год подмастерьем и ${fem(m, 'встал', 'встала')} на ноги`, a.x, a.y, g.hue, { who: [a.id, m.id], gs: [g.id] }); }
+  }
+}
+
+/* --- 1. the smoke --- */
+sceneAdd({
+  key: 'craft.smoke', ambient: true, who: 'N', near: ['N'], cool: 540, days: 5,
+  when(S, a) {
+    if (!craftHour(S, 'craft.smoke')) return null; const g = craftHome(S, a); if (!g) return null;
+    for (const b of craftOwn(a, g)) {
+      if (b.kind !== 'smokehouse' || !(b.processed > 0) || craftIdle(S, b) > CRAFT_IDLE) continue;
+      const N = craftSmoked(S, a, g, b).find(m => !echoMem(S, `smoke:${b.id}:${m.id}`)); if (!N) continue;
+      return { N: N.id, bid: b.id, g: g.id, v: 1.5, more: 2.5, vt: fmtM(1.5), mt: fmtM(2.5), p: craftVoice(S, g, a, N), levy: craftLevy(S) ? 1 : 0, steps: Math.max(3, Math.round(Math.min(...g.houses.filter(h => h.owner === N.id && !h.ruined).map(h => dist(h, b))))) };
+    }
+    return null;
+  },
+  roles: { hero: 'hero', N: (S, c) => c.N },
+  need(S, c, sc, a) { const g = S._g.get(sc.g), b = g && g.builds.find(x => x.id === c.bid); return b && craftOwn(a, g).includes(b) && craftSmoked(S, a, g, b).some(m => m.id === sc.cast.N) ? '' : 'дым больше никому не мешает'; },
+  prep(S, c) { S.scenes.mem[`smoke:${c.bid}:${c.N}`] = 1; },
+  title: '{N} {N?пришёл|пришла} из-за дыма вашей коптильни',
+  why: (S, c) => [`от коптильни до избы {N.gen} шагов ${c.steps}`, '«Рубахи пахнут рыбой, — говорит {N}. — И хлеб. И я»', c.levy ? 'вы платите долю в общий амбар, и на сходе это помнят' : 'рыба в общем запасе тоже ваша работа'],
+  opts: [
+    { id: 'a', label: 'Отдать из своей доли: {=vt} копчёного', then: 'Дым останется, а разговоров станет меньше.', need: (S, c, sc, a) => a.wealth >= c.v + 0.5,
+      do: [['grain', 'hero', 'N', '=v'], ['trust', 'N', 'hero', 0.12], ['craft', 'know']], say: '{N} нюхает рыбу, потом рубаху. «Ладно, — говорит {N?он|она}. — Раз уж всё равно пахнет»' },
+    { id: 'b', label: 'Пусть решит сход', then: 'Одни скажут про дым, другие про рыбу зимой.', need: (S, c, sc, a) => a.wealth >= c.more + 0.5,
+      roll: { or: ['сход за вас', 'сход за соседа'], p: (S, c) => c.p, win: [['rep', 'hero', 0.02], ['trust', 'N', 'hero', -0.06], ['craft', 'know']], lose: [['grain', 'hero', 'N', '=more'], ['rep', 'hero', -0.02], ['trust', 'N', 'hero', 0.03], ['craft', 'know']],
+        winSay: 'Сход вспоминает прошлую зиму и копчёную рыбу. {N.dat} советуют закрывать ставни', loseSay: 'Сход нюхает воздух и решает: {N.dat} причитается. {hero} {you?отдаёт|отдаёте} {=mt}' } },
+    { id: 'c', label: 'Сказать: «Дым как дым»', then: '{N} запомнит. И окна у {N?него|неё} те же.',
+      do: [['trust', 'N', 'hero', -0.18], ['bond', 'N', 'hero', 'rival', '{hero?дымил|дымила} мне в окна и слушать не {hero?стал|стала}', 0.4], ['rep', 'hero', -0.02], ['craft', 'know']], say: '{N} уходит и громко закрывает ставни. Одну, потом вторую. Потом открывает и закрывает ещё раз' }
+  ],
+  def: 'c'
+});
+
+/* --- 2. the buyer from another village --- */
+sceneAdd({
+  key: 'craft.buyer', ambient: true, who: 'B', near: [], cool: 420, days: 5,
+  when(S, a) {
+    if (!craftHour(S, 'craft.buyer') || S.tick % 3 && !CRAFT_NOW.has(S)) return null; const g = craftHome(S, a); if (!g || !craftOwn(a, g).length) return null;
+    const x = craftBuyers(S, a, g)[0]; if (!x) return null;
+    const cloth = x.b.kind === 'loom', fee = Math.max(0.5, yardNum(x.x * CRAFT_WORTH[x.b.kind] * 0.12)), lean = craftLean(S, g, x.b.kind), L = g.leader !== a.id && S._a.get(g.leader);
+    return { B: x.B.id, bid: x.b.id, g: g.id, q: x.q.id, qn: x.q.name, cloth: cloth ? 1 : 0, x: x.x, xt: cloth ? `${x.x} ${pl(x.x, 'отрез', 'отреза', 'отрезов')} полотна` : `${fmtM(x.x)} копчёного`, Y: x.Y, y: x.y, more: x.more, yt: qty(x.y, x.Y), mt: qty(x.more, x.Y), fee, ft: fmtM(fee), half: yardNum(fee / 2), ht: fmtM(yardNum(fee / 2)), lean: lean ? 1 : 0, chief: L ? [L.id] : [], Ln: L ? L.name : '', all: yardIds(S, a, []) };
+  },
+  roles: { hero: 'hero', B: (S, c) => c.B },
+  need(S, c, sc, a) { const g = S._g.get(c.g), q = S._g.get(c.q), B = S._a.get(sc.cast.B); return !q || q.dead || !B || B.group !== q.id ? 'покупатель ушёл' : a.group !== c.g || !craftOwn(a, g).some(b => b.id === c.bid) ? 'дело больше не ваше' : (c.cloth ? g.cloth || 0 : g.curedFood || 0) < c.x || stockOf(q, c.Y) < c.more || (S.hostility[key(g.id, q.id)] || 0) > 0.5 ? 'менять больше нечего' : ''; },
+  title: (S, c) => `{B} из «${c.qn}» {B?приехал|приехала} за ${c.cloth ? 'вашим полотном' : 'вашим копчёным'}`,
+  why: (S, c) => [c.cloth ? `в «${c.qn}» не хватает одежды` : `в «${c.qn}» туго с едой`, `за ${c.xt} дают: ${c.yt}. Вам за хлопоты ${c.ft} зерна`, c.lean ? (c.cloth ? 'в вашей деревне самим не хватает одежды' : 'в вашей деревне самим туго с едой') : c.cloth ? 'своим одежды хватает' : 'своим еды хватает'],
+  opts: [
+    { id: 'a', label: 'Ударить по рукам', then: (S, c) => (c.lean ? `Сделка хорошая. ${c.Ln ? `${c.Ln} и соседи` : 'Соседи'} посчитают, что ушло от них.` : 'Обе деревни при своём, и вы тоже.'),
+      do: (S, c) => [['craft', 'sell', '=x', '=y'], ['grain', 'B', 'hero', '=fee'], ['trust', 'B', 'hero', 0.12], ['hostile', '=g', '=q', -0.1], ...(c.lean ? [['trustAll', '=all', 'hero', -0.04], ['trustAll', '=chief', 'hero', -0.1]] : [['rep', 'hero', 0.02]])],
+      say: (S, c) => (c.lean ? '{B} грузит и торопится, пока никто не передумал. Соседи стоят у ворот и считают мешки' : '{B} пробует, щупает, нюхает и ни к чему не может придраться. Видно, что старал{B?ся|ась}') },
+    { id: 'b', label: (S, c) => `Позвать ${c.Ln ? nameCase(S._a.get(c.chief[0]) || { name: c.Ln, sex: 'm' }, 'accusative') : 'вождя'} торговаться`, then: (S, c) => `Деревня получит больше: ${c.mt}. Вам достанется меньше.`, need: (S, c) => c.chief.length > 0 && S._a.has(c.chief[0]),
+      do: (S, c) => [['craft', 'sell', '=x', '=more'], ['grain', 'B', 'hero', '=half'], ['trust', 'B', 'hero', 0.04], ['hostile', '=g', '=q', -0.1], ['trustAll', '=chief', 'hero', 0.1], ...(c.lean ? [['trustAll', '=all', 'hero', -0.01]] : [['rep', 'hero', 0.02]])], say: 'Торгуются до темноты. К ночи обе стороны уверены, что обманули друг друга, и расходятся довольные' },
+    { id: 'c', label: 'Отказать: самим пригодится', then: (S, c) => (c.lean ? 'Свои это услышат. В «{=qn}» тоже.' : 'Своим и так хватает. В «{=qn}» это поймут по-своему.'),
+      do: (S, c) => [['trust', 'B', 'hero', -0.08], ['hostile', '=g', '=q', 0.05], ...(c.lean ? [['trustAll', '=all', 'hero', 0.03], ['trustAll', '=chief', 'hero', 0.05]] : []), ['craft', 'know']], say: '{B} разворачивает пустую телегу. Пустая она скрипит громче' }
+  ],
+  def: 'c'
+});
+
+/* --- 3. what falls to the common barn --- */
+sceneAdd({
+  key: 'craft.share', ambient: true, who: 'L', near: ['L'], cool: 540, days: 5,
+  when(S, a) {
+    if (!craftHour(S, 'craft.share')) return null; const g = craftHome(S, a), L = g && g.leader !== a.id && S._a.get(g.leader); if (!L || L.id === a.spouse || L.age < 16 || awayOf(S, L) || craftLevy(S) || (S.oaths || []).some(o => o.st === 'open' && o.k === 'vow' && o.by === a.id && o.what.do === 'grain')) return null;
+    const own = craftOwn(a, g), E = craftSum(a, g), got = E - ((S.hero.craft && S.hero.craft.told) || 0); if (!own.length || got < CRAFT_ASK) return null;
+    const lean = craftLean(S, g, 'smokehouse'), v = L.trust[a.id] || 0, b = own.sort((p, q) => q.earned - p.earned)[0], pk = `share:${seasonKey(S)}`, M = sceneState(S).mem; // a friend asks seldom, one whose barn is empty asks soon: one throw a season
+    if (!(pk in M)) M[pk] = dramaRoll(S, pk) < 0.3 + (v < 0.2 ? 0.3 : 0) + (lean ? 0.35 : 0) ? 1 : 0; if (!M[pk]) return null;
+    const n = clamp(Math.round(got * 0.4), 2, 8);
+    return { L: L.id, bid: b.id, k: b.kind, g: g.id, E, got: fmtM(yardNum(got)), v: n, vt: fmtM(n), lean: lean ? 1 : 0, cold: v < 0 ? 1 : 0, cross: g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m !== L && m.age >= 18 && ((m.res || 0) > 0.4 || (m.trust[L.id] || 0) < -0.1)).map(m => m.id) };
+  },
+  roles: { hero: 'hero', L: (S, c) => c.L },
+  need(S, c, sc, a) { const g = S._g.get(sc.g); return g.leader !== sc.cast.L ? 'вождь уже другой' : craftOwn(a, g).some(b => b.id === c.bid) ? '' : 'дело больше не ваше'; },
+  prep(S, c) { craftState(S).told = c.E; },
+  title: '{L} {L?пришёл|пришла} поговорить о доле с вашего дела',
+  why: (S, c) => [`${CRAFT_SHOPS[c.k]} принесла вам ${c.got}`, c.lean ? 'в общем амбаре хлеба мало' : 'амбар не пуст, но вождю всегда мало', c.cold ? '{L} вам не доверяет и считает вслух' : `«${c.k === 'loom' ? 'Шерсть общая' : c.k === 'tavern' ? 'Зерно общее' : 'Рыба общая, дрова общие'}, — говорит {L}. — А доход чей?»`],
+  opts: [
+    { id: 'a', label: 'Платить долю: каждую пятую меру', then: 'Вождь будет сильнее. И на вашей стороне, пока вы платите.',
+      do: [['craft', 'levy'], ['trust', 'L', 'hero', 0.15], ['glory', 'L', 0.3], ['rep', 'hero', 0.02]], say: '{L} кивает и говорит, что так и думал{L?|а}. По дороге домой {L?он|она} рассказывает об этом каждому забору' },
+    { id: 'b', label: 'Пообещать в амбар {=vt} один раз', then: 'Слово дано при вожде: сдержать придётся.',
+      do: [['vow', 'hero', 'L', { do: 'grain', v: '=v', at: 'gather' }, 180], ['trust', 'L', 'hero', 0.05]], say: '«Один раз», — {you?говорит|говорите} {hero}. «Один», — повторяет {L}. Каждый слышит своё' },
+    { id: 'c', label: 'Отказать: дело ваше', then: (S, c) => (c.cross.length > 1 ? '{L} запомнит. Те, кому {L?он|она} не по душе, тоже.' : '{L} запомнит.'),
+      do: [['trust', 'L', 'hero', -0.18], ['bond', 'L', 'hero', 'rival', 'не {hero?дал|дала} доли в общий амбар', 0.35], ['trustAll', '=cross', 'hero', 0.06], ['craft', 'know']], say: '«Твоё так твоё», — говорит {L} и ещё раз оглядывает стены, будто прикидывает, чьи они' }
+  ],
+  def: 'b'
+});
+
+/* --- 4. a debt at the door --- */
+sceneAdd({
+  key: 'craft.debt', ambient: true, who: 'D', near: ['D'], cool: 480, days: 4,
+  when(S, a) {
+    if (!craftHour(S, 'craft.debt') || a.wealth < 5) return null; const g = craftHome(S, a), b = g && craftOwn(a, g)[0]; if (!b) return null;
+    const D = craftFolk(S, g, a).filter(m => m.wealth < 2 && m.age < 65 && !m.bond && (m.trust[a.id] || 0) >= -0.15 && !grainTo(S, a.id).some(o => o.by === m.id) && !(S.oaths || []).some(o => o.by === m.id && o.st === 'open' && o.k === 'grain') && !echoMem(S, `cdebt:${m.id}`)).sort((x, y) => x.wealth / tiesMouths(S, x) - y.wealth / tiesMouths(S, y) || x.id - y.id)[0]; if (!D) return null;
+    const v = Math.min(3, Math.floor(a.wealth * 0.3)), W = craftFolk(S, g, a).filter(m => m !== D).sort((x, y) => (y.trust[D.id] || 0) - (x.trust[D.id] || 0) || x.id - y.id)[0]; // a loan is given before somebody
+    return { D: D.id, bid: b.id, k: b.kind, v, vt: fmtM(v), dh: fmtM(yardNum(Math.max(0, D.wealth))), bare: D.wealth < 0.1 ? 1 : 0, n: tiesMouths(S, D), wit: W ? [W.id] : [], wn: W ? nameCase(W, 'prepositional') : '', free: S.hero.craft && S.hero.craft.pupil ? 0 : 1, broke: D.oathsBroken || 0 };
+  },
+  roles: { hero: 'hero', D: (S, c) => c.D },
+  need(S, c, sc, a) { return craftOwn(a, S._g.get(sc.g)).some(b => b.id === c.bid) ? '' : 'дело больше не ваше'; },
+  prep(S, c) { S.scenes.mem[`cdebt:${c.D}`] = 1; },
+  title: (S, c) => `{D} стоит ${c.k === 'tavern' ? 'в вашей корчме и ничего не заказывает' : `у вашей ${CRAFT_GEN[c.k]} и не уходит`}`,
+  why: (S, c) => [`${c.bare ? 'у {D.gen} дома пусто' : `у {D.gen} дома ${c.dh}`}${c.n > 1 ? `, а кормить ${c.n} ${pl(c.n, 'рот', 'рта', 'ртов')}` : ''}`, '«Мне бы до жатвы, — говорит {D}. — Или работу»', c.broke ? 'однажды {D?он|она} уже обещал{D?|а} и не отдал{D?|а}' : '{D?он|она} ещё никого не {D?подвёл|подвела}'],
+  opts: [
+    { id: 'a', label: (S, c) => `Дать в долг ${c.vt} до будущего урожая`, then: (S, c) => (c.broke ? 'Вернёт, если сможет. И если захочет.' : 'Вернёт, если год не подведёт.'), need: (S, c, sc, a) => a.wealth >= c.v + 1,
+      do: [['grain', 'hero', 'D', '=v'], ['oathGrain', 'D', 'hero', '=v', 330, '=wit'], ['trust', 'D', 'hero', 0.1], ['craft', 'know']], say: (S, c) => `${c.wn ? `При ${c.wn} ` : ''}{D} обещает вернуть. Мешок {D?он|она} прижимает к себе, как ребёнка` },
+    { id: 'b', label: (S, c) => `Взять в подмастерья ${CRAFT_IN[c.k]}`, then: 'Вам легче, {D.dat} сытнее. Платить каждый месяц.', need: (S, c, sc, a) => c.free === 1 && a.wealth >= 3,
+      do: [['craft', 'pupil'], ['trust', 'D', 'hero', 0.14], ['rep', 'hero', 0.02]], say: '{D} приходит до рассвета и ждёт у двери. Дверь открыта, но об этом {D?он|она} узнаёт только на третий день' },
+    { id: 'c', label: 'Отказать', then: '{D} больше не попросит. Ни о чём.', do: [['trust', 'D', 'hero', -0.1], ['craft', 'know']], say: '«Ну да», — говорит {D} и зачем-то поправляет вашу скамью, прежде чем уйти' }
+  ],
+  def: 'c'
+});
+
+/* --- 5. nothing to work with --- */
+const CRAFT_RAW = {
+  wood: { why: ['рыба в запасе есть, а дров для коптильни нет', '{R} знает лес лучше многих'], a: ['Нанять {R.acc} нарубить леса', 'Брёвна будут к вечеру, а {R} будет сыт{R?|а}.'], b: ['Попросить сход послать людей в лес', 'Лес общий, коптильня ваша. Кто-нибудь это заметит.'], say: '{R} приволакивает брёвна и бросает у коптильни так, чтобы все слышали', win: 'Сход вздыхает и берёт топоры. Рыба всё-таки общая' },
+  fish: { why: ['в общем запасе нет ни рыбы, ни мяса', 'у {R.gen} свой улов, и {R?он|она} не знает, куда его девать'], a: ['Взять у {R.gen} улов для коптильни', 'Амбар вернёт {R.dat} зерном, мера в меру. С вас немного за хлопоты.'], say: '{R} высыпает рыбу и предупреждает, что вот эту, большую, {R?он сам поймал|она сама поймала}. Остальные, видимо, пришли сами' },
+  goat: { why: ['в общем запасе нет ни рыбы, ни мяса', 'у {R.gen} коз больше, чем сена'], a: ['Уговорить {R.acc} забить козу', 'Амбар вернёт {R.dat} зерном. С вас немного за хлопоты.'], b: ['Попросить у схода козу из общего стада', 'Мяса хватит на всех. Козу жалко тоже всем.'], say: '{R} выбирает ту козу, которая ела его рубаху. Говорит, что это совпадение', win: 'Сход долго выбирает козу и ещё дольше объясняет ей почему' },
+  wool: { why: ['ткать не из чего, шерсть кончилась', 'овцы обросли, но стригут их летом'], a: ['Уговорить {R.acc} подстричь овец раньше', 'Шерсть будет сейчас. Летом её настригут меньше.'], b: ['Попросить сход остричь общее стадо', 'Дадут больше. Но и летом недосчитаются больше.'], say: '{R} стрижёт и извиняется перед каждой овцой отдельно', win: 'Овец стригут всей деревней. Овцы смотрят на {hero.acc}, как будто знают, чья это мысль' }
+};
+sceneAdd({
+  key: 'craft.raw', ambient: true, who: 'R', near: ['R'], cool: 360, days: 5,
+  when(S, a) {
+    if (!craftHour(S, 'craft.raw') || a.wealth < 3) return null; const g = craftHome(S, a), x = g && S.hero.craft && craftRaw(S, a, g); if (!x) return null;
+    return { R: x.R.id, bid: x.b.id, kind: x.b.kind, k: x.k, v: x.v, all: x.all, pay: x.pay, pt: fmtM(x.pay), p: craftVoice(S, g, a, null), days: Math.round(craftIdle(S, x.b) / 30) };
+  },
+  roles: { hero: 'hero', R: (S, c) => c.R },
+  need(S, c, sc, a) { const x = S.hero.craft && craftRaw(S, a, S._g.get(sc.g)); return x && x.k === c.k && x.b.id === c.bid && (c.k === 'wood' || x.v >= c.v && x.all >= c.all) && (c.k !== 'goat' || herdOf(S._a.get(sc.cast.R)) >= 1) && (c.k !== 'fish' || S._a.get(sc.cast.R).wealth >= c.v) ? '' : 'дело сдвинулось и без этого'; },
+  title: (S, c) => `Ваша ${CRAFT_SHOPS[c.kind]} стоит без работы`,
+  why: (S, c) => [c.days > 1 ? `пустует уже ${c.days} ${pl(c.days, 'месяц', 'месяца', 'месяцев')}` : 'пустует больше месяца', ...CRAFT_RAW[c.k].why],
+  opts: [
+    { id: 'a', label: (S, c) => CRAFT_RAW[c.k].a[0], then: (S, c) => CRAFT_RAW[c.k].a[1], need: (S, c, sc, a) => a.wealth >= c.pay + 0.5,
+      do: [['craft', 'raw'], ['grain', 'hero', 'R', '=pay'], ['trust', 'R', 'hero', 0.07]], say: (S, c) => CRAFT_RAW[c.k].say },
+    { id: 'b', label: (S, c) => (CRAFT_RAW[c.k].b || [''])[0], then: (S, c) => (CRAFT_RAW[c.k].b || ['', ''])[1], need: (S, c) => c.all > 0,
+      roll: { or: ['сход даст', 'сход откажет'], p: (S, c) => c.p, win: [['craft', 'raw', 'all'], ['trust', 'R', 'hero', -0.02]], lose: [['rep', 'hero', -0.02], ['craft', 'know']], winSay: (S, c) => CRAFT_RAW[c.k].win, loseSay: '«Своё дело — свои заботы», — говорит сход. Расходятся быстро, пока не попросили ещё' } },
+    { id: 'c', label: 'Подождать', then: 'Само наладится. Или нет.', do: [['craft', 'know']], say: (S, c) => `{hero} {you?подметает|подметаете} ${c.kind === 'loom' ? 'ткацкую' : 'коптильню'}. Там давно чисто` }
+  ],
+  def: 'c'
+});
+
+/* --- 6. the heir: not only the walls, but those who came to them --- */
+// at the hero's death (58-kin heroInherit): what people thought of the father's trade passes, by a third, to the child, the good
+// and the bad; the buyer remembers the road. What was owed (wool) is still owed; the pupil goes on learning
+const CRAFT_PASS = 0.35;
+// at the fire (58-dusk): one who ate, wore or sat at what his shop gave says so. Read from the shop's own books; what those who
+// dealt with him felt is written down here, before the dead man is taken out of the world
+const CRAFT_FIRE = {
+  smokehouse: [b => (b.kept || 0) >= 12, (fa, fm) => `Зимой мы ели твою копчёную рыбу. Я ${fm('ворчал', 'ворчала')} на дым, а рыбу ${fm('брал', 'брала')}`],
+  loom: [b => (b.made || 0) >= 2, (fa, fm) => `На мне рубаха из твоего полотна. Я её ни разу не ${fm('чинил', 'чинила')}, хоть и ${fm('обещал', 'обещала')} тебе`],
+  tavern: [b => (b.earned || 0) >= 1.5, (fa, fm) => `В твоей корчме я ${fm('просидел', 'просидела')} лучшие вечера. И долг за мной там остался`]
+};
+function craftFire(S, a, g, all, add) {
+  const C = S.hero.craft; if (C) { C.felt = {}; for (const id of new Set([...C.folk, ...(C.buyer ? [C.buyer] : [])])) { const m = S._a.get(id); if (m) C.felt[id] = m.trust[a.id] || 0; } }
+  const b = craftOwn(a, g).filter(x => CRAFT_FIRE[x.kind][0](x)).sort((p, q) => q.earned - p.earned)[0]; if (!b) return;
+  const f = m => (m.trust[a.id] || 0) + (C && C.folk.includes(m.id) ? 0.2 : 0), m = all.filter(q => q.age >= 16 && q.id !== a.spouse && q.mother !== a.id && q.father !== a.id && f(q) >= 0).sort((p, q) => f(q) - f(p) || p.id - q.id)[0];
+  if (m) add(6.5, m, `craft.${b.kind}`, 'good', CRAFT_FIRE[b.kind][1]((p, q) => fem(a, p, q), (p, q) => fem(m, p, q)));
+}
+function craftInherit(S, H0, H) {
+  const C = H0.craft, a = S._a.get(H.id), dead = personOf(S, H0.id), P = H0.prop && (H0.prop.stands || []).concat(H0.prop.dad || []);
+  if (P && P.length) { // «Поднять деревню»: whose thought the bath was is remembered of the family
+    H.prop = Object.assign(H.prop || { n: 0, rest: {}, list: [] }, { dad: P.slice(-12).map(x => ({ ...x })) });
+    const g = a && S._g.get(a.group), n = P.filter(x => g && x.g === g.id).length; if (n) for (const id of g.members) { const m = S._a.get(id); if (m && m !== a) bump(m, a, Math.min(0.12, 0.04 * n)); }
+  }
+  if (!C || !a) return;
+  const N = H.craft = { w: { ...C.w }, folk: [], sales: 0 }; if (C.fleece) N.fleece = { ...C.fleece }; if (C.pupil) N.pupil = { ...C.pupil };
+  for (const id of new Set([...C.folk, ...(C.buyer ? [C.buyer] : [])])) { const m = S._a.get(id), t = m && m !== a && ((C.felt && C.felt[id]) ?? m.trust[H0.id]); if (t) bump(m, a, t * CRAFT_PASS); }
+  const B = C.buyer && S._a.get(C.buyer); if (!dead) return;
+  const g = S._g.get(a.group), b = g && g.builds.find(x => x.familyWork && CRAFT_SHOPS[x.kind] && x.state !== 'ruin' && !x.closed && x.owner && [H0.id, a.id, a.spouse, a.father, a.mother].includes(x.owner.id));
+  if (b) N.legacy = { of: H0.id, name: dead.name, sex: dead.sex, bid: b.id, k: b.kind, buyer: B ? B.id : 0, folk: C.folk.slice() };
+}
+sceneAdd({
+  key: 'heir.craft', who: 'W', near: [], over: 1, days: 5,
+  when(S, a) {
+    const H = S.hero, X = H.craft && H.craft.legacy, t = S.tick - (H.since || 0); if (!X || X.st || t < 18 || t > 420 || a.age < 16) return null;
+    const g = craftHome(S, a), b = g && g.builds.find(x => x.id === X.bid && x.state !== 'ruin' && !x.closed); if (!b || ![a.id, a.spouse, a.father, a.mother].includes(b.owner.id)) return null;
+    const ok = m => m && m !== a && m.age >= 16 && !unfree(m) && !awayOf(S, m) && !kin(m, a) && m.id !== a.spouse, B = S._a.get(X.buyer), W = ok(B) && B.group ? B : X.folk.map(id => S._a.get(id)).find(m => ok(m) && m.group === g.id); if (!W) return null;
+    const dad = X.of === a.father ? 'ваш отец' : X.of === a.mother ? 'ваша мать' : X.name, v = Math.min(2, yardNum(W.wealth * 0.2));
+    return { W: W.id, k: X.k, bid: b.id, dad, f: X.sex === 'f' ? 1 : 0, far: W === B && W.group !== g.id ? 1 : 0, wg: (S._g.get(W.group) || {}).name || '', v, vt: fmtM(v), t: W.trust[a.id] || 0, folk: yardIds(S, a, [W.id]) };
+  },
+  roles: { hero: 'hero', W: (S, c) => c.W },
+  need: (S, c) => (S._g.get(S._a.get(S.hero.id).group)?.builds.some(b => b.id === c.bid && b.state !== 'ruin') ? '' : 'дела больше нет'),
+  prep(S) { S.hero.craft.legacy.st = 'asked'; },
+  title: (S, c) => (c.far ? '{W} из «{=wg}» по старой памяти сворачивает к вашему двору' : `{W} заглядывает ${c.k === 'tavern' ? 'в вашу корчму' : c.k === 'loom' ? 'в вашу ткацкую' : 'в вашу коптильню'} и ищет глазами прежнего хозяина`),
+  why: (S, c) => [c.far ? `раньше {W?он|она} брал{W?|а} товар у того, кого больше нет: ${c.dad} торговал${c.f ? 'а' : ''} честно` : `${CRAFT_SHOPS[c.k]} досталась вам: раньше её держал${c.f ? 'а' : ''} ${c.dad}`, c.t < -0.05 ? '{W} и с прежним двором ладил{W?|а} плохо' : '{W} к этому двору {W?привык|привыкла}', '«Всё будет как раньше?» — спрашивает {W}'],
+  opts: [
+    { id: 'a', label: 'Сказать: «Как раньше»', then: 'Людям спокойнее. Вам тоже придётся.', do: [['trust', 'W', 'hero', 0.18], ['trustAll', '=folk', 'hero', 0.03], ['craft', 'know']], say: '{W} кивает, садится на своё обычное место и только теперь замечает, что оно обычное' },
+    { id: 'b', label: 'Взять вперёд: {=vt} зерна', then: 'Дело начинается с запаса. А доверие подождёт.', need: (S, c) => c.v >= 0.5 && S._a.get(c.W).wealth >= c.v, do: [['grain', 'W', 'hero', '=v'], ['trust', 'W', 'hero', -0.1], ['craft', 'know']], say: '{W} отсчитывает медленно. «Раньше такого не было», — говорит {W?он|она}. Раньше, впрочем, много чего не было' },
+    { id: 'c', label: 'Признаться, что вы ещё учитесь', then: 'Зато честно.', do: [['trust', 'W', 'hero', 0.1], ['rep', 'hero', 0.01], ['craft', 'know']], say: '«Все сперва учатся, — говорит {W}. — И у прежнего хозяина не сразу вышло»' }
+  ],
+  def: 'a'
+});
 /* ---------- «Прежний вождь»: what the hero who has taken the place does with the one who had it ---------- */
 // Played by hand (2026-12-25): after a winter of nerves the hero won, the deposed chief went on living three doors away
 // with the fullest store and half of the village behind him — and all the game offered was «задать пир». A victory now
@@ -33855,6 +34278,12 @@ const SCENE_PLAIN = {
   'age.yard': '{W} хочет сам{W?|а} вести хозяйство. Если отдать половину запаса, {W} будет благодар{W?ен|на}. Если отказать, обидится. Можно и дальше работать вместе.',
   'age.tale': 'Вы один из немногих, кто помнит, как люди приплыли на остров. Дети запомнят это так, как вы расскажете: правду, сказку или имена погибших.',
   'age.advice': '{W} руководит деревней и {W?пришёл|пришла} к вам за советом, но прямо об этом не говорит. Можно ответить прямо, помочь {W?ему|ей} решить {W?самому|самой} или сделать вид, что ничего не поняли.',
+  'craft.smoke': 'Ваша коптильня стоит близко к чужой избе, и дым идёт в окна. Можно отдать соседу часть своей доли, спросить сход или ничего не менять. Если ничего не менять, {N} обидится на вас.',
+  'craft.buyer': (S, c) => `Соседней деревне не хватает того, что делает ваша ${c.cloth ? 'ткацкая' : 'коптильня'}. Товар возьмут из общего запаса и в общий запас привезут другое, а вам заплатят за хлопоты.${c.lean ? ' Но своим этого тоже не хватает, и люди запомнят, что вы продали.' : ''}`,
+  'craft.share': 'Ваше дело приносит доход, и вождь хочет часть в общий амбар. Если платить долю, {L} заступится за ваше дело на сходе. Обещанное один раз придётся внести в срок. Если отказать, {L} обидится, а жить вам рядом.',
+  'craft.debt': 'У {D.gen} почти не осталось еды. Долг вернут после урожая, если будет чем. Подмастерье поможет вам в деле, но {D.dat} придётся платить каждый месяц. Если отказать, доверия станет меньше.',
+  'craft.raw': (S, c) => `Вашему делу не из чего работать, поэтому дохода нет. Можно договориться с одним человеком и заплатить ${c.k === 'wood' ? 'за работу' : 'за хлопоты'}${c.all > 0 ? ', попросить деревню' : ''} или просто подождать, пока запас появится сам.`,
+  'heir.craft': 'Дело досталось вам от прежнего хозяина вместе с людьми, которые к нему ходили. Как вы ответите сейчас, так {W} и будет о вас думать: как о своём человеке или как о новом хозяине.',
   'age.bench': 'Рядом с вами сел{W?|а} {W}. Если вы в ссоре, сейчас удобный случай помириться. Если нет, это просто хороший вечер с ровесником.'
 };
 
@@ -33865,7 +34294,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['dusk.foe', 'dusk.word', 'dusk.gone', 'dusk.child', 'dusk.after', 'heir.gift', 'age.bench', 'near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join']);
+const PLAIN_READ = new Set(['dusk.foe', 'dusk.word', 'dusk.gone', 'dusk.child', 'dusk.after', 'heir.gift', 'age.bench', 'near.grief', 'near.build', 'near.court', 'near.sit', 'near.hearth', 'near.year', 'elder.go', 'elder.feud', 'elder.won', 'mut.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair', 'hand.join', 'craft.buyer']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -33879,7 +34308,7 @@ const CROWN_CAMP = {
 const plainOdds = (p, or) => { const [y, n] = or || ['получится', 'не получится']; return p >= 0.9 ? `почти наверняка ${y}` : p >= 0.62 ? `скорее ${y}` : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? `скорее ${n}` : `почти наверняка ${n}`; };
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
-  let grain = 0, crowd = 0, tire = 0, food = 'зерна';
+  let grain = 0, crowd = 0, tire = 0, food = sc.key === 'craft.smoke' ? 'еды' : 'зерна';
   const add = (t, tone) => { if (!out.some(x => x[0] === t)) out.push([t, tone || '']); };
   for (const e of eff) {
     const k = e[0], A = id(e[1]), B = id(e[2]), num = v => +sceneVal(sc, v) || 0, has = Math.max(0, S._a.get(hero).wealth + grain); // what he has by now: a loan taken a line above pays the vow below
@@ -33894,8 +34323,9 @@ function plainEffects(S, sc, eff) {
     else if (k === 'sea') seaGives(S, sc, e, add);
     else if (k === 'near') nearGives(S, sc, e, add);
     else if (k === 'dusk') duskGives(S, sc, e, add);
+    else if (k === 'craft') craftGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
-    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key.startsWith('call.') || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
+    else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.') || sc.key.startsWith('hand.') || sc.key.startsWith('call.') || sc.key === 'craft.buyer' || sc.key === 'secret.ear' && num(e[2]))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
     else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale|alone\.cow)/.test(sc.key)) food = 'мяса'; } }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
@@ -45937,6 +46367,7 @@ function step(S, plans) {
   if (here && S.hero.raise) raiseDay(S); // «Строю сам» (58-raise): an evening at what he raises, the life of what stands
   if (here) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
   if (here) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
+  if (here) craftDay(S); // «Общество отвечает на ваше дело» (58-scenes-craft): the levy, the pupil, the wool owed
   if (here) duskDay(S); // «Успеть» (58-dusk): the last year of the hero
   if (S.sea) seaDay(S); // the islands beside ours, the boat, the voyage, the days on another shore
   if (here && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
@@ -47330,7 +47761,7 @@ function restore(str) {
   return S;
 }
 
-return { logisticsView, businessCanFound, storeCap, economyView, waterDist, heroPace, seaWord, proposeVoice, strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, sailStage, sailOf, farStage, farOf, farBook, farKids, farWord, farHear, farKnown, FAR_BOOK, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, duskOf, duskLeft, duskThings, duskCircle, duskFire, duskFoe, duskSpite, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName, threeStage, threeOf };
+return { logisticsView, businessCanFound, craftTry, craftDay, answerNow: (S, ask, opt) => answerCmd(S, { ask, opt }), storeCap, economyView, waterDist, heroPace, seaWord, proposeVoice, strollCan, strollView, strollMind, strollCalls, strollCmd, serializeDay, isleTexts, isleKeep, seaView, seaMates, seaCross, seaReturn, seaGuest, seaAway, seaStage, isleAt, sailStage, sailOf, farStage, farOf, farBook, farKids, farWord, farHear, farKnown, FAR_BOOK, heroRaise, raiseCheck, raiseSpot, hgrCan, hgrOf, hgrOn, hgrBegin, hgrView, hgrAhead, hgrEaters, mutCan, mutOf, mutOn, mutWord, mutSides, mutGoFace, mutCircle, mutCount, mutLvl, mutBegin, mutHeat, heroNear, nearStage, askWed, callCan, callFolk, aloneView, byeStage, caseStage, byeTie, elderCan, elderOf, elderOn, elderWord, duskOf, duskLeft, duskThings, duskCircle, duskFire, duskFoe, duskSpite, elderCircle, elderCount, elderLvl, visitLeft, kidNames, nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, courtStage, handStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, willStage, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, feedHelps, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName, threeStage, threeOf };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -66117,11 +66548,25 @@ function cameSoft(label, text, was, now, moves, goal) {
     el.addEventListener('click', cameGone);
   }
   el.innerHTML = `<small>${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</small><p>${esc(text)}</p>${li ? `<ul>${li}</ul>` : ''}`; el.hidden = false; el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
-  if (CAME.soft) clearInterval(CAME.soft.run); const Q = CAME.soft = { text, day: S.tick, left: Math.min(5200, CAME_MS + li.length * 0.6), hold: false, at: performance.now(), run: 0 }; CAME.light++;
-  Q.run = setInterval(() => { const t = performance.now(), d = Math.min(1000, t - Q.at); Q.at = t; if (CAME.soft !== Q) { clearInterval(Q.run); return; } if (!Q.hold && !document.hidden) Q.left -= d; if (Q.left <= 0) cameGone(); }, 120);
+  if (CAME.soft) clearInterval(CAME.soft.run); const ms = Math.min(5200, CAME_MS + li.length * 0.6), Q = { text, day: S.tick, left: ms, full: ms }; CAME.light++; CAME.late = null; cameRun(Q); cameUnder();
   winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes');
 }
+function cameRun(Q) {
+  CAME.soft = Q; Q.hold = false; Q.m = null; Q.at = performance.now();
+  Q.run = setInterval(() => { const t = performance.now(), d = Math.min(1000, t - Q.at); Q.at = t; if (CAME.soft !== Q) { clearInterval(Q.run); return; } if (!Q.hold && !document.hidden) Q.left -= d; if (Q.left <= 0) cameGone(); }, 120);
+}
 function cameGone() { const Q = CAME.soft, el = $('cameSoft'); if (Q) clearInterval(Q.run); CAME.soft = null; if (el) { el.hidden = true; el.classList.remove('is-in'); } }
+// A window in the middle of the screen (the season's work, a great scene, the page of the year) opens right after an answer, and
+// the plaque lay over the hero's name in it. Now the window comes first: the plaque goes away the same moment. If it has hardly
+// been seen, it is shown again when the window closes (a new outcome takes its place); if it has been read, it is not
+const CAME_READ = 1600; // ms on the screen after which it counts as read
+const cameCentral = () => { const box = $('focus'); return !!box && !box.hidden && !box.classList.contains('dock-side'); };
+function cameUnder() {
+  const Q = CAME.soft, el = $('cameSoft'), L = CAME.late; if (!el) return;
+  if (cameCentral()) { if (Q) { if (Q.full - Q.left < CAME_READ) CAME.late = Q; cameGone(); } }
+  else if (L && !Q) { CAME.late = null; if (!S || S.tick - L.day > 3) return; L.left = L.full; cameRun(L); el.hidden = false; el.classList.add('is-in'); }
+}
+new MutationObserver(cameUnder).observe($('focus'), { attributes: true, attributeFilter: ['hidden', 'class'] });
 const CAME_CSS = `.came-soft{position:fixed;z-index:96;top:78px;left:50%;translate:-50% 0;width:min(440px,calc(100vw - 24px));box-sizing:border-box;padding:11px 16px 12px;border-radius:13px;border:1px solid rgba(120,96,56,.4);background:var(--p2,#fbf5e6);color:#2c241b;box-shadow:0 8px 28px rgba(10,8,4,.32);cursor:pointer}
 .came-soft[hidden]{display:none}.came-soft.is-in{animation:cameIn .32s ease-out}@keyframes cameIn{from{opacity:0;transform:translateY(-10px)}}.came-soft small{display:block;font:500 13px/1.3 Inter,system-ui,sans-serif;color:#6b5a40}.came-soft p{margin:3px 0 0;font:500 17px/1.36 "Source Serif 4",Georgia,serif}
 .came-soft ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px 7px}.came-soft li{padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.62);font:500 13.5px/1.35 Inter,system-ui,sans-serif}.came-soft li.yes{color:#2c6a42}.came-soft li.no{color:#96361f}
@@ -66148,7 +66593,7 @@ function cameTick() {
   const soft = !last.turn || w.aside || heldByPlayer; CAME.wait = null; CHOICE.saidT = last.t;
   if (w.k === 'wed') { const e = SIM.eventById(S, S._a.get(S.hero.id).marryEv); if (e && S.tick - e.t < 3) STG.wed = `${S.seed}:${e.id}`; } // he is told of his wedding here: no second card (49-life)
   if (soft) { const now = cameLook(w.ids); cameSoft(w.label, choiceSaid(last), w.was, now, cameMoves(w.was, now), last.goal); return false; } // the days run on
-  cameGone(); CAME.open = true; CAME.hard++;
+  cameGone(); CAME.late = null; CAME.open = true; CAME.hard++;
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const now = cameLook(w.ids), moves = cameMoves(w.was, now), box = $('focus');
   box.style.setProperty('--c', C.slate); box.classList.remove('dock-side'); box.classList.add('cm-wide'); box.innerHTML = cameHtml(w.label, choiceSaid(last), w.was, now, moves, last.goal); box.hidden = false; box.scrollTop = 0;
@@ -66167,7 +66612,7 @@ function cameDone() {
 }
 document.addEventListener('click', ev => { if (CAME.open && ev.target.closest && ev.target.closest('[data-came-next]')) cameDone(); });
 // tools/stage-check.mjs: is the card open, what is waited for, and the words for a change of mind
-window.__labCame = { open: () => CAME.open, soft: () => CAME.soft && { text: CAME.soft.text, day: CAME.soft.day, left: CAME.soft.left, hold: CAME.soft.hold }, count: () => ({ hard: CAME.hard, light: CAME.light }), wait: () => CAME.wait && { title: CAME.wait.title, aside: CAME.wait.aside }, phrase: (a, b, f, d) => camePhrase({ label: a, f }, { label: b, f }, d) };
+window.__labCame = { open: () => CAME.open, soft: () => CAME.soft && { text: CAME.soft.text, day: CAME.soft.day, left: CAME.soft.left, hold: CAME.soft.hold }, count: () => ({ hard: CAME.hard, light: CAME.light }), late: () => !!CAME.late, wait: () => CAME.wait && { title: CAME.wait.title, aside: CAME.wait.aside }, phrase: (a, b, f, d) => camePhrase({ label: a, f }, { label: b, f }, d) };
 /* ---------- В4 «На уме» и карта (движок — src/engine/58-chance.js, Codex PR #276) ---------- */
 // Pure UI layer reading only SIM.heroChances(S), SIM.dayIntentView(S, id), S.dayIntents, S._a, S._g.
 // Never polls SIM.heroChances(S) in requestAnimationFrame; re-reads only on day/hero/load/intent change or on click.
@@ -70257,15 +70702,15 @@ const RAISE_NAME = { swing: 'качели', well: 'колодец', bath: 'ба�
 // «Моё дело» and the council name what the village waits for: from there the way leads here, to the map. The council's
 // answer goes on by itself (58-roles takes it as «править»), and the sheet opens when its card has closed.
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-cmd^="place:"],[data-ask-opt$=":build"]'); if (!t || t.disabled || !S || !heroOn()) return;
-  if (t.dataset.heroCmd) { ev.stopPropagation(); ev.preventDefault(); raiseGoTo(t.dataset.heroCmd.split(':')[1]); return; }
+  const t = ev.target.closest && ev.target.closest('[data-hero-cmd^="place:"],[data-hero-cmd^="shop:"],[data-ask-opt$=":build"]'); if (!t || t.disabled || !S || !heroOn()) return;
+  if (t.dataset.heroCmd) { ev.stopPropagation(); ev.preventDefault(); const [how, k] = t.dataset.heroCmd.split(':'); raiseGoTo(k, how === 'shop'); return; }
   const x = choiceAsks().find(y => y.id === +t.dataset.askOpt.split(':')[0]), id = x && x.id, k = x && x.wait; if (!k) return;
   let n = 0; const run = setInterval(() => { if (++n > 80 || !S || !heroOn()) return clearInterval(run); if (CHOICE.sent.has(id) && $('focus').hidden) { clearInterval(run); raiseGoTo(k); } }, 100);
 }, true);
-function raiseGoTo(k) {
-  const V = raiseSeen(), x = V && V.common && V.common.kinds.find(y => y.k === k); RAISE_UI.tab = 'common'; RAISE_UI.seenTab = 1;
+function raiseGoTo(k, shop = false) {
+  const V = raiseSeen(), x = shop ? raiseBiz().find(r => r.kind === k) : V && V.common && V.common.kinds.find(y => y.k === k); RAISE_UI.tab = shop ? 'biz' : 'common'; RAISE_UI.seenTab = 1;
   if (!$('focus').hidden) { $('focus').hidden = true; if (typeof CHOICE !== 'undefined') CHOICE.open = null; }
-  raiseOpen(true); if (x && !x.no) raiseEnter(k, true);
+  raiseOpen(true); if (x && !x.no) raiseEnter(k, shop ? 'business' : true);
 }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /^(input|textarea|select)$/i.test(e.target.tagName || '') || !raiseCamp()) return;
