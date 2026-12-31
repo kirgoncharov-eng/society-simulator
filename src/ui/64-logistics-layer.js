@@ -332,10 +332,17 @@ const LOGISTICS_LAYER = (() => {
     const labParts = [];
     const placed = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(6).slice() : [];
     const pr = plate.getBoundingClientRect();
-    for (const pin of plate.querySelectorAll('.raise-say:not([hidden]), .scene-pin, .chance-pin, .oath-pin, #dayScenePins:not([hidden])>*, .vm-box:not([hidden])>.vm-tag:not([hidden])')) {
-      if (pin.hidden || pin.style.visibility === 'hidden') continue;
+    const econ = $('campEconomy');
+    if (econ && !econ.hidden) {
+      const er = econ.getBoundingClientRect();
+      if (er.width > 1 && er.height > 1) placed.push({ x1: er.left - pr.left - 6, y1: er.top - pr.top - 6, x2: er.right - pr.left + 6, y2: er.bottom - pr.top + 6 });
+    }
+    // Q6: include 3D building memory labels (.l3bmem — «★ Ваша коптильня / Ваш амбар») & village plaques so bottleneck pills never overlap them
+    for (const pin of plate.querySelectorAll('.raise-say:not([hidden]), .scene-pin, .chance-pin, .oath-pin, #dayScenePins:not([hidden])>*, .vm-box:not([hidden])>.vm-tag:not([hidden]), #v3lab:not([hidden])>.l3bmem, #v3lab:not([hidden])>.l3, #v3lab:not([hidden])>.l3landing, #v3lab:not([hidden])>.l3person, #v3lab:not([hidden])>.l3old')) {
+      if (pin.hidden || pin.style.visibility === 'hidden' || pin.style.opacity === '0') continue;
       const r = pin.getBoundingClientRect();
-      if (r.width > 1 && r.height > 1) placed.push({ x1: r.left - pr.left - 3, y1: r.top - pr.top - 3, x2: r.right - pr.left + 3, y2: r.bottom - pr.top + 3 });
+      const padPin = pin.classList && pin.classList.contains('l3bmem') ? 8 : 4;
+      if (r.width > 1 && r.height > 1) placed.push({ x1: r.left - pr.left - padPin, y1: r.top - pr.top - padPin, x2: r.right - pr.left + padPin, y2: r.bottom - pr.top + padPin });
     }
     const hits = (x1, y1, x2, y2, pad = 4) => placed.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
 
@@ -391,7 +398,7 @@ const LOGISTICS_LAYER = (() => {
       }
     }
 
-    // 2. Soft spatial bottleneck marker (nudge cleanly around HUD & active pins)
+    // 2. Soft spatial bottleneck marker (nudge cleanly around HUD, active pins & building labels like «★ Ваша коптильня / Ваш амбар»)
     lastBn = lv.bottleneck || null;
     if (lastBn) {
       const bp = projectPt(lastBn.x, lastBn.y, 6, pw, ph, tmpV);
@@ -399,20 +406,33 @@ const LOGISTICS_LAYER = (() => {
         const pulseR = (typeof reduce !== 'undefined' && reduce) ? 14 : 13 + Math.sin(now * 0.0045) * 3;
         pathParts.push(`<circle class="logi-bn-ring" cx="${bp.sx.toFixed(1)}" cy="${bp.sy.toFixed(1)}" r="${pulseR.toFixed(1)}"/>`);
         const lbl = shortBnLabel(lastBn);
-        const bw = Math.max(96, lbl.length * 6.4 + 26);
-        const bh = 24;
+        const bw = Math.max(106, lbl.length * 6.9 + 34);
+        const bh = 26;
+        const sideDx = Math.round(bw * 0.56 + 18);
+        const bnOffsets = [
+          [0, -22], [0, 44], [0, -54],
+          [sideDx, -12], [-sideDx, -12],
+          [sideDx, 36], [-sideDx, 36],
+          [0, -84], [0, 76],
+          [sideDx + 10, -48], [-(sideDx + 10), -48],
+          [0, -114], [0, 108]
+        ];
         let bnAt = null;
-        for (const [ox, oy] of [[0, -16], [0, 36], [0, -44], [64, -16], [-64, -16], [0, 64]]) {
+        for (const [ox, oy] of bnOffsets) {
           const lx = Math.max(bw * 0.5 + 10, Math.min(pw - bw * 0.5 - 10, bp.sx + ox));
           const ly = Math.max(bh + 66, Math.min(ph - 62, bp.sy + oy));
           const box = { x1: lx - bw * 0.5, y1: ly - bh, x2: lx + bw * 0.5, y2: ly };
-          if (!hits(box.x1, box.y1, box.x2, box.y2, 3)) {
+          if (!hits(box.x1, box.y1, box.x2, box.y2, 6)) {
             bnAt = { lx, ly, box };
             break;
           }
         }
         if (bnAt) {
           placed.push(bnAt.box);
+          const pyMid = bnAt.ly - bh * 0.5;
+          if (Math.hypot(bnAt.lx - bp.sx, pyMid - bp.sy) > 26) {
+            pathParts.push(`<line class="logi-bn-lead" x1="${bp.sx.toFixed(1)}" y1="${bp.sy.toFixed(1)}" x2="${bnAt.lx.toFixed(1)}" y2="${pyMid.toFixed(1)}"/>`);
+          }
           labParts.push(`<button type="button" class="logi-bn-pin" data-logi-bn style="left:${bnAt.lx.toFixed(0)}px;top:${bnAt.ly.toFixed(0)}px" title="${esc(lastBn.text)}"><span>▲ ${esc(lbl)}</span></button>`);
         }
       }
