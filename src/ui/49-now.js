@@ -4,24 +4,22 @@
 // one of them is open: a question first, then the news, then «На уме». The rest are buttons under it with a count.
 // The windows themselves are drawn where they were (49-choice, 49-daylife, 49-chronicle, 49-chances); this module only
 // chooses which of them is seen, and keeps the queue of letters: one letter used to wipe out another unread.
-const NOW = { pick: null, open: '', asks: '', taught: null, bar: null, key: '', live: null, left: 0 };
-const NOW_NEWS = 14000; // a letter nobody touches goes by itself (it stays in the chronicle); hidden, it does not grow old
+const NOW = { pick: null, open: '', asks: '', taught: null, bar: null, key: '', live: null, liveCount: 0, openedAt: 0 };
 
-/* --- the letters --- */
+/* --- the letters (Q2: unread letters never auto-expire and are never truncated to 6) --- */
 const NOTES = [];
-function campNote(html, ms = NOW_NEWS, data = {}) {
-  // the freshest comes first (the page of a year does not wait behind a find of the winter before); one being
-  // read this week is not taken from under the eyes. Beyond six the oldest go
-  const N = { html, ms, data, seed: S && S.seed, t: S ? S.tick : 0 };
-  if (NOTES.length && NOW.live === NOTES[0] && NOW.left < NOW.live.ms && NOW.open === 'news' && N.t - NOW.live.t < 7) NOTES.splice(1, 0, N); else NOTES.unshift(N);
-  NOTES.length = Math.min(NOTES.length, 6);
+function campNote(html, ms = 0, data = {}) {
+  // Freshest letter comes first; if the player is actively reading one (>600ms open), slip new ones right behind it
+  const N = { html, data, seed: S && S.seed, t: S ? S.tick : 0 };
+  const reading = NOTES.length && NOW.live === NOTES[0] && NOW.open === 'news' && NOW.openedAt > 0 && (performance.now() - NOW.openedAt) > 600 && N.t - NOW.live.t < 7;
+  if (reading) NOTES.splice(1, 0, N); else NOTES.unshift(N);
   if (NOW.pick === '-') NOW.pick = null; // what was folded away was the old news
   noteDraw(); nowTick();
 }
-function noteDone() { NOTES.shift(); noteDraw(); nowTick(); }
+function noteDone() { NOTES.shift(); NOW.openedAt = 0; noteDraw(); nowTick(); }
 function noteDraw() {
-  // a letter of another saga, of a day that has not come (a save was loaded) or of last year says nothing now
-  for (let i = NOTES.length - 1; i >= 0; i--) if (!S || NOTES[i].seed !== S.seed || NOTES[i].t > S.tick || S.tick - NOTES[i].t > 360) NOTES.splice(i, 1);
+  // Only drop letters from another saga or from a future day (after loading an earlier save)
+  for (let i = NOTES.length - 1; i >= 0; i--) if (!S || NOTES[i].seed !== S.seed || NOTES[i].t > S.tick) NOTES.splice(i, 1);
   let el = $('campNote');
   const N = NOTES[0];
   if (!el) {
@@ -30,9 +28,14 @@ function noteDraw() {
     el.id = 'campNote'; el.className = 'camp-note'; el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
-  if (NOW.live !== (N || null)) {
-    NOW.live = N || null; NOW.left = N ? N.ms : 0;
-    if (N) el.innerHTML = `<button type="button" class="cn-x" data-note-x aria-label="Закрыть" title="Закрыть">×</button>${N.html}`;
+  const nTot = NOTES.length;
+  if (NOW.live !== (N || null) || NOW.liveCount !== nTot) {
+    if (NOW.live !== (N || null)) NOW.openedAt = N ? performance.now() : 0;
+    NOW.live = N || null; NOW.liveCount = nTot;
+    if (N) {
+      const cnt = nTot > 1 ? `<span class="cn-cnt" title="Непрочитанные вести не исчезают сами">1 из ${nTot}</span>` : '';
+      el.innerHTML = `${cnt}<button type="button" class="cn-x" data-note-x aria-label="Прочитано, закрыть" title="Прочитано (убрать из вестей)">×</button>${N.html}`;
+    }
   }
   el.hidden = !N;
 }
@@ -73,12 +76,24 @@ function nowBar(has, n, open) {
     document.body.appendChild(el);
   }
   const urg = has.ask && $('campAsks').dataset.urg === '1';
-  const chips = [['ask', 'Решить', 'Ждут вашего ответа. Не ответите в срок — решится без вас'], ['news', 'Вести', 'Что случилось. Прочитанное остаётся в летописи'], ['mind', 'На уме', 'Чем можно заняться прямо сейчас. Это не обязательно']].filter(c => has[c[0]]);
-  const key = chips.map(c => `${c[0]}${n[c[0]]}`).join() + open + urg;
+  let askDue = '';
+  if (has.ask && typeof choiceWaiting === 'function') {
+    const w = choiceWaiting().filter(x => x.side || (typeof CHOICE !== 'undefined' && CHOICE.shown.has(x.id) && CHOICE.open !== x.id));
+    if (w.length) {
+      const minLeft = Math.min(...w.map(x => Math.max(1, Math.round(x.left || 1))));
+      askDue = minLeft <= 1 ? 'сегодня' : `${minLeft} дн.`;
+    }
+  }
+  const chips = [
+    ['ask', 'Ждут ответа', askDue ? `Ждут вашего ответа (ближайший срок: ${askDue}). Не ответите — решится без вас` : 'Просьбы и сцены со сроком. Не ответите в срок — решится без вас', askDue],
+    ['mind', 'Можно сделать', 'Необязательные дела и возможности рядом. Можно сделать прямо сейчас', ''],
+    ['news', 'Вести', 'Непрочитанные письма и события. Не исчезают сами — прочитанное остаётся в летописи', '']
+  ].filter(c => has[c[0]]);
+  const key = chips.map(c => `${c[0]}${n[c[0]]}:${c[3]}`).join() + open + urg;
   el.hidden = !chips.length;
   if (NOW.key !== key) {
     NOW.key = key;
-    el.innerHTML = chips.map(([k, w, tip]) => `<button type="button" class="now-chip is-${k}${open === k ? ' on' : ''}${k === 'ask' && urg ? ' is-urg' : ''}" data-now="${k}" aria-expanded="${open === k}" title="${open === k ? 'Свернуть' : tip}">${w}<b>${n[k]}</b></button>`).join('');
+    el.innerHTML = chips.map(([k, w, tip, due]) => `<button type="button" class="now-chip is-${k}${open === k ? ' on' : ''}${k === 'ask' && urg ? ' is-urg' : ''}" data-now="${k}" aria-expanded="${open === k}" title="${open === k ? 'Свернуть' : tip}"><span>${w}</span>${due ? `<small class="now-due">${esc(due)}</small>` : ''}<b>${n[k]}</b></button>`).join('');
   }
   nowSit(el, chips.length);
 }
@@ -109,17 +124,10 @@ function nowSit(el, n) {
   NOW.sizes ??= new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }); NOW.sized ??= new WeakSet();
   for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim'), $('campEconomy')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
 }
-// a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
+// Keep «Сейчас» in sync with DOM/world state; unread letters never expire on a timer (Q2)
 setInterval(() => {
   nowTick();
   if (NOW.open === 'mind' && nowEl.mind().getClientRects().length && (NOW.mindFor = (NOW.mindFor || 0) + 250) >= 12000) { NOW.taught = `${S.seed}`; NOW.mindFor = 0; }
-  if (NOW.open !== 'news' || document.hidden) return;
-  const e = nowHas('note') ? $('campNote') : !nowHas('report') && nowHas('voice') ? $('campChronVoice') : null;
-  if (!e || !e.getClientRects().length || e.matches(':hover')) return;
-  if (e.id === 'campChronVoice' && NOW.voice !== CHRON_UI.seenKey) { NOW.voice = CHRON_UI.seenKey; NOW.left = NOW_NEWS; }
-  NOW.left -= 250;
-  if (NOW.left > 0) return;
-  if (e.id === 'campNote') noteDone(); else { CHRON_UI.dismissedKey = CHRON_UI.seenKey; chronicleTick(); nowTick(); }
 }, 250);
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-now],[data-now-fold]');

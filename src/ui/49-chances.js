@@ -111,9 +111,9 @@ function chanceConfirmLines(row) {
     });
   }
   if (row.cmd && row.cmd.kind === 'work') {
-    lines.push({ tone: 'info', text: 'Это сменит ваше текущее дело на этот сезон.' });
+    lines.push({ tone: 'info', text: 'Это сменит вашу работу на этот сезон.' });
   } else if (row.cmd && row.cmd.kind === 'answer' && ['roof', 'field', 'learn', 'canvass'].includes(row.k)) {
-    lines.push({ tone: 'info', text: 'Это закроет вопрос выбора дела на сезон.' });
+    lines.push({ tone: 'info', text: 'Это закроет вопрос выбора работы на сезон.' });
   }
   // Highlight grain price / spend before confirming
   const grainKinds = new Set(['word', 'feast', 'dole', 'wed', 'kinbread', 'favor', 'business']);
@@ -177,7 +177,7 @@ function chanceRowHtml(row, inPane) {
 
   return `<li class="ch-row${isConfirm ? ' is-confirm' : ''}${draft ? ' is-draft' : ''}" data-ch-id="${esc(row.id)}" data-ch-k="${esc(row.k)}">
     <div class="ch-top">
-      <span class="ch-src">${esc(row.source || 'На уме')}</span>
+      <span class="ch-src">${esc(row.source || 'Можно сделать')}</span>
       ${untilStr ? `<span class="ch-until">${esc(untilStr)}</span>` : ''}
     </div>
     <div class="ch-title">${esc(row.title)}</div>
@@ -210,7 +210,7 @@ function heroChancesHtml() {
   const rows = chanceRows(false);
   if (!rows.length) return '';
   return `<details class="rel hero-chances"${CHANCE_UI.paneOpen ? ' open' : ''}>
-    <summary><b>На уме</b> <small class="note">${rows.length}</small></summary>
+    <summary><b>Можно сделать</b> <small class="note">${rows.length}</small></summary>
     <div class="ch-pane-box">${chanceListHtml(rows, true)}</div>
   </details>`;
 }
@@ -246,7 +246,7 @@ function chancesTick() {
     box = document.createElement('section');
     box.id = 'campChances';
     box.className = 'camp-chances';
-    box.setAttribute('aria-label', 'На уме');
+    box.setAttribute('aria-label', 'Можно сделать');
     document.body.appendChild(box);
     CHANCE_UI.box = box;
   }
@@ -255,7 +255,7 @@ function chancesTick() {
   if (CHANCE_UI.domKey !== domKey) {
     CHANCE_UI.domKey = domKey;
     box.innerHTML = `<header class="ch-head">
-        <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">На уме</em><small class="ch-sub">можно сделать сейчас</small><span class="ch-cnt">${rows.length}</span></div>
+        <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">Можно сделать</em><small class="ch-sub">по желанию</small><span class="ch-cnt">${rows.length}</span></div>
         <button type="button" class="ch-min-btn" data-now-fold title="Свернуть" aria-label="Свернуть">−</button>
       </header>
       <div class="ch-body">${chanceListHtml(rows, false)}</div>`;
@@ -321,7 +321,7 @@ function chancePinsFrame() {
   if (!CHANCE_UI.pinBox) {
     CHANCE_UI.pinBox = document.createElement('div');
     CHANCE_UI.pinBox.className = 'chance-pins';
-    CHANCE_UI.pinBox.setAttribute('aria-label', 'Точки «На уме» на карте');
+    CHANCE_UI.pinBox.setAttribute('aria-label', 'Точки «Можно сделать» на карте');
     plate.appendChild(CHANCE_UI.pinBox);
   }
   const keep = new Set(want.map(w => w.id));
@@ -343,7 +343,7 @@ function chancePinsFrame() {
     if (el.dataset.lbl !== shortLbl) {
       el.dataset.lbl = shortLbl;
       el.innerHTML = `<span class="chance-pin-dot" aria-hidden="true"></span><span class="chance-pin-pill">${esc(shortLbl)}</span>`;
-      el.title = w.label;
+      el.title = `Можно сходить: ${w.label}. Нажмите, чтобы открыть`;
     }
     let sx, sy;
     if (typeof V3 !== 'undefined' && V3.on && V3.cam) {

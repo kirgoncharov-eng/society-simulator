@@ -19,7 +19,7 @@ function aimText(s, who) {
 }
 function aimActHtml(x, main) {
   const cls = `ca-opt${main ? ' is-main' : ''}`, l = esc(x.label);
-  if (x.k === 'work') return `<button type="button" class="${cls}" data-aim-work="${x.opt}" title="Сменить дело сезона">${l}</button>`;
+  if (x.k === 'work') return `<button type="button" class="${cls}" data-aim-work="${x.opt}" title="Сменить работу сезона">${l}</button>`;
   if (x.k === 'cmd') return `<button type="button" class="${cls}" data-hero-cmd="${x.cmd}${x.arg != null ? `:${x.arg}` : ''}"${x.tip ? ` title="${esc(x.tip)}"` : ''}>${l}</button>`;
   if (x.k === 'form') return `<button type="button" class="${cls}" data-hero-form="${x.form}">${l}</button>`;
   if (x.k === 'share') return `<button type="button" class="${cls}" data-hero-share="${x.lvl}">${l}</button>`;
@@ -51,7 +51,7 @@ function aimRender() {
   if (el && AIM.key === k) return;
   AIM.key = k;
   const A = SIM.heroAim(S, H.aim || null);
-  if (!el) { el = document.createElement('section'); el.id = 'campAim'; el.className = 'camp-aim'; el.setAttribute('aria-label', 'Моё дело'); hud.appendChild(el); }
+  if (!el) { el = document.createElement('section'); el.id = 'campAim'; el.className = 'camp-aim'; el.setAttribute('aria-label', 'Цель'); hud.appendChild(el); }
   el.hidden = !A;
   if (!A) return;
   el.dataset.aim = A.key;
@@ -63,7 +63,7 @@ function aimRender() {
   const due = (A.threats || []).filter(t => t.act && t.act.k === 'oath').map(threat).join(''), threats = (A.threats || []).filter(t => !(t.act && t.act.k === 'oath')).map(threat).join('');
   // разбор 2: the card was rebuilt every day even when nothing in it changed, so a press that spanned the dawn was lost
   // (the button under the mouse was a new one by the time it was let go): the same text keeps the same buttons
-  const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и что с этим сделать. Другую цель можно выбрать внизу">Моё дело <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${aimFolded() ? 'Развернуть' : 'Свернуть'}" aria-label="${aimFolded() ? 'Развернуть' : 'Свернуть'}">${aimFolded() ? '+' : '−'}</button></header>
+  const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и какие шаги помогут. Другую цель можно выбрать внизу">Цель <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${aimFolded() ? 'Развернуть' : 'Свернуть'}" aria-label="${aimFolded() ? 'Развернуть' : 'Свернуть'}">${aimFolded() ? '+' : '−'}</button></header>
     <strong class="aim-title">${esc(A.title)}</strong>
     <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
     ${due ? `<div class="aim-threats aim-due">${due}</div>` : ''}
