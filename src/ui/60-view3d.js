@@ -635,91 +635,128 @@ float gHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
 float gNoise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gHash2(i),gHash2(i+vec2(1.0,0.0)),f.x),mix(gHash2(i+vec2(0.0,1.0)),gHash2(i+vec2(1.0,1.0)),f.x),f.y);}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
 vec2 gWP = vGndWPos.xz;
-// Trodden snow is grey, not yellow: clay hardly shows through it
-if (uSnowG > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.32, 0.56, 0.12))) * vec3(0.95, 1.00, 1.07), 0.72 * uSnowG);
-float gSlope = 1.0 - clamp(vGndWNorm.y, 0.0, 1.0);
-float cliffK = smoothstep(0.16, 0.42, gSlope) * smoothstep(-1.5, 4.5, vGndWPos.y);
-if (cliffK > 0.14) { // below this the paint of the rock does not show
-  // Painted rock: slabs that lie in bent layers, each with a lit lip and a dark seam, split by cracks from top to bottom
-  float ry = vGndWPos.y, bend = dot(gWP, vec2(0.016, 0.027)) + gNoise2(gWP * 0.028) * 2.6 + gNoise2(gWP * 0.11 + 3.0) * 0.9, lay = ry * 0.27 + bend, id = floor(lay), f = lay - id;
-  float ap = max(fwidth(lay), 0.02), thick = 0.35 + 0.65 * gHash2(vec2(id, 3.0)), wide = gNoise2(gWP * 0.09 + id * 3.7);
-  vec2 w = abs(normalize(vGndWNorm.xz + 1e-4)); float run = mix(gWP.x, gWP.y, step(w.y, w.x + (gNoise2(gWP * 0.31 + 5.0) - 0.5) * 0.7)); // along the face
-  float cr = run * 0.21 + gNoise2(vec2(run * 0.4, ry * 0.5)) * 0.9 + id * 0.37, cf = abs(fract(cr) - 0.5), ac = max(fwidth(cr), 0.02);
-  float tone = gHash2(vec2(id, floor(cr + 0.5))) * 0.55 + gNoise2(gWP * 0.22 + ry * 0.2) * 0.45;
-  vec3 rock = mix(vec3(0.150, 0.142, 0.135), vec3(0.335, 0.295, 0.240), smoothstep(0.15, 0.85, tone));
-  float near = 1.0 - smoothstep(240.0, 1100.0, length(cameraPosition - vGndWPos));
-  rock *= 1.0 - 0.60 * smoothstep(0.10 * thick + ap, 0.0, f) * smoothstep(0.24, 0.42, wide) * (0.4 + 0.6 * near); // the seam
-  rock *= 1.0 + 0.42 * smoothstep(1.0 - 0.22 - ap, 1.0 - 0.08, f) * smoothstep(0.30, 0.55, wide);               // the lip above it
-  rock *= 1.0 - 0.52 * smoothstep(0.045 + ac, 0.0, cf) * step(0.42, gHash2(vec2(floor(cr) + 0.5, id))) * near;       // the cracks
-  float fine = lay * 4.0 + gNoise2(gWP * 0.5 + ry * 0.3) * 1.4, af = max(fwidth(fine), 0.02); // thin strokes seen only close by
-  rock *= 1.0 - 0.30 * smoothstep(0.10 + af, 0.02, abs(fract(fine) - 0.5)) * smoothstep(0.35, 0.6, gNoise2(vec2(run * 0.35, id * 5.0 + ry * 0.4))) * (1.0 - smoothstep(60.0, 260.0, length(cameraPosition - vGndWPos)));
-  rock = mix(rock, vec3(0.20, 0.235, 0.105), smoothstep(0.55, 0.78, gNoise2(gWP * 0.30 + 21.0)) * smoothstep(0.62, 0.95, f) * 0.75 * (1.0 - uSnowG)); // moss on the ledges
-  diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.34, 0.74, cliffK + (gNoise2(gWP * 0.4) - 0.5) * 0.40) * 0.95);
+// Winter wind-carved snowdrifts (calibrated for linear HDR lighting!): soft cream crests vs rich blue-lilac hollows (#6e829c)
+if (uSnowG > 0.01) {
+  float drift = gNoise2(gWP * 0.017 + vec2(4.1, 1.7)) * 0.62 + gNoise2(gWP * 0.046 - vec2(2.3, 8.5)) * 0.38;
+  float sunFace = clamp(dot(vGndWNorm, normalize(vec3(-0.62, 0.48, 0.50))), 0.0, 1.0);
+  float snowLit = smoothstep(0.18, 0.80, drift * 0.68 + sunFace * 0.42);
+  vec3 snowHollow = vec3(0.14, 0.20, 0.34);
+  vec3 snowCrest = vec3(0.50, 0.52, 0.56);
+  vec3 snowBase = mix(snowHollow, snowCrest, snowLit);
+  float lumG = dot(diffuseColor.rgb, vec3(0.32, 0.56, 0.12));
+  float trackK = smoothstep(0.06, 0.42, 1.0 - lumG);
+  diffuseColor.rgb = mix(diffuseColor.rgb, snowBase * (1.0 - trackK * 0.30), 0.84 * uSnowG);
 }
-// Close-up watercolor meadow, dirt-track grit & autumn fallen leaf flecks (eliminates flat plastic ground!)
+float gSlope = 1.0 - clamp(vGndWNorm.y, 0.0, 1.0);
+float cliffK = smoothstep(0.15, 0.38, gSlope) * smoothstep(-1.0, 4.5, vGndWPos.y);
+if (cliffK > 0.05) {
+  // Banner Saga sculptural granite monoliths (calibrated for linear HDR!): large calm rock planes, moss & scree (ZERO zebra stripes/cracks!)
+  float ry = vGndWPos.y;
+  vec2 rw = gWP * 0.016 + vec2(ry * 0.012, -ry * 0.008);
+  float nA = gNoise2(rw);
+  float nB = gNoise2(gWP * 0.036 + vec2(-ry * 0.020, 5.7));
+  float ridgeA = 1.0 - abs(nA * 2.0 - 1.0);
+  float ridgeB = 1.0 - abs(nB * 2.0 - 1.0);
+  // Broad stepped value planes so cliff faces read as painted angular rock forms
+  float planeVal = smoothstep(0.18, 0.84, ridgeA * 0.64 + ridgeB * 0.36);
+  float facetDir = dot(vGndWNorm, normalize(vec3(-0.72, 0.42, 0.54)));
+  float sunFacet = smoothstep(-0.18, 0.68, facetDir + (nA - 0.5) * 0.68);
+  vec3 deepSlate = vec3(0.030, 0.040, 0.056);
+  vec3 midGranite = vec3(0.070, 0.076, 0.088);
+  vec3 warmLichen = vec3(0.130, 0.114, 0.086);
+  vec3 rock = mix(deepSlate, midGranite, smoothstep(0.12, 0.62, planeVal));
+  rock = mix(rock, warmLichen, smoothstep(0.38, 0.88, sunFacet * 0.72 + planeVal * 0.38));
+  // Subtle broad cleft darkening where large rock planes meet (not horizontal stripes!)
+  rock *= 0.82 + 0.28 * smoothstep(0.12, 0.55, ridgeA);
+  // Warm grey-umber scree / talus apron grounding the foot of the cliff
+  float screeK = smoothstep(18.5, 4.0, ry) * smoothstep(0.56, 0.14, gSlope);
+  rock = mix(rock, mix(vec3(0.095, 0.082, 0.062), vec3(0.145, 0.126, 0.096), planeVal), screeK * 0.72);
+  // Deep northern olive-moss shelves clinging to gentler rock shoulders (summer/autumn)
+  float mossNoise = gNoise2(gWP * 0.025 + vec2(19.2, -11.4)) * 0.62 + gNoise2(gWP * 0.058 + 5.1) * 0.38;
+  float mossK = smoothstep(0.46, 0.16, gSlope) * smoothstep(0.40, 0.68, mossNoise) * (1.0 - uSnowG);
+  rock = mix(rock, mix(vec3(0.055, 0.078, 0.032), vec3(0.095, 0.118, 0.046), sunFacet), mossK * 0.78);
+  // Winter dramatic blue-slate granite with soft blue-lilac snow ledges on upper shoulders
+  if (uSnowG > 0.01) {
+    vec3 wRock = mix(vec3(0.042, 0.058, 0.098), vec3(0.115, 0.148, 0.215), smoothstep(0.15, 0.84, planeVal * 0.58 + sunFacet * 0.42));
+    float ledgeSnow = smoothstep(0.38, 0.14, gSlope) * smoothstep(0.34, 0.66, planeVal + 0.12);
+    wRock = mix(wRock, mix(vec3(0.24, 0.30, 0.44), vec3(0.48, 0.54, 0.64), sunFacet), ledgeSnow * 0.90);
+    rock = mix(rock, wRock, uSnowG);
+  }
+  diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.14, 0.56, cliffK + (nA - 0.5) * 0.24) * 0.96);
+}
+// Dark wet shoreline margin & organic tideline (Bad North / Townscaper)
+float aboveW = vGndWPos.y - (${WATER_Y.toFixed(2)});
+float wetBand = (1.0 - smoothstep(-0.35, 1.35 + gNoise2(gWP * 0.18) * 0.65, aboveW));
+if (wetBand > 0.005) {
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.44, 0.41, 0.36), vec3(0.56, 0.64, 0.76), uSnowG), wetBand * 0.92);
+}
+// Calm Dorfromantik Level-1 ground: quiet meadow grass with richer grit on earth paths only
 float gCamD = length(cameraPosition - vGndWPos);
-float gDetF = 1.0 - smoothstep(95.0, 560.0, gCamD);
-// Detect warm sandy dirt roads, dark muddy wheel ruts & packed earth pads (higher red than green)
+float gDetF = 1.0 - smoothstep(95.0, 520.0, gCamD);
 float earthMask = clamp((diffuseColor.r - diffuseColor.g) * 6.2 - 0.04, 0.0, 1.0) * smoothstep(0.025, 0.14, diffuseColor.r) * (1.0 - cliffK);
 if (gDetF > 0.005) {
-  // Keep broken strokes attached to the terrain even while orbiting.
   vec3 soil = texture2D(uSoilBrush, gWP / 24.0).rgb;
   float tooth = dot(soil, vec3(0.3,0.6,0.1)) - 0.51;
-  diffuseColor.rgb *= 1.0 + tooth * (0.60 + 0.25 * earthMask) * gDetF;
+  diffuseColor.rgb *= 1.0 + tooth * (0.18 + 0.28 * earthMask) * gDetF;
   float nLo = gNoise2(gWP * 0.14) - 0.5;
   float nMid = gNoise2(gWP * 0.68 + vec2(17.3, 9.1)) - 0.5;
   float nHi = gNoise2(gWP * 2.55 + vec2(4.7, 31.4)) - 0.5;
-  float micro = nLo * 0.44 + nMid * 0.36 + nHi * 0.20;
-  diffuseColor.rgb *= 1.0 + micro * 0.36 * gDetF;
-  diffuseColor.rgb += vec3(0.024, 0.018, 0.004) * max(0.0, nLo * 0.5 + nMid + nHi * 0.5) * gDetF;
-  // Scattered dry rusty/golden fallen leaf specks across autumn verges & grass (concept-v2)
+  float micro = nLo * 0.48 + nMid * 0.34 + nHi * 0.18;
+  diffuseColor.rgb *= 1.0 + micro * mix(0.11, 0.24, earthMask) * gDetF;
+  diffuseColor.rgb += vec3(0.016, 0.012, 0.003) * max(0.0, nLo * 0.5 + nMid * 0.5) * earthMask * gDetF;
   if (uAutumn > 0.01 && vGndWPos.y > -2.5) {
     float lf1 = gNoise2(gWP * 1.55 + vec2(3.7, 14.2));
     float lf2 = gNoise2(gWP * 4.40 + vec2(21.1, 8.3));
-    float leafPatch = smoothstep(0.60, 0.85, lf1 * 0.55 + lf2 * 0.45) * (1.0 - cliffK) * gDetF * uAutumn;
-    vec3 leafTint = mix(vec3(0.56, 0.28, 0.08), vec3(0.78, 0.50, 0.14), smoothstep(0.35, 0.72, lf2));
-    diffuseColor.rgb = mix(diffuseColor.rgb, leafTint, leafPatch * mix(0.30, 0.48, earthMask));
+    float leafPatch = smoothstep(0.64, 0.88, lf1 * 0.55 + lf2 * 0.45) * (1.0 - cliffK) * gDetF * uAutumn;
+    vec3 leafTint = mix(vec3(0.52, 0.29, 0.11), vec3(0.70, 0.46, 0.16), smoothstep(0.35, 0.72, lf2));
+    diffuseColor.rgb = mix(diffuseColor.rgb, leafTint, leafPatch * mix(0.18, 0.36, earthMask));
   }
 }
-// Rain-darkened wet earth & glistening rainwater-filled muddy wheel tracks (мокрая колея после дождя!)
+// Rain-darkened wet earth & glistening rainwater-filled muddy wheel tracks
 if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   float p1 = gNoise2(gWP * 0.28 + vec2(9.2, 4.1));
   float p2 = gNoise2(gWP * 1.10 + vec2(18.7, 27.3));
   float rutDarkness = 1.0 - smoothstep(0.08, 0.32, diffuseColor.r);
   float puddleK = clamp((smoothstep(0.40, 0.72, p1 * 0.62 + p2 * 0.38) * 0.85 + rutDarkness * 0.55) * earthMask, 0.0, 1.0) * uRainWet;
-  // Darken soaked mud on roads/yards sharply; soften damp meadow grass
-  float mudDark = mix(0.16, 0.56, earthMask) * uRainWet;
+  float mudDark = mix(0.16, 0.54, earthMask) * uRainWet;
   diffuseColor.rgb *= (1.0 - mudDark);
-  // Subtle glossy overcast-sky reflection shimmering inside rainwater puddles in the ruts!
   vec3 vDir = normalize(cameraPosition - vGndWPos);
   float fresW = pow(1.0 - max(vDir.y, 0.0), 2.2);
   vec3 skySheen = mix(vec3(0.28, 0.34, 0.38), vec3(0.58, 0.65, 0.69), fresW);
   diffuseColor.rgb = mix(diffuseColor.rgb, skySheen, puddleK * (0.48 + fresW * 0.42));
 }
-// Soft slow-drifting cloud shadows gliding gently across the island!
+// Soft slow-drifting cloud shadows
 vec2 cUV = gWP * 0.0055 + vec2(uCloudTime * 0.016, uCloudTime * 0.009);
 float c1 = gNoise2(cUV);
 float c2 = gNoise2(cUV * 2.15 + vec2(5.3, -2.7));
 float cloudShade = smoothstep(0.48, 0.84, c1 * 0.65 + c2 * 0.35);
-// Broad washes of drier and juicier meadow, seen best from above
+// Broad gentle washes of drier and juicier meadow (calm low contrast)
 float wide = gNoise2(gWP * 0.013 + 40.0) * 0.6 + gNoise2(gWP * 0.036 + 7.0) * 0.4;
-diffuseColor.rgb *= mix(vec3(0.80, 0.86, 0.84), vec3(1.10, 1.05, 0.98), smoothstep(0.25, 0.75, wide));
+diffuseColor.rgb *= mix(vec3(0.91, 0.94, 0.93), vec3(1.06, 1.03, 0.98), smoothstep(0.25, 0.75, wide));
 float farK = smoothstep(260.0, 900.0, gCamD) * (1.0 - cliffK);
-if (farK > 0.0) { float spot = gNoise2(gWP * 0.10) * 0.45 + gNoise2(gWP * 0.24 + 9.0) * 0.35 + gNoise2(gWP * 0.55 + 3.0) * 0.20; diffuseColor.rgb *= 1.0 + (spot - 0.56) * 0.62 * farK * (1.0 - uSnowG * 0.6); }
-diffuseColor.rgb *= 1.03 - cloudShade * 0.14;`)
+if (farK > 0.0) { float spot = gNoise2(gWP * 0.10) * 0.45 + gNoise2(gWP * 0.24 + 9.0) * 0.35 + gNoise2(gWP * 0.55 + 3.0) * 0.20; diffuseColor.rgb *= 1.0 + (spot - 0.54) * 0.16 * farK * (1.0 - uSnowG * 0.6); }
+diffuseColor.rgb *= 1.02 - cloudShade * 0.12;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 float gRDet = 1.0 - smoothstep(85.0, 420.0, length(cameraPosition - vGndWPos));
 if (gRDet > 0.005) {
   float rn = gNoise2(vGndWPos.xz * 1.35 + vec2(8.1, 22.4)) - 0.5;
-  roughnessFactor = clamp(roughnessFactor - rn * 0.16 * gRDet, 0.70, 0.99);
+  roughnessFactor = clamp(roughnessFactor - rn * 0.12 * gRDet, 0.76, 0.99);
+}
+float aboveRW = vGndWPos.y - (${WATER_Y.toFixed(2)});
+float wetShoreR = 1.0 - smoothstep(-0.35, 1.05 + gNoise2(vGndWPos.xz * 0.18) * 0.55, aboveRW);
+if (wetShoreR > 0.005) {
+  roughnessFactor = mix(roughnessFactor, 0.42, wetShoreR * (1.0 - uSnowG) * 0.75);
 }
 if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   float eW = clamp((diffuseColor.r - diffuseColor.g) * 6.0 - 0.05, 0.0, 1.0);
   float pn = gNoise2(vGndWPos.xz * 0.32 + vec2(9.2, 4.1)) * 0.65 + gNoise2(vGndWPos.xz * 1.15 + vec2(18.7, 27.3)) * 0.35;
   float mudGloss = mix(0.60, 0.14, smoothstep(0.38, 0.76, pn) * (0.35 + 0.65 * eW));
   roughnessFactor = mix(roughnessFactor, mudGloss, uRainWet * (0.55 + 0.45 * eW));
-}`);
+}`)
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
     };
+  } else {
+    softPen3D(groundMat, 0.0);
   }
   V3.ground = new T.Mesh(V3.groundGeo, groundMat);
   V3.ground.receiveShadow = true;
@@ -727,6 +764,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
 
   // Seamless seabed under outer ocean so ground bounds never show through translucent water
   V3.seabedMat = new T.MeshLambertMaterial({ color: 0x225676 });
+  softPen3D(V3.seabedMat, 0.0);
   V3.seabed = new T.Mesh(new T.PlaneGeometry(13000, 13000).rotateX(-Math.PI / 2).translate(500, -16.2, 500), V3.seabedMat);
   V3.scene.add(V3.seabed);
 
@@ -768,6 +806,10 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
       V3.kit.applySnowShader(V3.kit.pools.foliage.mesh.material, 0.60, 0.08, -0.3, 1.3, 0.9, true);
       V3.kit.pools.foliage.mesh.receiveShadow = false; // leaves do not blacken the leaves behind them
     }
+  }
+  // Selective ink (ART_BIBLE): zero ink lines on terrain, rocks, wildflowers, stumps & foliage
+  for (const m0 of [V3.hills?.material, V3.flora?.material, V3.stumps?.material, V3.trees?.material, V3.bushes?.material, V3.trunks?.material, V3.kit.pools?.foliage?.mesh?.material, V3.g6?.birchCrowns?.material, V3.g6?.birchTrunks?.material]) {
+    if (m0) softPen3D(m0, 0.0);
   }
   if (V3.kit.applyWindShader) {
     if (V3.flora) V3.kit.applyWindShader(V3.flora.material, 0.16, 0.02, 0.75, 1.25, false);
@@ -1076,20 +1118,20 @@ function paint3DGroundBase(W0, out, season) {
   const ter = W0.ter;
   const mountainIsland = W0.islandType === 'bays';
   const cellT = (ci, cj) => ter[Math.min(49, Math.max(0, cj)) * 50 + Math.min(49, Math.max(0, ci))];
-  // Natural sunlit watercolor northern island palette (warm golden-sage autumn meadows, dusty pine floor — concept-v2)
+  // Calm Dorfromantik Level-1 northern palette (Style C + quiet grass of Style A)
   const dk = C.dark ? 0.95 : 1.0;
-  const grassRGB = winter ? [188, 198, 200] : autumn ? [164, 152, 92] : spring ? [122, 144, 82] : [116, 134, 78];
-  const warmMeadowRGB = winter ? [180, 190, 194] : autumn ? [190, 169, 102] : spring ? [144, 156, 90] : [142, 147, 86];
-  const forestRGB = winter ? [118, 134, 132] : autumn ? [98, 96, 62] : [68, 92, 58];
-  const marshRGB = winter ? [146, 158, 156] : autumn ? [104, 114, 78] : [84, 110, 78];
-  const hillRGB = winter ? [168, 176, 184] : autumn ? [156, 132, 92] : [138, 130, 94];
-  const heatherRGB = winter ? [154, 162, 170] : autumn ? [146, 108, 80] : [126, 116, 92];
-  const rockRGB = winter ? [138, 146, 154] : [122, 118, 110];
-  const bankMossRGB = winter ? [128, 140, 140] : autumn ? [104, 118, 70] : [82, 114, 68];
-  const sandRGB = winter ? [184, 182, 174] : [220, 201, 160];
-  const wetSandRGB = winter ? [136, 140, 138] : [162, 144, 108];
-  const bedShallowRGB = [146, 168, 162];
-  const bedDeepRGB = [56, 98, 120];
+  const grassRGB = winter ? [174, 186, 202] : autumn ? [144, 134, 88] : spring ? [112, 130, 80] : [108, 122, 76];
+  const warmMeadowRGB = winter ? [188, 196, 208] : autumn ? [162, 146, 96] : spring ? [128, 138, 86] : [122, 128, 82];
+  const forestRGB = winter ? [118, 134, 152] : autumn ? [92, 92, 62] : [70, 90, 60];
+  const marshRGB = winter ? [140, 154, 170] : autumn ? [98, 108, 76] : [80, 102, 74];
+  const hillRGB = winter ? [156, 168, 184] : autumn ? [142, 126, 92] : [128, 122, 94];
+  const heatherRGB = winter ? [142, 154, 170] : autumn ? [132, 104, 80] : [118, 110, 88];
+  const rockRGB = winter ? [128, 140, 158] : [114, 114, 110];
+  const bankMossRGB = winter ? [120, 134, 150] : autumn ? [94, 106, 66] : [78, 102, 64];
+  const sandRGB = winter ? [154, 162, 174] : [164, 150, 120];
+  const wetSandRGB = winter ? [92, 102, 118] : autumn ? [88, 74, 52] : [82, 72, 52];
+  const bedShallowRGB = [108, 128, 124];
+  const bedDeepRGB = [48, 80, 96];
 
   // Sun direction for terrain hillshade matching our golden-hour sun
   const lx = -0.72, ly = 0.52, lz = 0.46;
@@ -1109,10 +1151,10 @@ function paint3DGroundBase(W0, out, season) {
       const hillBoost = h > 8 ? Math.min(1, (h - 8) / 20) : 0;
       const shade = (0.70 - hillBoost * 0.20) + Math.max(0, Math.min(1, ndl)) * (0.48 + hillBoost * 0.28);
 
-      // Subtle deterministic multi-octave organic pasture/soil mottling
+      // Subtle deterministic organic pasture mottling (calm Level-1 contrast)
       const n1 = Math.sin(wx * 0.045 + wz * 0.031) * Math.cos(wz * 0.039 - wx * 0.023);
       const n2 = Math.sin(wx * 0.115 - wz * 0.087) * 0.5;
-      const mottle = 1 + (n1 * 0.068 + n2 * 0.036);
+      const mottle = 1 + (n1 * 0.036 + n2 * 0.018);
 
       let r, g, b;
       if (h < WATER_Y) {
@@ -1170,17 +1212,29 @@ function paint3DGroundBase(W0, out, season) {
         }
 
         if (mountainIsland && h > 14) {
-          const slopeCover = Math.max(0, Math.min(1, (slope - 0.32) * 1.3));
-          const heightCover = Math.max(0, Math.min(1, (h - 25) / 75));
-          const layer = Math.sin(h * 0.40 + wx * 0.061 - wz * 0.047 + n1 * 2.4);
-          const fissure = Math.max(0, layer * 0.72 + n2 * 0.53 - 0.39);
-          const ochre = Math.max(0, n1 * 0.73 + layer * 0.32 + 0.18);
-          const cover = Math.min(0.84, slopeCover * 0.56 + heightCover * 0.58);
-          const frost = winter ? 29 : 0;
-          // Blue-grey rock, dark seams and ochre lichen follow the same slopes seen in the scene.
-          r += (93 + frost + ochre * 60 - fissure * 43 - r) * cover;
-          g += (107 + frost + ochre * 29 - fissure * 43 - g) * cover;
-          b += (115 + frost - ochre * 20 - fissure * 39 - b) * cover;
+          // Broad calm Banner Saga granite/moss/scree planes (zero zebra stripes on mobile too!)
+          const slopeCover = Math.max(0, Math.min(1, (slope - 0.30) * 1.35));
+          const heightCover = Math.max(0, Math.min(1, (h - 24) / 72));
+          const broadPatch = 0.5 + 0.5 * Math.sin(wx * 0.018 + wz * 0.014 + n1 * 1.2);
+          const screeK = Math.max(0, Math.min(1, (20 - h) / 14)) * (1 - slopeCover);
+          const mossK = Math.max(0, Math.min(1, (0.42 - slope) * 3.0)) * (winter ? 0 : Math.max(0, n1 * 0.8 + 0.25));
+          const cover = Math.min(0.86, slopeCover * 0.62 + heightCover * 0.54);
+          let rr = 96 + broadPatch * 26 + screeK * 14;
+          let gg = 100 + broadPatch * 22 + screeK * 10;
+          let bb = 108 + broadPatch * 14 - screeK * 4;
+          if (winter) {
+            const snowCap = Math.max(0, Math.min(1, (0.40 - slope) * 3.2)) * broadPatch;
+            rr = 102 + broadPatch * 18 + snowCap * 82;
+            gg = 114 + broadPatch * 20 + snowCap * 80;
+            bb = 136 + broadPatch * 22 + snowCap * 76;
+          } else if (mossK > 0.01) {
+            rr = rr * (1 - mossK * 0.55) + 92 * (mossK * 0.55);
+            gg = gg * (1 - mossK * 0.55) + 104 * (mossK * 0.55);
+            bb = bb * (1 - mossK * 0.55) + 70 * (mossK * 0.55);
+          }
+          r += (rr - r) * cover;
+          g += (gg - g) * cover;
+          b += (bb - b) * cover;
         }
 
         // Smooth natural sandy shore & lush mossy riverbanks hugging exact waterline gh(x,z) >= WATER_Y
@@ -1215,6 +1269,203 @@ function paint3DGroundBase(W0, out, season) {
   }
   ctx.putImageData(img, 0, 0);
 }
+function traceSoftFieldPoly(c, pts, cx, cy, inset = 0) {
+  const arr = pts.map(pt => {
+    let x = pt.x, y = pt.y;
+    if (inset) {
+      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1;
+      const k = Math.max(0.25, (l - inset) / l);
+      x = cx + dx * k; y = cy + dy * k;
+    }
+    return [x, y];
+  });
+  const n = arr.length;
+  if (n < 3) return;
+  const mx = (i, j) => [(arr[i][0] + arr[j][0]) * 0.5, (arr[i][1] + arr[j][1]) * 0.5];
+  const m0 = mx(n - 1, 0);
+  c.beginPath();
+  c.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) {
+    const m1 = mx(i, (i + 1) % n);
+    c.quadraticCurveTo(arr[i][0], arr[i][1], m1[0], m1[1]);
+  }
+  c.closePath();
+}
+
+// Organic inter-village trails & roads for 3D ground texture: merged chains, Chaikin-rounded corners,
+// flared radial intersections, feathered watercolor edges & tapered dead-end tips (no 90° stubs!)
+function paint3DTrails(t, W0, season) {
+  const winter = season === 0, autumn = season === 3;
+  const rank = { path: 1, track: 2, road: 3 };
+  const segs = [];
+  if (typeof SIM.trailView === 'function') {
+    const tv = SIM.trailView(W0);
+    for (const tr of (tv && tv.trails) || []) {
+      if (tr.trace || !tr.pts || tr.pts.length < 2) continue;
+      segs.push({ lvl: tr.level || 'path', pts: tr.pts.map(p => ({ x: p.x, y: p.y })) });
+    }
+  } else if (W0.road && W0.road.length === 2500) {
+    const R0 = W0.road;
+    for (let cc = 0; cc < 2500; cc++) {
+      if (R0[cc] < 1) continue;
+      const cx = cc % 50, cy = (cc / 50) | 0, x = cx * 20 + 10, y = cy * 20 + 10;
+      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || nx >= 50 || ny < 0 || ny >= 50) continue;
+        const q = ny * 50 + nx;
+        if (R0[q] < 1) continue;
+        if (dx && dy && (R0[cy * 50 + nx] >= 1 || R0[ny * 50 + cx] >= 1)) continue;
+        segs.push({ lvl: Math.min(R0[cc], R0[q]) >= 2 ? 'road' : 'track', pts: [{ x, y }, { x: nx * 20 + 10, y: ny * 20 + 10 }] });
+      }
+    }
+  }
+  if (!segs.length) return;
+
+  // Village anchor points so ends joining streets/buildings do not taper to zero
+  const anchors = [];
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    anchors.push({ x: g.home.x, y: g.home.y, r: 28 });
+    for (const h of g.houses || []) if (!h.ruined) anchors.push({ x: h.x, y: h.y, r: 16 });
+    if (g.plan?.street?.a && g.plan?.street?.b) {
+      anchors.push({ x: g.plan.street.a.x, y: g.plan.street.a.y, r: 16 });
+      anchors.push({ x: g.plan.street.b.x, y: g.plan.street.b.y, r: 16 });
+    }
+  }
+  const nearAnchor = p => anchors.some(a => Math.hypot(p.x - a.x, p.y - a.y) <= a.r);
+
+  // Cluster endpoints to detect junctions & merge collinear/connected segments
+  const epKey = p => `${Math.round(p.x / 2.5)},${Math.round(p.y / 2.5)}`;
+  const deg = new Map();
+  const nodeSum = new Map();
+  const addNode = p => {
+    const k = epKey(p);
+    deg.set(k, (deg.get(k) || 0) + 1);
+    const cur = nodeSum.get(k) || { x: 0, y: 0, n: 0 };
+    cur.x += p.x; cur.y += p.y; cur.n++;
+    nodeSum.set(k, cur);
+  };
+  for (const s of segs) { addNode(s.pts[0]); addNode(s.pts[s.pts.length - 1]); }
+
+  // Merge connected segments of matching level into longer continuous chains (stopping at degree >= 3 junctions)
+  const used = new Uint8Array(segs.length);
+  const chains = [];
+  const nearPt = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= 2.5;
+  for (let i = 0; i < segs.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    let pts = segs[i].pts.slice();
+    const lvl = segs[i].lvl;
+    let extended = true;
+    while (extended) {
+      extended = false;
+      const head = pts[0], tail = pts[pts.length - 1];
+      if ((deg.get(epKey(tail)) || 0) === 2) {
+        const j = segs.findIndex((o, idx) => !used[idx] && o.lvl === lvl && (nearPt(o.pts[0], tail) || nearPt(o.pts[o.pts.length - 1], tail)));
+        if (j >= 0) {
+          used[j] = 1;
+          const o = segs[j].pts;
+          pts = pts.concat(nearPt(o[0], tail) ? o.slice(1) : o.slice(0, -1).reverse());
+          extended = true;
+          continue;
+        }
+      }
+      if ((deg.get(epKey(head)) || 0) === 2) {
+        const j = segs.findIndex((o, idx) => !used[idx] && o.lvl === lvl && (nearPt(o.pts[0], head) || nearPt(o.pts[o.pts.length - 1], head)));
+        if (j >= 0) {
+          used[j] = 1;
+          const o = segs[j].pts;
+          pts = (nearPt(o[o.length - 1], head) ? o.slice(0, -1) : o.slice(1).reverse()).concat(pts);
+          extended = true;
+        }
+      }
+    }
+    chains.push({ lvl, pts });
+  }
+
+  // Chaikin corner-cutting (2 passes, preserving endpoints) + subtle organic sway on long straight spans
+  const smoothChain = pts => {
+    let cur = pts;
+    for (let pass = 0; pass < 2; pass++) {
+      if (cur.length < 3) break;
+      const next = [cur[0]];
+      for (let i = 0; i < cur.length - 1; i++) {
+        const a = cur[i], b = cur[i + 1];
+        next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+        next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+      }
+      next.push(cur[cur.length - 1]);
+      cur = next;
+    }
+    // Subdivide long spans with gentle deterministic sway
+    const out = [cur[0]];
+    for (let i = 0; i < cur.length - 1; i++) {
+      const a = cur[i], b = cur[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.max(1, Math.min(8, Math.round(len / 8)));
+      const nx = len > 0.01 ? -(b.y - a.y) / len : 0, ny = len > 0.01 ? (b.x - a.x) / len : 0;
+      for (let s = 1; s <= steps; s++) {
+        const u = s / steps, px = a.x + (b.x - a.x) * u, py = a.y + (b.y - a.y) * u;
+        const env = s < steps ? Math.sin(u * Math.PI) : 0;
+        const sway = (Math.sin(px * 0.08 + py * 0.06) * 0.65 + Math.cos(px * 0.16 - py * 0.13) * 0.35) * 1.15 * env;
+        out.push({ x: px + nx * sway, y: py + ny * sway });
+      }
+    }
+    return out;
+  };
+
+  const baseW = lvl => lvl === 'road' ? 4.4 : lvl === 'track' ? 3.1 : 2.1;
+  const vergeRgb = winter ? '146,158,176' : autumn ? '138,118,84' : '124,110,78';
+  const coreRgb = winter ? '174,184,198' : autumn ? '164,136,96' : '152,128,90';
+  const midRgb = winter ? '194,202,214' : autumn ? '194,168,122' : '180,156,112';
+
+  const drawRibbon = (pts, maxW, rgb, alpha, taperHead, taperTail) => {
+    if (pts.length < 2) return;
+    let total = 0; const cum = [0];
+    for (let i = 1; i < pts.length; i++) { total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(total); }
+    if (total < 0.5) return;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const uMid = ((cum[i] + cum[i + 1]) * 0.5) / total;
+      let k = 1;
+      if (taperHead && uMid < 0.18) k = Math.min(k, Math.max(0.08, uMid / 0.18));
+      if (taperTail && uMid > 0.82) k = Math.min(k, Math.max(0.08, (1 - uMid) / 0.18));
+      t.strokeStyle = `rgba(${rgb},${(alpha * (0.35 + 0.65 * k)).toFixed(3)})`;
+      t.lineWidth = Math.max(0.45, maxW * k);
+      t.beginPath(); t.moveTo(pts[i].x, pts[i].y); t.lineTo(pts[i + 1].x, pts[i + 1].y); t.stroke();
+    }
+  };
+
+  t.save();
+  t.lineCap = 'round'; t.lineJoin = 'round';
+  // Draw lower-rank trails first so roads blend seamlessly over paths
+  chains.sort((a, b) => (rank[a.lvl] || 1) - (rank[b.lvl] || 1));
+  for (const ch of chains) {
+    const sm = smoothChain(ch.pts);
+    const w = baseW(ch.lvl);
+    const taperHead = (deg.get(epKey(ch.pts[0])) || 0) === 1 && !nearAnchor(ch.pts[0]);
+    const taperTail = (deg.get(epKey(ch.pts[ch.pts.length - 1])) || 0) === 1 && !nearAnchor(ch.pts[ch.pts.length - 1]);
+    drawRibbon(sm, w * 1.9, vergeRgb, winter ? 0.22 : 0.18, taperHead, taperTail);
+    drawRibbon(sm, w * 1.05, coreRgb, winter ? 0.30 : 0.46, taperHead, taperTail);
+    drawRibbon(sm, w * 0.42, midRgb, winter ? 0.16 : 0.24, taperHead, taperTail);
+  }
+  // Soft rounded radial worn-earth clearings at every intersection / sharp junction (no harsh 90° T-cuts)
+  for (const [k, d0] of deg.entries()) {
+    if (d0 < 3) continue;
+    const nd = nodeSum.get(k), jx = nd.x / nd.n, jy = nd.y / nd.n, jr = 7.2;
+    const gr = t.createRadialGradient(jx, jy, jr * 0.12, jx, jy, jr);
+    gr.addColorStop(0, `rgba(${coreRgb},${winter ? 0.30 : 0.48})`);
+    gr.addColorStop(0.52, `rgba(${vergeRgb},${winter ? 0.20 : 0.26})`);
+    gr.addColorStop(1, `rgba(${vergeRgb},0)`);
+    t.fillStyle = gr;
+    t.beginPath(); t.arc(jx, jy, jr, 0, Math.PI * 2); t.fill();
+  }
+  // Soft bridge approach pads matching bridgeSpans(W0)
+  for (const { a, b } of bridgeSpans(W0)) {
+    t.fillStyle = winter ? 'rgba(132,146,166,0.34)' : 'rgba(138,112,76,0.52)';
+    t.beginPath(); t.roundRect(a.x - 1, a.y - 3.6, b.x - a.x + 2, 7.2, 2.5); t.fill();
+  }
+  t.restore();
+}
+
 function paint3DTexture(W0) {
   const res = 2048, t = V3.texCv.getContext('2d'), season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
   const fBucket = Math.floor(W0.tick / 120);
@@ -1238,7 +1489,7 @@ function paint3DTexture(W0) {
     const r0 = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     for (let i = 0; i < 1400; i++) {
       const dark0 = r0() < 0.5;
-      gg.fillStyle = dark0 ? 'rgba(30,24,14,0.06)' : 'rgba(255,248,225,0.05)';
+      gg.fillStyle = dark0 ? 'rgba(30,24,14,0.04)' : 'rgba(255,248,225,0.03)';
       gg.fillRect(Math.floor(r0() * 128), Math.floor(r0() * 128), 2, 2);
     }
     V3.groundGrain = t.createPattern(gc, 'repeat');
@@ -1258,58 +1509,57 @@ function paint3DTexture(W0) {
   t.lineCap = 'round'; t.lineJoin = 'round';
 
   drawWater(t, W0, true);
-  // Subtle natural early-medieval dirt/corduroy road width (0.72 instead of oversized 1.25)
-  drawNet(t, W0, 0.72);
+  // Organic feathered trails & roads (replaces blunt drawNet 90° stubs & duplicate straight street line)
+  paint3DTrails(t, W0, season);
 
-  // Soft packed-earth village pads, warm sandy-ochre rutted dirt lanes & autumn fallen-leaf verges (concept-v2)
+  // Soft packed-earth village pads, warm sandy-ochre curved dirt lanes & autumn fallen-leaf verges
   t.lineCap = 'round'; t.lineJoin = 'round';
   const autumn = season === 3;
-  const earthCol = winter ? 'rgba(156,148,136,0.44)' : autumn ? 'rgba(176,148,104,0.66)' : 'rgba(164,138,96,0.60)';
-  const greenCol = winter ? 'rgba(176,188,190,0.40)' : autumn ? 'rgba(154,142,84,0.48)' : 'rgba(114,140,78,0.48)';
-  const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(184,154,108,0.78)' : 'rgba(174,146,100,0.72)';
-  const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(128,100,62,0.38)' : 'rgba(126,104,68,0.34)';
-  const rutCol = winter ? 'rgba(110,104,96,0.38)' : autumn ? 'rgba(94,64,36,0.58)' : 'rgba(98,74,44,0.50)';
+  const earthCol = winter ? 'rgba(154,166,184,0.34)' : autumn ? 'rgba(162,136,96,0.52)' : 'rgba(150,128,90,0.48)';
+  const greenCol = winter ? 'rgba(168,180,198,0.28)' : autumn ? 'rgba(142,132,84,0.36)' : 'rgba(110,128,78,0.36)';
+  const laneCol = winter ? 'rgba(154,168,188,0.36)' : autumn ? 'rgba(168,140,98,0.64)' : 'rgba(158,134,94,0.62)';
+  const laneRim = winter ? 'rgba(138,152,174,0.20)' : autumn ? 'rgba(128,104,68,0.22)' : 'rgba(120,102,68,0.20)';
+  const rutCol = winter ? 'rgba(132,146,166,0.20)' : autumn ? 'rgba(98,74,44,0.22)' : 'rgba(98,76,46,0.22)';
   const huts = [loneHut(W0)].filter(Boolean);
   for (const g of W0.groups) {
     if (!g.home) continue;
-    // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
+    // Soft earthen yard pads + contact-shadow darkening directly under houses (cool blue-slate in winter!)
     for (const h of g.houses || []) {
       if (h.ruined) continue;
-      const rad = h.kind === 'hall' ? 16 : h.kind === 'long' ? 13 : 10.5;
-      const gr = t.createRadialGradient(h.x, h.y, rad * 0.18, h.x, h.y, rad);
-      gr.addColorStop(0, winter ? 'rgba(84,78,72,0.44)' : 'rgba(72,56,36,0.46)');
-      gr.addColorStop(0.45, winter ? 'rgba(140,132,120,0.48)' : 'rgba(166,138,96,0.56)');
-      gr.addColorStop(1, 'rgba(166,138,96,0)');
+      const rad = h.kind === 'hall' ? 16.5 : h.kind === 'long' ? 13.5 : 11;
+      const gr = t.createRadialGradient(h.x, h.y, rad * 0.16, h.x, h.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(74,92,122,0.44)' : 'rgba(66,52,36,0.48)');
+      gr.addColorStop(0.45, winter ? 'rgba(138,152,174,0.32)' : 'rgba(154,130,92,0.46)');
+      gr.addColorStop(1, 'rgba(154,130,92,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
     }
-    // Soft trampled-earth & hearth-ash pads beneath temporary lean-to shelters so camps sit grounded (Р5)
-    for (const sh of huts.splice(0).concat(g.shelters || [])) { // the hero's lone hut is painted along with the first village
-      const rad = 7.2;
-      const gr = t.createRadialGradient(sh.x, sh.y, rad * 0.18, sh.x, sh.y, rad);
-      gr.addColorStop(0, winter ? 'rgba(96,88,78,0.42)' : 'rgba(88,68,44,0.44)');
-      gr.addColorStop(0.52, winter ? 'rgba(148,140,128,0.34)' : 'rgba(164,136,92,0.42)');
-      gr.addColorStop(1, 'rgba(164,136,92,0)');
+    // Soft trampled-earth & hearth-ash pads beneath temporary lean-to shelters
+    for (const sh of huts.splice(0).concat(g.shelters || [])) {
+      const rad = 7.4;
+      const gr = t.createRadialGradient(sh.x, sh.y, rad * 0.16, sh.x, sh.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(78,96,124,0.42)' : 'rgba(76,58,38,0.44)');
+      gr.addColorStop(0.52, winter ? 'rgba(142,154,174,0.26)' : 'rgba(152,128,90,0.36)');
+      gr.addColorStop(1, 'rgba(152,128,90,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(sh.x, sh.y, rad, 0, Math.PI * 2); t.fill();
-      // Small darkened hearth spot in front of the shelter door
       const ang = sh.angle || 0;
       const fx = sh.x - Math.sin(ang) * 3.36, fy = sh.y + Math.cos(ang) * 3.36;
       const fg = t.createRadialGradient(fx, fy, 0.3, fx, fy, 2.2);
-      fg.addColorStop(0, 'rgba(42,32,22,0.52)');
-      fg.addColorStop(0.55, 'rgba(98,78,52,0.28)');
+      fg.addColorStop(0, winter ? 'rgba(54,66,86,0.46)' : 'rgba(46,35,24,0.48)');
+      fg.addColorStop(0.55, winter ? 'rgba(104,118,140,0.24)' : 'rgba(98,78,52,0.24)');
       fg.addColorStop(1, 'rgba(98,78,52,0)');
       t.fillStyle = fg;
       t.beginPath(); t.arc(fx, fy, 2.2, 0, Math.PI * 2); t.fill();
     }
     for (const b of publicBuildsOf(g)) {
       if (b.state === 'ruin' || b.state === 'burned' || b.kind === 'pier') continue;
-      const rad = b.kind === 'castle' ? 18 : Math.max(11, (b.footprint?.width || 0) * 0.5 + 4);
-      raiseTrod2D(t, b, winter); // «Строю сам»: before these doors nothing grows
-      const gr = t.createRadialGradient(b.x, b.y, rad * 0.2, b.x, b.y, rad);
-      gr.addColorStop(0, winter ? 'rgba(76,72,68,0.40)' : 'rgba(68,54,36,0.42)');
-      gr.addColorStop(0.55, winter ? 'rgba(144,136,124,0.40)' : 'rgba(162,136,94,0.46)');
-      gr.addColorStop(1, 'rgba(162,136,94,0)');
+      const rad = b.kind === 'castle' ? 18.5 : Math.max(11.5, (b.footprint?.width || 0) * 0.5 + 4);
+      raiseTrod2D(t, b, winter);
+      const gr = t.createRadialGradient(b.x, b.y, rad * 0.18, b.x, b.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(72,90,118,0.42)' : 'rgba(64,50,34,0.44)');
+      gr.addColorStop(0.55, winter ? 'rgba(138,152,174,0.28)' : 'rgba(150,126,90,0.38)');
+      gr.addColorStop(1, 'rgba(150,126,90,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(b.x, b.y, rad, 0, Math.PI * 2); t.fill();
     }
@@ -1317,14 +1567,14 @@ function paint3DTexture(W0) {
       const pg = SIM.planGeometry(W0, g);
       if (!pg) continue;
       if (pg.common) {
-        const gr = t.createRadialGradient(pg.common.x, pg.common.y, pg.common.radius * 0.2, pg.common.x, pg.common.y, pg.common.radius + 4);
+        const gr = t.createRadialGradient(pg.common.x, pg.common.y, pg.common.radius * 0.2, pg.common.x, pg.common.y, pg.common.radius + 5);
         gr.addColorStop(0, earthCol);
         gr.addColorStop(0.65, greenCol);
         gr.addColorStop(1, 'rgba(154,142,84,0)');
         t.fillStyle = gr;
-        t.beginPath(); t.arc(pg.common.x, pg.common.y, pg.common.radius + 4, 0, Math.PI * 2); t.fill();
+        t.beginPath(); t.arc(pg.common.x, pg.common.y, pg.common.radius + 5, 0, Math.PI * 2); t.fill();
       }
-      // Р5: Organic hand-painted watercolor dirt lanes with smooth curve meander & tapered soft endpoints (no blunt planks!)
+      // Organic curved village lanes with soft tapered endpoints & rounded junction flares
       const sampleLane = (pts, wobble, sideOff = 0) => {
         const out = [];
         let total = 0;
@@ -1338,7 +1588,7 @@ function paint3DTexture(W0) {
           const a = pts[i], b = pts[i + 1], len = segLens[i];
           const dx = b.x - a.x, dy = b.y - a.y;
           const nx = len > 0.01 ? -dy / len : 0, ny = len > 0.01 ? dx / len : 0;
-          const steps = Math.min(14, Math.max(3, Math.round(len / 5.5)));
+          const steps = Math.min(18, Math.max(4, Math.round(len / 4.5)));
           for (let s = (i === 0 ? 0 : 1); s <= steps; s++) {
             const u = s / steps;
             const px = a.x + dx * u, py = a.y + dy * u;
@@ -1361,9 +1611,9 @@ function paint3DTexture(W0) {
           if (trimEnds > 0 && (uMid < trimEnds || uMid > 1 - trimEnds)) continue;
           const edgeU = Math.min(uMid, 1 - uMid);
           const taper = trimEnds > 0
-            ? Math.min(1, Math.max(0.18, (edgeU - trimEnds) / 0.16))
-            : Math.min(1, 0.26 + Math.pow(Math.min(1, edgeU / 0.22), 0.72) * 0.74);
-          t.lineWidth = Math.max(0.65, maxW * taper);
+            ? Math.min(1, Math.max(0.12, (edgeU - trimEnds) / 0.22))
+            : Math.min(1, 0.14 + Math.pow(Math.min(1, edgeU / 0.28), 0.78) * 0.86);
+          t.lineWidth = Math.max(0.55, maxW * taper);
           t.beginPath();
           t.moveTo(p0.x, p0.y);
           t.lineTo(p1.x, p1.y);
@@ -1371,119 +1621,178 @@ function paint3DTexture(W0) {
         }
       };
       const matureK = Math.min(1, 0.52 + (g.houses?.length || 0) * 0.085);
-      const trackCenter = winter ? 'rgba(182,176,166,0.34)' : 'rgba(222,198,150,0.44)';
+      const trackCenter = winter ? 'rgba(186,196,210,0.22)' : 'rgba(202,178,136,0.32)';
+      const nonYardPaths = (pg.paths || []).filter(p => p.points && p.points.length >= 2 && p.kind !== 'yard');
+      // Soft radial junction flares where streets/lanes cross, meet at T/L corners, or end near village center
+      const ptDistSeg = (px, py, a, b) => {
+        const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+        if (l2 < 0.01) return Math.hypot(px - a.x, py - a.y);
+        const u = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / l2));
+        return Math.hypot(px - (a.x + dx * u), py - (a.y + dy * u));
+      };
+      const drawFlare = (fx, fy, rad) => {
+        const fg = t.createRadialGradient(fx, fy, rad * 0.12, fx, fy, rad);
+        fg.addColorStop(0, laneCol);
+        fg.addColorStop(0.55, laneRim);
+        fg.addColorStop(1, winter ? 'rgba(138,152,174,0)' : 'rgba(120,102,68,0)');
+        t.fillStyle = fg;
+        t.beginPath(); t.arc(fx, fy, rad, 0, Math.PI * 2); t.fill();
+      };
+      for (let i = 0; i < nonYardPaths.length; i++) {
+        const pi = nonYardPaths[i];
+        const rawW = pi.kind === 'street' ? Math.max(4.4, pi.width || 5.6) * matureK : Math.max(2.9, pi.width || 4.2) * Math.max(0.75, matureK);
+        for (const ep of [pi.points[0], pi.points[pi.points.length - 1]]) {
+          let isJunc = false;
+          for (let j = 0; j < nonYardPaths.length; j++) {
+            if (i === j) continue;
+            const pj = nonYardPaths[j];
+            for (let k = 0; k < pj.points.length - 1; k++) {
+              if (ptDistSeg(ep.x, ep.y, pj.points[k], pj.points[k + 1]) < 8.5) { isJunc = true; break; }
+            }
+            if (isJunc) break;
+          }
+          if (isJunc || (g.home && Math.hypot(ep.x - g.home.x, ep.y - g.home.y) < 18)) {
+            drawFlare(ep.x, ep.y, rawW * 1.45);
+          }
+        }
+      }
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Ж4 + Р5 Style V: Organic main street, parallel lanes & yard paths tapering gently into grass/snow
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
         if (isYard && W0.trailGround?.wear?.length) continue;
         const rawW = isMain ? Math.max(4.4, p.width || 5.6) * matureK : isYard ? Math.max(1.6, p.width || 2.1) : Math.max(2.9, p.width || 4.2) * Math.max(0.75, matureK);
-        const wob = isYard ? 0.35 : isMain ? 1.55 : 1.05;
+        const wob = isYard ? 0.45 : isMain ? 2.1 : 1.55;
         const centerSamples = sampleLane(p.points, wob, 0);
-        // Soft wide grass-earth verge wash (feathered outer transition)
-        strokeTaperedLane(centerSamples, rawW * (isMain ? 1.52 : 1.38), laneRim, 0);
-        // Core packed-earth path
-        strokeTaperedLane(centerSamples, rawW * (isMain ? 0.94 : 0.86), isYard ? earthCol : laneCol, 0.03);
+        // 3-pass feathered watercolor lane wash dissolving softly into grass/snow
+        strokeTaperedLane(centerSamples, rawW * (isMain ? 2.0 : 1.85), laneRim, 0);
+        strokeTaperedLane(centerSamples, rawW * (isMain ? 1.0 : 0.90), isYard ? earthCol : laneCol, 0.04);
         if (!isYard) {
-          // Twin parallel wagon-wheel ruts (fading cleanly before tapered ends!)
           const rutOff = rawW * 0.24;
-          const rutW = Math.max(0.65, rawW * 0.14);
-          strokeTaperedLane(sampleLane(p.points, wob, rutOff), rutW, rutCol, 0.08);
-          strokeTaperedLane(sampleLane(p.points, wob, -rutOff), rutW, rutCol, 0.08);
-          // Warm sunlit sandy crown strip down the middle
-          strokeTaperedLane(centerSamples, rawW * 0.24, trackCenter, 0.06);
-          // In autumn, scatter warm golden & rusty fallen leaves along the grassy lane verges
+          const rutW = Math.max(0.60, rawW * 0.13);
+          strokeTaperedLane(sampleLane(p.points, wob, rutOff), rutW, rutCol, 0.10);
+          strokeTaperedLane(sampleLane(p.points, wob, -rutOff), rutW, rutCol, 0.10);
+          strokeTaperedLane(centerSamples, rawW * 0.28, trackCenter, 0.08);
           if (autumn) {
-            const leafCols = ['rgba(196,126,44,0.52)', 'rgba(166,88,36,0.48)', 'rgba(214,162,62,0.50)', 'rgba(132,72,34,0.44)'];
+            const leafCols = ['rgba(182,118,48,0.42)', 'rgba(156,88,38,0.38)', 'rgba(196,152,64,0.40)', 'rgba(128,74,36,0.34)'];
             for (let i = 0; i < centerSamples.length - 1; i++) {
               const a = centerSamples[i], b = centerSamples[i + 1];
               const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
               if (len < 1.5) continue;
               const nx = -dy / len, ny = dx / len;
-              const nDot = Math.min(6, Math.max(1, Math.round(len / 2.8)));
+              const nDot = Math.min(5, Math.max(1, Math.round(len / 3.0)));
               for (let k = 0; k < nDot; k++) {
                 const h0 = Math.abs(Math.round((a.x + k * 7.3) * 31 + (a.y + i * 11.1) * 17));
                 const u = (k + (h0 % 5) * 0.17) / nDot;
                 const side = (h0 & 1) ? 1 : -1;
-                const dist = rawW * (0.46 + ((h0 >> 2) % 7) * 0.08);
+                const dist = rawW * (0.48 + ((h0 >> 2) % 7) * 0.08);
                 const lx = a.x + dx * u + nx * side * dist;
                 const ly = a.y + dy * u + ny * side * dist;
                 t.fillStyle = leafCols[h0 % leafCols.length];
                 t.beginPath();
-                t.arc(lx, ly, 0.55 + (h0 % 3) * 0.35, 0, Math.PI * 2);
+                t.arc(lx, ly, 0.50 + (h0 % 3) * 0.30, 0, Math.PI * 2);
                 t.fill();
               }
             }
           }
         }
       }
-      paintYardWalks3D(t,W0,g,pg,winter,sampleLane);
+      // Keep doorstep yard walks only — avoid rigid dark double-lines stamped over village lanes
+      paintYardWalks3D(t, W0, g, { ...pg, paths: (pg.paths || []).filter(p => p.kind === 'yard') }, winter, sampleLane);
     }
   }
 
-  // Ф3: Seasonal fields strictly along their 6-point contour strips (f.strip.points) with parallel furrows along strip.angle
+  // Soft organic fields with rounded corners, feathered soil washes & gentle wavy furrows
   const fieldPal = winter
-    ? ['#b8b2a2', '#ada899', '#c2bcb0']
+    ? ['#a4b0c0', '#9aa8ba', '#aeb9c8']
     : season === 1
-      ? ['#889c4e', '#7e9448', '#92a355']
+      ? ['#7f8c52', '#76844c', '#889458']
       : season === 2
-        ? ['#b8a44a', '#a89b44', '#c5ae52']
-        : ['#d4ae4c', '#c69d42', '#deb958'];
-  const edgeSoil = winter ? 'rgba(138,132,120,0.45)' : 'rgba(112,92,58,0.44)';
+        ? ['#a89a56', '#9c9250', '#b0a05a']
+        : ['#b89b52', '#ac8f4a', '#c0a458'];
+  const edgeSoilOuter = winter ? 'rgba(128,142,164,0.15)' : 'rgba(116,96,64,0.15)';
+  const edgeSoilInner = winter ? 'rgba(122,136,158,0.24)' : 'rgba(112,92,58,0.24)';
   for (const g of W0.groups) {
     for (const f of g.fields || []) {
       const fi = Math.abs(Math.round(f.x * 7 + f.y * 13)) % fieldPal.length;
       const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
       const ang = (f.strip?.angle ?? f.angle) || 0;
       t.save();
-      if (pts && pts.length >= 3 && typeof traceFieldPoly === 'function') {
+      if (pts && pts.length >= 3) {
         const halfL = ((f.strip?.length || 18) * 0.56) + 2;
         const halfW = ((f.strip?.width || 14) * 0.56) + 2;
-        // Soft tilled soil border just outside strip
-        traceFieldPoly(t, pts, f.x, f.y, -0.55);
-        t.fillStyle = edgeSoil; t.fill();
-        // Main contour strip fill + clipped parallel furrows along slope contour (strip.angle)
-        traceFieldPoly(t, pts, f.x, f.y, 0.25);
+        // 2 soft feathered outer soil washes dissolving edges into meadow grass
+        traceSoftFieldPoly(t, pts, f.x, f.y, -0.35);
+        t.strokeStyle = edgeSoilOuter; t.lineWidth = 3.4; t.stroke();
+        t.strokeStyle = edgeSoilInner; t.lineWidth = 1.6; t.stroke();
+        // Rounded contour strip fill + slightly wavy organic furrows
+        traceSoftFieldPoly(t, pts, f.x, f.y, 0.25);
+        t.save(); t.globalAlpha = winter ? 0.42 : 0.76;
         t.fillStyle = fieldPal[fi]; t.fill();
+        t.restore();
         t.save();
         t.clip();
         t.translate(f.x, f.y);
         if (ang) t.rotate(ang);
-        t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.80;
-        t.beginPath(); for (let i = -halfW; i <= halfW; i += 1.65) { t.moveTo(-halfL, i); t.lineTo(halfL, i); } t.stroke();
-        t.strokeStyle = winter ? 'rgba(220,226,232,0.12)' : 'rgba(248,224,142,0.16)'; t.lineWidth = 0.50;
-        t.beginPath(); for (let i = -halfW + 0.8; i <= halfW; i += 1.65) { t.moveTo(-halfL, i); t.lineTo(halfL, i); } t.stroke();
+        t.strokeStyle = winter ? 'rgba(110,130,156,0.22)' : 'rgba(72,54,28,0.20)'; t.lineWidth = 0.75;
+        t.beginPath();
+        for (let i = -halfW; i <= halfW; i += 1.8) {
+          for (let x0 = -halfL; x0 <= halfL; x0 += 2.6) {
+            const y0 = i + Math.sin(x0 * 0.28 + i * 1.1) * 0.28;
+            if (x0 === -halfL) t.moveTo(x0, y0); else t.lineTo(x0, y0);
+          }
+        }
+        t.stroke();
+        t.strokeStyle = winter ? 'rgba(202,212,226,0.16)' : 'rgba(232,212,150,0.12)'; t.lineWidth = 0.45;
+        t.beginPath();
+        for (let i = -halfW + 0.9; i <= halfW; i += 1.8) {
+          for (let x0 = -halfL; x0 <= halfL; x0 += 2.6) {
+            const y0 = i + Math.sin(x0 * 0.28 + i * 1.1) * 0.28;
+            if (x0 === -halfL) t.moveTo(x0, y0); else t.lineTo(x0, y0);
+          }
+        }
+        t.stroke();
         t.restore();
       } else {
         t.translate(f.x, f.y);
         if (ang) t.rotate(ang);
-        t.fillStyle = edgeSoil;
-        t.beginPath(); t.roundRect(-9.0, -7.0, 18.0, 14.0, 3.0); t.fill();
-        t.fillStyle = fieldPal[fi];
-        t.beginPath(); t.roundRect(-8.2, -6.2, 16.4, 12.4, 2.2); t.fill();
-        t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.85;
-        t.beginPath(); for (let i = -5.2; i <= 5.2; i += 1.75) { t.moveTo(-7.6, i); t.lineTo(7.6, i); } t.stroke();
+        t.beginPath(); t.roundRect(-8.4, -6.4, 16.8, 12.8, 4.2);
+        t.strokeStyle = edgeSoilOuter; t.lineWidth = 3.4; t.stroke();
+        t.strokeStyle = edgeSoilInner; t.lineWidth = 1.6; t.stroke();
+        t.save(); t.globalAlpha = winter ? 0.42 : 0.76;
+        t.fillStyle = fieldPal[fi]; t.fill();
+        t.restore();
+        t.save(); t.clip();
+        t.strokeStyle = winter ? 'rgba(110,130,156,0.22)' : 'rgba(72,54,28,0.20)'; t.lineWidth = 0.80;
+        t.beginPath();
+        for (let i = -5.2; i <= 5.2; i += 1.8) {
+          for (let x0 = -8.2; x0 <= 8.2; x0 += 2.2) {
+            const y0 = i + Math.sin(x0 * 0.32 + i * 1.2) * 0.26;
+            if (x0 === -8.2) t.moveTo(x0, y0); else t.lineTo(x0, y0);
+          }
+        }
+        t.stroke();
+        t.restore();
       }
       t.restore();
     }
-    // Р2: Active field clearing/plowing site — ALWAYS show freshly turned soil & furrows even at 0% progress!
+    // Active field clearing/plowing site — soft feathered turned soil & wavy furrows
     if (g.site && g.site.kind === 'field') {
       const frac = Math.max(0.18, Math.min(1, (g.site.prog || 0) / Math.max(1, g.site.need || 40)));
       t.save();
-      if (g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
-        traceFieldPoly(t, g.site.strip.points, g.site.x, g.site.y, 0.2);
-        t.fillStyle = winter ? 'rgba(148,142,130,0.45)' : 'rgba(116,86,48,0.68)';
+      if (g.site.strip?.points?.length >= 3) {
+        traceSoftFieldPoly(t, g.site.strip.points, g.site.x, g.site.y, 0.2);
+        t.fillStyle = winter ? 'rgba(138,152,172,0.40)' : 'rgba(116,88,52,0.58)';
         t.fill();
         t.clip();
         const ang = (g.site.strip.angle ?? g.site.angle) || 0;
         t.translate(g.site.x, g.site.y); t.rotate(ang);
-        t.strokeStyle = winter ? 'rgba(255,255,255,0.22)' : 'rgba(62,42,20,0.46)';
-        t.lineWidth = 1.05;
+        t.strokeStyle = winter ? 'rgba(110,130,156,0.26)' : 'rgba(64,46,24,0.38)';
+        t.lineWidth = 0.95;
         t.beginPath();
         const fRows = Math.max(3, Math.round(7 * frac));
         for (let r = -fRows; r <= fRows; r++) {
-          const y0 = r * 1.55;
+          const y0 = r * 1.6;
           t.moveTo(-10, y0); t.lineTo(10, y0);
         }
         t.stroke();
@@ -1491,19 +1800,32 @@ function paint3DTexture(W0) {
         const sx = g.site.x, sy = g.site.y;
         const w0 = 9.5 + frac * 6.5, h0 = 7.0 + frac * 4.5;
         t.translate(sx, sy);
-        t.fillStyle = winter ? 'rgba(142,136,124,0.52)' : 'rgba(114,84,48,0.72)';
+        t.fillStyle = winter ? 'rgba(138,152,172,0.40)' : 'rgba(114,86,52,0.60)';
         t.beginPath();
         t.ellipse(0, 0, w0 * 0.62, h0 * 0.62, 0.22, 0, Math.PI * 2);
         t.fill();
-        t.strokeStyle = winter ? 'rgba(255,255,255,0.22)' : 'rgba(58,38,18,0.52)';
-        t.lineWidth = 0.95;
+        t.strokeStyle = winter ? 'rgba(110,130,156,0.26)' : 'rgba(60,42,22,0.40)';
+        t.lineWidth = 0.90;
         t.beginPath();
-        for (let fy = -h0 * 0.36; fy <= h0 * 0.36; fy += 1.45) {
+        for (let fy = -h0 * 0.36; fy <= h0 * 0.36; fy += 1.5) {
           t.moveTo(-w0 * 0.42, fy); t.lineTo(w0 * 0.42, fy);
         }
         t.stroke();
       }
       t.restore();
+    }
+  }
+
+  // Subtle soft radial contact-shadow pools under non-stump trees (Bad North grounding, 0 extra draw calls!)
+  if (V3.treeSpots && V3.treeSpots.length) {
+    for (const sp of V3.treeSpots) {
+      if (sp.isStump) continue;
+      const sr = (sp.r || 1.4) * 2.8;
+      const sg = t.createRadialGradient(sp.x, sp.z, sr * 0.14, sp.x, sp.z, sr);
+      sg.addColorStop(0, winter ? 'rgba(84,102,132,0.24)' : 'rgba(42,50,38,0.22)');
+      sg.addColorStop(1, winter ? 'rgba(84,102,132,0)' : 'rgba(42,50,38,0)');
+      t.fillStyle = sg;
+      t.beginPath(); t.arc(sp.x, sp.z, sr, 0, Math.PI * 2); t.fill();
     }
   }
 
@@ -1918,10 +2240,39 @@ function rebuildStatic(W0, now) {
     const hasCrafter = g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; });
     const medW = typeof villageMedianWealth === 'function' ? villageMedianWealth(g, W0) : 4;
     let hasBannerAnchor = false;
+    const winterNowB = season === 0;
+    const occHouses = new Set();
+    if (winterNowB) for (const id of g.members) { const m = W0._a.get(id); if (m?.house != null) occHouses.add(m.house); }
     for (const hh of g.houses) {
       if (!hh.ruined && hh.kind === 'hall') hasBannerAnchor = true;
       const fit = !hh.ruined && V3.houseFit ? V3.houseFit.get(`${g.id}:${hh.id}`) : null;
-      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow: nightGlow && V3.hearths.has(hh.id), medW, lod, fit });
+      const houseLit = (nightGlow && V3.hearths.has(hh.id)) || (winterNowB && !hh.ruined && hh.kind !== 'hut' && normalizeBuildState(hh) === 'standing' && (V3.hearths.has(hh.id) || occHouses.has(hh.id)));
+      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow: houseLit, medW, lod, fit });
+      // Ensure warm amber winter hearth windows glow visibly from overview angles too (gable lofts + slightly proud front panes!)
+      if (winterNowB && houseLit && !hh.ruined && hh.kind !== 'hut' && lod >= 1 && V3.yardDetail?.h !== hh) {
+        const fp = houseFootprint(hh), fs = fit ? fit.scale : 1;
+        const hx = fit ? fit.x : hh.x, hz = fit ? fit.y : hh.y, hy = gh(hx, hz);
+        const hAng = houseAngle2D(hh, g), ca = Math.cos(hAng), sa = Math.sin(hAng);
+        const isHall = hh.kind === 'hall', isLong = hh.kind === 'long';
+        const lw = (isLong ? fp.depth : fp.width) * fs, ld = (isLong ? fp.width : fp.depth) * fs;
+        const Hw = (isHall ? 6.4 : isLong ? 4.6 : 5.6) * fs, ks = (isHall ? 1.12 : 1.0) * fs;
+        let faceFlip = 0;
+        const ent = hh.entrance || hh.frontage;
+        if (ent && !isLong) { const ex = ent.x - hh.x, ey = ent.y - hh.y; if (ex * (-sa) + ey * ca < 0) faceFlip = Math.PI; }
+        const yawW = hAng + (isLong ? Math.PI / 2 : faceFlip), cw = Math.cos(yawW), sw = Math.sin(yawW);
+        const toW = (u, v) => [hx + u * cw - v * sw, hz + u * sw + v * cw];
+        const loftY = hy + Hw + ld * 0.53 * 0.36;
+        // Seat warm amber glow cleanly inside the real gable loft openings & front window frames
+        for (const sg of [-1, 1]) {
+          const [gx, gz] = toW(sg * (lw * 0.5 + 0.40 * ks), 0);
+          kit.pools.glowBox.add(gx, loftY, gz, 0.24 * fs, 0.96 * ks, 1.38 * ks, -yawW);
+        }
+        const winY = hy + Math.min(3.18 * ks, Hw * 0.60);
+        for (const sg of [-1, 1]) {
+          const [wx, wz] = toW(sg * lw * 0.31, ld * 0.5 + 0.54 * ks);
+          kit.pools.glowBox.add(wx, winY, wz, 1.72 * ks, 0.88 * ks, 0.22 * fs, -yawW);
+        }
+      }
     }
     // Stage Д2: Temporary family lean-to shelters (m74, g.shelters) with cozy hearth glow/sparks at dusk or winter
     for (const sh of g.shelters || []) {
@@ -1938,8 +2289,8 @@ function rebuildStatic(W0, now) {
       if (hasCrafter && bd.state !== 'ruin' && bd.state !== 'burned' && (bd.kind === 'smithy' || bd.kind === 'workshop' || bd.kind === 'furnace')) {
         forges.push([bd.x, gh(bd.x, bd.y) + plotScale*(bd.kind === 'furnace' ? 6.5 : 8.5), bd.y]);
       }
-      // Warm night lantern / window glow on taverns, inns, temples & castles (+0 draw calls!)
-      if (nightGlow && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
+      // Warm night/winter lantern & window glow on taverns, inns, temples & castles (+0 draw calls!)
+      if ((nightGlow || winterNowB) && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
         if (bd.kind === 'tavern' || bd.kind === 'inn' || bd.kind === 'hostel' || bd.kind === 'castle' || bd.kind === 'temple') {
           const by0 = gh(bd.x, bd.y);
           const wy = by0 + plotScale*(bd.kind === 'castle' ? 7.2 : 3.6);
@@ -2211,8 +2562,8 @@ function updateAtmosphere3D(W0, now) {
   if (SEA.on && SEA.thick) { const k = SEA.thick; V3.scene.fog.near = 8 / k; V3.scene.fog.far = 46 + 56 / k; V3.scene.fog.color.lerp(new THREE.Color(0xc9d2cf), 0.7 * k); } // «За морем»: a fog on the water
   if (SEA.on && SEA.mist) { V3.scene.fog.near = SEA.mist[0]; V3.scene.fog.far = SEA.mist[1]; V3.scene.fog.color.lerp(new THREE.Color(0xb4c0c2), SEA.mist[2]); } // «За морем»: a raid comes in a morning fog
 
-  // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!
-  const sunCol = new THREE.Color(winter ? 0xf4f8ff : autumn ? 0xfff0d2 : 0xfff1d6);
+  // Sunlit chronicle 3-point lighting rig: low pale-gold winter sun, blue-lilac snow shadows, warm evening!
+  const sunCol = new THREE.Color(winter ? 0xfff0d4 : autumn ? 0xfff0d2 : 0xfff1d6);
   if (morningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xffc986), morningK * 0.72);
   if (eveningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xff8e3a), eveningK * 0.85);
   if (winter) sunCol.lerp(new THREE.Color(0xffb487), Math.max(morningK * 0.45, eveningK * 0.80));
@@ -2220,23 +2571,23 @@ function updateAtmosphere3D(W0, now) {
   if (night > 0.05) sunCol.lerp(new THREE.Color(0x9ec0ea), night * 0.82);
   V3.sun.color.copy(sunCol);
   const duskDim = Math.max(0.38, 1 - night * 0.62);
-  const baseSun = Math.max(night > 0.05 ? 0.62 : 0.45, (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.12) * (winter ? 0.86 : 1));
+  const baseSun = Math.max(night > 0.05 ? 0.62 : 0.45, (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.12) * (winter ? 0.90 : 1));
   V3.sun.intensity = baseSun;
 
-  // Cool slate-lavender shadow fill vs warm ochre bounce (signature of 01-explore-clean.jpg!)
-  const hemiSky = new THREE.Color(winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
+  // Cool blue-lilac shadow fill in winter (#6e829c) vs cool slate-lavender in summer/autumn
+  const hemiSky = new THREE.Color(winter ? 0x9cb4d4 : autumn ? 0xc8daea : 0xc2e0f6);
   if (morningK > 0.1) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
   if (eveningK > 0.1) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
   if (night > 0.05) hemiSky.lerp(new THREE.Color(0x6e90c4), night * 0.72);
   V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain * (1 - night * 0.5)));
-  const hemiGnd = new THREE.Color(winter ? 0x6c7a82 : autumn ? 0xa68c5e : 0x8e7c56);
+  const hemiGnd = new THREE.Color(winter ? 0x5c6d88 : autumn ? 0xa68c5e : 0x8e7c56);
   hemiGnd.lerp(new THREE.Color(0x5a625c), rain * 0.52);
   if (morningK > 0.1) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
   if (eveningK > 0.1) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
   if (night > 0.05) hemiGnd.lerp(new THREE.Color(0x3e485c), night * 0.72);
   V3.hemi.groundColor.copy(hemiGnd);
   V3.hemi.intensity = Math.max(0.74, (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.42));
-  V3.fillLight.color.setHex(night > 0.35 ? 0x7fa6d6 : eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
+  V3.fillLight.color.setHex(night > 0.35 ? 0x7fa6d6 : eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : winter ? 0x7e96bc : 0x94b8d8);
   V3.fillLight.intensity = Math.max(0.32, (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.36));
   if ('environmentIntensity' in V3.scene) {
     V3.scene.environmentIntensity = Math.max(0.16, (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.38));
@@ -2254,11 +2605,11 @@ function updateAtmosphere3D(W0, now) {
   }
   const texel = (V3.shHalf * 2) / 2048;
   const sx = Math.round(tg.x / texel) * texel, sz = Math.round(tg.z / texel) * texel;
-  // Real sun arc across the autumn sky: low dramatic morning sun (E), sculptural diagonal noon, low golden sunset (W)!
+  // Real sun arc across the sky; lower sculptural sun elevation in winter
   const dayFrac = Math.max(0, Math.min(1, (sunHour - light.sunrise) / Math.max(4, light.sunset - light.sunrise)));
   const sunArc = (dayFrac - 0.5) * Math.PI * 0.90;
   const ox = live ? -Math.sin(sunArc) * 560 - 50 : -410;
-  const oy = live ? (62 + Math.cos(sunArc) * (dayWatch ? 265 : 205)) : 230;
+  const oy = (live ? (62 + Math.cos(sunArc) * (dayWatch ? 265 : 205)) : 230) * (winter ? 0.78 : 1.0);
   const oz = live ? (245 + Math.cos(sunArc) * 105) : 300;
   { // Close to a yard the picture is a page of gouache: the shade is thin, and a soft light comes from behind the painter's shoulder
     const page = (1 - Math.max(0, Math.min(1, (dist - 40) / 110))) * (1 - night) * (1 - eveningK * 0.6);
@@ -2313,8 +2664,8 @@ function updateAtmosphere3D(W0, now) {
   }
   if (V3.kit?.mats?.glow) {
     const flicker = reduce ? 1 : (0.94 + Math.sin(atmoT * 6.5) * 0.06);
-    const duskBoost = 1.0 + Math.max(night * 1.5, eveningK * 0.7) * 1.25;
-    V3.kit.mats.glow.color.setRGB(1.12 * flicker * duskBoost, 0.72 * flicker * duskBoost, 0.26 * flicker * duskBoost);
+    const duskBoost = 1.0 + Math.max(night * 1.5, eveningK * 0.7, winter ? 0.95 : 0) * 1.25;
+    V3.kit.mats.glow.color.setRGB(1.16 * flicker * duskBoost, 0.62 * flicker * duskBoost, 0.16 * flicker * duskBoost);
   }
   if (V3.kit?.mats?.glowVC) {
     // Active smithy forge bellows breathing (warm orange-amber glow pulse, +0 draw calls!)
@@ -2384,7 +2735,7 @@ function updateAtmosphere3D(W0, now) {
     wu.uFrozen.value = W0.frozen ? 1.0 : 0.0;
     wu.uNight.value = night;
     wu.uDusk.value = Math.max(night, eveningK * (winter ? 0.55 : 0.22), morningK * (winter ? 0.34 : 0.10));
-    wu.uDeepCol.value.setHex(0x4e6a72); wu.uMidCol.value.setHex(0x6f8b8e); wu.uShallowCol.value.setHex(0xa6bcaa); // northern water: grey-green, not a pool
+    wu.uDeepCol.value.setHex(0x2d4e5e); wu.uMidCol.value.setHex(0x4c737c); wu.uShallowCol.value.setHex(0x7fa09a); // northern fjord teal-slate
     if (rain) {
       wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), rain * 0.45);
       wu.uMidCol.value.lerp(new THREE.Color(0x536670), rain * 0.45);

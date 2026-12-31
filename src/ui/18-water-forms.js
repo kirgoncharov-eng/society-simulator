@@ -108,52 +108,59 @@ function waterMat3D(T) {
           a = mix(a, c, river); b = mix(b, e, river); gate = mix(gate, 0.62, river);
         }
         vec2 px = dFdx(P), py = dFdy(P);
-        // ice: snow lying in patches, dark cracks drawn with the pen
+        // ice: rich glacial blue-slate ice (linear HDR calibrated!) with soft frost-drift patches and pressure cracks
         vec3 ice = vec3(0.0);
         if (uFrozen > 0.01) {
-          float drift = smoothstep(0.44, 0.60, wash * 0.6 + gate * 0.4), w1 = abs(texture2DGradEXT(uBlot, P / 170.0 + 0.31, px / 170.0, py / 170.0).b - 0.5), w2 = abs(texture2DGradEXT(uBlot, P.yx / 96.0 + 0.67, px.yx / 96.0, py.yx / 96.0).b - 0.5);
-          float crack = max(smoothstep(0.010, 0.002, w1), smoothstep(0.007, 0.001, w2) * 0.6) * (1.0 - drift) * near;
-          ice = mix(vec3(0.50, 0.64, 0.75), vec3(0.83, 0.88, 0.93), drift * 0.85); ice = mix(ice, vec3(0.90, 0.94, 0.97), a.r * 0.35 * near); ice = mix(ice, vec3(0.27, 0.40, 0.50), crack * 0.65);
-          ice = mix(ice, vec3(0.08, 0.14, 0.22), uNight * 0.75);
+          float drift = smoothstep(0.36, 0.72, wash * 0.56 + gate * 0.44), w1 = abs(texture2DGradEXT(uBlot, P / 170.0 + 0.31, px / 170.0, py / 170.0).b - 0.5), w2 = abs(texture2DGradEXT(uBlot, P.yx / 96.0 + 0.67, px.yx / 96.0, py.yx / 96.0).b - 0.5);
+          float crack = max(smoothstep(0.012, 0.002, w1), smoothstep(0.008, 0.001, w2) * 0.58) * (1.0 - drift * 0.55) * near;
+          ice = mix(vec3(0.09, 0.16, 0.27), vec3(0.28, 0.36, 0.48), drift * 0.86);
+          ice = mix(ice, vec3(0.42, 0.50, 0.62), a.r * 0.26 * near);
+          ice = mix(ice, vec3(0.05, 0.09, 0.17), crack * 0.68);
+          ice = mix(ice, vec3(0.04, 0.07, 0.14), uNight * 0.72);
         }
         vec3 col = ice; float foam = 0.0;
         if (uFrozen < 0.985) {
         float open = smoothstep(0.40, 0.66, gate);
         float light = max(a.r, b.r * 0.8) * (0.10 + 0.90 * open) * still, dark = max(a.g * 0.9, b.g) * (0.35 + 0.65 * (1.0 - open * 0.6)) * still;
 
-        // washes: each one ends in a soft uneven edge
-        float dw = depth + (wash - 0.5) * 0.16 * smoothstep(0.02, 0.2, depth);
-        vec3 sand = mix(vec3(0.56, 0.55, 0.43), vec3(0.14, 0.19, 0.24), uNight * 0.78);
-        col = mix(sand, uShallowCol, smoothstep(0.01, 0.10, dw));
-        col = mix(col, uMidCol, smoothstep(0.13, 0.25, dw) * 0.55 + smoothstep(0.24, 0.42, dw) * 0.45);
-        col = mix(col, uDeepCol, smoothstep(0.44, 0.60, dw) * 0.5 + smoothstep(0.66, 0.92, dw) * 0.5);
-        col *= 0.93 + wash * 0.16;
+        // smooth continuous depth gradient: dark wet bed -> shallow -> mid -> deep (Bad North / Townscaper)
+        float dw = clamp(depth + (wash - 0.5) * 0.12 * smoothstep(0.02, 0.22, depth), 0.0, 1.0);
+        vec3 wetBed = mix(vec3(0.24, 0.25, 0.21), vec3(0.10, 0.14, 0.20), uNight * 0.78);
+        col = mix(wetBed, uShallowCol, smoothstep(0.01, 0.16, dw));
+        col = mix(col, uMidCol, smoothstep(0.14, 0.44, dw));
+        col = mix(col, uDeepCol, smoothstep(0.42, 0.90, dw));
+        col *= 0.94 + wash * 0.12;
 
         vec3 V = normalize(cameraPosition - vWorld);
         float fres = pow(1.0 - max(V.y, 0.0), 3.2);
-        col = mix(col, uSkyCol, fres * 0.34 * (0.8 + 0.4 * wash));
+        col = mix(col, uSkyCol, fres * 0.32 * (0.8 + 0.4 * wash));
         // strokes: a dark one is the trough of a wave, a light one its back turned to the sky
-        float strong = mix(0.34, 1.0, near) * smoothstep(0.03, 0.16, depth + river * 0.1);
-        col = mix(col, uDeepCol * mix(0.80, 0.70, day), dark * 0.42 * strong);
-        col = mix(col, mix(uSkyCol * 1.05, vec3(0.30, 0.38, 0.50), uNight * 0.75), light * 0.40 * strong);
+        float strong = mix(0.28, 0.88, near) * smoothstep(0.04, 0.18, depth + river * 0.1);
+        col = mix(col, uDeepCol * mix(0.82, 0.72, day), dark * 0.38 * strong);
+        col = mix(col, mix(uSkyCol * 1.04, vec3(0.30, 0.38, 0.50), uNight * 0.75), light * 0.36 * strong);
         // the sun lies on the water in flecks, not as a mirror
         vec3 L = normalize(uSunDir); float path = pow(max(dot(normalize(vec3(-V.x, V.y * 0.9, -V.z)), L), 0.0), 9.0);
-        col += uSunCol * light * path * (0.95 - uNight * 0.45) * (0.4 + 0.6 * near) * (1.0 - uRain * 0.7);
+        col += uSunCol * light * path * (0.88 - uNight * 0.45) * (0.4 + 0.6 * near) * (1.0 - uRain * 0.7);
 
-        // the shore: a cream edge that laps, an ink line behind it, and lines that follow it out, broken here and there
-        if (shore < 34.0 || depth < 0.036) {
-          float aa = max(length(vec2(dFdx(M.g), dFdy(M.g))), 0.05), lap = sin(uTime * 0.85 + gate * 13.0 + P.x * 0.05) * 0.5 + 0.5, brk = texture2DGradEXT(uBlot, P / 74.0 + 0.2, px / 74.0, py / 74.0).b;
-          float edge = 1.1 + lap * 1.3 + (brk - 0.5) * 2.6 - river * 0.7, seen = inMap * still * (1.0 - smoothstep(500.0, 1300.0, vDist));
-          foam = max(smoothstep(edge + aa, edge - aa, shore), 1.0 - smoothstep(0.012, 0.035, depth)) * inMap * still;
-          float pen = line(shore, edge + 0.45, 0.16, aa) * seen * step(aa, 1.2), out1 = shore - lap * 1.5 + (gate - 0.5) * 9.0, rings = line(out1, 5.2, 0.05 + 0.34 * smoothstep(0.40, 0.62, brk), aa) * smoothstep(0.40, 0.47, brk) * 0.62;
+        // soft, noise-broken organic foam edge (zero hard white cutout, zero ink line on water!)
+        if (shore < 34.0 || depth < 0.08) {
+          float aa = max(length(vec2(dFdx(M.g), dFdy(M.g))), 0.12), lap = sin(uTime * 0.85 + gate * 13.0 + P.x * 0.05) * 0.5 + 0.5;
+          float brk = texture2DGradEXT(uBlot, P / 74.0 + 0.2, px / 74.0, py / 74.0).b;
+          float brk2 = uSimple < 0.5 ? texture2DGradEXT(uBlot, P / 43.0 + 0.55, px / 43.0, py / 43.0).b : brk;
+          float edge = 0.85 + lap * 0.95 + (brk - 0.5) * 2.4 + (brk2 - 0.5) * 1.1 - river * 0.5;
+          float seen = inMap * still * (1.0 - smoothstep(480.0, 1280.0, vDist));
+          float shoreFade = smoothstep(0.004, 0.032, depth);
+          float foamMask = smoothstep(edge + aa * 1.8 + 0.65, max(0.0, edge - aa * 0.6 - 0.25), shore) * smoothstep(0.32, 0.68, brk * 0.58 + brk2 * 0.42);
+          foam = foamMask * shoreFade * mix(1.0, 0.38, river) * inMap * still;
+          float out1 = shore - lap * 1.3 + (gate - 0.5) * 8.5;
+          float rings = line(out1, 4.8, 0.06 + 0.30 * smoothstep(0.42, 0.66, brk), aa * 1.6) * smoothstep(0.42, 0.52, brk) * 0.42;
           if (uSimple < 0.5) {
-            float brk2 = texture2DGradEXT(uBlot, P / 91.0 + 0.55, px / 91.0, py / 91.0).b, brk3 = texture2DGradEXT(uBlot, P / 118.0 + 0.83, px / 118.0, py / 118.0).b;
-            rings += line(out1, 9.8, 0.04 + 0.26 * smoothstep(0.46, 0.66, brk2), aa) * smoothstep(0.46, 0.53, brk2) * 0.42 + line(out1, 16.5, 0.04 + 0.22 * smoothstep(0.50, 0.68, brk3), aa) * smoothstep(0.50, 0.57, brk3) * 0.28;
+            float brk3 = texture2DGradEXT(uBlot, P / 118.0 + 0.83, px / 118.0, py / 118.0).b;
+            rings += line(out1, 9.6, 0.05 + 0.24 * smoothstep(0.48, 0.68, brk2), aa * 1.6) * smoothstep(0.48, 0.56, brk2) * 0.28 + line(out1, 16.0, 0.04 + 0.20 * smoothstep(0.52, 0.70, brk3), aa * 1.6) * smoothstep(0.52, 0.60, brk3) * 0.18;
           }
-          vec3 cream = mix(vec3(0.93, 0.90, 0.81), vec3(0.24, 0.29, 0.38), uNight * 0.75);
-          col = mix(col, cream, rings * (1.0 - river) * seen);
-          col = mix(col, uDeepCol * 0.62, pen * 0.42);
-          col = mix(col, cream, foam * 0.90);
+          vec3 cream = mix(vec3(0.90, 0.89, 0.82), vec3(0.24, 0.30, 0.40), uNight * 0.75);
+          col = mix(col, cream, rings * (1.0 - river) * seen * shoreFade);
+          col = mix(col, cream, foam * 0.62);
         }
 
         // drops open rings on the water
@@ -165,7 +172,8 @@ function waterMat3D(T) {
         col = mix(col, ice, uFrozen * 0.90);
         }
         col *= mix(vec3(1.0), vec3(0.30, 0.37, 0.56), uDusk); // the lamp of the scene does not reach this card by itself
-        float alpha = clamp(mix(max(smoothstep(0.002, 0.05, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, foam * 0.94), 0.98, uFrozen), 0.0, 1.0);
+        float shoreAlpha = smoothstep(0.002, 0.095, depth) * 0.88 + smoothstep(0.22, 0.68, depth) * 0.10;
+        float alpha = clamp(mix(max(shoreAlpha, foam * 0.48), smoothstep(0.004, 0.06, depth) * 0.94, uFrozen), 0.0, 1.0);
         col = mix(col, uFogCol, smoothstep(uFogNear, uFogFar, vDist));
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>

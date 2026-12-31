@@ -90,21 +90,127 @@ function paintFarCabin3D(p, o) {
     if (o.door) { const q = o.doorW || 1.12 * k, h = Math.min(H * 0.8, 3.75 * k); p.box(0, h / 2, F, q * 2.3, h + 0.2, 0.5 * k, 'staves', W.board); p.box(0, h + 0.2 * k, F + 0.1, q * 2.9, 0.4 * k, 0.6 * k, 'plank0', W.dark); }
     if (o.windows) for (const s of [-1, 1]) p.box(s * A * 0.62, H * 0.568, F + 0.1, 1.7 * k, 0.75 * k, 0.5 * k, 'dark', 0xffffff);
   }
-  if (cover) { const rc = o.roofCol, t = o.roof === 'thatch' ? 'thatch' : o.roof === 'turf' ? 'turf' : 'shingle', rows = o.roof === 'thatch' ? 4 : o.roof === 'turf' ? 2 : 5, th = 0.5 * k, S = (s, f, x, up = 0) => [x, eave + (top - eave) * f + up, s * Z * (1 - f)];
-    for (const s of [-1, 1]) for (let r = 0; r < rows; r++) { const a = r / rows, b = (r + 1) / rows, lo = th * (o.roof === 'turf' ? 1 : 1.15), hi = th * (o.roof === 'turf' ? 1 : 0.6), cc = p.vary(rc, 0.07); for (const x of [-1, 1]) p.quad(S(s, a, x < 0 ? -Lx : 0, lo), S(s, a, x < 0 ? 0 : Lx, lo), S(s, b, x < 0 ? 0 : Lx, hi), S(s, b, x < 0 ? -Lx : 0, hi), t, cc, { uv: [[0, 0.97], [1, 0.97], [1, 0.05], [0, 0.05]] }); p.quad(S(s, a, -Lx, lo), S(s, a, Lx, lo), S(s, a, Lx, 0), S(s, a, -Lx, 0), t, cc.map(v => v * 0.62), { n: [0, -0.3, s] }); }
+  if (cover) { const rc = o.roofCol, t = o.roof === 'thatch' ? 'thatch' : o.roof === 'turf' ? 'turf' : 'shingle', rows = o.roof === 'thatch' ? 4 : o.roof === 'turf' ? 4 : 5, cols = o.roof === 'turf' ? 3 : 2, th = 0.5 * k, S = (s, f, x, up = 0) => [x, eave + (top - eave) * f + up, s * Z * (1 - f)];
+    for (const s of [-1, 1]) for (let r = 0; r < rows; r++) { const a = r / rows, b = (r + 1) / rows, lo = th * (o.roof === 'turf' ? 0.92 : 1.15), hi = th * (o.roof === 'turf' ? 0.54 : 0.6), stagger = o.roof === 'turf' && (r % 2) ? 0.14 : 0; for (let c0 = 0; c0 < cols; c0++) { const u0 = c0 / cols, u1 = (c0 + 1) / cols, x0 = -Lx + 2 * Lx * u0, x1 = -Lx + 2 * Lx * u1, cc = p.vary(rc, o.roof === 'turf' ? 0.08 : 0.07), uv0 = o.roof === 'turf' ? 0.06 + ((c0 * 0.37 + stagger) % 0.42) : 0, uv1 = o.roof === 'turf' ? uv0 + 0.50 : 1; p.quad(S(s, a, x0, lo), S(s, a, x1, lo), S(s, b, x1, hi), S(s, b, x0, hi), t, cc, { uv: [[uv0, 0.94], [uv1, 0.94], [uv1, 0.06], [uv0, 0.06]] }); } p.quad(S(s, a, -Lx, lo), S(s, a, Lx, lo), S(s, a, Lx, 0), S(s, a, -Lx, 0), t, p.vary(rc, 0.05).map(v => v * 0.62), { n: [0, -0.3, s] }); }
     for (const x of [-1, 1]) for (const s of [-1, 1]) p.board(S(s, -0.03, x * (Lx + 0.05), 0.2 * k), [x * (Lx + 0.05), top + 1.2 * k, -s * 0.9 * k], [0, 1, s], 0.62 * k, 0.2 * k, W.dark);
     for (const s of [-1, 1]) p.quad([-Lx, eave + 0.05, s * Z], [Lx, eave + 0.05, s * Z], [Lx, top, 0], [-Lx, top, 0], 'dark', 0xa89478, { n: [0, -1, -s * 0.5] });
     if (o.roof === 'thatch') p.box(0, top + 0.42 * k, 0, Lx * 2, 0.55 * k, 0.75 * k, 'thatch', rc); else p.box(0, top + 0.32 * k, 0, Lx * 2, 0.4 * k, 0.4 * k, 'plank1', W.dark); }
 }
 const vary0 = (p, c, k) => { const v = p.vary(c, 0.05); return v.map(x => x * k); };
-// a low chimney of field stone: only on roofs that do not burn easily
-function paintFlue3D(p, x, y, z, h, r) { for (let i = 0, n = Math.round(h / (r * 0.62)); i < n; i++) for (let j = 0; j < 5; j++) { const a = j * 1.257 + (i % 2) * 0.62; p.ball(x + Math.cos(a) * r * 0.62, y + (i + 0.5) * h / n, z + Math.sin(a) * r * 0.62, r * 0.52, h / n * 0.62, r * 0.52, 'stone', p.vary(0xa39c90, 0.13), { seg: 6, ring: 3 }); } p.loft([[[x, y + h, z], r * 0.52], [[x, y + h + 0.02, z], 0.01]], 'dark', 0x8a7a6c, { seg: 7 }); }
+// a tapered square chimney of coursed northern fieldstone with a stepped coping cap and recessed dark flue
+function paintFlue3D(p, x, y, z, h, r) {
+  const H = h * 0.88, w0 = r * 0.96, w1 = r * 0.72, courses = Math.max(2, Math.min(3, Math.round(H / Math.max(0.7, w0 * 1.9))));
+  const sides = [[[ -1, 1], [1, 1], [0, 0, 1]], [[1, 1], [1, -1], [1, 0, 0]], [[1, -1], [-1, -1], [0, 0, -1]], [[-1, -1], [-1, 1], [-1, 0, 0]]];
+  for (let c = 0; c < courses; c++) {
+    const t0 = c / courses, t1 = (c + 1) / courses;
+    const y0 = y + H * t0, y1 = y + H * t1;
+    const hw0 = w0 + (w1 - w0) * t0, hw1 = w0 + (w1 - w0) * t1;
+    const uvH = Math.min(0.92, Math.max(0.32, (H / courses) / Math.max(0.4, hw0 * 2.1)));
+    const v0 = c % 2 ? 0.08 : 0.04;
+    for (let si = 0; si < 4; si++) {
+      const [a, b, n] = sides[si];
+      const uOff = ((c * 0.31 + si * 0.23) % 0.36);
+      const shade = si === 0 ? 1.04 : si === 2 ? 0.88 : 0.96;
+      const col = p.vary(0xa8a095, 0.07).map(v => v * shade);
+      p.quad(
+        [x + a[0] * hw0, y0, z + a[1] * hw0],
+        [x + b[0] * hw0, y0, z + b[1] * hw0],
+        [x + b[0] * hw1, y1, z + b[1] * hw1],
+        [x + a[0] * hw1, y1, z + a[1] * hw1],
+        'masonry', col, { n, uv: [[uOff, v0 + uvH], [uOff + 0.62, v0 + uvH], [uOff + 0.62, v0], [uOff, v0]] }
+      );
+    }
+  }
+  // stepped overhanging stone coping cap with beveled top and recessed soot-lined flue
+  const wCap = w1 * 1.18, wIn = w1 * 0.56, capT = r * 0.26, yC0 = y + H - 0.02, yC1 = yC0 + capT, yFlue = yC1 - capT * 0.45;
+  for (let si = 0; si < 4; si++) {
+    const [a, b, n] = sides[si];
+    const capCol = p.vary(0x8c857b, 0.06).map(v => v * (si === 2 ? 0.88 : 1.0));
+    p.quad([x + a[0] * wCap, yC0, z + a[1] * wCap], [x + b[0] * wCap, yC0, z + b[1] * wCap], [x + b[0] * wCap, yC1, z + b[1] * wCap], [x + a[0] * wCap, yC1, z + a[1] * wCap], 'stone', capCol, { n });
+    p.quad([x + a[0] * w1, yC0, z + a[1] * w1], [x + b[0] * w1, yC0, z + b[1] * w1], [x + b[0] * wCap, yC0, z + b[1] * wCap], [x + a[0] * wCap, yC0, z + a[1] * wCap], 'stone', p.vary(0x70685f, 0.05), { n: [0, -1, 0] });
+    p.quad([x + a[0] * wCap, yC1, z + a[1] * wCap], [x + b[0] * wCap, yC1, z + b[1] * wCap], [x + b[0] * wIn, yC1 + capT * 0.14, z + b[1] * wIn], [x + a[0] * wIn, yC1 + capT * 0.14, z + a[1] * wIn], 'stone', p.vary(0x9a9389, 0.06), { n: [n[0] * 0.2, 0.98, n[2] * 0.2] });
+    p.quad([x + a[0] * wIn, yC1 + capT * 0.14, z + a[1] * wIn], [x + b[0] * wIn, yC1 + capT * 0.14, z + b[1] * wIn], [x + b[0] * wIn, yFlue, z + b[1] * wIn], [x + a[0] * wIn, yFlue, z + a[1] * wIn], 'dark', 0x52453b, { n: [-n[0], 0, -n[2]] });
+  }
+  p.quad([x - wIn, yFlue, z + wIn], [x + wIn, yFlue, z + wIn], [x + wIn, yFlue, z - wIn], [x - wIn, yFlue, z - wIn], 'dark', 0x52453b, { n: [0, 1, 0] });
+  // snug low flashing stones around the roof penetration (never a vertical stack of spheres)
+  for (let j = 0; j < 6; j++) {
+    const a = j * 1.047 + 0.32, fr = w0 * 1.02;
+    p.ball(x + Math.cos(a) * fr, y + r * 0.14, z + Math.sin(a) * fr, r * 0.36, r * 0.22, r * 0.34, 'stone', p.vary(0x918a80, 0.09), { seg: 6, ring: 3 });
+  }
+}
+
+// Staggered sod-course turf roof (4 courses × 4–5 strips, zero stretching or tent-mirror seams)
+function paintTurfRoof3D(p, o) {
+  const { w, d, H, k } = o, A = w / 2, F = d / 2, W = YARD_WOOD, rc = new THREE.Color(o.roofCol).multiply(new THREE.Color(0.95, 0.90, 0.80));
+  const top = H + F * (o.pitch || 1.06), y0 = H + 0.28 * k, ov = o.over ?? 1.2 * k, m = (top - y0) / F, eave = y0 - m * ov;
+  const Lx = A + (o.gable ?? 1.1 * k), th = Math.atan(m), cs = Math.cos(th), sn = Math.sin(th), Z = F + ov;
+  const S = (s, t, x, up = 0) => {
+    const sag = Math.cos(x / Lx * Math.PI / 2) * (o.sag ?? 0.12) * k * Math.max(0, Math.min(1, t));
+    return [x, eave + (top - eave) * t + up * cs - sag, s * (Z * (1 - t) + up * sn)];
+  };
+  const rows = 4, cols = Math.max(4, Math.min(5, Math.round(Lx * 2 / (2.4 * k)))), lo = 0.44 * k, hi = 0.24 * k, nS = s => [0, cs, s * sn];
+  for (const s of [-1, 1]) {
+    // dark roof underside so eaves cast clean interior depth
+    p.quad(S(s, 0.01, -Lx, 0.02), S(s, 0.01, Lx, 0.02), S(s, 1, Lx, 0.02), S(s, 1, -Lx, 0.02), 'dark', 0xb8a68e, { n: [0, -cs, -s * sn] });
+    for (let r = 0; r < rows; r++) {
+      const t0 = r / rows - (r ? 0.025 : 0), t1 = Math.min(1.0, (r + 1) / rows + (r < rows - 1 ? 0.035 : 0));
+      const rowShift = (r % 2) ? 0.5 : 0.0;
+      const breaks = [-Lx];
+      for (let j = 1; j < cols; j++) {
+        const bx = -Lx + 2 * Lx * ((j + rowShift) / (cols + rowShift * 0.6));
+        if (bx > -Lx + 0.5 && bx < Lx - 0.5) breaks.push(bx);
+      }
+      breaks.push(Lx);
+      for (let j = 0; j < breaks.length - 1; j++) {
+        const x0 = breaks[j], x1 = breaks[j + 1];
+        const tone = p.vary(rc, 0.08).map(v => v * (0.94 + 0.11 * (((j * 5 + r * 3 + (s > 0 ? 1 : 0)) % 7) / 7)));
+        const u0 = 0.06 + ((j * 0.29 + r * 0.19) % 0.30), u1 = Math.min(0.94, u0 + Math.max(0.32, (x1 - x0) / Math.max(1.8, (Z / rows) * 1.15) * 0.52));
+        const v0 = 0.10 + ((r * 0.16 + j * 0.10) % 0.14), v1 = Math.min(0.90, v0 + 0.66);
+        const h0 = lo * (0.94 + 0.12 * (((j * 3 + r) % 5) / 5));
+        const h1 = hi * (0.94 + 0.10 * (((j * 7 + r) % 5) / 5));
+        const n = nS(s), lowN = [0, n[1] * 0.85, n[2] + s * 0.25];
+        p.quad(S(s, t0, x0, h0), S(s, t0, x1, h0), S(s, t1, x1, h1), S(s, t1, x0, h1), 'turf', tone, { n: lowN, uv: [[u0, v1], [u1, v1], [u1, v0], [u0, v0]] });
+        // soft darkened overlap lip along the lower edge of each sod course
+        p.quad(S(s, t0, x0, h0), S(s, t0, x1, h0), S(s, t0, x1, 0.02), S(s, t0, x0, 0.02), 'turf', tone.map(v => v * 0.74), { n: [0, -0.32, s] });
+      }
+      // gable end caps for sod thickness
+      const capCol = p.vary(rc, 0.05).map(v => v * 0.64);
+      for (const x of [-1, 1]) {
+        p.quad(S(s, t0, x * Lx, 0), S(s, t1, x * Lx, 0), S(s, t1, x * Lx, hi), S(s, t0, x * Lx, lo), 'turf', capCol, { n: [x, 0, 0], uv: [[0.06, 0.88], [0.38, 0.88], [0.38, 0.45], [0.06, 0.45]] });
+      }
+    }
+    // weathered turf retaining board at the eave
+    p.board(S(s, 0, -Lx, 0.26 * k), S(s, 0, Lx, 0.26 * k), [0, cs, -sn], 0.50 * k, 0.13 * k, p.vary(W.grey, 0.10));
+    // organically clustered grass/moss blades along eaves, ridge & course seams (no uniform grid)
+    const clusters = 7;
+    for (let c = 0; c < clusters; c++) {
+      const cx = (-0.82 + 1.64 * ((c + 0.25 + ((c * 13 + (s > 0 ? 3 : 0)) % 7) * 0.08) / clusters)) * Lx;
+      const tBase = c % 3 === 0 ? 0.04 : c % 3 === 1 ? 0.90 : ((c * 29) % 73) / 100 * 0.72 + 0.12;
+      const tufts = 4 + (c % 3);
+      for (let b = 0; b < tufts; b++) {
+        const bx = cx + (((c * 17 + b * 31) % 19) / 18 - 0.5) * 1.15 * k;
+        const bt = Math.max(0.02, Math.min(0.96, tBase + (((b * 23 + c * 7) % 17) / 16 - 0.5) * 0.10));
+        const len = 0.34 + ((b * 11 + c * 5) % 7) * 0.055;
+        const yaw = ((b * 43 + c * 19) % 628) / 100;
+        const bladeCol = p.vary(rc, 0.16).map((v, i) => v * (i === 1 ? 0.96 : 0.88));
+        p.leaf(S(s, bt, Math.max(-Lx + 0.3, Math.min(Lx - 0.3, bx)), 0.30 * k), yaw, len, 0.068, 1.35 + (b % 3) * 0.2, 0.58, 'blade', bladeCol);
+      }
+    }
+  }
+  // weathered timber ridge log and crossing gable bargeboards
+  p.log([-Lx - 0.05, S(1, 1, 0, 0)[1] + 0.38 * k, 0], [Lx + 0.05, S(1, 1, 0, 0)[1] + 0.38 * k, 0], 0.22 * k, W.dark, { seg: 6, bend: 0 });
+  for (const x of [-1, 1]) for (const s of [-1, 1]) {
+    const X = x * (Lx + 0.08 * k + (s > 0 ? 0.07 * k : 0)), a = S(s, -0.03, X, 0.24 * k), b = S(s, 1, X, 0.24 * k);
+    const l = 1.25 * k / Math.hypot(b[1] - a[1], b[2] - a[2]);
+    p.board(a, [X, b[1] + (b[1] - a[1]) * l + 0.2 * k, b[2] + (b[2] - a[2]) * l], [0, cs, s * sn], 0.62 * k, 0.17 * k, p.vary(W.dark, 0.10));
+  }
+}
 
 /* --- dwellings --- */
 function putHouse3D(B, o) { // o: w, d, H, k, roof, torn, daub, near; s, yaw, rx, rz; wallTint, roofTint
   const T = B.kit.T, size = [o.w, o.d, o.H, o.k].join('x'), base = { w: o.w, d: o.d, H: o.H, k: o.k, wall: new T.Color(o.daub ? FORM_BASE.daub : FORM_BASE.wall).lerp(new T.Color(o.daub ? 0xe0d2b4 : YARD_WOOD.log), o.daub ? 0.4 : 0.72), roof: o.roof, roofCol: new T.Color(FORM_BASE[o.roof]), door: true, windows: true, windowY: Math.min(3.18 * o.k, o.H * 0.62), daub: o.daub, pitch: o.pitch };
   const wallName = formPool3D(B.kit, `walls ${size} ${o.daub ? 'daub ' : ''}${o.near ? 'near' : 'far'}`, p => { if (!o.near) return paintFarCabin3D(p, { ...base, part: 'walls' }); if (o.daub) paintDaub3D(p, base); else { paintCabin3D(p, { ...base, part: 'walls', lite: true }); for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) p.ball(x * o.w / 2, 0, z * o.d / 2, 0.62 * o.k, 0.4, 0.6 * o.k, 'stone', p.vary(0x958f85, 0.1), { seg: 7, ring: 4 }); } });
-  const roofName = formPool3D(B.kit, `roof ${size} ${o.roof}${o.near && o.torn ? ' torn' + o.torn : ''} ${o.near ? 'near' : 'far'}`, p => { if (o.near) paintCabin3D(p, { ...base, part: 'roof', lite: true, torn: o.torn }); else paintFarCabin3D(p, { ...base, part: 'roof' }); if (o.roof !== 'thatch') paintFlue3D(p, 0.18 * o.w, o.H + o.d * 0.28, -0.22 * o.d, o.d * 0.28 + 0.5 * o.k, 0.62 * o.k); });
+  const roofName = formPool3D(B.kit, `roof ${size} ${o.roof}${o.near && o.torn ? ' torn' + o.torn : ''} ${o.near ? 'near' : 'far'}`, p => { if (o.near && o.roof === 'turf') paintTurfRoof3D(p, base); else if (o.near) paintCabin3D(p, { ...base, part: 'roof', lite: true, torn: o.torn }); else paintFarCabin3D(p, { ...base, part: 'roof' }); if (o.roof !== 'thatch') paintFlue3D(p, 0.18 * o.w, o.H + o.d * 0.28, -0.22 * o.d, o.d * 0.28 + 0.5 * o.k, 0.62 * o.k); });
   B.put(wallName, 0, 0, 0, o.s, o.s, o.s, o.wallTint, o.yaw, o.rx, o.rz); B.put(roofName, 0, 0, 0, o.s, o.s, o.s, o.roofTint, o.yaw, o.rx, o.rz);
 }
 // clay over a wattle frame: posts show at the corners, under the plate and by the door

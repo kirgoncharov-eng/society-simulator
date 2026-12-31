@@ -7,7 +7,11 @@
 // Leaves, grass and ears are drawn with a lighter pen: the last pass reads it from the alpha of the frame.
 function softPen3D(mat, k) {
   const own = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => { if (own) own(s, r); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${k.toFixed(2)};`); };
+  mat.onBeforeCompile = (s, r) => {
+    if (own) own(s, r);
+    s.fragmentShader = s.fragmentShader.replace(/(#include <dithering_fragment>)\s*gl_FragColor\.a\s*=\s*[^;]+;/g, '$1');
+    s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.a = ${k.toFixed(2)};`);
+  };
 }
 
 const LIGHT_QUAD_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -44,15 +48,15 @@ function initLightPasses3D(T) {
       for (int i = 0; i < 7; i++) {
         float k = (float(i) + 0.5) / 7.0, a = turn + float(i) * 2.399963;
         vec2 dir = vec2(cos(a), sin(a));
-        vec3 v = at(vUv + dir * uTexel * clamp(3.4 * sqrt(k) * uPx / d, 1.0, 46.0)) - p;
-        float dd = dot(v, v), f = max(0.0, 1.0 - dd / 13.0);
-        small += f * f * max(0.0, dot(v, n) - 0.05 - d * 0.0006) / (dd + 0.12) * 1.55;
+        vec3 v = at(vUv + dir * uTexel * clamp(2.8 * sqrt(k) * uPx / d, 1.0, 42.0)) - p;
+        float dd = dot(v, v), f = max(0.0, 1.0 - dd / 10.5);
+        small += f * f * max(0.0, dot(v, n) - 0.04 - d * 0.0005) / (dd + 0.10) * 2.15;
         a += 1.1; dir = vec2(cos(a), sin(a));
         v = at(vUv + dir * uTexel * clamp(13.0 * sqrt(k) * uPx / d, 2.0, 92.0)) - p;
-        dd = dot(v, v); f = max(0.0, 1.0 - dd / 210.0);
-        wide += f * f * max(0.0, dot(v, n) - 0.25 - d * 0.0012) / (dd + 2.0) * 6.2;
+        dd = dot(v, v); f = max(0.0, 1.0 - dd / 220.0);
+        wide += f * f * max(0.0, dot(v, n) - 0.22 - d * 0.0011) / (dd + 1.8) * 7.6;
       }
-      gl_FragColor = vec4(clamp(1.0 - small / 7.0 * 1.35, 0.28, 1.0), clamp(1.0 - wide / 7.0 * 1.15, 0.34, 1.0), 1.0, clamp(d / 3000.0, 0.0, 1.0));
+      gl_FragColor = vec4(clamp(1.0 - small / 7.0 * 1.75, 0.18, 1.0), clamp(1.0 - wide / 7.0 * 1.35, 0.26, 1.0), 1.0, clamp(d / 3000.0, 0.0, 1.0));
     }`);
   // Eight-bit distance is too coarse to keep edges, so the smoothing reads the depth itself.
   P.softMat = pass({ tShade: { value: P.shade.texture }, tDepth: { value: V3.postRT.depthTexture }, uTexel: { value: new T.Vector2(1, 1) }, uNear: { value: 2 }, uFar: { value: 6200 } }, `

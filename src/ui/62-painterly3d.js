@@ -215,19 +215,19 @@ function initPainterly3D(T) {
         vec3 nU = texture2D(tDiffuse, vUv + vec2( 0.0, ts.y * 0.85)).rgb; nU /= (vec3(1.0) + nU);
         vec3 nD = texture2D(tDiffuse, vUv + vec2( 0.0,-ts.y * 0.85)).rgb; nD /= (vec3(1.0) + nD);
         float cGrad = length(nL - nR) + length(nU - nD);
-        float creaseFade = (1.0 - smoothstep(55.0, 226.0, camDist)) * (1.0 - isSky) * (1.0 - isWater);
+        float creaseFade = (1.0 - smoothstep(50.0, 195.0, camDist)) * (1.0 - isSky) * (1.0 - isWater);
         float creaseEdge = smoothstep(0.068, 0.24, cGrad) * creaseFade * nibBreak;
 
         // Distance-faded silhouette mask: refined in close-up village, dissolving into soft watercolor wash on distant hills
-        float silFade = 1.0 - smoothstep(155.0, 700.0, camDist) * (1.0 - isSky);
+        float silFade = 1.0 - smoothstep(130.0, 520.0, camDist) * (1.0 - isSky);
         float waterSilMask = 1.0 - isWater;
 
-        // Contact shadow: what stands close shades its neighbour, cool in the day, deep blue in the dusk
+        // Contact shadow: what stands close shades its neighbour, cool slate-umber in day, blue-lilac in winter, indigo at dusk
         if (uShade > 0.0 && isWater < 0.5) {
           vec2 sh = texture2D(tShade, vUv).rg;
-          float ao = sh.x * mix(1.0, sh.y, 0.90);
+          float ao = pow(sh.x, 1.15) * mix(1.0, sh.y, 0.95);
           ao = mix(1.0, ao, uShade * (1.0 - isGlow) * (1.0 - smoothstep(700.0, 2200.0, camDist)));
-          vec3 aoTint = mix(mix(vec3(0.21, 0.17, 0.19), vec3(0.30, 0.38, 0.52), uWinter), vec3(0.24, 0.28, 0.42), max(uNight, uEvening * 0.5));
+          vec3 aoTint = mix(mix(vec3(0.24, 0.22, 0.26), vec3(0.28, 0.36, 0.54), uWinter), vec3(0.20, 0.24, 0.40), max(uNight, uEvening * 0.55));
           col *= mix(aoTint, vec3(1.0), ao);
         }
         // The bank, the reeds and the lit windows lie upside down on quiet water
@@ -272,12 +272,12 @@ function initPainterly3D(T) {
         float paintL = mix(L, qL, 0.22 * (1.0 - isSky) * (1.0 - isWater * 0.70) * (1.0 - isGlow));
         col *= (paintL / max(0.0001, L));
 
-        // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, indigo-umber in evening/rain)
+        // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, blue-lilac in winter, indigo at evening/night)
         float shMask = (1.0 - smoothstep(0.0, 0.28, paintL)) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 baseShadow = mix(vec3(0.017, 0.022, 0.033), vec3(0.020, 0.030, 0.046), uWinter);
+        vec3 baseShadow = mix(vec3(0.017, 0.022, 0.033), vec3(0.024, 0.036, 0.068), uWinter);
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
-        baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
-        baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
+        baseShadow = mix(baseShadow, vec3(0.018, 0.024, 0.048), uEvening * 0.85);
+        baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.032), uRain * 0.78);
         vec3 nightShadow = vec3(0.024, 0.036, 0.062);
         col += mix(nightShadow, baseShadow, dayK) * shMask;
 
@@ -297,66 +297,68 @@ function initPainterly3D(T) {
         moodTint = mix(moodTint, vec3(0.920, 0.960, 0.990), uRain * 0.78);
         col *= mix(vec3(1.0), moodTint, dayK * (1.0 - isSky * 0.35) * (1.0 - isGlow));
 
-        // Soft watercolor atmospheric mist wash over far village edge & distant hills (stronger in misty morning & rain!)
-        // From high above the whole island is far: the haze keeps its distance from what is looked at
-        float mistStart = mix(158.0, 90.0, max(uRain, uMorning * 0.95)) + max(0.0, uFocus - 260.0) * 0.9;
-        float mistEnd = mix(1180.0, 520.0, max(uRain, uMorning * 0.85)) + max(0.0, uFocus - 260.0) * 1.5;
+        // Firewatch aerial perspective: cool blue-grey-parchment haze veiling far slopes & horizon while keeping foreground village crisp & rock planes readable
+        float mistStart = mix(190.0, 102.0, max(uRain, uMorning * 0.95)) + max(0.0, uFocus - 240.0) * 0.9;
+        float mistEnd = mix(1220.0, 520.0, max(uRain, uMorning * 0.85)) + max(0.0, uFocus - 240.0) * 1.4;
         float mistK = smoothstep(mistStart, mistEnd, camDist) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 mistCol = mix(vec3(0.62, 0.70, 0.81), vec3(0.56, 0.62, 0.68), uWinter);
-        mistCol = mix(mistCol, vec3(0.82, 0.81, 0.76), uMorning * 0.88);
-        mistCol = mix(mistCol, vec3(0.54, 0.35, 0.34), uEvening * 0.75);
-        mistCol = mix(mistCol, vec3(0.42, 0.46, 0.48), uRain * 0.86);
-        mistCol = mix(mistCol, vec3(0.09, 0.14, 0.24), uNight * 0.80);
-        float mistStrength = mix(0.13, 0.36, max(uRain * 0.92, uMorning * 0.72)) * uStrength;
-        // Light aerial wash behind nearby roofs separates the playing plane
-        // from the village beyond. The island overview keeps its own fog.
+        float distBeyond = max(0.0, camDist - (uFocus + 20.0));
+        float behindMist = smoothstep(18.0, 300.0 + uFocus * 0.6, distBeyond);
+        float slopeLift = smoothstep(10.0, 46.0, worldPos.y) * 0.14;
+        vec3 mistCol = mix(vec3(0.50, 0.60, 0.72), vec3(0.52, 0.62, 0.76), uWinter);
+        mistCol = mix(mistCol, vec3(0.72, 0.76, 0.78), uMorning * 0.84);
+        mistCol = mix(mistCol, vec3(0.36, 0.44, 0.58), uEvening * 0.80);
+        mistCol = mix(mistCol, vec3(0.42, 0.48, 0.56), uRain * 0.84);
+        mistCol = mix(mistCol, vec3(0.08, 0.13, 0.23), uNight * 0.82);
+        float mistStrength = mix(0.14, 0.36, max(uRain * 0.92, uMorning * 0.72)) * uStrength;
         float yardView = 1.0 - smoothstep(64.0, 162.0, uFocus);
         float behind = smoothstep(uFocus + 3.0, uFocus + 64.0, camDist);
-        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * (0.10 + 0.17 * max(uMorning, uRain));
-        col = mix(col, mistCol, mistK * mistStrength + air);
+        float airAmt = clamp((behindMist * (0.16 + slopeLift) + mistK * mistStrength), 0.0, 0.36) * (1.0 - isSky) * (1.0 - isGlow) * uStrength;
+        col = mix(col, mistCol, airAmt);
 
         // Broad hand-brushed watercolor wash clouding (subtle tonal breathing across lawns, roofs & fields)
-        float washMod = (pRaw.g - 0.5) * mix(0.072, 0.038, uWinter) * dayK * (1.0 - isSky * 0.5) * (1.0 - isWater * 0.55) * (1.0 - isGlow);
+        float washMod = (pRaw.g - 0.5) * mix(0.048, 0.030, uWinter) * dayK * (1.0 - isSky * 0.5) * (1.0 - isWater * 0.55) * (1.0 - isGlow);
         col *= (1.0 + washMod);
 
-        // Delicate watercolor pigment pooling right beside ink edges (gentle rim, never muddy black!)
+        // Delicate watercolor pigment pooling right beside selective ink edges (only where pen > 0)
         float pool = pen * clamp(silEdge * silFade * 0.68 + creaseEdge * 0.48, 0.0, 0.78) * (1.0 - isWater) * (1.0 - isGlow);
         float pLum = luma(col);
-        col = mix(col, mix(vec3(pLum), col, 1.16) * 0.88, pool * 0.36 * dayK);
+        col = mix(col, mix(vec3(pLum), col, 1.14) * 0.88, pool * 0.34 * dayK);
 
-        // Ultra-subtle pen cross-hatching tucked into deep close-up shadows (under eaves & timber corners)
-        float hatchFade = (1.0 - smoothstep(95.0, 235.0, camDist)) * (1.0 - isSky) * (1.0 - isWater) * (1.0 - isGlow) * dayK;
+        // Ultra-subtle pen hatching tucked into deep close-up architectural crevices (zero on terrain/rocks/water/foliage)
+        float hatchFade = (1.0 - smoothstep(85.0, 210.0, camDist)) * (1.0 - isSky) * (1.0 - isWater) * (1.0 - isGlow) * dayK;
         float deepShadow = (1.0 - smoothstep(0.02, 0.135, paintL)) * hatchFade;
         float hLine = sin((cssPx.x + cssPx.y * 0.92) * 1.42 + pRaw.r * 1.3);
-        float hatch = smoothstep(0.65, 0.95, hLine) * deepShadow * 0.20;
+        float hatch = smoothstep(0.65, 0.95, hLine) * deepShadow * 0.12;
 
-        // 6. Apply crisp fine warm iron-gall sepia ink contour (#3c2b1c sRGB -> ~0.048,0.026,0.013 linear!)
+        // 6. Selective warm iron-gall sepia ink contour (#2a2118 sRGB, NEVER #000000!) ONLY on architecture, boats, people & livestock
         float inkAmt = (silEdge * silFade * waterSilMask * 0.76 + creaseEdge * 0.42 + hatch) * (1.0 - isGlow) * pen;
-        float inkMask = clamp(inkAmt, 0.0, 0.80) * (1.0 - uNight * 0.38) * (1.0 - uRain * 0.14);
-        vec3 inkDay = mix(vec3(0.037, 0.019, 0.012), vec3(0.042, 0.052, 0.068), uWinter);
-        inkDay = mix(inkDay, vec3(0.046, 0.044, 0.044), uRain * 0.50);
-        vec3 inkNight = vec3(0.016, 0.022, 0.036);
+        float inkMask = clamp(inkAmt, 0.0, 0.78) * (1.0 - uNight * 0.36) * (1.0 - uRain * 0.14);
+        vec3 inkDay = mix(vec3(0.032, 0.022, 0.014), vec3(0.036, 0.044, 0.062), uWinter);
+        inkDay = mix(inkDay, vec3(0.042, 0.040, 0.046), uRain * 0.48);
+        vec3 inkNight = vec3(0.022, 0.028, 0.044);
         vec3 inkCol = mix(inkNight, inkDay, dayK);
         col = mix(col, inkCol, inkMask * uStrength * (1.0 - yardView * behind * 0.65));
 
-        // Soft warm amber halo bleed around evening glowing cabin windows & hearth fires (0 extra texture fetches!)
+        // Soft warm amber halo bleed around evening/winter glowing cabin windows & hearth fires
         if (uGlow > 0.0) col += texture2D(tGlow, vUv).rgb * uGlow;
-        else col += glowNbr * vec3(1.28, 0.80, 0.32) * (0.48 + max(uNight, uEvening) * 0.82);
+        else col += glowNbr * vec3(1.28, 0.78, 0.28) * (0.48 + max(max(uNight, uEvening), uWinter * 0.65) * 0.82);
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
 
-        // Gouache keeps its colour: the film curve above washes it out, so depth and pigment are given back here
+        // Gouache keeps its colour: keep Level 1 ground calm & silky while Level 3-4 architecture and life stay crisp
         if (uShade > 0.0 || uGlow > 0.0) {
           vec3 g0 = gl_FragColor.rgb;
           vec3 deep = g0 * g0 * (3.0 - 2.0 * g0);
-          g0 = mix(g0, deep, mix(0.34, 0.08, max(uNight, uRain * 0.7)));
+          g0 = mix(g0, deep, mix(mix(0.14, 0.28, pen), 0.08, max(uNight, uRain * 0.7)));
           float gl0 = dot(g0, vec3(0.299, 0.587, 0.114)), sat0 = max(g0.r, max(g0.g, g0.b)) - min(g0.r, min(g0.g, g0.b));
-          g0 = mix(vec3(gl0), g0, 1.0 + 0.15 * (1.0 - smoothstep(0.20, 0.62, sat0)) * (1.0 - uRain * 0.55));
-          g0.b += clamp(min(g0.r, g0.g) - g0.b, 0.0, 1.0) * 0.11; // straw and dry grass, not lemon
-          float leafy = max(0.0, g0.g - max(g0.r, g0.b)); g0 += vec3(0.30, -0.12, -0.02) * leafy; // northern green leans to olive
-          g0 += mix(vec3(-0.012, -0.004, 0.022), vec3(0.014, 0.006, -0.008), smoothstep(0.18, 0.72, gl0)) * (1.0 - uWinter * 0.55) * (1.0 - uRain * 0.6);
+          g0 = mix(vec3(gl0), g0, 1.0 + 0.14 * (1.0 - smoothstep(0.20, 0.62, sat0)) * (1.0 - uRain * 0.55));
+          g0.b += clamp(min(g0.r, g0.g) - g0.b, 0.0, 1.0) * 0.09; // straw and dry grass, not lemon
+          float leafy = max(0.0, g0.g - max(g0.r, g0.b)); g0 += vec3(0.28, -0.11, -0.02) * leafy; // northern green leans to olive
+          vec3 warmSplit = mix(vec3(-0.012, -0.004, 0.024), vec3(0.014, 0.006, -0.008), smoothstep(0.18, 0.72, gl0));
+          vec3 winterSplit = mix(vec3(-0.022, -0.008, 0.044), vec3(0.016, 0.010, -0.004), smoothstep(0.28, 0.78, gl0));
+          g0 += mix(warmSplit, winterSplit, uWinter) * (1.0 - uRain * 0.6);
           gl_FragColor.rgb = clamp(g0, 0.0, 1.0);
         }
 
@@ -432,7 +434,7 @@ function renderPainterlyFrame3D(night, winter, mood) {
     if (V3.lightPasses) {
       drawLightPasses3D();
       u.uShade.value = V3.picture > 0 ? 1.0 : 0.0;
-      u.uGlow.value = 0.17 + 0.55 * Math.max(night || 0, (m.evening || 0) * 0.55);
+      u.uGlow.value = 0.22 + (winter ? 0.48 : 0.0) + 0.55 * Math.max(night || 0, (m.evening || 0) * 0.55);
       u.uMirror.value = V3.picture > 1 ? 1.0 : 0.0;
       u.uTime.value = reduce ? 0 : performance.now() * 0.001;
       u.uFrozen.value = S.frozen ? 1.0 : 0.0;
