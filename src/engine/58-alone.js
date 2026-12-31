@@ -75,8 +75,8 @@ function aloneNear(S, a) { return S.groups.filter(g => g.home && !g.dead && S._a
 // a village that takes him, before one that does not
 function aloneDoor(S, a) { const l = aloneNear(S, a).slice(0, 5).map(g => ({ g, J: asylumJudge(S, a, g, true) })); return l.find(x => x.J.ok) || l[0] || null; }
 // who may come to his fire: one without a village; else one of a village near by who has had enough of his chief
-function aloneGuest(S, a) {
-  const A = S.hero.alone, look = S.tick - (A.look ?? -1e9) < 150, no = new Set([a.id, a.spouse, ...A.with, ...Object.keys(A.met).filter(id => S.tick - A.met[id] < 540).map(Number)]), ok = m => m.age >= 18 && m.age < 62 && !no.has(m.id) && !unfree(m) && !m.guide && !m.away && reach(S, a.x, a.y, m.x, m.y), far = m => Math.hypot(m.x - a.x, m.y - a.y);
+function aloneGuest(S, a, fit) { // fit: has this one a reason to come (58-scenes-alone, meetWhy)
+  const A = S.hero.alone, look = S.tick - (A.look ?? -1e9) < 150, no = new Set([a.id, a.spouse, ...A.with, ...Object.keys(A.met).filter(id => S.tick - A.met[id] < 540).map(Number), ...Object.keys(A.sent || {}).map(Number)]), ok = m => m.age >= 18 && m.age < 62 && !no.has(m.id) && !unfree(m) && !m.guide && !m.away && reach(S, a.x, a.y, m.x, m.y) && (!fit || fit(m)), far = m => Math.hypot(m.x - a.x, m.y - a.y);
   const pick = l => l.sort((p, q) => far(p) - far(q) || p.id - q.id)[0];
   const solo = pick(S.agents.filter(m => !m.group && ok(m))); if (solo) return { m: solo, solo: 1 };
   const sour = pick(S.agents.filter(m => { const g = m.group && S._g.get(m.group), sp = m.spouse && S._a.get(m.spouse); if (sp && sp.group === m.group) return false; const L = g && g.home && S._a.get(g.leader); return L && L !== m && g.members.length >= 6 && ok(m) && m.patron !== L.id && !kin(m, L) && m.spouse !== L.id && (m.trust[L.id] || 0) < (look ? 0.12 : 0) && m.res > (look ? 0.12 : 0.2) && (m.trust[a.id] || 0) > -0.2 && (look || far(m) < 520); }));
@@ -123,6 +123,10 @@ function aloneDo(S, sc, mode, x) {
   else if (mode === 'host') A.host = { id: P(x).id, t: S.tick };
   else if (mode === 'soon') c.near = aloneSeek(S, a, A, x) ? 1 : 0;
   else if (mode === 'take') { const m = P(x); if (m) aloneTake(S, a, m); }
+  else if (mode === 'fed' || mode === 'think' || mode === 'sent') { const m = P(x); if (m) (A[mode] || (A[mode] = {}))[m.id] = S.tick; A.shut = mode === 'sent' ? (A.shut || 0) + 1 : 0; } // how the guest went away: he remembers it, and so do those he tells
+  else if (mode === 'open') A.shut = 0;
+  else if (mode === 'dog') { A.dog = x; A.dogT = S.tick; }
+  else if (mode === 'tree') A.tree = A.tree || S.tick;
   else if (mode === 'free') A.free = 1; // the one left behind has been told not to wait
   else if (mode === 'ask') { const g = S._g.get(c.g), J = g && !g.dead && asylumJudge(S, a, g, true); c.in = J && J.ok && aloneJoin(S, a, g) ? 1 : 0; c.no = J && !J.ok ? J.why[0] : ''; if (!c.in && g) (a.asked || (a.asked = {}))[g.id] = S.tick; }
   else if (mode === 'join') { const g = S._g.get(c.g); c.in = aloneJoin(S, a, g) ? 1 : 0; }
@@ -156,7 +160,7 @@ function aloneNews(S, a, A, g, by) {
 function aloneGives(S, sc, e, add) {
   const [, m, x] = e, P = r => { const p = scenePerson(S, sc, r); return p ? p.name : ''; }, g = S._g.get(sc.c.g), v = g ? `«${g.name}»` : 'деревню';
   if (m === 'stan') add('будет свой угол на зиму', 'good'); else if (m === 'soon') add('скорее встретите людей', 'good'); else if (m === 'take') add(`${P(x)} пойдёт с вами`, 'good'); else if (m === 'join') add(`будете жить в ${v}`, 'good');
-  else if (m === 'cold') add('отнимет много сил', 'pay'); else if (m === 'lose') add(`${P(x)} уйдёт от вас`, 'bad'); else if (m === 'found') add('вы станете вождём новой деревни', 'good'); else if (m === 'unstan') add('своего угла не будет', 'bad'); else if (m === 'host') add('крыша до весны', 'good');
+  else if (m === 'cold') add('отнимет много сил', 'pay'); else if (m === 'lose') add(`${P(x)} уйдёт от вас`, 'bad'); else if (m === 'found') add('вы станете вождём новой деревни', 'good'); else if (m === 'unstan') add('своего угла не будет', 'bad'); else if (m === 'host') add('крыша до весны', 'good'); else if (m === 'dog' && x === 1) add('у вас будет собака', 'good');
 }
 // for «Моё дело» (58-aim) and for the step to the goal (58-season-own)
 function aloneView(S) {

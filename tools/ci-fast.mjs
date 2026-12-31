@@ -20,7 +20,7 @@ const FAST = [
   'node tools/day-life-check.mjs', 'node tools/village-rhythm-check.mjs', 'node tools/village-air-check.mjs', 'node tools/season-light-check.mjs', 'node tools/know-check.mjs', 'node tools/own-check.mjs',
   'node tools/hands-check.mjs 12', 'node tools/assent-check.mjs 2 20', 'node tools/deeds-check.mjs 2 5',
   'node tools/habit-check.mjs 2 3', 'node tools/union-check.mjs 6 4', 'node tools/voice-check.mjs 15',
-  'node tools/craft-path-check.mjs 2 3',
+  'node tools/craft-path-check.mjs 2 3', 'node tools/themes-check.mjs 2 5',
   'node tools/gathering-check.mjs 2', 'node tools/place-check.mjs 3 2', 'node tools/truth-check.mjs 4 2',
   'node tools/find-check.mjs 3 2', 'node tools/f7-check.mjs', 'node tools/favor-check.mjs 2',
   'node tools/orders-check.mjs 2 3', 'node tools/propose-check.mjs 4 4', 'node tools/pace-check.mjs 1 5 9', 'node tools/past-check.mjs 3', 'node tools/word-check.mjs', 'node tools/oath-check.mjs', 'node tools/scene-check.mjs', 'node tools/plain-check.mjs', 'node tools/feast-check.mjs', 'node tools/confidence-check.mjs', 'node tools/daylife-check.mjs', 'node tools/chance-check.mjs', 'node tools/business-check.mjs',

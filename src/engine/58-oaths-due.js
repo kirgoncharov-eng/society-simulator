@@ -11,6 +11,15 @@ ASK_OPT.push('keep', 'delay', 'part', 'break');
 ASK_DAYS.oath = OATH_ASK;
 const vowDeed = o => o.k === 'vow' && (o.what.do === 'house' || o.what.do === 'beast');
 // what is still missing for a vow that is kept by a deed
+// the title says what was promised and to whom: «Подходит срок вашего слова» stood over every one of them
+function oathTitle(S, o, a, b, what) {
+  const v = o.what.v || 0, g = S._g.get(o.what.g), nth = (S.oaths || []).filter(x => x.by === a.id && x.id !== o.id && x.t < o.t && (what === 'grain' ? x.k === 'vow' && x.what.do === 'grain' : x.k === o.k)).length, late = !!o.late;
+  if (what === 'word') return late ? `Отсрочка вышла: ${b.name} ждёт ${fmtM(v)} зерна` : nth % 2 ? `${b.name} скоро придёт за обещанным: ${fmtM(v)} зерна` : `Скоро отдавать ${nameCase(b, 'dative')} ${fmtM(v)} зерна`;
+  if (what === 'grain') { const to = g && !g.dead ? `«${g.name}»` : 'деревни'; return late ? `Амбар ${to} всё ещё ждёт ваши ${fmtM(v)}` : o.at === 'gather' || o.what.at === 'gather' ? [`В амбар ${to} обещано ${fmtM(v)}. Пора нести`, `${b.name} считает дни: за вами ${fmtM(v)} в общий амбар`, `Обещанные амбару ${fmtM(v)} всё ещё у вас`][nth % 3] : [`На пиру вы обещали амбару ${fmtM(v)}. Срок подходит`, `Пир забыли, а ваши ${fmtM(v)} для амбара помнят`, `В амбар ${to} обещано ${fmtM(v)}. Пора нести`][nth % 3]; }
+  if (what === 'house') return late ? 'Обещанной избы всё ещё нет, а срок снова выходит' : 'Обещали поставить избу. Срок подходит';
+  if (what === 'beast') return late ? `${o.what.nick} всё ещё ходит по лесу, а срок снова выходит` : `Обещали добыть зверя: ${o.what.nick}. Срок подходит`;
+  return o.what.w === 'seat' ? `${b.name} ждёт места рядом с вами: весной вы обещали` : o.what.w === 'land' ? `${b.name} ждёт обещанную полосу у ручья` : `${b.name} ждёт того, что вы обещали весной`;
+}
 const vowLack = o => (o.what.do === 'house' ? 'своей избы у вас пока нет' : o.what.do === 'beast' ? `${o.what.nick} всё ещё ходит по лесу` : '');
 function oathAsk(S, o) {
   const a = heroDeciding(S); if (!a || o.by !== a.id || o.due == null || o.due - S.tick > OATH_ASK || o.due < S.tick || o.asked === o.due) return;
@@ -27,7 +36,7 @@ function oathAsk(S, o) {
   if (!o.late) opts.push(['delay', `Попросить ${nameCase(b, 'accusative')} подождать ${deed ? 'три месяца' : 'месяц'}`, `${own ? 'Дома согласятся.' : 'Согласится, но поморщится.'} Просить можно один раз.`]);
   opts.push(['break', 'Не сдержать слова', `${own ? `${b.name} этого не забудет` : `${b.name} будет с вами в ссоре`}${W.length ? ', остальные станут верить вам меньше' : ''}. О вас пойдёт худая слава.`]);
   const at = Math.max(1, S.tick - o.t);
-  ask(S, 'oath', { oath: o.id, who: b.id, def: opts.some(p => p[0] === 'keep') ? 'keep' : opts.some(p => p[0] === 'delay') ? 'delay' : 'break', title: 'Подходит срок вашего слова', about: `Вы обещали ${oathText(S, o)}.`,
+  ask(S, 'oath', { oath: o.id, who: b.id, def: opts.some(p => p[0] === 'keep') ? 'keep' : opts.some(p => p[0] === 'delay') ? 'delay' : 'break', title: oathTitle(S, o, a, b, what), about: `Вы обещали ${oathText(S, o)}.`,
     why: [W.length ? `это слышали ${ear}${W.length > 3 ? ' и другие' : ''}` : 'слово дано с глазу на глаз', `слово дано ${nameCase(b, 'dative')} ${at < 45 ? `${at} ${pl(at, 'день', 'дня', 'дней')} назад` : `${Math.round(at / 30)} ${pl(Math.round(at / 30), 'месяц', 'месяца', 'месяцев')} назад`}`,
       grain && !enough ? `обещано ${fmtM(v)}, а у вас ${fmtM(has)}` : deed ? vowLack(o) : bar, o.late ? 'один раз вам уже дали отсрочку' : ''].filter(Boolean), opts });
 }
