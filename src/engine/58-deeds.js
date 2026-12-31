@@ -68,10 +68,10 @@ function deedActs(S, c, m) {
   // a feast warms the whole village: on the card of the leader, of a waver, of the pretender and of those who lean to him
   const warmTo = (P && P.L === m.id) || (gx && gx.side === 'waver') || (R && !R.quiet && R.you && (R.ch === m.id || (R.yards || []).some(y => y.id === m.id)));
   if (same && warmTo) {
-    const cost = feastCost(g), wait = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), can = !wait && a.wealth >= cost;
+    const cost = feastCost(g), wait = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), can = !wait && a.wealth >= cost + AIM_SUPPER; // he eats before the order is carried out (58-aim)
     // a feast out of reach is said once, on the leader's card; on the others it would only crowd the deeds
     if (can || (P && P.L === m.id) || (g.leader === a.id && R && R.ch === m.id)) add({ k: 'cmd', cmd: 'feast', label: `Задать пир (${fmtM(cost)})`, ok: can, sub: 'Вся деревня станет к вам теплее',
-      why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
+      why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : a.wealth >= cost ? 'зерна впритык: поужинаете — и на пир уже не хватит' : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
   }
   // КМ4: court him or her
   if (!a.spouse && !m.spouse && grownPair(a, m) && m.sex !== a.sex) {

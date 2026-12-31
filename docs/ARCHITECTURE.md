@@ -123,6 +123,8 @@ SIM.commitPreparedDay(S, prepared.end)
 | 58-three-scenes | сцены `sail.three`, `word`, `back`, `fire`, `fair`, `mid`, `lie`, `feud` |
 | 58-dusk | «Успеть»: последний год героя (`S.hero.dusk`) — что не закончено (`duskThings`), силы и дорога, последний вечер, слова у костра после любой смерти (`duskFire` → `S.hero.fire`), что остаётся наследнику (`S.hero.leave`) |
 | 58-scenes-dusk | сцены `dusk.*`, `heir.gift`, `heir.grudge` и сцены о возрасте `age.*` |
+| 58-season-turns | память тем случаев (`S.hero.themes`) и продолжения начатых историй (`S.hero.arcs`): что вернулось после ответа и чем кончилось |
+| 58-scenes-craft, 58-scenes-craft-life | сцены своего дела `craft.*` и `heir.craft`: дым, доля, долг, сырьё, скупщик; заказ и его срок, помощник, ученик, корчма ночью, дело в покинутой деревне. Память — `S.hero.craft` |
 | 58-own | своё дело (КМ3): Запертый родник Прежних (место — хэш от сида; копают знающие сказ и жаждущие; две проверки — вода и право `water`), проводник у родника или брода, судьба пойманного разбойника, приют и повинная; команды героя `leave`, `guide`, `dig`, `rob`, `asylum`, `confess`; `ownView` |
 | 58-kin | род (КМ4): сватовство мужчин (`courtMonth`, `courtAnswer` по `matchScore`), опека над сиротой (`guardianFor`: названный опекун, родня через тени, деревня), команды героя `court`, `guardian`, `feed`, `move`, `heir`; выросший малолетний наследник продолжает род героя (`heirGrown`, `heroInherit`); `courtChoices` для подсказки |
 | 60-step | `step`, `move`, `interact`, `produce`, `lifecycle` (смерть по причинам), `removeAgent` |
