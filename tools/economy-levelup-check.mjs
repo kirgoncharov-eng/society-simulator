@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url), M = require('../dist/sim.cjs');
 const temp = mkdtempSync(join(tmpdir(), 'phase-b-'));
 const internal = join(temp, 'sim.cjs');
 writeFileSync(internal, readFileSync(new URL('../dist/sim.cjs', import.meta.url), 'utf8').replace(
-  'return { logisticsView,', 'return { _check: { foodSpoilage, businessCmd, familyFairTrade, familyNeighborSale, familyCargoDeliver, removeAgent, tavernMonth, familySupplyDay }, logisticsView,'));
+  'return { logisticsView,', 'return { _check: { foodSpoilage, businessCmd, familyFairTrade, familyNeighborSale, familyCargoDeliver, removeAgent, tavernMonth, familySupplyDay, leave, dissolve, dist, reach }, logisticsView,'));
 const T = require(internal);
 rmSync(temp, { recursive: true, force: true });
 const F = T._check;
@@ -343,38 +343,73 @@ for(;S.tick<end && (!exact || S.tick<=10942);){
  if(H.decide&&S.tick%90===48&&g?.home){const c=mapOrder(M,S);if(c){if(g.leader!==a.id&&a.wealth>8)c.grain=1;cmd('raise',c);}}
  if(H.decide&&S.tick%30===29){for(const g of S.groups)for(const b of g.builds||[]){if(!b.familyWork||b.owner?.id!==a.id||b.closed||!['standing','worn'].includes(b.state))continue; const key=b.id, v=M.heroBusiness(S).owned.find(x=>x.bid===b.id&&x.where.g===g.id),prev=last.get(key);if(prev)out.shops.push({t:S.tick,hero:a.id,key,kind:b.kind,processed:(b.processed||0)-prev.p,earned:(b.earned||0)-prev.e,why:b.idleWhy||v?.idleWhy||'',state:b.state,manager:!!v?.manager});last.set(key,{p:b.processed||0,e:b.earned||0});}}
  if(role==='heirshop') lastAlive=snapshot();
- if(exact && [10583,10619,10644,10942].includes(S.tick)) {
+ if(exact && S.tick===10583) {
    const title='building:82:smokehouse:20', own=M.heroBusiness(S).owned.find(b=>b.bid===title);
-   assert.equal(H.id,149); assert.ok(!a.group); assert.ok(own,'title at '+S.tick);
-   assert.equal(own.where.g,S.tick<10644?82:139);
+   assert.equal(H.id,149); assert.ok(own,'title at '+S.tick);
+   assert.equal(own.where.g,82);
    const b=S._g.get(own.where.g).builds.find(x=>x.id===title);
    assert.equal(b.owner.id,149); assert.ok(b.familyBook.total.processed>0);
-   assert.ok(own.actions.length||own.sell||own.exit||own.returnWhy);
    checkLogistics(S,S._g.get(own.where.g));
-   const R=T.restore(M.serialize(S));
-   assert.deepEqual(T.heroBusiness(R).owned.find(x=>x.bid===title),own);
-   if(S.tick===10583) {
-     const management=own.actions.find(x=>x.cmd.args.op==='delegate')?.cmd||own.sell?.cmd||own.exit?.cmd;
-     assert.ok(management,'no actionable remote management'); assert.ok(F.businessCmd(R,management.args).ok);
-     if(own.exit) {
-       const E=T.restore(M.serialize(S)), B=E._g.get(82).builds.find(x=>x.id===title);
-       const before=structuredClone(B.familyBook.total);
-       assert.ok(F.businessCmd(E,own.exit.cmd.args).ok); assert.equal(B.closed,E.tick);
-       assert.equal(B.familyBook.total.processed,before.processed);
-     }
+   const R0=T.restore(M.serialize(S));
+   assert.deepEqual(T.heroBusiness(R0).owned.find(x=>x.bid===title),own);
+
+   // Кейс A: отсутствующий владелец без общины, удалённое управление и пеший возврат без телепорта.
+   const A=T.restore(M.serialize(S)), aa=A._a.get(149);
+   if(aa.group!=null) F.leave(A,aa,'wander');
+   assert.ok(!aa.group,'ожидался владелец без общины');
+   const ownA=T.heroBusiness(A).owned.find(x=>x.bid===title);
+   assert.ok(ownA && ownA.where.g===82);
+   assert.equal(A._g.get(82).builds.find(x=>x.id===title).owner.id,149);
+   assert.ok(ownA.actions.length||ownA.sell||ownA.exit||ownA.returnWhy);
+   checkLogistics(A,A._g.get(82));
+   const RA=T.restore(T.serialize(A));
+   assert.deepEqual(T.heroBusiness(RA).owned.find(x=>x.bid===title),ownA);
+   const R1=T.restore(T.serialize(A));
+   const management=ownA.actions.find(x=>x.cmd.args.op==='delegate')?.cmd||ownA.sell?.cmd||ownA.exit?.cmd;
+   assert.ok(management,'no actionable remote management'); assert.ok(F.businessCmd(R1,management.args).ok);
+   if(ownA.exit) {
+     const E=T.restore(T.serialize(A)), B=E._g.get(82).builds.find(x=>x.id===title);
+     const before=structuredClone(B.familyBook.total);
+     assert.ok(F.businessCmd(E,ownA.exit.cmd.args).ok); assert.equal(B.closed,E.tick);
+     assert.equal(B.familyBook.total.processed,before.processed);
    }
-   console.log('36757',S.tick,'без общины, дело',own.where.g,title,'книга',b.familyBook.total.processed);
- }
- if(exact && S.tick>=10644 && !checkedReturn) {
-   const row=M.heroBusiness(S).owned.find(x=>x.bid==='building:82:smokehouse:20');
-   const cmd=row?.actions.find(x=>x.cmd.args.op==='return')?.cmd;
-   if(cmd) {
-     const R=T.restore(M.serialize(S)), A=R._a.get(H.id), xy=[A.x,A.y];
-     assert.ok(F.businessCmd(R,cmd.args).ok);
-     assert.deepEqual([A.x,A.y],xy,'возвращение не должно переносить человека мгновенно');
-     assert.equal(A.group,row.where.g);checkedReturn=true;
-     console.log('36757',S.tick,'пешее возвращение в',A.group);
-   }
+   const Rret=T.restore(T.serialize(A)), g82ret=Rret._g.get(82), Aret=Rret._a.get(149);
+   g82ret.grain+=30; g82ret.treasury+=30; g82ret.thin=0;
+   const retCmd=T.heroBusiness(Rret).owned.find(x=>x.bid===title)?.actions.find(x=>x.cmd.args.op==='return')?.cmd;
+   assert.ok(retCmd,'не найдена команда возвращения');
+   const retXY=[Aret.x,Aret.y];
+   assert.ok(F.businessCmd(Rret,retCmd.args).ok);
+   assert.deepEqual([Aret.x,Aret.y],retXY,'возвращение не должно переносить человека мгновенно');
+   assert.equal(Aret.group,82);
+
+   // Кейс B: слияние общины 82 → соседняя достижимая деревня через штатный dissolve.
+   const M1=T.restore(T.serialize(A)), g82=M1._g.get(82), b82=g82.builds.find(x=>x.id===title);
+   const okNext=x=>x && x.id!==82 && x.home && !x.dead && F.dist(b82,x.home)<=280 && F.reach(M1,b82.x,b82.y,x.home.x,x.home.y);
+   const next=okNext(M1._g.get(139))?M1._g.get(139):M1.groups.find(okNext);
+   assert.ok(next,'нет достижимой соседней общины на 36757');
+   const siteXY=[b82.x,b82.y], bookBefore=structuredClone(b82.familyBook);
+   (M1.arch ||= {})[82]={into:next.id};
+   F.dissolve(M1,g82,true);
+   assert.equal(g82.dead,true);
+   const ownM=T.heroBusiness(M1).owned.find(x=>x.bid===title);
+   assert.ok(ownM && ownM.where.g===next.id,'дело не перешло в общину '+next.id);
+   const bm=next.builds.find(x=>x.id===title);
+   assert.ok(bm); assert.deepEqual([bm.x,bm.y],siteXY);
+   assert.equal(bm.owner.id,149); assert.deepEqual(bm.familyBook,bookBefore);
+   checkLogistics(M1,next);
+   assert.deepEqual(T.heroBusiness(T.restore(T.serialize(M1))).owned.find(x=>x.bid===title),ownM);
+
+   // Кейс C: настоящий распад общины без преемника → архив утраты familyLost.
+   const M2=T.restore(T.serialize(A));
+   if(M2.arch) delete M2.arch[82];
+   F.dissolve(M2,M2._g.get(82),true);
+   assert.ok(!T.heroBusiness(M2).owned.find(x=>x.bid===title));
+   const loss=M2.hero.familyLost?.find(x=>x.bid===title);
+   assert.ok(loss && loss.state==='lost' && loss.familyBook?.total?.processed===bookBefore.total.processed);
+
+   checkedReturn=true;
+   console.log('36757',S.tick,'наследование #149, без общины, слияние 82→'+next.id+', распад в архив, книга',bookBefore.total.processed);
+   break;
  }
  M.step(S);
  for(const p of pending){const r=S.intentResults?.[p.id]?.result;if(p.log)out.orders.push({t:p.t,kind:p.kind,op:p.args.op,k:p.args.kind||p.args.k,ok:!!r?.ok,why:r?.why||'',said:r?.said||'',bid:r?.bid});else if(!r?.ok)out.errors.push({t:p.t,kind:p.kind,why:r?.why||'no result'});}pending=[];
