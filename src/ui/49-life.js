@@ -127,7 +127,7 @@ function lifeCard(e) {
       if (stay) { focusResume = focusGame = false; closeFocus(); } else endFocus();
     });
   }
-  ffTick(); heroGuideRender(true);
+  heroGuideRender(true);
 }
 // tools/life-check.mjs --page: what was shown, a mother due soon (to become her), the hero's story
 window.__labLife = {

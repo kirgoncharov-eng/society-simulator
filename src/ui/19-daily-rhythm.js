@@ -1,7 +1,7 @@
 const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 150000 / 360, years: 30000 / 360, centuries: 1500 / 360 };
-// A life in the campaign is lived at a day a second (СХ.1, docs/HERO.md): a word asked for in three days leaves three
-// seconds, not one. The observer's «Дни» stay an overview, a year in 150 s (Ч3).
-let campDayMs = 1000;
+// A day of the campaign at 1× (49-pace: 3× and 12× divide it). The observer's «Дни» stay an overview, a year in 150 s (Ч3).
+let campDayMs = 2000;
+const CAMP_BATCH = 6; // days: a slow machine lets the pace drop rather than leap over weeks
 const modeDayMs = mode => mode === 'days' && typeof heroOn === 'function' && heroOn() ? campDayMs : MODE_DAY_MS[mode];
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
@@ -129,7 +129,7 @@ function directedCamera() { return !!directed?.camera; }
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
   let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
-  // СХ.1 «Сезон как ход»: the campaign has one pace, a day a second; only «До вести», the wait for an heir (centuries)
+  // СХ.1 «Сезон как ход»: the campaign has one mode of its own, «days» at the pace of the panel (49-pace); only the wait for an heir (centuries)
   // and the live day scene (scene) leave it
   if ((viewMode === 'years' || viewMode === 'chapter') && typeof heroOn === 'function' && heroOn()) mode = 'days';
   if (directed && clockNow() >= directed.days) {
@@ -199,14 +199,15 @@ function requestDailyView() {
 
 function advanceViewClock(dt) {
   syncMode();
-  if (!playing) return;
-  const time = clockNow();
+  if (!playing) { CAMP_SPEED.k = 1; campGiveBack(); return; } // after any stop the pace is gathered anew
+  const time = clockNow(), life = heroOn();
+  if (life && effectiveMode !== 'scene') CAMP_SPEED.ran = true;
   let tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
-  tempo *= quietPace(dt); // 49-pace
+  tempo *= campPace(dt); // 49-pace: the one multiplier of the campaign
   if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
     tempo *= DAY_SCENE.clockScale();
   }
-  clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / modeDayMs(effectiveMode));
+  clockCredit = Math.min((life && effectiveMode === 'days' ? CAMP_BATCH : 30) * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / modeDayMs(effectiveMode));
   if (mainRunner.busy) return;
   let target = directionTime(time + Math.floor(clockCredit));
   if (typeof chapterClamp === 'function') target = chapterClamp(target); // С3: the rewind stops before the next live day
@@ -223,9 +224,11 @@ function advanceViewClock(dt) {
     return;
   }
 
+  // a term that has come while something else held the screen (or in a loaded saga): first the question, then the day
+  if (life && choiceBurns() && stopForChoice()) return;
   // Keep the stop-frame checkpoints while fast modes calculate in batches.
   let days = Math.min(targetDay - S.tick, 30 - S.tick % 30);
-  if (typeof choiceDeadline === 'function') days = Math.min(days, choiceDeadline()); // a batch does not run over the last day of a question
+  if (life) days = choiceDeadline(days); // a batch does not run over the last day of a question
   const startDay = S.tick, minute = S.minute;
   mainRunner.advance(days, (completed, result) => {
     if (!completed) return;
@@ -235,18 +238,16 @@ function advanceViewClock(dt) {
     clockCredit = Math.max(0, clockCredit - (clockNow() - time));
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
-    // Pause in the worker reply, not on the next (slower) panel refresh.
-    if (!(result?.ask != null && typeof stopForChoice === 'function' && stopForChoice(result.ask))) {
-      // the next batch may start before the panels are drawn again: what has come due is looked at here
-      if (typeof choiceTick === 'function' && (result?.life || CHOICE.ff)) choiceTick();
-      if (typeof winCampCall === 'function') winCampCall();
-    }
+    // Pause in the worker reply, not on the next (slower) panel refresh: the next batch may start before it. At every pace.
+    if (!((result?.ask != null || result?.due != null) && stopForChoice(result.ask))) { choiceTick(); winCampCall(); }
+    campTrouble();
+    if (!playing) clockCredit = 0; // a stop: the days that were owed are not lived in one leap afterwards
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onDayChanged) DAY_SCENE.onDayChanged(startDay, S.tick);
       if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
     }
-  }, { watch: directed ? null : watchTarget() });
+  }, { watch: directed ? null : watchTarget(), called: life ? choiceCalled() : null });
 }
 
 function routePixels(a) {

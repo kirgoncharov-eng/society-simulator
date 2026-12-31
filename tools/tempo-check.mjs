@@ -4,10 +4,10 @@
 // Проверяем: за игровой год темп в кампании всегда «Дни» (режиссёр не сбрасывает его к герою и не скачет на «Годы»),
 // время останавливают только вопросы, а итог года приходит письмом в углу и часы идут дальше.
 // Чтобы год прошёл за минуты, день на «Днях» в этой странице короче (MODE_DAY_MS.days); сам ход дней — прежний.
-// ИВ3 «Время слушается игрока»: на панели времени три кнопки — «Пауза», «Идти», «До следующей сцены», без круга-дубля и без
-// «Прожить день». Пауза игрока держится: ответ на вопрос, «Закрыть» у карточки летописи, крестик письма, совет — время
-// не пускают. Карточка, открытая на ходу, по закрытии отдаёт время. «До следующей сцены» не кончается на смене года:
-// только на решении о деле, вопросе или событии семьи; пропущенное приходит одним письмом.
+// ИВ3 «Время слушается игрока»: на панели времени пауза, ход и быстрый ход, без круга-дубля и без «Прожить день». Пауза
+// игрока держится: ответ на вопрос, «Закрыть» у карточки летописи, крестик письма, совет — время не пускают. Карточка,
+// открытая на ходу, по закрытии отдаёт время. На 12× (49-pace) время встаёт только на вопросе, совете или событии семьи, а
+// после ответа само возвращается к 12×. Сроки, ⏸ на карточке и плавность хода проверяет fast-run-check.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -19,8 +19,7 @@ const page = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta
 
 const browser = await chromium.launch();
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
-  await ctx.addInitScript('window.Worker = undefined');
+  const ctx = await browser.newContext({ viewport: shot ? { width: 1440, height: 900 } : { width: 1000, height: 600 }, offline: true }); // the page's own runner, without a worker, is first-minute-check's
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', e => errors.push(String(e)));
@@ -32,15 +31,17 @@ try {
   await p.waitForTimeout(1500);
   await p.getByText('Начать жить').click();
   await p.evaluate(() => window.__labTempo.dayMs(60));
-  const dock = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#campTimeDock button')].map(b => b.innerText.trim()).filter(t => !t.startsWith('Выйти к своим')) /* the stroll's own button, only where the 3D village is */, disc: !!document.querySelector('#campTimeDock .ctd-disc') }));
-  assert.deepEqual(dock, { btns: ['Пауза', 'Идти', 'До следующей сцены'], disc: false }, 'ИВ3: на панели времени три кнопки, без круга и «Прожить день»');
+  // the buttons by what they do, not by their words: the panel of the four paces (data-camp-speed) and the one before it (data-camp)
+  const DOCK = { 0: '[data-camp-speed="0"],[data-camp=pause]', 1: '[data-camp-speed="1"],[data-camp=go]', 12: '[data-camp-speed="12"],[data-camp=ff]' };
+  const dock = await p.evaluate(D => ({ n: Object.values(D).map(q => document.querySelectorAll(`#campTimeDock :is(${q})`).length), extra: [...document.querySelectorAll('#campTimeDock .ctd-disc, #campTimeDock [data-camp^="speed:"]')].length }), DOCK);
+  assert.deepEqual(dock, { n: [1, 1, 1], extra: 0 }, 'ИВ3: на панели времени пауза, ход и быстрый ход, без круга и «Прожить день»');
   // a question answered in the village shows its outcome there (49-stage) with the panels away: «Дальше», as the player does
   // (an ordinary outcome stops nothing since Фаза А: the days run on, and the next question or a birth in the family may be there already)
   const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); const q = window.__labStage(); return !q.on && !window.__labCame.open() || q.phase === 'ask' && !document.getElementById('focus').hidden; })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
   // the dock is redrawn with the next refresh: on a slow page the button may come a few frames later
   // and the page of the winter against the chief, which comes by itself once in a life and hides the dock, is answered «Ещё не время»
   // and a card played in the village (a child is born) hides the dock too: it is closed or answered first, as the player does
-  const dockBtn = label => p.waitForFunction(l => { if (document.body.classList.contains('winter-on')) { document.querySelector('[data-wn=later]')?.click(); return false; } if (window.__labStage().on) { (document.querySelector('[data-stage-next]') || document.querySelector('#focus #go') || document.querySelector('#focus #cmEvX') || document.querySelector('#focus [data-ask-opt]'))?.click(); return false; } const b = [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)); if (b) b.click(); return !!b; }, label, { timeout: 15000 });
+  const dockBtn = n => p.waitForFunction(q => { if (document.body.classList.contains('winter-on')) { document.querySelector('[data-wn=later]')?.click(); return false; } if (window.__labStage().on) { (document.querySelector('[data-stage-next]') || document.querySelector('#focus #go') || document.querySelector('#focus #cmEvX') || document.querySelector('#focus [data-ask-opt]'))?.click(); return false; } const b = document.querySelector(`#campTimeDock :is(${q})`); if (b) b.click(); return !!b; }, DOCK[n], { timeout: 15000 });
   const st = () => p.evaluate(() => window.__labTempo.state());
   const held = [];
   // 1. a pause by the player's hand holds through the answer to a question
@@ -48,7 +49,7 @@ try {
     if (await p.evaluate(() => !document.getElementById('focus').hidden && !!document.querySelector('#focus [data-ask-opt]'))) break;
     await p.waitForTimeout(200);
   }
-  await dockBtn('Пауза'); await p.waitForTimeout(300);
+  await dockBtn(0); await p.waitForTimeout(300);
   await p.locator('#focus [data-ask-opt]').first().click(); await p.waitForTimeout(1500);
   let s = await st();
   assert.ok(!s.playing && s.held, 'ответ на вопрос снял паузу игрока');
@@ -69,19 +70,20 @@ try {
   await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('#campNote .cn-x')?.click()); await p.waitForTimeout(800);
   s = await st(); assert.ok(!s.playing, 'крестик письма пустил время'); held.push('крестик письма');
-  // 4. «Идти» lifts it; a card opened on the run gives the time back when closed
+  // 4. ▶ lifts it; a card opened on the run gives the time back when closed
   // (slow days here: at 60 ms a day a new question could come between the press and the look, and stop time rightly)
   await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.dayMs(20000); });
-  await dockBtn('Идти'); await p.waitForTimeout(600);
-  s = await st(); assert.ok(s.playing && !s.held, '«Идти» не пустило время');
+  await dockBtn(1); await p.waitForTimeout(600);
+  s = await st(); assert.ok(s.playing && !s.held, '▶ не пустило время');
   if (await ev()) {
     await p.waitForTimeout(500);
     assert.ok(!(await st()).playing, 'карточка летописи на ходу не остановила время');
     await p.evaluate(() => document.getElementById('go').click()); await p.waitForTimeout(800);
     assert.ok((await st()).playing, 'карточка, открытая на ходу, не отдала время');
   }
-  await p.evaluate(() => window.__labTempo.dayMs(60));
-  console.log(`  пауза игрока держится: ${held.join(', ')}; «Идти» снимает её`);
+  // the year goes on the flat map: the machine that checks has no video card, and the stops are the same
+  await p.evaluate(() => { document.getElementById('v2d').click(); window.__labTempo.dayMs(60); });
+  console.log(`  пауза игрока держится: ${held.join(', ')}; ▶ снимает её`);
 
   const modes = new Map(), stops = [], notes = new Set();
   let idle = 0, last = -1;
@@ -104,7 +106,7 @@ try {
     // the page of the winter against the chief comes by itself once in a life: «Ещё не время»
     if (await p.evaluate(() => { const b = document.body.classList.contains('winter-on') && document.querySelector('[data-wn=later]'); if (b) { b.click(); window.__labTempo.play(); } return !!b; })) { stops.push(['вопрос', v.tick, 'зима против вождя']); idle = 0; continue; }
     assert.ok(Date.now() - t0 < 8 * 60000 * years, `год не прошёл за ${8 * years} минут (день ${v.tick})`);
-    if (!v.ff) modes.set(v.mode, (modes.get(v.mode) || 0) + 1);
+    modes.set(v.mode, (modes.get(v.mode) || 0) + 1);
     if (v.note && !notes.has(v.note)) { notes.add(v.note); if (shot && /позади/i.test(v.note)) await p.screenshot({ path: shot }); }
     if (!v.playing) {
       if (v.ask) {
@@ -134,7 +136,7 @@ try {
   // живой день (С1.2-UI) остаётся в прологе и «Утре Рохи»: полоска дня, лесосека с карты, «К сезонам» — снова ровный темп
   await p.evaluate(() => { document.getElementById('campNote')?.setAttribute('hidden', ''); });
   // the HUD is redrawn every tick, so the buttons are pressed in the page itself
-  await p.evaluate(() => window.__labTempo.scene());
+  await p.evaluate(() => { document.getElementById('v3d').click(); window.__labTempo.scene(); });
   // the bar comes with the next panel refresh: on a slow page that is a few frames (ИВ5: the clock no longer waits for them)
   let day = null;
   for (let k = 0; k < 40; k++) { await p.waitForTimeout(250); day = await p.evaluate(() => ({ mode: window.__labTempo.state().mode, bar: !document.getElementById('daySceneBar').hidden })); if (day.bar) break; }
@@ -150,28 +152,26 @@ try {
   assert.equal((await p.evaluate(() => window.__labTempo.state())).mode, 'days', '«К сезонам» возвращает ровный темп');
   console.log('  живой день: полоска дня, «Рубить здесь» на лесосеке, «К сезонам» → Дни');
 
-  // 5. «До следующей сцены»: not the turn of a year; a decision, a question or the family's event; one letter
-  await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.play(); });
-  const ffRuns = [];
+  // 5. 12×: one press. It stops for a question, the council or the family's event, and comes back by itself after the answer
+  await p.evaluate(() => { document.getElementById('focus').hidden = true; document.getElementById('v2d').click(); });
+  await dockBtn(12); const fast = [];
   for (let run = 0; run < 3; run++) {
-    const s0 = await st();
-    await dockBtn('До следующей сцены'); await p.waitForTimeout(400);
-    let v = null;
-    // years without a scene happen (a kept habit asks nothing); without a worker and a video card they take minutes
-    for (let k = 0; k < 1800; k++) {
-      v = await p.evaluate(() => ({ ...window.__labTempo.state(), card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.replace(/\s+/g, ' ').slice(0, 90), ask: !!document.querySelector('#focus [data-ask-opt], #focus [data-work-pick], #focus .cm-council, #focus .life-you, #focus [data-hero-heir]'), note: document.getElementById('campNote') && !document.getElementById('campNote').hidden ? document.getElementById('campNote').innerText.replace(/\s+/g, ' ').slice(0, 90) : '' }));
-      if (!v.ff) break;
-      await p.waitForTimeout(200);
+    const s0 = await st(); let v = null, was = '';
+    for (let k = 0; k < 600; k++) {
+      v = await p.evaluate(() => { const f = document.getElementById('focus'); return { ...window.__labTempo.state(), card: f.hidden ? '' : f.innerText.replace(/\s+/g, ' ').slice(0, 90), ask: !f.hidden && !!f.querySelector('[data-ask-opt], [data-ask-open], .life-you, [data-hero-heir]'), win: document.body.classList.contains('winter-on') }; });
+      if (v.win) await p.evaluate(() => document.querySelector('[data-wn=later]')?.click()); // the winter against the chief: «Ещё не время»
+      else if (!v.playing && v.card && v.card === was) break; // a card that stands, not one that is changing
+      was = v.playing ? '' : v.card; await p.waitForTimeout(150);
     }
-    assert.ok(!v.ff, '«До следующей сцены» не кончилась за 6 минут');
-    assert.ok(v.ask, `перемотка кончилась не на сцене: «${v.card}»`);
-    ffRuns.push(`${s0.tick}→${v.tick}: ${v.card.slice(0, 60)}${v.note ? ` | письмо: ${v.note.slice(0, 50)}` : ''}`);
-    if (Math.floor(v.tick / 360) > Math.floor(s0.tick / 360)) assert.match(v.note, /позади/, 'годы прошли, а письма нет');
-    await p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt], #focus [data-work-pick]'); if (b) b.click(); else document.getElementById('focus').hidden = true; });
-    await p.waitForTimeout(1200); await stageOver();
-    await p.evaluate(() => { document.querySelector('#focus:not([hidden]) :is([data-cm-close],#cmEvX)')?.click(); document.getElementById('focus').hidden = true; window.__labTempo.play(); });
+    assert.ok(v.ask, `на 12× время встало не ради важного: «${v.card}» (день ${v.tick})`); assert.equal(v.want, 12, 'остановка сбила выбранную скорость');
+    fast.push(`${s0.tick}→${v.tick}: ${v.card.slice(0, 60)}`);
+    await p.evaluate(() => window.__labTempo.dayMs(20000)); // slow days: the next question does not come between the answer and the look
+    let back = null;
+    for (let k = 0; k < 120; k++) { back = await st(); if (back.playing && back.speed === 12 && back.k === 12) break; await p.evaluate(() => { const f = document.getElementById('focus'); if (!f.hidden) f.querySelector('[data-stage-next],[data-came-next],[data-ask-opt]:not([disabled]),.cm-council-go,#go,#cmEvX')?.click(); }); await p.waitForTimeout(200); }
+    assert.ok(back.playing && back.speed === 12 && back.k === 12, `после ответа 12× не вернулась сама: ${JSON.stringify(back)}`);
+    await p.evaluate(() => window.__labTempo.dayMs(60));
   }
-  for (const r of ffRuns) console.log(`  до следующей сцены: ${r}`);
+  for (const r of fast) console.log(`  на 12× до остановки: ${r}`);
 
   const asks = stops.filter(s => s[0] === 'вопрос'), other = stops.filter(s => s[0] !== 'вопрос' && s[0] !== 'семья');
   console.log(`tempo-check: ${years} г. игры за ${Math.round((Date.now() - t0) / 1000)} с; темп: ${[...modes].map(([m, n]) => `${m} ×${n}`).join(', ')}`);

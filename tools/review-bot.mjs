@@ -1,6 +1,6 @@
 // Разбор: агент проходит кампанию в браузере, node tools/review-bot.mjs <папка> [герой=1] [минут=12] [мс-на-день=300]
 // The real background worker, «Новая сага», then what a player does: answers the stops (as advised and otherwise, in
-// turn), presses the first deed of «Моё дело», opens a neighbour's card and presses its first deed, «До следующей сцены».
+// turn), presses the first deed of «Моё дело», opens a neighbour's card and presses its first deed, goes at 12× and at 1× by turns.
 // A screenshot every 30 s, the texts of the panels, the record of ИВ8. PAGE=... plays another build; AIM=power goes for
 // the votes of the gathering once the hero has a roof and a family; AIM=rotate opens the tabs of «Моё дело» in turn.
 // DEVICE='iPad Pro 11' (or another Playwright device) plays on that screen with taps, not a mouse: every press is a
@@ -107,7 +107,7 @@ while (Date.now() - t0 < MIN * 60000) {
       await p.waitForTimeout(800); said = r ? 1 : 0; note('word', { r, msg: await p.evaluate(() => (document.querySelector('#heroPane .hero-msg') || {}).innerText || null) });
     } else if (said) note('wordView', { text: await p.evaluate(() => { const e = [...document.querySelectorAll('#heroPane .rel')].find(x => /слово/i.test(x.querySelector('b')?.innerText || '')); return e ? e.innerText.slice(0, 1200) : null; }), view: await p.evaluate(() => JSON.stringify(SIM.wordView(window.__lab()))) });
   }
-  if (el() - lastFf > 120) { lastFf = el(); const r = await click('[data-camp="ff"]'); note('ff', { r }); }
+  if (el() - lastFf > 120) { lastFf = el(); const r = await click(R.ff ? '[data-camp="go"]' : '[data-camp="ff"]'); note(R.ff ? 'go' : 'ff', { r }); }
   await p.waitForTimeout(1500);
 }
 const J = await p.evaluate(() => window.__labPlaytest.dump());

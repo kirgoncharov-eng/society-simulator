@@ -101,7 +101,7 @@ function heroGuideRender(force) {
   const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
   const seasonB = typeof seasonBar === 'function' ? seasonBar(a) : '';
   const orderB = typeof chiefOrderBar === 'function' ? chiefOrderBar() : ''; // КМ9.1
-  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}|${orderB}`;
+  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${CAMP_SPEED.now}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}|${orderB}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
@@ -122,7 +122,7 @@ function heroGuideRender(force) {
     <p class="hg-text">${esc(text)}</p>
     ${pathLine}
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и вернётся к обычному ходу, когда жизнь спросит вас (свадьба, служба, беда) или кончится год">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${CAMP_SPEED.now === 12 ? '<button type="button" disabled>Быстро…</button>' : '<button type="button" data-hero-ff title="Около шести дней в секунду. Время остановится, когда спросят вас, и в последний день вопроса">Быстро</button>'}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }
@@ -193,9 +193,9 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-hero-live],[data-hero-ff],[data-hero-stop],[data-hero-open],[data-hero-choose],[data-full-ui]');
   if (!t || !S) return;
   const ds = t.dataset;
-  if (ds.heroLive !== undefined) { holdTime(false); if (focusEv || !$('focus').hidden) { if (typeof closeFocus === 'function') closeFocus(); } lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); return; }
-  if (ds.heroFf !== undefined) { if (typeof fastForward === 'function') fastForward(); return; }
-  if (ds.heroStop !== undefined) { holdTime(true); if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return; }
+  if (ds.heroLive !== undefined) { CAMP_SPEED.set(CAMP_SPEED.want); return; }
+  if (ds.heroFf !== undefined) { CAMP_SPEED.set(12); return; }
+  if (ds.heroStop !== undefined) { CAMP_SPEED.set(0); return; }
   if (ds.heroOpen !== undefined) { openHeroPane(); return; }
   if (ds.heroChoose !== undefined) { heroChooser(); return; }
   if (ds.fullUi !== undefined) { document.body.classList.toggle('full-ui'); heroRender(true); }
