@@ -187,6 +187,7 @@ function heroInherit(S, H0, H) {
   if (H0.onWrong) H.onWrong = H0.onWrong;
   if (H0.decide) H.decide = 1;
   if (H0.leave) H.leave = { ...H0.leave }; // «Успеть»: with whom it was settled, or not (58-dusk)
+  themesInherit(S, H0, H); // what the village has already asked this family, and the stories without an end (58-season-turns)
   craftInherit(S, H0, H); // his own trade: the buyers, the neighbours, whose thought the bath was (58-scenes-craft)
   nearInherit(S, H0, H); // «Соседи»: what the father did for others is returned to the heir
 }
