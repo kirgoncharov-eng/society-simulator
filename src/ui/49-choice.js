@@ -3,7 +3,7 @@
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), lastCall: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+const CHOICE = { shown: new Set(), lastCall: new Set(), sent: new Set(), said: new Map(), due: new Set(), saidT: null, open: null, back: false, keep: true }; // keep: КМ8, the player's last word on «keep to it»
 // Разбор 6: an answer can be lost — the world in the worker is put back to the page's snapshot (mainRunner.reset, when a
 // card opens while a step is under way) and the queue of orders goes with it. The question then comes back with the
 // same id, and «sent» swallowed every later click: a boundary dispute came back a hundred times in four years. So an
@@ -27,8 +27,8 @@ const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge:
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
-  CHOICE.shown.clear(); CHOICE.lastCall.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
-  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
+  CHOICE.shown.clear(); CHOICE.lastCall.clear(); CHOICE.sent.clear(); CHOICE.said.clear(); CHOICE.due.clear();
+  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.back = false; CAMP_SPEED.reset();
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
   if (typeof resetChancesUi === 'function') resetChancesUi();
   if (typeof resetChronicleUi === 'function') resetChronicleUi();
@@ -71,39 +71,59 @@ function keepBox() {
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
-// СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
-// when its day has come and something waits for it
+// СХ.3: a question aside (x.side) does not stop time till its last day; the council of the season does — with the season's
+// work, or alone when its day has come and something waits for it
 function stopForChoice(id) {
   if (seaTick()) return true; // the sea holds the time itself (49-sea)
-  CHOICE.back = CHOICE.ran = false;
-  const w = choiceWaiting();
+  CHOICE.back = false; CHOICE.due.clear();
+  const w = choiceWaiting(), due = choiceDue(w), council = councilDue(w);
   let x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
-  // While fast-forwarding («До следующей сцены»), do not let an open side letter expire silently behind the player's back
-  // … and a scene is what the button promises: the fast run stops at it even if it could wait aside
-  if (!x && id == null && CHOICE.ff) {
-    x = w.find(y => y.side && !CHOICE.shown.has(y.id) && (y.k === 'scene' || y.council == null && y.left <= 1));
-  }
-  // a question put off comes back once, on its last day: a wedding or a call to war is not settled behind the player's back
-  // (in the fast run a scene put off, too: the button promises scenes, and two of them once ended without a word from the
-  // player. At the even pace it waits in «На уме» and stops nothing: with a stop for each, ten minutes had twelve of them)
-  if (!x && id == null) { x = w.find(y => y.left <= 1 && !CHOICE.lastCall.has(y.id) && (y.side ? CHOICE.ff && y.k === 'scene' && !councilDue(w) : CHOICE.shown.has(y.id))); if (x) CHOICE.lastCall.add(x.id); }
-  if (!x && !councilDue(w)) return false;
+  if (!x && !due.length && !council) return false;
+  // What burns today is called in ONE stop: a single question by its own card, several on one page, together with those that
+  // burn in the next days (or tomorrow would stop the time again). A new question goes first, by itself: what burns under
+  // it is asked right after the answer, before the night (choiceBack)
+  const near = due.length ? w.filter(y => y.left <= CHOICE_NEAR && !CHOICE.lastCall.has(y.id)) : [];
+  if (!x) x = near.find(y => y.k === 'season') || (near.length === 1 && !council ? near[0] : undefined);
+  if (!x || x.k === 'season') for (const y of near) if (y !== x) { CHOICE.due.add(y.id); CHOICE.lastCall.add(y.id); }
   if (x && x.left <= 1) CHOICE.lastCall.add(x.id); // this is its last day already: put off, it does not come straight back
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
   else councilCard(x || null);
-  ffTick(); heroGuideRender(true);
+  heroGuideRender(true);
   return true;
 }
-// how many days may pass at once: up to the last day of the nearest question that still has a stop to make
-function choiceDeadline() {
-  let d = CHOICE.ff && heroOn() && typeof winCampSoon === 'function' ? Math.min(30, winCampSoon()) : 30;
-  if (CHOICE.ff && typeof LIFE !== 'undefined' && LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a month
-  for (const x of heroOn() ? choiceWaiting() : []) if (x.left > 1 && (x.side ? CHOICE.ff && (x.k === 'scene' ? !CHOICE.lastCall.has(x.id) : x.council == null && !CHOICE.shown.has(x.id)) : !CHOICE.lastCall.has(x.id))) d = Math.min(d, Math.ceil(x.left) - 1);
-  return Math.max(1, d);
+/* ----- Защита сроков: no question burns out in silence, at any pace (docs/council/001-time-clarity.md) ----- */
+// x.left = 1 is the last day: at the next dawn the rule answers for the player. On that day the page calls him once
+// (lastCall) and stops. Three locks hold it: a batch of days ends before the last day of the nearest question
+// (choiceDeadline), the runner looks at the terms after every SIM.step (burningAsk, 01-world-runner), and the clock does not
+// start a day while something burns uncalled (19-daily-rhythm). The days owed to a fast pace are dropped at a stop.
+const CHOICE_NEAR = 3; // days
+const choiceDue = (w = choiceWaiting()) => w.filter(y => y.left <= 1 && !CHOICE.lastCall.has(y.id));
+const choiceBurns = () => heroOn() && choiceDue().length > 0;
+// for the runner: the open questions that need no call any more
+function choiceCalled() { const w = new Set(choiceWaiting().map(y => y.id)); return choiceAsks().filter(y => CHOICE.lastCall.has(y.id) || !w.has(y.id)).map(y => y.id); }
+// how many days may pass at once: up to the last day of a question, the council of the season, the call to the great winter
+function choiceDeadline(most) {
+  if (most <= 1) return most;
+  if (LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a week
+  let d = Math.min(most, winCampSoon());
+  for (const x of choiceWaiting()) {
+    if (!CHOICE.lastCall.has(x.id)) d = Math.min(d, Math.ceil(x.left) - 1);
+    if (x.council != null && x.council > S.tick) d = Math.min(d, x.council - S.tick);
+  }
+  return Math.max(1, Math.floor(d));
 }
 /* ----- СХ.3 «Совет сезона» ----- */
-const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);
+const choiceRow = x => x.side || CHOICE.due.has(x.id); // on the page of the council it is a row: put aside, or burning today
+const sideAsks = (w = choiceWaiting()) => w.filter(choiceRow);
+// what the page says of itself: the council of the season, or the last day of what has waited too long
+function councilWords(x) {
+  const due = choiceWaiting().some(y => CHOICE.due.has(y.id)), def = x && (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+  return {
+    eyebrow: due && !x ? 'Последний день' : 'Совет сезона', title: x ? 'Совет нового сезона' : due ? 'Решите сейчас' : 'Что ждёт вашего слова',
+    foot: x ? `Через ${dayWord(x.left || 3)} решится само: «${def}».` : due ? 'Если отложить, решится без вас: у первых вопросов сегодня последний день.' : 'Не решите сейчас — вопросы останутся сбоку. В последний день позовём ещё раз.'
+  };
+}
 // «Меньше остановок»: the council alone (the season's work goes on) stops time only for a weighty matter — a call to the
 // retinue, the village's faith — or for two at once; one lodger at the door stays aside till his days run out
 const COUNCIL_HEAVY = new Set(['retainer', 'faith']);
@@ -124,16 +144,16 @@ function sideRowHtml(x) {
 // the council: the season's work (if the season asks it) and everything that waits, on one screen; one stop
 function councilCard(x) {
   CHOICE.councilDone = S.tick;
-  const rest = sideAsks();
+  const rest = sideAsks(), W = councilWords(x);
   if (x) choiceCard(x);
   else {
     playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
     CHOICE.open = null;
     const box = $('focus'); box.style.setProperty('--c', C.slate);
     box.classList.remove('dock-side'); box.classList.add('cm-wide');
-    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">Совет сезона · ${esc(SIM.date(S.tick, S.climate))}</div>
-      <h3 class="cm-h3">Что ждёт вашего слова</h3>
-      <div class="cm-foot"><span>Не решите сейчас — останется сбоку до своего срока.</span></div></div>`;
+    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">${esc(W.eyebrow)} · ${esc(SIM.date(S.tick, S.climate))}</div>
+      <h3 class="cm-h3">${esc(W.title)}</h3>
+      <div class="cm-foot"><span>${esc(W.foot)}</span></div></div>`;
     box.hidden = false;
   }
   const box = $('focus'), modal = box.querySelector('.cm-modal') || box;
@@ -186,16 +206,15 @@ function choiceSaid(last) {
 function choiceBack() {
   if (!CHOICE.back) return false;
   CHOICE.back = false;
+  if (choiceBurns()) return stopForChoice();
   const w = choiceWaiting(), s = w.find(y => y.k === 'season' && !y.side);
   if (!s && !sideAsks(w).length) return false;
   councilCard(s || null);
   return true;
 }
-// a card the player opened on the run and put off gives the time back (ИВ3); its own «×» has already closed it
+// a card put off goes back to the council it was opened from; the time comes back by itself (49-pace campGiveBack)
 document.addEventListener('click', ev => {
-  if (!(CHOICE.ran || CHOICE.back) || !(ev.target.closest && ev.target.closest('#go,[data-cm-close]')) || !$('focus').hidden) return;
-  const ran = CHOICE.ran; CHOICE.ran = false;
-  if (!choiceBack() && ran) resumeTime();
+  if (CHOICE.back && ev.target.closest && ev.target.closest('#go,[data-cm-close]') && $('focus').hidden) choiceBack();
 });
 // the screen of a question closed by something other than its own buttons. «Esc», or an event left for the map or a person:
 // the question waits in «На уме» (it used to vanish from there too, and no news of the family could open after it). An event
@@ -213,7 +232,7 @@ function choiceStale() {
   return true;
 }
 // «Подумать потом» for whatever card is open: the question waits aside with its days (the player's time buttons do this
-// too: «Идти» or «До следующей сцены» over an open card ran the clock under it — итоговый разбор)
+// too: «Идти» over an open card ran the clock under it — итоговый разбор)
 function choiceAside() {
   if (CHOICE.open == null) return false;
   const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide', 'dock-side');
@@ -243,7 +262,7 @@ function choiceTick() {
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function') { lifeSoft(); if (lifeStop()) return; } // ИВ1
   yearTick();
-  ffTick();
+  nearGrief();
   sideAsksRender();
   if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); if (typeof unionTick === 'function') unionTick(); }
   if (typeof sceneTick === 'function') sceneTick();
@@ -288,7 +307,7 @@ document.addEventListener('click', async ev => {
   if (t.dataset.askOpen) {
     const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (!x) return;
     if (seaAsideOpen(x)) return; // what the sea asks is seen on the shore (49-sea)
-    CHOICE.back = !!t.closest('.cm-council'); CHOICE.ran = !CHOICE.back && playing; // whence the card was opened: there it returns
+    CHOICE.back = !!t.closest('.cm-council'); // whence the card was opened: there it returns
     choiceCard(x); return;
   }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
@@ -301,7 +320,7 @@ document.addEventListener('click', async ev => {
   if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null; if (!aside && !council) stageSent(x.id);
   if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
-  else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else if (council && choiceRow(x)) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
   const args = keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, said = keep ? `${label} — и держаться этого` : label;
   const queued = await heroOrder('answer', args, said);
@@ -314,13 +333,14 @@ document.addEventListener('click', async ev => {
     $('focus').append(note);
     return;
   }
+  if (!council && choiceBurns()) CHOICE.back = true; // the night does not pass over what burns today: first that question, then the outcome
   if (!aside && !council && stageOutcome(x, label)) return; // it was played in the village: there it also ends (49-stage)
   cameAsk(x, label, aside || council); // elsewhere the card of the outcome opens by itself (49-came)
   if (cameNow()) return;
   if (typeof GUIDE !== 'undefined') {
     const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
     GUIDE.toast = paused
-      ? `Записано: «${label}» — нажмите «Идти», чтобы наступил рассвет`
+      ? `Записано: «${label}» — пустите время, чтобы наступил рассвет`
       : `Записано: «${label}» · исполнится на рассвете`;
     GUIDE.toastAt = S.tick;
   }
@@ -331,10 +351,10 @@ document.addEventListener('click', async ev => {
     // what is answered on this page keeps it open; a scene that only invites waits aside, under «Решить», and holds no time
     const more = sideAsks().some(y => y.k !== 'scene' && !CHOICE.sent.has(y.id));
     // the last of the small matters is answered, but the season's own question still stands on this page: it stays open
-    const main = x.side && choiceWaiting().find(y => !y.side && !CHOICE.sent.has(y.id) && $('focus').querySelector(`[data-ask-opt^="${y.id}:"]`));
+    const main = choiceRow(x) && choiceWaiting().find(y => !choiceRow(y) && !CHOICE.sent.has(y.id) && $('focus').querySelector(`[data-ask-opt^="${y.id}:"]`));
     if (main) CHOICE.open = main.id;
-    if (x.side && (more || main)) return;
-    if (!x.side && more) { councilCard(null); return; }
+    if (choiceRow(x) && (more || main)) return;
+    if (!choiceRow(x) && more) { councilCard(null); return; }
   }
   $('focus').hidden = true; sideAsksRender();
   if (choiceBack() || stopForChoice()) return;
@@ -461,7 +481,7 @@ function heroFavorsHtml(a) {
     <ul class="favor-list">${F.list.map(row).join('')}</ul></details>`;
 }
 
-/* ----- the rhythm of a life: a page of the year, and «live on to the next turn» ----- */
+/* ----- the rhythm of a life: a page of the year ----- */
 function heroSnap(a) {
   const T = heroTies(a);
   return { y: Math.floor(S.tick / 360), w: a.wealth, rep: a.rep || 0, st: a.status, f: T.friends.length, e: T.foes.length, bio: (a.bio || []).length, id: a.id };
@@ -483,32 +503,27 @@ function yearCard(a, s0) {
     ${lines.length ? `<ul class="choice-why">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="note">Тихий год: работа, жатва, зима.</p>'}
     <p class="year-moves">${moves.join(' · ')}</p>
     <p>${next ? `<b>Дальше — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}` : P && P.L ? `<b>Дальше — ваша воля.</b> За вас в деревне ${P.n} из ${P.of}; чтобы встать во главе, нужно ${Math.floor(P.need * P.of) + 1}.` : '<b>Дальше — ваша воля.</b>'}</p>
-    <div class="acts"><button type="button" class="main" id="go">${goWord()}</button><button type="button" id="ff">До следующего решения ⏩</button></div>`;
+    <div class="acts"><button type="button" class="main" id="go">${goWord()}</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; resumeTime(); };
-  $('ff').onclick = () => { box.hidden = true; fastForward(); };
 }
-// run fast until something asks the hero (a question, a milestone, the page of the year)
-// ИВ3: «До следующей сцены» runs until a decision about the hero's work, a question that does not wait, or an event of
-// his family (ИВ1). The turn of a year and the letters do not end it: they are gathered and come as one letter at the end.
-function fastForward() { holdTime(false); if (!CHOICE.ff) { const a = heroA(); CHOICE.ffFrom = a ? { id: a.id, s0: heroSnap(a), notes: 0 } : null; } CHOICE.ff = true; if (stopForChoice()) return; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
   if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
-  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (!CHOICE.ff) yearNote(a, s0); }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); yearNote(a, s0); }
 }
 /* ----- СХ.1 «Сезон как ход»: news that does not stop the clock ----- */
 // The page of the year and a reached goal come as a letter in the corner and go by themselves; the full page of the
 // year opens on a click (and only then stops time). Show only: neither S nor S.rng is touched.
 // (the queue of letters, campNote, lives in 49-now)
-function yearNote(a, s0, more = 0) {
+function yearNote(a, s0) {
   const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-2);
   const arrow = v => v > 0.05 ? ' ▲' : v < -0.05 ? ' ▼' : '';
   const moves = [`запас ${measW(s1.w)}${arrow(s1.w - s0.w)}`, `друзей ${s1.f}${arrow(s1.f - s0.f)}`, s1.e !== s0.e ? `врагов ${s1.e}${arrow(s1.e - s0.e)}` : ''].filter(Boolean);
   campNote(`<em>${s1.y - s0.y > 1 ? `Годы ${s0.y}–${s1.y - 1} позади` : `Год ${s0.y} позади`}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     ${lines.length ? `<ul>${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p>Тихий год: работа, жатва, зима.</p>'}
-    <p class="cn-moves">${esc(moves.join(' · '))}</p>${more ? `\n    <p class="cn-moves">И ещё ${newsW(more)} — в летописи.</p>` : ''}
+    <p class="cn-moves">${esc(moves.join(' · '))}</p>
     <button type="button" class="cn-more" data-note-year>Страница года</button>`, undefined, { year: { id: a.id, s0 } });
 }
 // the hero's own news (his family, a trouble in his village): a letter too; «Подробнее» opens the card and stops time
@@ -526,25 +541,10 @@ document.addEventListener('click', ev => {
   const e = b.dataset.noteEv !== undefined && D.ev != null && visibleEvent(D.ev);
   if (e && $('focus').hidden) focus(e, true);
 });
-// a card of any kind ends the fast run
-function ffTick() { if (nearFast()) return; if (CHOICE.ff && !$('focus').hidden && (!focusEv || focusGame)) ffEnd(); } // ИВ3: not a card the player opened to read
-const newsW = n => { const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'весть' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'вести' : 'вестей'}`; };
-// the end of a fast run: the even pace again, and what passed meanwhile in one letter
-function ffEnd(mode = 'days') {
-  if (!CHOICE.ff) return false;
-  CHOICE.ff = false; speedTo(mode);
-  const F = CHOICE.ffFrom, a = heroA(); CHOICE.ffFrom = null;
-  if (F && a && a.id === F.id) {
-    const y = Math.floor(S.tick / 360);
-    if (y > F.s0.y) { CHOICE.snap = heroSnap(a); yearNote(a, F.s0, F.notes); }
-    else if (F.notes) campNote(`<em>Пока мотали</em><p>${newsW(F.notes)} — в летописи, во вкладке «Герой».</p>`);
-  }
-  return true;
-}
 window.__labChoice = CHOICE;
 // СХ.1: tools/tempo-check.mjs reads the pace of the page and shortens a day so a year passes in minutes
 window.__labTempo = {
-  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff, held: heldByPlayer }),
+  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: CHOICE.ff, held: heldByPlayer, speed: CAMP_SPEED.now, want: CAMP_SPEED.want, k: CAMP_SPEED.k }),
   // ИВ3: the live day is no longer on the main screen; the prologue and «Утро Рохи» enter it, and so does this hook
   scene: () => { if (S && (S.minute || 0) < 360) S.minute = 450; if (typeof refreshDailyPlan === 'function') refreshDailyPlan(); speedTo('scene'); },
   dayMs: ms => { MODE_DAY_MS.days = campDayMs = ms; },

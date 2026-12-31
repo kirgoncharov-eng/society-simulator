@@ -78,7 +78,6 @@ function pendingWork() {
 function workCard() {
   const a = heroA(), w = seasonParts(a), box = $('focus');
   if (!a || !w || !box.hidden) return;
-  ffEnd();
   playing = false; clockCredit = 0;
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();

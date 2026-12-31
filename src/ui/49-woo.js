@@ -14,7 +14,7 @@ function wooShow(on) {
   if (on && STG.on) stageClose(true); // the question he came from was on the village's stage: one at a time
   if (!on && WOT.on) { WOT.on = false; document.body.classList.remove('woo-town'); wooTownOff(); winTownCam(false); }
   WOO.on = on; WOO.flat = !!winBook().flat; document.body.classList.toggle('woo-on', on); wooRoot().hidden = !on;
-  if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 // the page before it: who decides, who else comes here, what is at stake
 function wooPlanOpen(id) {

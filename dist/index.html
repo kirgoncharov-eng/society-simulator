@@ -48122,7 +48122,12 @@ function watchedEvent(event, watch) {
   return gathering && (event.who?.includes(watch.person) || event.gs?.includes(watch.village));
 }
 
-function stepPlayback(world, days, watch, committed, deadline = Infinity) {
+// a question whose last day has come and which the player has not been called to yet (called: the ids he has, 49-choice)
+function burningAsk(world, called) {
+  return called && world.hero && world.hero.asks ? SIM.heroAsks(world).asks.find(x => x.left <= 1 && !called.includes(x.id)) : undefined;
+}
+
+function stepPlayback(world, days, watch, committed, deadline = Infinity, called = null) {
   const opening = watch ? SIM.serializeDay(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
@@ -48150,7 +48155,8 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
     // belongs to its day, not to the end of the batch (49-life).
     let life = !!world.hero && (world.hero.lifeId || 0) !== lifeId;
     for (let i = evId + 1; !life && world.hero && i <= (world.evId || 0); i++) { const e = SIM.eventById(world, i); life = !!e && !e.secret && (['marriage', 'case', 'coup', 'exile', 'battle', 'ransom'].includes(e.type) && !!e.who?.includes(world.hero.id) || ['battle', 'ransom'].includes(e.type) && !!e.gs?.includes(world._a.get(world.hero.id)?.group)); }
-    if (ask || life) return { world, flashes, ask: ask?.id, life };
+    const due = burningAsk(world, called); // after EVERY step: no batch, whatever the pace, passes the last day of a question
+    if (ask || life || due) return { world, flashes, ask: ask?.id, life, due: due?.id };
     if (world.sea && (world.sea.st === 'landing' || world.sea.st === 'leaving')) return { world, flashes, sea: world.sea.st }; // a boat touches a shore: the page changes worlds here (49-sea)
     if (performance.now() >= deadline) break;
   }
@@ -48219,6 +48225,7 @@ function backgroundWorlds(read, display) {
       ${stepWorlds.toString()}
       ${timedDuringDay.toString()}
       ${watchedEvent.toString()}
+      ${burningAsk.toString()}
       ${stepPlayback.toString()}
       onmessage = ({ data }) => {
         if (data.snapshots) {
@@ -48299,7 +48306,7 @@ function backgroundWorlds(read, display) {
           : null;
         let playback;
         if (data.playback) {
-          playback = stepPlayback(worlds[0], days, data.playback.watch, committed);
+          playback = stepPlayback(worlds[0], days, data.playback.watch, committed, Infinity, data.playback.called);
           worlds[0] = playback.world;
         } else {
           if (days > 0 && committed) { worlds[0] = committed; days--; }
@@ -48307,7 +48314,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(w => SIM.serializeDay(w)), isles: SIM.isleTexts(worlds[0], known),
-          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life, due: playback?.due });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));
@@ -48492,7 +48499,7 @@ function backgroundWorlds(read, display) {
           : null;
         localPrepared = null;
         if (playback) {
-          const result = stepPlayback(w0, days, playback.watch, committed, performance.now() + 8);
+          const result = stepPlayback(w0, days, playback.watch, committed, performance.now() + 8, playback.called);
           display([result.world]);
           finish(true, result);
         } else {
@@ -50299,7 +50306,6 @@ function checkStops(now) {
   const e = fresh.find(typeof heroStopOk === 'function' && heroOn() ? heroStopOk : isMajor); // in the campaign: only the hero's own
   if (!e) return;
   lastStop = now; lastStopTick = S.tick;
-  if (heroOn() && typeof CHOICE !== 'undefined' && CHOICE.ff) { if (CHOICE.ffFrom) CHOICE.ffFrom.notes++; return; } // ИВ3: gathered, one letter at the end
   if (heroOn() && typeof eventNote === 'function') { eventNote(e); return; } // СХ.1: in the campaign news is a letter, not a stop
   focus(e, true);
 }
@@ -55245,9 +55251,9 @@ function paintFloor3D(T, old, o) {
 }
 
 const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 150000 / 360, years: 30000 / 360, centuries: 1500 / 360 };
-// A life in the campaign is lived at a day a second (СХ.1, docs/HERO.md): a word asked for in three days leaves three
-// seconds, not one. The observer's «Дни» stay an overview, a year in 150 s (Ч3).
-let campDayMs = 1000;
+// A day of the campaign at 1× (49-pace: 3× and 12× divide it). The observer's «Дни» stay an overview, a year in 150 s (Ч3).
+let campDayMs = 2000;
+const CAMP_BATCH = 6; // days: a slow machine lets the pace drop rather than leap over weeks
 const modeDayMs = mode => mode === 'days' && typeof heroOn === 'function' && heroOn() ? campDayMs : MODE_DAY_MS[mode];
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
@@ -55375,7 +55381,7 @@ function directedCamera() { return !!directed?.camera; }
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
   let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
-  // СХ.1 «Сезон как ход»: the campaign has one pace, a day a second; only «До вести», the wait for an heir (centuries)
+  // СХ.1 «Сезон как ход»: the campaign has one mode of its own, «days» at the pace of the panel (49-pace); only the wait for an heir (centuries)
   // and the live day scene (scene) leave it
   if ((viewMode === 'years' || viewMode === 'chapter') && typeof heroOn === 'function' && heroOn()) mode = 'days';
   if (directed && clockNow() >= directed.days) {
@@ -55445,14 +55451,15 @@ function requestDailyView() {
 
 function advanceViewClock(dt) {
   syncMode();
-  if (!playing) return;
-  const time = clockNow();
+  if (!playing) { CAMP_SPEED.k = 1; campGiveBack(); return; } // after any stop the pace is gathered anew
+  const time = clockNow(), life = heroOn();
+  if (life && effectiveMode !== 'scene') CAMP_SPEED.ran = true;
   let tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
-  tempo *= quietPace(dt); // 49-pace
+  tempo *= campPace(dt); // 49-pace: the one multiplier of the campaign
   if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
     tempo *= DAY_SCENE.clockScale();
   }
-  clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / modeDayMs(effectiveMode));
+  clockCredit = Math.min((life && effectiveMode === 'days' ? CAMP_BATCH : 30) * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / modeDayMs(effectiveMode));
   if (mainRunner.busy) return;
   let target = directionTime(time + Math.floor(clockCredit));
   if (typeof chapterClamp === 'function') target = chapterClamp(target); // С3: the rewind stops before the next live day
@@ -55469,9 +55476,11 @@ function advanceViewClock(dt) {
     return;
   }
 
+  // a term that has come while something else held the screen (or in a loaded saga): first the question, then the day
+  if (life && choiceBurns() && stopForChoice()) return;
   // Keep the stop-frame checkpoints while fast modes calculate in batches.
   let days = Math.min(targetDay - S.tick, 30 - S.tick % 30);
-  if (typeof choiceDeadline === 'function') days = Math.min(days, choiceDeadline()); // a batch does not run over the last day of a question
+  if (life) days = choiceDeadline(days); // a batch does not run over the last day of a question
   const startDay = S.tick, minute = S.minute;
   mainRunner.advance(days, (completed, result) => {
     if (!completed) return;
@@ -55481,18 +55490,16 @@ function advanceViewClock(dt) {
     clockCredit = Math.max(0, clockCredit - (clockNow() - time));
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
-    // Pause in the worker reply, not on the next (slower) panel refresh.
-    if (!(result?.ask != null && typeof stopForChoice === 'function' && stopForChoice(result.ask))) {
-      // the next batch may start before the panels are drawn again: what has come due is looked at here
-      if (typeof choiceTick === 'function' && (result?.life || CHOICE.ff)) choiceTick();
-      if (typeof winCampCall === 'function') winCampCall();
-    }
+    // Pause in the worker reply, not on the next (slower) panel refresh: the next batch may start before it. At every pace.
+    if (!((result?.ask != null || result?.due != null) && stopForChoice(result.ask))) { choiceTick(); winCampCall(); }
+    campTrouble();
+    if (!playing) clockCredit = 0; // a stop: the days that were owed are not lived in one leap afterwards
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onDayChanged) DAY_SCENE.onDayChanged(startDay, S.tick);
       if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
     }
-  }, { watch: directed ? null : watchTarget() });
+  }, { watch: directed ? null : watchTarget(), called: life ? choiceCalled() : null });
 }
 
 function routePixels(a) {
@@ -62388,7 +62395,7 @@ function villageMoments(W0, now) {
 // What happened next door is not only news: while the door is open (some two weeks for a death or a dispute, as long as the
 // house is being raised), the notice stays over the house with the word «Пойти». A click sends the hero there with the next
 // morning, and the scene is played at once (49-stage). Beyond the frame the notice waits at its edge. While he is with a
-// neighbour, a quiet notice says how long. Only for one who waits for him the fast run gives way to the even pace.
+// neighbour, a quiet notice says how long. Only for a grief of one who waits for him the fast pace slows for a few seconds.
 // The view only reads SIM.heroNear and sends the ordinary command «near».
 const NEAR = { key: '', tags: [], view: null, sent: 0, sentT: 0, why: 0, whyT: 0, told: new Set(), here: null };
 const NEAR_ICON = { grief: 'death', build: 'home', court: 'court' };
@@ -62431,14 +62438,14 @@ function nearEdge(v) {
 }
 // without the 3D village (or while it is not seen) the same comes as a letter in «Вести»
 function nearNote(W0) {
-  const V = NEAR.view; if (!V || typeof V3 !== 'undefined' && V3.on && V3.ready || CHOICE.ff) return;
+  const V = NEAR.view; if (!V || typeof V3 !== 'undefined' && V3.on && V3.ready) return;
   for (const o of V.open) { const k = `${W0.seed}:${o.id}`; if (NEAR.told.has(k) || o.no || W0.tick - o.t > 6) continue; NEAR.told.add(k); campNote(`<em>Соседи</em><p>${esc(o.text)}</p><button type="button" class="cn-more" data-near="${o.id}">Пойти</button>`); }
 }
-// the fast run gives way when somebody waits for the hero: once for each occasion
-function nearFast() {
-  if (!CHOICE.ff || !S || !heroOn() || typeof SIM.heroNear !== 'function') return false;
-  const V = nearSeen(S), o = V && V.open.find(q => q.tie && !q.no && !NEAR.told.has(`ff${S.seed}:${q.id}`)); if (!o) return false;
-  NEAR.told.add(`ff${S.seed}:${o.id}`); ffEnd(); nearNote(S); return true;
+// a death in the house of a friend slows the fast pace for a few seconds, once for each: enough to see it and to go
+function nearGrief() {
+  if (CAMP_SPEED.now < 2) return;
+  const V = nearSeen(S), o = V && V.open.find(q => q.k === 'grief' && q.tie && !q.no && !NEAR.told.has(`slow${S.seed}:${q.id}`)); if (!o) return;
+  NEAR.told.add(`slow${S.seed}:${o.id}`); CAMP_SPEED.ease('grief');
 }
 document.addEventListener('click', async ev => {
   const b = ev.target.closest && ev.target.closest('[data-near]'); if (!b || !S || !heroOn()) return;
@@ -63914,12 +63921,12 @@ function syncCtls() {
   for (const [k] of CTL) $('c-' + k).addEventListener('input', e => { setParam(k, +e.target.value); $('o-' + k).textContent = pct(S.params[k]) + '%'; });
   for (const [k] of TOG) $('c-' + k).addEventListener('change', e => { setParam(k, e.target.checked ? 1 : 0); });
 }
-// ИВ3 «Время слушается игрока»: the player's own pause. Only the player lifts it («Идти», «До следующей сцены», «Начать жить»); closing a card,
-// a letter or a window leaves it. A stop the game made itself (a question, a scene) ends when its window closes.
+// ИВ3 «Время слушается игрока»: the player's own pause. Only the player lifts it (▶ on the panel, «Начать жить»); closing a card,
+// a letter or a window leaves it. A stop the game made itself (a question, a scene) ends when its window closes (49-pace campGiveBack).
 let heldByPlayer = false;
-function holdTime(on) { heldByPlayer = !!on; }
+function holdTime(on) { heldByPlayer = !!on; if (on) CAMP_SPEED.ran = false; }
 // after a window the game opened: time goes on, unless the player had paused it
-function resumeTime() { lastStop = performance.now(); if (!heldByPlayer) playing = true; syncPlay(); return playing; }
+function resumeTime() { lastStop = performance.now(); if (!heldByPlayer) { if (!playing) CAMP_SPEED.k = 1; playing = true; } syncPlay(); return playing; } // the pace is gathered from 1× (49-pace)
 const goWord = (word = 'Жить дальше') => heldByPlayer ? 'Закрыть' : word;
 // a card of the chronicle: it gives back the time it took. Opened while time ran — closing lets it run again; opened on a
 // pause — closing keeps the pause. A card the game opened itself (focusFromGame) ends a fast run; one the player opened
@@ -65781,7 +65788,7 @@ function heroTick() {
   if (typeof aimRender === 'function') aimRender(); // ИВ2
 }
 window.__labHero = id => heroBecome(id);
-window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };
+window.__labPause = () => { playing = CAMP_SPEED.ran = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };
 /* ---------- КМ1.5: короткий вход «Первая крыша» в обычную кампанию ---------- */
 // a known day of a known island: this one still sleeps in a hut of branches, and one house of the village would take him in.
 // The rules of the world change, and then another is found (hero-camera-check opens the scene and goes red without him)
@@ -66035,7 +66042,7 @@ function heroGuideRender(force) {
   const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
   const seasonB = typeof seasonBar === 'function' ? seasonBar(a) : '';
   const orderB = typeof chiefOrderBar === 'function' ? chiefOrderBar() : ''; // КМ9.1
-  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}|${orderB}`;
+  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${CAMP_SPEED.now}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}|${orderB}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
@@ -66056,7 +66063,7 @@ function heroGuideRender(force) {
     <p class="hg-text">${esc(text)}</p>
     ${pathLine}
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и вернётся к обычному ходу, когда жизнь спросит вас (свадьба, служба, беда) или кончится год">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${CAMP_SPEED.now === 12 ? '<button type="button" disabled>Быстро…</button>' : '<button type="button" data-hero-ff title="Около шести дней в секунду. Время остановится, когда спросят вас, и в последний день вопроса">Быстро</button>'}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }
@@ -66127,9 +66134,9 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-hero-live],[data-hero-ff],[data-hero-stop],[data-hero-open],[data-hero-choose],[data-full-ui]');
   if (!t || !S) return;
   const ds = t.dataset;
-  if (ds.heroLive !== undefined) { holdTime(false); if (focusEv || !$('focus').hidden) { if (typeof closeFocus === 'function') closeFocus(); } lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); return; }
-  if (ds.heroFf !== undefined) { if (typeof fastForward === 'function') fastForward(); return; }
-  if (ds.heroStop !== undefined) { holdTime(true); if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return; }
+  if (ds.heroLive !== undefined) { CAMP_SPEED.set(CAMP_SPEED.want); return; }
+  if (ds.heroFf !== undefined) { CAMP_SPEED.set(12); return; }
+  if (ds.heroStop !== undefined) { CAMP_SPEED.set(0); return; }
   if (ds.heroOpen !== undefined) { openHeroPane(); return; }
   if (ds.heroChoose !== undefined) { heroChooser(); return; }
   if (ds.fullUi !== undefined) { document.body.classList.toggle('full-ui'); heroRender(true); }
@@ -67319,7 +67326,7 @@ document.addEventListener('click', async e => {
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), lastCall: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+const CHOICE = { shown: new Set(), lastCall: new Set(), sent: new Set(), said: new Map(), due: new Set(), saidT: null, open: null, back: false, keep: true }; // keep: КМ8, the player's last word on «keep to it»
 // Разбор 6: an answer can be lost — the world in the worker is put back to the page's snapshot (mainRunner.reset, when a
 // card opens while a step is under way) and the queue of orders goes with it. The question then comes back with the
 // same id, and «sent» swallowed every later click: a boundary dispute came back a hundred times in four years. So an
@@ -67343,8 +67350,8 @@ const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge:
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
-  CHOICE.shown.clear(); CHOICE.lastCall.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
-  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
+  CHOICE.shown.clear(); CHOICE.lastCall.clear(); CHOICE.sent.clear(); CHOICE.said.clear(); CHOICE.due.clear();
+  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.back = false; CAMP_SPEED.reset();
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
   if (typeof resetChancesUi === 'function') resetChancesUi();
   if (typeof resetChronicleUi === 'function') resetChronicleUi();
@@ -67387,39 +67394,59 @@ function keepBox() {
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
-// СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
-// when its day has come and something waits for it
+// СХ.3: a question aside (x.side) does not stop time till its last day; the council of the season does — with the season's
+// work, or alone when its day has come and something waits for it
 function stopForChoice(id) {
   if (seaTick()) return true; // the sea holds the time itself (49-sea)
-  CHOICE.back = CHOICE.ran = false;
-  const w = choiceWaiting();
+  CHOICE.back = false; CHOICE.due.clear();
+  const w = choiceWaiting(), due = choiceDue(w), council = councilDue(w);
   let x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
-  // While fast-forwarding («До следующей сцены»), do not let an open side letter expire silently behind the player's back
-  // … and a scene is what the button promises: the fast run stops at it even if it could wait aside
-  if (!x && id == null && CHOICE.ff) {
-    x = w.find(y => y.side && !CHOICE.shown.has(y.id) && (y.k === 'scene' || y.council == null && y.left <= 1));
-  }
-  // a question put off comes back once, on its last day: a wedding or a call to war is not settled behind the player's back
-  // (in the fast run a scene put off, too: the button promises scenes, and two of them once ended without a word from the
-  // player. At the even pace it waits in «На уме» and stops nothing: with a stop for each, ten minutes had twelve of them)
-  if (!x && id == null) { x = w.find(y => y.left <= 1 && !CHOICE.lastCall.has(y.id) && (y.side ? CHOICE.ff && y.k === 'scene' && !councilDue(w) : CHOICE.shown.has(y.id))); if (x) CHOICE.lastCall.add(x.id); }
-  if (!x && !councilDue(w)) return false;
+  if (!x && !due.length && !council) return false;
+  // What burns today is called in ONE stop: a single question by its own card, several on one page, together with those that
+  // burn in the next days (or tomorrow would stop the time again). A new question goes first, by itself: what burns under
+  // it is asked right after the answer, before the night (choiceBack)
+  const near = due.length ? w.filter(y => y.left <= CHOICE_NEAR && !CHOICE.lastCall.has(y.id)) : [];
+  if (!x) x = near.find(y => y.k === 'season') || (near.length === 1 && !council ? near[0] : undefined);
+  if (!x || x.k === 'season') for (const y of near) if (y !== x) { CHOICE.due.add(y.id); CHOICE.lastCall.add(y.id); }
   if (x && x.left <= 1) CHOICE.lastCall.add(x.id); // this is its last day already: put off, it does not come straight back
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
   else councilCard(x || null);
-  ffTick(); heroGuideRender(true);
+  heroGuideRender(true);
   return true;
 }
-// how many days may pass at once: up to the last day of the nearest question that still has a stop to make
-function choiceDeadline() {
-  let d = CHOICE.ff && heroOn() && typeof winCampSoon === 'function' ? Math.min(30, winCampSoon()) : 30;
-  if (CHOICE.ff && typeof LIFE !== 'undefined' && LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a month
-  for (const x of heroOn() ? choiceWaiting() : []) if (x.left > 1 && (x.side ? CHOICE.ff && (x.k === 'scene' ? !CHOICE.lastCall.has(x.id) : x.council == null && !CHOICE.shown.has(x.id)) : !CHOICE.lastCall.has(x.id))) d = Math.min(d, Math.ceil(x.left) - 1);
-  return Math.max(1, d);
+/* ----- Защита сроков: no question burns out in silence, at any pace (docs/council/001-time-clarity.md) ----- */
+// x.left = 1 is the last day: at the next dawn the rule answers for the player. On that day the page calls him once
+// (lastCall) and stops. Three locks hold it: a batch of days ends before the last day of the nearest question
+// (choiceDeadline), the runner looks at the terms after every SIM.step (burningAsk, 01-world-runner), and the clock does not
+// start a day while something burns uncalled (19-daily-rhythm). The days owed to a fast pace are dropped at a stop.
+const CHOICE_NEAR = 3; // days
+const choiceDue = (w = choiceWaiting()) => w.filter(y => y.left <= 1 && !CHOICE.lastCall.has(y.id));
+const choiceBurns = () => heroOn() && choiceDue().length > 0;
+// for the runner: the open questions that need no call any more
+function choiceCalled() { const w = new Set(choiceWaiting().map(y => y.id)); return choiceAsks().filter(y => CHOICE.lastCall.has(y.id) || !w.has(y.id)).map(y => y.id); }
+// how many days may pass at once: up to the last day of a question, the council of the season, the call to the great winter
+function choiceDeadline(most) {
+  if (most <= 1) return most;
+  if (LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a week
+  let d = Math.min(most, winCampSoon());
+  for (const x of choiceWaiting()) {
+    if (!CHOICE.lastCall.has(x.id)) d = Math.min(d, Math.ceil(x.left) - 1);
+    if (x.council != null && x.council > S.tick) d = Math.min(d, x.council - S.tick);
+  }
+  return Math.max(1, Math.floor(d));
 }
 /* ----- СХ.3 «Совет сезона» ----- */
-const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);
+const choiceRow = x => x.side || CHOICE.due.has(x.id); // on the page of the council it is a row: put aside, or burning today
+const sideAsks = (w = choiceWaiting()) => w.filter(choiceRow);
+// what the page says of itself: the council of the season, or the last day of what has waited too long
+function councilWords(x) {
+  const due = choiceWaiting().some(y => CHOICE.due.has(y.id)), def = x && (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+  return {
+    eyebrow: due && !x ? 'Последний день' : 'Совет сезона', title: x ? 'Совет нового сезона' : due ? 'Решите сейчас' : 'Что ждёт вашего слова',
+    foot: x ? `Через ${dayWord(x.left || 3)} решится само: «${def}».` : due ? 'Если отложить, решится без вас: у первых вопросов сегодня последний день.' : 'Не решите сейчас — вопросы останутся сбоку. В последний день позовём ещё раз.'
+  };
+}
 // «Меньше остановок»: the council alone (the season's work goes on) stops time only for a weighty matter — a call to the
 // retinue, the village's faith — or for two at once; one lodger at the door stays aside till his days run out
 const COUNCIL_HEAVY = new Set(['retainer', 'faith']);
@@ -67440,16 +67467,16 @@ function sideRowHtml(x) {
 // the council: the season's work (if the season asks it) and everything that waits, on one screen; one stop
 function councilCard(x) {
   CHOICE.councilDone = S.tick;
-  const rest = sideAsks();
+  const rest = sideAsks(), W = councilWords(x);
   if (x) choiceCard(x);
   else {
     playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
     CHOICE.open = null;
     const box = $('focus'); box.style.setProperty('--c', C.slate);
     box.classList.remove('dock-side'); box.classList.add('cm-wide');
-    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">Совет сезона · ${esc(SIM.date(S.tick, S.climate))}</div>
-      <h3 class="cm-h3">Что ждёт вашего слова</h3>
-      <div class="cm-foot"><span>Не решите сейчас — останется сбоку до своего срока.</span></div></div>`;
+    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">${esc(W.eyebrow)} · ${esc(SIM.date(S.tick, S.climate))}</div>
+      <h3 class="cm-h3">${esc(W.title)}</h3>
+      <div class="cm-foot"><span>${esc(W.foot)}</span></div></div>`;
     box.hidden = false;
   }
   const box = $('focus'), modal = box.querySelector('.cm-modal') || box;
@@ -67502,16 +67529,15 @@ function choiceSaid(last) {
 function choiceBack() {
   if (!CHOICE.back) return false;
   CHOICE.back = false;
+  if (choiceBurns()) return stopForChoice();
   const w = choiceWaiting(), s = w.find(y => y.k === 'season' && !y.side);
   if (!s && !sideAsks(w).length) return false;
   councilCard(s || null);
   return true;
 }
-// a card the player opened on the run and put off gives the time back (ИВ3); its own «×» has already closed it
+// a card put off goes back to the council it was opened from; the time comes back by itself (49-pace campGiveBack)
 document.addEventListener('click', ev => {
-  if (!(CHOICE.ran || CHOICE.back) || !(ev.target.closest && ev.target.closest('#go,[data-cm-close]')) || !$('focus').hidden) return;
-  const ran = CHOICE.ran; CHOICE.ran = false;
-  if (!choiceBack() && ran) resumeTime();
+  if (CHOICE.back && ev.target.closest && ev.target.closest('#go,[data-cm-close]') && $('focus').hidden) choiceBack();
 });
 // the screen of a question closed by something other than its own buttons. «Esc», or an event left for the map or a person:
 // the question waits in «На уме» (it used to vanish from there too, and no news of the family could open after it). An event
@@ -67529,7 +67555,7 @@ function choiceStale() {
   return true;
 }
 // «Подумать потом» for whatever card is open: the question waits aside with its days (the player's time buttons do this
-// too: «Идти» or «До следующей сцены» over an open card ran the clock under it — итоговый разбор)
+// too: «Идти» over an open card ran the clock under it — итоговый разбор)
 function choiceAside() {
   if (CHOICE.open == null) return false;
   const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide', 'dock-side');
@@ -67559,7 +67585,7 @@ function choiceTick() {
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function') { lifeSoft(); if (lifeStop()) return; } // ИВ1
   yearTick();
-  ffTick();
+  nearGrief();
   sideAsksRender();
   if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); if (typeof unionTick === 'function') unionTick(); }
   if (typeof sceneTick === 'function') sceneTick();
@@ -67604,7 +67630,7 @@ document.addEventListener('click', async ev => {
   if (t.dataset.askOpen) {
     const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (!x) return;
     if (seaAsideOpen(x)) return; // what the sea asks is seen on the shore (49-sea)
-    CHOICE.back = !!t.closest('.cm-council'); CHOICE.ran = !CHOICE.back && playing; // whence the card was opened: there it returns
+    CHOICE.back = !!t.closest('.cm-council'); // whence the card was opened: there it returns
     choiceCard(x); return;
   }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
@@ -67617,7 +67643,7 @@ document.addEventListener('click', async ev => {
   if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null; if (!aside && !council) stageSent(x.id);
   if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
-  else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else if (council && choiceRow(x)) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
   const args = keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, said = keep ? `${label} — и держаться этого` : label;
   const queued = await heroOrder('answer', args, said);
@@ -67630,13 +67656,14 @@ document.addEventListener('click', async ev => {
     $('focus').append(note);
     return;
   }
+  if (!council && choiceBurns()) CHOICE.back = true; // the night does not pass over what burns today: first that question, then the outcome
   if (!aside && !council && stageOutcome(x, label)) return; // it was played in the village: there it also ends (49-stage)
   cameAsk(x, label, aside || council); // elsewhere the card of the outcome opens by itself (49-came)
   if (cameNow()) return;
   if (typeof GUIDE !== 'undefined') {
     const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
     GUIDE.toast = paused
-      ? `Записано: «${label}» — нажмите «Идти», чтобы наступил рассвет`
+      ? `Записано: «${label}» — пустите время, чтобы наступил рассвет`
       : `Записано: «${label}» · исполнится на рассвете`;
     GUIDE.toastAt = S.tick;
   }
@@ -67647,10 +67674,10 @@ document.addEventListener('click', async ev => {
     // what is answered on this page keeps it open; a scene that only invites waits aside, under «Решить», and holds no time
     const more = sideAsks().some(y => y.k !== 'scene' && !CHOICE.sent.has(y.id));
     // the last of the small matters is answered, but the season's own question still stands on this page: it stays open
-    const main = x.side && choiceWaiting().find(y => !y.side && !CHOICE.sent.has(y.id) && $('focus').querySelector(`[data-ask-opt^="${y.id}:"]`));
+    const main = choiceRow(x) && choiceWaiting().find(y => !choiceRow(y) && !CHOICE.sent.has(y.id) && $('focus').querySelector(`[data-ask-opt^="${y.id}:"]`));
     if (main) CHOICE.open = main.id;
-    if (x.side && (more || main)) return;
-    if (!x.side && more) { councilCard(null); return; }
+    if (choiceRow(x) && (more || main)) return;
+    if (!choiceRow(x) && more) { councilCard(null); return; }
   }
   $('focus').hidden = true; sideAsksRender();
   if (choiceBack() || stopForChoice()) return;
@@ -67777,7 +67804,7 @@ function heroFavorsHtml(a) {
     <ul class="favor-list">${F.list.map(row).join('')}</ul></details>`;
 }
 
-/* ----- the rhythm of a life: a page of the year, and «live on to the next turn» ----- */
+/* ----- the rhythm of a life: a page of the year ----- */
 function heroSnap(a) {
   const T = heroTies(a);
   return { y: Math.floor(S.tick / 360), w: a.wealth, rep: a.rep || 0, st: a.status, f: T.friends.length, e: T.foes.length, bio: (a.bio || []).length, id: a.id };
@@ -67799,32 +67826,27 @@ function yearCard(a, s0) {
     ${lines.length ? `<ul class="choice-why">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="note">Тихий год: работа, жатва, зима.</p>'}
     <p class="year-moves">${moves.join(' · ')}</p>
     <p>${next ? `<b>Дальше — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}` : P && P.L ? `<b>Дальше — ваша воля.</b> За вас в деревне ${P.n} из ${P.of}; чтобы встать во главе, нужно ${Math.floor(P.need * P.of) + 1}.` : '<b>Дальше — ваша воля.</b>'}</p>
-    <div class="acts"><button type="button" class="main" id="go">${goWord()}</button><button type="button" id="ff">До следующего решения ⏩</button></div>`;
+    <div class="acts"><button type="button" class="main" id="go">${goWord()}</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; resumeTime(); };
-  $('ff').onclick = () => { box.hidden = true; fastForward(); };
 }
-// run fast until something asks the hero (a question, a milestone, the page of the year)
-// ИВ3: «До следующей сцены» runs until a decision about the hero's work, a question that does not wait, or an event of
-// his family (ИВ1). The turn of a year and the letters do not end it: they are gathered and come as one letter at the end.
-function fastForward() { holdTime(false); if (!CHOICE.ff) { const a = heroA(); CHOICE.ffFrom = a ? { id: a.id, s0: heroSnap(a), notes: 0 } : null; } CHOICE.ff = true; if (stopForChoice()) return; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
   if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
-  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (!CHOICE.ff) yearNote(a, s0); }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); yearNote(a, s0); }
 }
 /* ----- СХ.1 «Сезон как ход»: news that does not stop the clock ----- */
 // The page of the year and a reached goal come as a letter in the corner and go by themselves; the full page of the
 // year opens on a click (and only then stops time). Show only: neither S nor S.rng is touched.
 // (the queue of letters, campNote, lives in 49-now)
-function yearNote(a, s0, more = 0) {
+function yearNote(a, s0) {
   const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-2);
   const arrow = v => v > 0.05 ? ' ▲' : v < -0.05 ? ' ▼' : '';
   const moves = [`запас ${measW(s1.w)}${arrow(s1.w - s0.w)}`, `друзей ${s1.f}${arrow(s1.f - s0.f)}`, s1.e !== s0.e ? `врагов ${s1.e}${arrow(s1.e - s0.e)}` : ''].filter(Boolean);
   campNote(`<em>${s1.y - s0.y > 1 ? `Годы ${s0.y}–${s1.y - 1} позади` : `Год ${s0.y} позади`}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     ${lines.length ? `<ul>${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p>Тихий год: работа, жатва, зима.</p>'}
-    <p class="cn-moves">${esc(moves.join(' · '))}</p>${more ? `\n    <p class="cn-moves">И ещё ${newsW(more)} — в летописи.</p>` : ''}
+    <p class="cn-moves">${esc(moves.join(' · '))}</p>
     <button type="button" class="cn-more" data-note-year>Страница года</button>`, undefined, { year: { id: a.id, s0 } });
 }
 // the hero's own news (his family, a trouble in his village): a letter too; «Подробнее» opens the card and stops time
@@ -67842,25 +67864,10 @@ document.addEventListener('click', ev => {
   const e = b.dataset.noteEv !== undefined && D.ev != null && visibleEvent(D.ev);
   if (e && $('focus').hidden) focus(e, true);
 });
-// a card of any kind ends the fast run
-function ffTick() { if (nearFast()) return; if (CHOICE.ff && !$('focus').hidden && (!focusEv || focusGame)) ffEnd(); } // ИВ3: not a card the player opened to read
-const newsW = n => { const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'весть' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'вести' : 'вестей'}`; };
-// the end of a fast run: the even pace again, and what passed meanwhile in one letter
-function ffEnd(mode = 'days') {
-  if (!CHOICE.ff) return false;
-  CHOICE.ff = false; speedTo(mode);
-  const F = CHOICE.ffFrom, a = heroA(); CHOICE.ffFrom = null;
-  if (F && a && a.id === F.id) {
-    const y = Math.floor(S.tick / 360);
-    if (y > F.s0.y) { CHOICE.snap = heroSnap(a); yearNote(a, F.s0, F.notes); }
-    else if (F.notes) campNote(`<em>Пока мотали</em><p>${newsW(F.notes)} — в летописи, во вкладке «Герой».</p>`);
-  }
-  return true;
-}
 window.__labChoice = CHOICE;
 // СХ.1: tools/tempo-check.mjs reads the pace of the page and shortens a day so a year passes in minutes
 window.__labTempo = {
-  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff, held: heldByPlayer }),
+  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: CHOICE.ff, held: heldByPlayer, speed: CAMP_SPEED.now, want: CAMP_SPEED.want, k: CAMP_SPEED.k }),
   // ИВ3: the live day is no longer on the main screen; the prologue and «Утро Рохи» enter it, and so does this hook
   scene: () => { if (S && (S.minute || 0) < 360) S.minute = 450; if (typeof refreshDailyPlan === 'function') refreshDailyPlan(); speedTo('scene'); },
   dayMs: ms => { MODE_DAY_MS.days = campDayMs = ms; },
@@ -69564,7 +69571,7 @@ function lifeCard(e) {
       if (stay) { focusResume = focusGame = false; closeFocus(); } else endFocus();
     });
   }
-  ffTick(); heroGuideRender(true);
+  heroGuideRender(true);
 }
 // tools/life-check.mjs --page: what was shown, a mother due soon (to become her), the hero's story
 window.__labLife = {
@@ -69622,7 +69629,7 @@ function nineRoot() {
 }
 function nineShow(on) {
   NINE.on = on; document.body.classList.toggle('nine-on', on); nineRoot().hidden = !on;
-  if (on) { if (typeof ffEnd === 'function') ffEnd(); NINE.back = playing; playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { NINE.back = playing; playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 function nineLeave() { NINE.run++; NINE.busy = false; NINE.stage = ''; NINE.res = null; nineShow(false); }
 function nineLive() {
@@ -70688,31 +70695,88 @@ function chiefRightsHtml() {
   const cus = (R.customs || []).map(c => `<li><b>${esc(ordCap(c.label))}</b>${c.by ? ` <small class="note">· ${c.byYou ? 'объявили вы' : `объявил${''} ${esc(c.by)}`}</small>` : ''}${c.broke ? ` <small class="note">· нарушен ${c.broke} раз: ещё раз — и его забудут</small>` : ''}</li>`).join('');
   return `<div class="rel hero-orders"><b>Права главы</b> <small class="note">${R.gov === 'veche' ? 'в деревне вече' : 'вы правите один'}</small><ul class="ho-list">${R.lines.map(l => `<li>${esc(ordCap(l))}</li>`).join('')}</ul>${votes ? `<details class="ho-closed" open><summary>Последние сходы</summary><ul class="ho-list">${votes}</ul></details>` : ''}${cus ? `<details class="ho-closed"><summary>Обычаи деревни (${(R.customs || []).length})</summary><ul class="ho-list">${cus}</ul><small class="note">По обычаю судят и вас: решите против него себе в пользу — деревня запомнит.</small></details>` : ''}</div>`;
 }
-/* ---------- Тихие дни идут быстрее ---------- */
-// Between two events of a life there may be ninety days when nothing asks for the player. A day a second is right while
-// something is happening; when it has been quiet for a week, the days gather pace little by little, up to three a second,
-// and fall back to the even step at once when a letter comes, a question opens, or the player touches anything.
+/* ---------- Пульт времени: один хозяин скорости (docs/council/001-time-clarity.md, docs/HERO.md «Ритм жизни на экране») ---------- */
+// ⏸ 0 · ▶ 1× (a day in two seconds) · ▶▶ 3× (work) · ▶▶▶ 12× (quiet weeks). The player's choice is `want`; it lives through
+// every stop, and nothing in the game changes it. A stop of the game gives the time back at that pace, gathering it in about
+// a second; the player's own ⏸ (heldByPlayer, 40-panels) is lifted only by the player. There is no other multiplier in the
+// campaign: advanceViewClock (19-daily-rhythm) takes campPace() and nothing else.
+// The panel: a button with data-camp-speed="0|1|3|12" works by itself; CAMP_SPEED.now says which one is lit, .want which
+// pace comes back after a stop, .held whether the pause is the player's own.
 // Only the show: how many days a second of the page is worth. The world does not know it.
-const PACE = { at: 0, seed: null, key: '', k: 1, who: '', whoT: -99 };
-const PACE_QUIET = 7, PACE_RISE = 16, PACE_TOP = 3;
-function paceStir() { if (S) PACE.at = S.tick; }
-// quiet: how many days nothing has happened; left: to the turn of the season, before which it slows
-const paceWish = (quiet, left) => Math.max(1, Math.min(PACE_TOP, 1 + (quiet - PACE_QUIET) / PACE_RISE * (PACE_TOP - 1), 1 + Math.max(0, left - 3) * 0.4));
-function quietPace(dt) {
-  if (campDayMs !== 1000 || effectiveMode !== 'days' || !S || !heroOn() || CHOICE.ff || directed) { PACE.k = 1; return 1; }
-  const news = NOTES[0], key = [S.seed, S.hero.id, $('focus').hidden, NOTES.length, news ? news.t : '', $('campAsks')?.dataset.ids || '', S.hero.asks ? S.hero.asks.length : 0].join();
-  if (key !== PACE.key || S.tick < PACE.at) { PACE.key = key; paceStir(); }
-  const to = paceWish(S.tick - PACE.at, 90 - S.tick % 90);
-  PACE.k = to < PACE.k ? Math.max(to, PACE.k - dt * 0.006) : Math.min(to, PACE.k + dt * 0.001); return PACE.k;
+const CAMP_LEVELS = [0, 1, 3, 12], CAMP_RISE = 500, CAMP_EASE = 4000; // ms: e times faster in CAMP_RISE; a trouble holds 1× for CAMP_EASE
+const CAMP_SPEED = {
+  want: 1, k: 1, till: 0, why: '', ran: false, // ran: the days were going, and it was not the player who stopped them
+  get now() { return playing ? this.want : 0; },
+  get held() { return heldByPlayer; },
+  get eased() { return this.want > 1 && performance.now() < this.till ? this.why : ''; },
+  dayMs(n = this.want) { return n ? campDayMs / n : Infinity; }, // real milliseconds a day of the campaign takes
+  // a press on the panel. ▶ over an open card is «later»: the question waits aside, and what burns today asks first
+  set(n) {
+    if (!CAMP_LEVELS.includes(n) || !S || !heroOn() || campAway()) return this.now;
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+    holdTime(!n);
+    if (!n) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return 0; }
+    this.want = n; this.till = 0;
+    if (viewMode === 'centuries' || viewMode === 'scene' && n > 1) speedTo('days'); // the panel rules the days, not the live day
+    if (CAME.open) { cameDone(); return this.now; }
+    const box = $('focus');
+    if (!box.hidden && !choiceAside()) { if (focusEv) closeFocus(); box.hidden = true; box.classList.remove('cm-wide', 'dock-side'); }
+    if (!playing && !stopForChoice()) resumeTime();
+    heroGuideRender(true);
+    return this.now;
+  },
+  toggle() { return this.set(playing ? 0 : this.want); }, // «Пробел»
+  // trouble in his village: the even step for a few seconds, then the player's pace comes back by itself
+  ease(why) { this.why = why; this.till = performance.now() + CAMP_EASE; },
+  reset() { this.want = this.k = 1; this.till = 0; this.ran = false; this.ev = null; }
+};
+window.CAMP_SPEED = CAMP_SPEED;
+// the big tables and the voyage have the screen and a clock of their own; a stage has it till its question is closed
+const campAway = () => WIN.on || WOO.on || NINE.on || SEA.on || STR.on || STG.on && STG.phase !== 'soft' || titleActiveNow();
+// a sheet beside the map that the days wait for: a building, a deal, an oath
+const campSheet = () => CAME.step || !!roofRun || RAISE_UI.open || !document.body.classList.contains('drawer-closed') && !!(HERO_UI.form || HERO_UI.pick || OATH_UI.form);
+// The game took the time, the game gives it back: a card closed by any door (an answer, «×», «Подумать потом», «Esc») lets
+// the days go on at the player's pace, as soon as nothing else waits for him. His own pause stays; so does the pause of a
+// world that was not yet started
+function campGiveBack() {
+  if (!CAMP_SPEED.ran || heldByPlayer || !heroOn() || effectiveMode === 'scene' || !$('focus').hidden || campAway() || campSheet()) return;
+  if (!choiceBack() && !stopForChoice()) resumeTime();
 }
-for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, paceStir, { capture: true, passive: true });
-// the clock says that it hurries; the door says who is waiting
-setInterval(() => { const b = document.querySelector('#campTimeDock [data-camp="go"]'); if (b) { const w = playing && PACE.k > 1.3 ? 'Идти ▸▸' : 'Идти'; if (b.textContent !== w) b.textContent = w; b.classList.toggle('is-quick', w !== 'Идти'); } }, 400);
+// how many times faster than 1× this frame runs. Down at once, up by degrees; the live day («Сцена») has its own clock
+function campPace(dt) {
+  if (effectiveMode !== 'days' || !S || !heroOn() || directed) return CAMP_SPEED.k = 1;
+  const to = CAMP_SPEED.eased ? 1 : CAMP_SPEED.want;
+  return CAMP_SPEED.k = Math.min(to, Math.max(1, CAMP_SPEED.k) * Math.exp(Math.min(dt, 100) / CAMP_RISE)); // a slow frame is no leap
+}
+// What slows the fast pace without a card: a trouble that has come to his own village, a grief at a friend's door
+// (29-village-near). A wedding next door, a boat, a letter do not: news never touches the pace. His family, somebody at the
+// door and the last day of a request open their own cards (49-life, 49-choice)
+const campBad = e => HERO_STOP.has(e.type) && e.type !== 'merge'; // 48-hero-guide
+function campTrouble() {
+  const P = CAMP_SPEED, key = `${S.seed}:${S.hero && S.hero.id}`, last = S.evId || 0;
+  if (!heroOn() || P.ev == null || P.evKey !== key || last < P.ev || last - P.ev > 400) { P.ev = last; P.evKey = key; return; }
+  const a = heroA();
+  for (let id = P.ev + 1; id <= last; id++) { const e = SIM.eventById(S, id); if (e && !e.secret && campBad(e) && a && a.group && (e.gs || []).includes(a.group)) P.ease(e.type); }
+  P.ev = last;
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-camp-speed]'); if (!b || !S) return;
+  CAMP_SPEED.set(+b.dataset.campSpeed); if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+});
+
+/* --- the door says who is waiting for a walk (97-campaign-hud, 49-stroll) --- */
+const WAITS = { who: '', t: -99, seed: null };
 function strollWaits() {
-  if (Math.abs(S.tick - PACE.whoT) > 4 || PACE.seed !== S.seed) { PACE.whoT = S.tick; PACE.seed = S.seed; PACE.who = SIM.strollCalls(S).slice(0, 2).map(c => S._a.get(c.id).name).join(', '); }
-  return PACE.who;
+  if (Math.abs(S.tick - WAITS.t) > 4 || WAITS.seed !== S.seed) { WAITS.t = S.tick; WAITS.seed = S.seed; WAITS.who = SIM.strollCalls(S).slice(0, 2).map(c => S._a.get(c.id).name).join(', '); }
+  return WAITS.who;
 }
-window.__labPace = q => q ? { rise: paceWish(q, 60), stir: paceWish(0, 60), turn: paceWish(q, 3) } : ({ k: PACE.k, quiet: S ? S.tick - PACE.at : 0 });
+
+/* --- до слияния с новым пультом (Gemini): what still asks for «До следующей сцены» gets 12× --- */
+Object.defineProperty(CHOICE, 'ff', { get: () => CAMP_SPEED.now === 12, set() {} }); // only to read
+function fastForward() { CAMP_SPEED.set(12); }
+function ffEnd() { return false; }
+// tools: the pace as it is now
+window.__labPace = () => ({ now: CAMP_SPEED.now, want: CAMP_SPEED.want, k: CAMP_SPEED.k, held: CAMP_SPEED.held, eased: CAMP_SPEED.eased, dayMs: [1, 3, 12].map(n => Math.round(CAMP_SPEED.dayMs(n))) });
 /* ---------- Где встанет: the place of a building that waits (движок — src/engine/58-orders.js) ---------- */
 // Where a building goes is chosen on the map itself (49-raise). A place chosen and not yet built on keeps a small pin
 // with the building's name until the work begins, for the chief's orders and for what a villager proposed alike.
@@ -71941,7 +72005,7 @@ function seaTick() {
   seaEnter(''); return true;
 }
 function seaEnter(mode) {
-  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); if (typeof ffEnd === 'function' && CHOICE.ff) ffEnd();
+  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   closeFocus(true); $('focus').hidden = true; CHOICE.open = null; focusEv = null; if (seaIs3D()) { winTownCam(true); if (V3.seed !== S.seed) rebuildStatic(S, performance.now()); rebuildObstacles3D(S); SEAB.cache = null; } winTownReset(); // a saga just loaded: the land first, then the places on it
   SEA.on = true; SEA.run++; SEA.err = ''; SEA.pose = SEA.sails = SEA.glow = SEA.at = SEA.end = SEA.x = SEA.set = null; SEA.thick = 0; SEA.root = seaRootSeed(); SEA.keep = { shown: new Set(CHOICE.shown), last: new Set(CHOICE.lastCall), seed: S.seed };
   document.body.classList.add('sea-on', 'stage-on'); seaRoot().hidden = false; seaLoop(mode, SEA.run);
@@ -72010,8 +72074,8 @@ document.addEventListener('click', ev => { const b = !SEA.on && ev.target.closes
 function seaTag(W0) {
   if (!W0.sea || W0.sea.guest || SEA.on) return null; const key = `${W0.seed}|${W0.tick}|${W0.hero ? W0.hero.id : 0}`; if (SEA.tagKey === key) return SEA.tag; SEA.tagKey = key;
   const V = SIM.seaView(W0), w = seaAside(); SEA.tag = null; if (!V || !V.known && !w || !V.spot || V.away) return null; const B = V.boat;
-  if (w && SEA.noted !== w.id) { SEA.noted = w.id; if (typeof campNote === 'function' && !CHOICE.ff) campNote(`<em>За морем</em><p>${esc(w.title)}.</p><button type="button" class="cn-more" data-sea="open">Посмотреть</button>`); }
-  if (V.st === 'ready' && SEA.told !== `${W0.seed}:${W0.sea.n}` && !V.wait && !/зимой/.test(V.no)) { SEA.told = `${W0.seed}:${W0.sea.n}`; if (typeof campNote === 'function' && !CHOICE.ff) campNote(`<em>За морем</em><p>${W0.sea.n ? 'Лодка снова готова выйти в море.' : 'Лодка готова. Осталось решить, кто сядет на вёсла.'}</p><button type="button" class="cn-more" data-sea="open">Собраться</button>`); }
+  if (w && SEA.noted !== w.id) { SEA.noted = w.id; if (typeof campNote === 'function') campNote(`<em>За морем</em><p>${esc(w.title)}.</p><button type="button" class="cn-more" data-sea="open">Посмотреть</button>`); }
+  if (V.st === 'ready' && SEA.told !== `${W0.seed}:${W0.sea.n}` && !V.wait && !/зимой/.test(V.no)) { SEA.told = `${W0.seed}:${W0.sea.n}`; if (typeof campNote === 'function') campNote(`<em>За морем</em><p>${W0.sea.n ? 'Лодка снова готова выйти в море.' : 'Лодка готова. Осталось решить, кто сядет на вёсла.'}</p><button type="button" class="cn-more" data-sea="open">Собраться</button>`); }
   const need = V.isle.need, text = need && (B ? V.st !== 'build' && !V.wait : 1) ? `За морем ждут хлеб, ещё ${dayWord(need.left)}` : !B ? (V.isle.met ? `За морем «${V.isle.name}»` : 'За морем горит огонь') : V.st === 'build' ? `Лодка: ${B.step}${B.left ? `, ещё ${dayWord(B.left)}` : ''}` : V.wait ? `Лодку конопатят, ещё ${dayWord(V.wait)}` : /зимой/.test(V.no) ? 'Лодка ждёт весны' : 'Лодка готова', word = w ? 'Посмотреть' : !B ? (V.isle.met ? 'Плыть к ним' : 'Решить') : V.st === 'build' ? 'Кто поплывёт' : V.wait || /зимой/.test(V.no) ? 'Посмотреть' : 'Собраться';
   return SEA.tag = { key: 'sea', k: 'sea', sea: { text, word }, x: B ? B.x : V.spot.x, y: B ? B.y : V.spot.y };
 }
@@ -72221,7 +72285,6 @@ function pendingWork() {
 function workCard() {
   const a = heroA(), w = seasonParts(a), box = $('focus');
   if (!a || !w || !box.hidden) return;
-  ffEnd();
   playing = false; clockCredit = 0;
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();
@@ -74139,7 +74202,7 @@ function winRoot() {
 function winShow(on) {
   if (on !== WIN.on) winTownCam(on);
   WIN.on = on; document.body.classList.toggle('winter-on', on); winRoot().hidden = !on;
-  if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 async function startWinter(place) {
   if (WIN.busy) return;
@@ -74721,7 +74784,7 @@ function wooShow(on) {
   if (on && STG.on) stageClose(true); // the question he came from was on the village's stage: one at a time
   if (!on && WOT.on) { WOT.on = false; document.body.classList.remove('woo-town'); wooTownOff(); winTownCam(false); }
   WOO.on = on; WOO.flat = !!winBook().flat; document.body.classList.toggle('woo-on', on); wooRoot().hidden = !on;
-  if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 // the page before it: who decides, who else comes here, what is at stake
 function wooPlanOpen(id) {
@@ -85525,6 +85588,7 @@ function dayAdvanced(completed) {
 }
 
 $('play').addEventListener('click', () => {
+  if (heroOn()) { CAMP_SPEED.toggle(); return; } // the campaign has its own panel (49-pace)
   playing = !playing;
   holdTime(!playing); // ИВ3: a pause by the player's own hand
   if (!playing) {
@@ -85768,7 +85832,7 @@ window.__labCam = () => ({
   gh: (x, z) => (typeof gh === 'function' && V3.heights ? gh(x, z) : 0)
 });
 window.__labAdvance = async days => {
-  playing = false;
+  playing = CAMP_SPEED.ran = false;
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();
   const target = S.tick + days;
@@ -86733,6 +86797,10 @@ const CAMP_HUD = (() => {
   const CAMP_SPEED_MS = { 1: 2000, 3: 667, 12: 167 };
 
   function readCampSpeed() {
+    if (typeof CAMP_SPEED !== 'undefined') {
+      const s = CAMP_SPEED.now || CAMP_SPEED.want || 1;
+      if (s === 1 || s === 3 || s === 12) return s;
+    }
     if (typeof getCampSpeed === 'function') {
       const s = +getCampSpeed();
       if (s === 1 || s === 3 || s === 12) return s;
@@ -86748,6 +86816,11 @@ const CAMP_HUD = (() => {
   }
 
   function applyCampSpeed(mult) {
+    if (typeof CAMP_SPEED !== 'undefined' && typeof CAMP_SPEED.set === 'function') {
+      CAMP_SPEED.set(mult);
+      updateCampaignHud(true);
+      return;
+    }
     if (typeof setCampSpeed === 'function') {
       setCampSpeed(mult);
       updateCampaignHud(true);
@@ -86995,8 +87068,8 @@ const CAMP_HUD = (() => {
       document.body.classList.remove('camp-setup');
       closeTitleScreen(false);
       document.body.classList.add('drawer-closed');
-      // Default 1× pace (~2 s/day) when Claude's pace controller is not yet merged and tests haven't overridden dayMs
-      if (typeof setCampSpeed !== 'function' && !(typeof PACE !== 'undefined' && typeof PACE.set === 'function')
+      // Default 1× pace (~2 s/day) when Claude's CAMP_SPEED isn't loaded and tests haven't overridden dayMs
+      if (typeof CAMP_SPEED === 'undefined' && typeof setCampSpeed !== 'function' && !(typeof PACE !== 'undefined' && typeof PACE.set === 'function')
         && typeof campDayMs !== 'undefined' && campDayMs === 1000) {
         campDayMs = CAMP_SPEED_MS[1];
       }
@@ -87025,7 +87098,7 @@ const CAMP_HUD = (() => {
     const toast = typeof GUIDE !== 'undefined' ? (GUIDE.toast || '') : '';
     const ffOn = typeof CHOICE !== 'undefined' && !!CHOICE.ff;
     const focusOpen = !!($('focus') && !$('focus').hidden);
-    const isPaused = !playing || focusOpen;
+    const isPaused = typeof CAMP_SPEED !== 'undefined' ? (CAMP_SPEED.now === 0 || focusOpen) : (!playing || focusOpen);
     const curMult = readCampSpeed();
     document.body.classList.toggle('camp-paused', isPaused);
     const spKey = activeCampaignSpeed();
@@ -87269,24 +87342,12 @@ const CAMP_HUD = (() => {
         <div class="ctd-panel ctd-four${isPaused ? ' is-paused' : ''}">
           <span class="ctd-season${isPaused ? ' is-paused' : ''}" title="${isPaused ? 'Время на паузе — дни не идут' : `Текущий сезон и год (${curMult}×)`}">${isPaused ? '<i class="ctd-pbadge" aria-hidden="true">⏸</i> ' : ''}${esc(sName)}, г. ${yr}</span>
           <div class="ctd-acts" role="group" aria-label="Пульт времени">
-            <button type="button" class="ctd-btn ctd-pause${isPaused ? ' on' : ''}" data-camp="pause" data-pace="0" aria-pressed="${isPaused}" title="Остановить время (Пробел). Дни стоят, мир мягко дышит">⏸ Пауза</button>
-            <button type="button" class="ctd-btn ctd-spd${m1 ? ' on' : ''}" data-camp="go" data-pace="1" aria-pressed="${m1}" title="Живой ход: около 2 секунд на день (Пробел)">▶ 1×</button>
-            <button type="button" class="ctd-btn ctd-spd${m3 ? ' on' : ''}" data-camp="pace:3" data-pace="3" aria-pressed="${m3}" title="Рабочий ход: около 1,5 дня в секунду">▶▶ 3×</button>
-            <button type="button" class="ctd-btn ctd-spd${m12 ? ' on' : ''}" data-camp="pace:12" data-pace="12" aria-pressed="${m12}" title="Тихие недели: около 6 дней в секунду. Остановится перед важным сроком">▶▶▶ 12×</button>
+            <button type="button" class="ctd-btn ctd-pause${isPaused ? ' on' : ''}" data-camp="pause" data-camp-speed="0" data-pace="0" aria-pressed="${isPaused}" title="Остановить время (Пробел). Дни стоят, мир мягко дышит">⏸ Пауза</button>
+            <button type="button" class="ctd-btn ctd-spd${m1 ? ' on' : ''}" data-camp="go" data-camp-speed="1" data-pace="1" aria-pressed="${m1}" title="Живой ход: около 2 секунд на день (Пробел)">▶ 1×</button>
+            <button type="button" class="ctd-btn ctd-spd${m3 ? ' on' : ''}" data-camp="pace:3" data-camp-speed="3" data-pace="3" aria-pressed="${m3}" title="Рабочий ход: около 1,5 дня в секунду">▶▶ 3×</button>
+            <button type="button" class="ctd-btn ctd-spd${m12 ? ' on' : ''}" data-camp="pace:12" data-camp-speed="12" data-pace="12" aria-pressed="${m12}" title="Тихие недели: около 6 дней в секунду. Остановится перед важным сроком">▶▶▶ 12×</button>
           </div>
         </div>`;
-      // Guard against legacy 49-pace.js interval overwriting «▶ 1×» with «Идти» while keeping data-camp="go" compatible
-      const goBtn = timeDock.querySelector('[data-camp="go"]');
-      if (goBtn) {
-        const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
-        if (desc && desc.get && desc.set) {
-          Object.defineProperty(goBtn, 'textContent', {
-            configurable: true,
-            get() { return desc.get.call(this); },
-            set(v) { if (v === 'Идти' || v === 'Идти ▸▸') return; desc.set.call(this, v); }
-          });
-        }
-      }
     }
 
     // Keep drawer quick-tabs in sync when in campaign
@@ -87466,44 +87527,19 @@ const CAMP_HUD = (() => {
           }
           return;
         }
-        if (act === 'pause') {
-          applyCampSpeed(0);
-          return;
-        }
-        if (act === 'go' || act === 'pace:1') {
-          applyCampSpeed(1);
-          return;
-        }
-        if (act === 'pace:3') {
-          applyCampSpeed(3);
-          return;
-        }
-        if (act === 'pace:12') {
-          applyCampSpeed(12);
-          return;
-        }
-        if (act === 'play') {
-          if (typeof ffEnd === 'function') ffEnd();
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          $('play')?.click();
-          updateCampaignHud(true);
-          return;
-        }
-        if (act === 'ff') {
-          if (typeof choiceAside === 'function') choiceAside();
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
-            ffEnd(); holdTime(true);
-            playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
-          } else if (typeof fastForward === 'function') {
-            fastForward();
-          }
+        if (act === 'pause' || act === 'go' || act === 'pace:1' || act === 'pace:3' || act === 'pace:12' || act === 'play' || act === 'ff') {
+          if (cb.hasAttribute('data-camp-speed') && typeof CAMP_SPEED !== 'undefined') return; // handled once by 49-pace.js
+          if (act === 'play') { if (typeof CAMP_SPEED !== 'undefined') CAMP_SPEED.toggle(); else $('play')?.click(); }
+          else if (act === 'ff') applyCampSpeed(typeof CAMP_SPEED !== 'undefined' && CAMP_SPEED.now === 12 ? 0 : 12);
+          else if (act === 'pause') applyCampSpeed(0);
+          else if (act === 'pace:3') applyCampSpeed(3);
+          else if (act === 'pace:12') applyCampSpeed(12);
+          else applyCampSpeed(1);
           updateCampaignHud(true);
           return;
         }
         if (act.startsWith('speed:')) {
           const mode = act.slice(6);
-          if (typeof ffEnd === 'function') ffEnd();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (mode === 'scene' && S && (S.minute || 0) < 360) {
             const rise = typeof SIM !== 'undefined' && typeof SIM.daylightHours === 'function'
@@ -89713,9 +89749,7 @@ const CAMP_MODALS = (() => {
         <div class="cm-pet-list">${rest.map(r => buildPetitionRowHtml(r, true)).join('')}</div>
       </div>` : '';
 
-      const footHint = x
-        ? `Через ${typeof dayWord === 'function' ? dayWord(Math.max(1, Math.round(x.left || 3))) : 'несколько дней'} решится само: «${(x.opts.find(o => o[0] === x.def) || [])[1] || ''}».`
-        : 'Не решите сейчас — просьбы останутся письмами сбоку до своего срока.';
+      const words = councilWords(x); // 49-choice: the council of the season, or the last day of what has waited too long
 
       box.innerHTML = `<div class="cm-modal cm-council-scroll cm-ornate">
         ${corners()}
@@ -89724,8 +89758,8 @@ const CAMP_MODALS = (() => {
           ${sceneSvg}
           <span class="cm-wax-seal" aria-hidden="true">${SEASON_GLYPH[sIdx] || '❖'}</span>
         </div>
-        <div class="cm-eyebrow">Совет сезона · ${esc(SEASON_NAMES[sIdx] || '')}, год ${yr}${g ? ` · «${esc(g.name)}»` : ''}</div>
-        <h3 class="cm-h3">${dropcapTitle(x ? 'Совет нового сезона' : 'Что ждёт вашего слова')}</h3>
+        <div class="cm-eyebrow">${esc(words.eyebrow)} · ${esc(SEASON_NAMES[sIdx] || '')}, год ${yr}${g ? ` · «${esc(g.name)}»` : ''}</div>
+        <h3 class="cm-h3">${dropcapTitle(words.title)}</h3>
         ${h ? `<div class="cm-hero-strip">
           <div class="cm-dframe gold small">${heroPort}</div>
           <div class="cm-hs-info">
@@ -89737,7 +89771,7 @@ const CAMP_MODALS = (() => {
         ${workSecHtml}
         ${petitionsHtml}
         <div class="cm-foot">
-          <span>${esc(footHint)}</span>
+          <span>${esc(words.foot)}</span>
           ${(!x || rest.length) ? `<button type="button" class="cm-btn-primary cm-council-go" data-cm-council-go>${x ? 'Остальное — потом' : goWord()}</button>` : `<button type="button" class="cm-link" data-cm-council-go>Подумать потом</button>`}
         </div>
       </div>`;
@@ -89964,14 +89998,12 @@ const CAMP_MODALS = (() => {
         <div class="cm-compass">${compassTxt}</div>
         <div class="cm-ev-acts">
           <button type="button" class="cm-btn-primary" id="go">${goWord()}</button>
-          <button type="button" class="cm-btn-sec" id="ff">До следующей вести »</button>
         </div>
       </div>`;
       box.hidden = false;
       const resume = () => { box.hidden = true; box.classList.remove('cm-wide'); resumeTime(); };
       $('go').onclick = resume;
       $('cmYrX').onclick = resume;
-      $('ff').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); fastForward(); };
     };
   }
 

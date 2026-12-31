@@ -341,12 +341,12 @@ function syncCtls() {
   for (const [k] of CTL) $('c-' + k).addEventListener('input', e => { setParam(k, +e.target.value); $('o-' + k).textContent = pct(S.params[k]) + '%'; });
   for (const [k] of TOG) $('c-' + k).addEventListener('change', e => { setParam(k, e.target.checked ? 1 : 0); });
 }
-// ИВ3 «Время слушается игрока»: the player's own pause. Only the player lifts it («Идти», «До следующей сцены», «Начать жить»); closing a card,
-// a letter or a window leaves it. A stop the game made itself (a question, a scene) ends when its window closes.
+// ИВ3 «Время слушается игрока»: the player's own pause. Only the player lifts it (▶ on the panel, «Начать жить»); closing a card,
+// a letter or a window leaves it. A stop the game made itself (a question, a scene) ends when its window closes (49-pace campGiveBack).
 let heldByPlayer = false;
-function holdTime(on) { heldByPlayer = !!on; }
+function holdTime(on) { heldByPlayer = !!on; if (on) CAMP_SPEED.ran = false; }
 // after a window the game opened: time goes on, unless the player had paused it
-function resumeTime() { lastStop = performance.now(); if (!heldByPlayer) playing = true; syncPlay(); return playing; }
+function resumeTime() { lastStop = performance.now(); if (!heldByPlayer) { if (!playing) CAMP_SPEED.k = 1; playing = true; } syncPlay(); return playing; } // the pace is gathered from 1× (49-pace)
 const goWord = (word = 'Жить дальше') => heldByPlayer ? 'Закрыть' : word;
 // a card of the chronicle: it gives back the time it took. Opened while time ran — closing lets it run again; opened on a
 // pause — closing keeps the pause. A card the game opened itself (focusFromGame) ends a fast run; one the player opened

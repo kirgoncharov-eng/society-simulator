@@ -20,7 +20,7 @@ function nineRoot() {
 }
 function nineShow(on) {
   NINE.on = on; document.body.classList.toggle('nine-on', on); nineRoot().hidden = !on;
-  if (on) { if (typeof ffEnd === 'function') ffEnd(); NINE.back = playing; playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { NINE.back = playing; playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 function nineLeave() { NINE.run++; NINE.busy = false; NINE.stage = ''; NINE.res = null; nineShow(false); }
 function nineLive() {

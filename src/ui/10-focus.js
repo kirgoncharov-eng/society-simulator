@@ -98,7 +98,6 @@ function checkStops(now) {
   const e = fresh.find(typeof heroStopOk === 'function' && heroOn() ? heroStopOk : isMajor); // in the campaign: only the hero's own
   if (!e) return;
   lastStop = now; lastStopTick = S.tick;
-  if (heroOn() && typeof CHOICE !== 'undefined' && CHOICE.ff) { if (CHOICE.ffFrom) CHOICE.ffFrom.notes++; return; } // ИВ3: gathered, one letter at the end
   if (heroOn() && typeof eventNote === 'function') { eventNote(e); return; } // СХ.1: in the campaign news is a letter, not a stop
   focus(e, true);
 }

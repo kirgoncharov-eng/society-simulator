@@ -220,6 +220,10 @@ const CAMP_HUD = (() => {
   const CAMP_SPEED_MS = { 1: 2000, 3: 667, 12: 167 };
 
   function readCampSpeed() {
+    if (typeof CAMP_SPEED !== 'undefined') {
+      const s = CAMP_SPEED.now || CAMP_SPEED.want || 1;
+      if (s === 1 || s === 3 || s === 12) return s;
+    }
     if (typeof getCampSpeed === 'function') {
       const s = +getCampSpeed();
       if (s === 1 || s === 3 || s === 12) return s;
@@ -235,6 +239,11 @@ const CAMP_HUD = (() => {
   }
 
   function applyCampSpeed(mult) {
+    if (typeof CAMP_SPEED !== 'undefined' && typeof CAMP_SPEED.set === 'function') {
+      CAMP_SPEED.set(mult);
+      updateCampaignHud(true);
+      return;
+    }
     if (typeof setCampSpeed === 'function') {
       setCampSpeed(mult);
       updateCampaignHud(true);
@@ -482,8 +491,8 @@ const CAMP_HUD = (() => {
       document.body.classList.remove('camp-setup');
       closeTitleScreen(false);
       document.body.classList.add('drawer-closed');
-      // Default 1× pace (~2 s/day) when Claude's pace controller is not yet merged and tests haven't overridden dayMs
-      if (typeof setCampSpeed !== 'function' && !(typeof PACE !== 'undefined' && typeof PACE.set === 'function')
+      // Default 1× pace (~2 s/day) when Claude's CAMP_SPEED isn't loaded and tests haven't overridden dayMs
+      if (typeof CAMP_SPEED === 'undefined' && typeof setCampSpeed !== 'function' && !(typeof PACE !== 'undefined' && typeof PACE.set === 'function')
         && typeof campDayMs !== 'undefined' && campDayMs === 1000) {
         campDayMs = CAMP_SPEED_MS[1];
       }
@@ -512,7 +521,7 @@ const CAMP_HUD = (() => {
     const toast = typeof GUIDE !== 'undefined' ? (GUIDE.toast || '') : '';
     const ffOn = typeof CHOICE !== 'undefined' && !!CHOICE.ff;
     const focusOpen = !!($('focus') && !$('focus').hidden);
-    const isPaused = !playing || focusOpen;
+    const isPaused = typeof CAMP_SPEED !== 'undefined' ? (CAMP_SPEED.now === 0 || focusOpen) : (!playing || focusOpen);
     const curMult = readCampSpeed();
     document.body.classList.toggle('camp-paused', isPaused);
     const spKey = activeCampaignSpeed();
@@ -756,24 +765,12 @@ const CAMP_HUD = (() => {
         <div class="ctd-panel ctd-four${isPaused ? ' is-paused' : ''}">
           <span class="ctd-season${isPaused ? ' is-paused' : ''}" title="${isPaused ? 'Время на паузе — дни не идут' : `Текущий сезон и год (${curMult}×)`}">${isPaused ? '<i class="ctd-pbadge" aria-hidden="true">⏸</i> ' : ''}${esc(sName)}, г. ${yr}</span>
           <div class="ctd-acts" role="group" aria-label="Пульт времени">
-            <button type="button" class="ctd-btn ctd-pause${isPaused ? ' on' : ''}" data-camp="pause" data-pace="0" aria-pressed="${isPaused}" title="Остановить время (Пробел). Дни стоят, мир мягко дышит">⏸ Пауза</button>
-            <button type="button" class="ctd-btn ctd-spd${m1 ? ' on' : ''}" data-camp="go" data-pace="1" aria-pressed="${m1}" title="Живой ход: около 2 секунд на день (Пробел)">▶ 1×</button>
-            <button type="button" class="ctd-btn ctd-spd${m3 ? ' on' : ''}" data-camp="pace:3" data-pace="3" aria-pressed="${m3}" title="Рабочий ход: около 1,5 дня в секунду">▶▶ 3×</button>
-            <button type="button" class="ctd-btn ctd-spd${m12 ? ' on' : ''}" data-camp="pace:12" data-pace="12" aria-pressed="${m12}" title="Тихие недели: около 6 дней в секунду. Остановится перед важным сроком">▶▶▶ 12×</button>
+            <button type="button" class="ctd-btn ctd-pause${isPaused ? ' on' : ''}" data-camp="pause" data-camp-speed="0" data-pace="0" aria-pressed="${isPaused}" title="Остановить время (Пробел). Дни стоят, мир мягко дышит">⏸ Пауза</button>
+            <button type="button" class="ctd-btn ctd-spd${m1 ? ' on' : ''}" data-camp="go" data-camp-speed="1" data-pace="1" aria-pressed="${m1}" title="Живой ход: около 2 секунд на день (Пробел)">▶ 1×</button>
+            <button type="button" class="ctd-btn ctd-spd${m3 ? ' on' : ''}" data-camp="pace:3" data-camp-speed="3" data-pace="3" aria-pressed="${m3}" title="Рабочий ход: около 1,5 дня в секунду">▶▶ 3×</button>
+            <button type="button" class="ctd-btn ctd-spd${m12 ? ' on' : ''}" data-camp="pace:12" data-camp-speed="12" data-pace="12" aria-pressed="${m12}" title="Тихие недели: около 6 дней в секунду. Остановится перед важным сроком">▶▶▶ 12×</button>
           </div>
         </div>`;
-      // Guard against legacy 49-pace.js interval overwriting «▶ 1×» with «Идти» while keeping data-camp="go" compatible
-      const goBtn = timeDock.querySelector('[data-camp="go"]');
-      if (goBtn) {
-        const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
-        if (desc && desc.get && desc.set) {
-          Object.defineProperty(goBtn, 'textContent', {
-            configurable: true,
-            get() { return desc.get.call(this); },
-            set(v) { if (v === 'Идти' || v === 'Идти ▸▸') return; desc.set.call(this, v); }
-          });
-        }
-      }
     }
 
     // Keep drawer quick-tabs in sync when in campaign
@@ -953,44 +950,19 @@ const CAMP_HUD = (() => {
           }
           return;
         }
-        if (act === 'pause') {
-          applyCampSpeed(0);
-          return;
-        }
-        if (act === 'go' || act === 'pace:1') {
-          applyCampSpeed(1);
-          return;
-        }
-        if (act === 'pace:3') {
-          applyCampSpeed(3);
-          return;
-        }
-        if (act === 'pace:12') {
-          applyCampSpeed(12);
-          return;
-        }
-        if (act === 'play') {
-          if (typeof ffEnd === 'function') ffEnd();
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          $('play')?.click();
-          updateCampaignHud(true);
-          return;
-        }
-        if (act === 'ff') {
-          if (typeof choiceAside === 'function') choiceAside();
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
-            ffEnd(); holdTime(true);
-            playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
-          } else if (typeof fastForward === 'function') {
-            fastForward();
-          }
+        if (act === 'pause' || act === 'go' || act === 'pace:1' || act === 'pace:3' || act === 'pace:12' || act === 'play' || act === 'ff') {
+          if (cb.hasAttribute('data-camp-speed') && typeof CAMP_SPEED !== 'undefined') return; // handled once by 49-pace.js
+          if (act === 'play') { if (typeof CAMP_SPEED !== 'undefined') CAMP_SPEED.toggle(); else $('play')?.click(); }
+          else if (act === 'ff') applyCampSpeed(typeof CAMP_SPEED !== 'undefined' && CAMP_SPEED.now === 12 ? 0 : 12);
+          else if (act === 'pause') applyCampSpeed(0);
+          else if (act === 'pace:3') applyCampSpeed(3);
+          else if (act === 'pace:12') applyCampSpeed(12);
+          else applyCampSpeed(1);
           updateCampaignHud(true);
           return;
         }
         if (act.startsWith('speed:')) {
           const mode = act.slice(6);
-          if (typeof ffEnd === 'function') ffEnd();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (mode === 'scene' && S && (S.minute || 0) < 360) {
             const rise = typeof SIM !== 'undefined' && typeof SIM.daylightHours === 'function'

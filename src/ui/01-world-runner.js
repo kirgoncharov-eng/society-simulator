@@ -21,7 +21,12 @@ function watchedEvent(event, watch) {
   return gathering && (event.who?.includes(watch.person) || event.gs?.includes(watch.village));
 }
 
-function stepPlayback(world, days, watch, committed, deadline = Infinity) {
+// a question whose last day has come and which the player has not been called to yet (called: the ids he has, 49-choice)
+function burningAsk(world, called) {
+  return called && world.hero && world.hero.asks ? SIM.heroAsks(world).asks.find(x => x.left <= 1 && !called.includes(x.id)) : undefined;
+}
+
+function stepPlayback(world, days, watch, committed, deadline = Infinity, called = null) {
   const opening = watch ? SIM.serializeDay(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
@@ -49,7 +54,8 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
     // belongs to its day, not to the end of the batch (49-life).
     let life = !!world.hero && (world.hero.lifeId || 0) !== lifeId;
     for (let i = evId + 1; !life && world.hero && i <= (world.evId || 0); i++) { const e = SIM.eventById(world, i); life = !!e && !e.secret && (['marriage', 'case', 'coup', 'exile', 'battle', 'ransom'].includes(e.type) && !!e.who?.includes(world.hero.id) || ['battle', 'ransom'].includes(e.type) && !!e.gs?.includes(world._a.get(world.hero.id)?.group)); }
-    if (ask || life) return { world, flashes, ask: ask?.id, life };
+    const due = burningAsk(world, called); // after EVERY step: no batch, whatever the pace, passes the last day of a question
+    if (ask || life || due) return { world, flashes, ask: ask?.id, life, due: due?.id };
     if (world.sea && (world.sea.st === 'landing' || world.sea.st === 'leaving')) return { world, flashes, sea: world.sea.st }; // a boat touches a shore: the page changes worlds here (49-sea)
     if (performance.now() >= deadline) break;
   }
@@ -118,6 +124,7 @@ function backgroundWorlds(read, display) {
       ${stepWorlds.toString()}
       ${timedDuringDay.toString()}
       ${watchedEvent.toString()}
+      ${burningAsk.toString()}
       ${stepPlayback.toString()}
       onmessage = ({ data }) => {
         if (data.snapshots) {
@@ -198,7 +205,7 @@ function backgroundWorlds(read, display) {
           : null;
         let playback;
         if (data.playback) {
-          playback = stepPlayback(worlds[0], days, data.playback.watch, committed);
+          playback = stepPlayback(worlds[0], days, data.playback.watch, committed, Infinity, data.playback.called);
           worlds[0] = playback.world;
         } else {
           if (days > 0 && committed) { worlds[0] = committed; days--; }
@@ -206,7 +213,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(w => SIM.serializeDay(w)), isles: SIM.isleTexts(worlds[0], known),
-          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life, due: playback?.due });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));
@@ -391,7 +398,7 @@ function backgroundWorlds(read, display) {
           : null;
         localPrepared = null;
         if (playback) {
-          const result = stepPlayback(w0, days, playback.watch, committed, performance.now() + 8);
+          const result = stepPlayback(w0, days, playback.watch, committed, performance.now() + 8, playback.called);
           display([result.world]);
           finish(true, result);
         } else {
