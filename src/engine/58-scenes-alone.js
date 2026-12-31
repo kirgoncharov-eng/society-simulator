@@ -237,7 +237,7 @@ const MEET = {
   old: { on: (S, a, m) => m.age >= 50, w: (S, m) => `{m}, ${yrsOld(m)}, и домой {m?его|её} никто не торопит`, d: 'палка в руках отполирована до блеска', title: '{m} садится у огня без спроса: ноги дальше не идут',
     W: '{m} остаётся и первым делом перекладывает ваш костёр. Так он и правда лучше горит', L: 'Отдохнув, {m} встаёт: у чужого огня хорошо, пока не пошлют за дровами', B: 'За кашу {m} платит историей. История длиннее каши', C: '{m} встаёт не сразу. Приходится ещё немного помолчать вместе' },
   master: { on: (S, a, m) => !!m.master && !!TITLE[m.master], w: (S, m) => `на острове {m?его|её} знают: ${TITLE[m.master]}`, d: 'с котлом {m} разговаривает, с вами пока нет', title: '{m} чинит ваш котёл, ещё не поздоровавшись',
-    W: '{m} остаётся и за неделю переделывает всё, чем вы гордились', L: 'Котёл цел. {m} уходит туда, где дыр больше', B: '{m} берёт кашу как плату и заодно пробует, не течёт ли', C: '{m} ставит котёл на место, дырой к вам, и уходит' },
+    W: '{m} остаётся и за неделю переделывает всё, чем вы гордились', L: 'Котёл цел. {m} уходит туда, где дыр больше', B: '{m} берёт кашу как плату и заодно пробует, не течёт ли', C: '{m} вешает ваш котёл обратно, дырой к вам, и уходит' },
   hungry: { on: (S, a, m) => m.wealth < 0.6, w: 'у {m.gen} третий день ни крошки', d: 'здоровается {m} почему-то с котлом', title: '{m} идёт на запах каши и приходит к вам',
     W: '{m} ест и остаётся. Котёл теперь пустеет вдвое быстрее', L: '«Вас и без меня много», — говорит {m}, глядя в котёл. То есть каши мало', B: '{m} съедает всё и вылизывает ложку. «Я запомню», — говорит, и похоже, что правда', C: '{m} отступает в темноту и ещё долго стоит там, где пахнет' },
   faith: { on: (S, a, m) => !!m.faith && !!a.faith && m.faith !== a.faith, w: '{m} молится иначе, чем вы', d: 'обещает молиться негромко', title: '{m} просит погреться и помолиться. По-своему',
@@ -361,12 +361,13 @@ aloneScene({
 /* 12. A cart on the road */
 aloneScene({
   key: 'alone.cart', who: 't', cool: 400, days: 5,
-  when(S, a) { if (!aloneOn(S, a)) return null; let best = null, bd = 420;
+  when(S, a) { const A0 = aloneOn(S, a); if (!A0 || S.tick - (A0.cartT || -1e9) < 400 + 250 * (A0.carts || 0)) return null; // the road is known: a cart is news less and less
+    let best = null, bd = 420;
     for (const w of S.ways || []) { if (w.kind !== 'trade') continue; const p = S._g.get(w.a), q = S._g.get(w.b); if (!p || !q || !p.home || !q.home || p.dead || q.dead) continue; const pts = wayPts(w), m = pts[Math.floor(pts.length / 2)], d = m ? Math.hypot(m.x - a.x, m.y - a.y) : 1e9; if (d < bd && reach(S, a.x, a.y, m.x, m.y)) { bd = d; best = [p, q]; } } if (!best) return null;
     const A = S.hero.alone, [p, q] = best, t = aloneBy(aloneFolk(S, p, a, m => m.id !== p.leader && m.id !== a.spouse && m.wealth > 2), m => m.wealth - 100 * (A.came[m.id] || 0)); if (!t) return null; const J = asylumJudge(S, a, q, true);
     return { t: t.id, from: p.name, g: q.id, gn: q.name, p1: clamp(0.5 + 0.35 * a.skill, 0.4, 0.9), p2: clamp((J.ok ? 0.75 : 0.35) + 0.4 * (a.rep || 0) - (exiledBy(S, a, q.id) ? 0.25 : 0), 0.08, 0.92), p3: clamp(0.2 + 0.3 * a.energy + 0.08 * aloneBand(S).length, 0.15, 0.7) }; },
   roles: { hero: 'hero', t: (S, c) => c.t },
-  prep(S, c) { const A = S.hero.alone; A.came[c.t] = (A.came[c.t] || 0) + 1; return true; },
+  prep(S, c) { const A = S.hero.alone; A.came[c.t] = (A.came[c.t] || 0) + 1; A.carts = (A.carts || 0) + 1; A.cartT = S.tick; return true; },
   title: '{t} везёт зерно в «{=gn}» и боится леса',
   why: (S, c) => [`{t?сам|сама} из «${c.from}», дороги не {t?знает|знает}`, 'на возу мешки и горшки', '{t?заметил вас первым|заметила вас первой} и на всякий случай улыбается'],
   opts: [
@@ -471,9 +472,11 @@ aloneScene({
 /* 18. A quiet evening: what is all this for */
 aloneScene({
   key: 'alone.quiet', faces: 1, cool: 150, days: 10,
-  when(S, a) { const A = aloneOn(S, a, 60); if (!A || S.tick - A.t < 110) return null; const D = aloneDoor(S, a); if (!D) return null; const n = aloneBand(S).filter(m => m.age >= 15).length; return { g: D.g.id, gn: D.g.name, then: aloneThen(D.J), d: S.tick - A.t, stan: A.stan ? 1 : 0, left: Math.max(1, ALONE_BAND - n) }; },
+  when(S, a) { const A = aloneOn(S, a, 60); if (!A || S.tick - A.t < 110 || S.tick - (A.stillT || -1e9) < Math.min(1500, 180 * 2 ** (A.still || 0))) return null; const D = aloneDoor(S, a); // he has thought it over: the next time is twice as far
+    if (!D) return null; const n = aloneBand(S).filter(m => m.age >= 15).length; return { g: D.g.id, gn: D.g.name, then: aloneThen(D.J), d: S.tick - A.t, stan: A.stan ? 1 : 0, left: Math.max(1, ALONE_BAND - n), n: A.still || 0, s: seasonOf(S.tick, S.climate) }; },
   roles: { hero: 'hero' },
-  title: 'Тихий вечер. Куда дальше?',
+  prep(S) { const A = S.hero.alone; A.still = (A.still || 0) + 1; A.stillT = S.tick; return true; },
+  title: (S, c) => (!c.n ? 'Тихий вечер. Куда дальше?' : ['Снег скрипит, и больше ни звука. Так и жить?', 'Капает с веток. Куда теперь?', 'Комары спят, вы нет. Куда дальше?', 'Гуси уходят на юг. А вы?'][c.s]),
   why: (S, c) => [`вы живёте без деревни ${aloneSpan(c.d)}`, c.stan ? 'от шалаша к воде уже есть тропинка, и протоптали её вы' : 'за это время вы нигде не спали дважды', 'слышно, как в «{=gn}» лают собаки'],
   opts: [
     { id: 'a', label: 'Пойти к «{=gn}» и проситься', then: '{=then}', do: [['alone', 'ask']], say: (S, c) => (c.in ? '«{=gn}» принимает {hero.acc}. Первые дни {hero} {you?просыпается|просыпаетесь} от того, что слишком тепло' : `В «{=gn}» качают головой: ${c.no || 'не до вас'}. Обратно идти почему-то легче`) },
@@ -483,6 +486,8 @@ aloneScene({
   def: 'c'
 });
 sceneVoices('alone.quiet', [
+  { title: 'Уха готова, есть её не с кем', why: (S, c) => [`без деревни вы уже ${aloneSpan(c.d)}`, 'котёл на троих, ложка одна', 'из «{=gn}» тянет дымом и хлебом'],
+    say: { a: (S, c) => (c.in ? 'В «{=gn}» {hero.acc} сажают за стол раньше, чем спрашивают имя' : `В «{=gn}» наливают миску, а про житьё отвечают: ${c.no || 'не до вас'}`), b: (S, c) => (c.near ? '{hero} {you?берёт|берёте} котёл с собой: где котёл, там и люди' : 'Котёл тяжёлый, дорога пустая. {hero} {you?возвращается|возвращаетесь} и {you?доедает|доедаете} холодное'), c: '{hero} {you?ест|едите} за троих. Тоже выход' } },
   { title: 'Третий день дождь. Есть время подумать', why: (S, c) => [`без деревни вы уже ${aloneSpan(c.d)}`, 'все дела переделаны, кроме одного: решить, чего вы хотите', 'ближе всех «{=gn}», до неё полдня'],
     say: { a: (S, c) => (c.in ? '{hero} {you?стучит|стучите} в ворота «{=gn}» мокрым кулаком. Открывают: в дождь отказывать неловко' : `В «{=gn}» выслушивают и отвечают: ${c.no || 'не до вас'}. Зато дождь кончился`), b: (S, c) => (c.near ? 'Дождь кончается на середине пути. {hero} {you?разводит|разводите} огонь там, где ходят люди' : 'Дождь идёт вместе с {hero.ins}. Людей не видно: умные сидят дома'), c: '{hero} {you?чинит|чините} сапоги, {you?варит|варите} уху и {you?понимает|понимаете}, что день был хороший' } }
 ]);

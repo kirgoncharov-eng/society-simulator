@@ -71,7 +71,7 @@ function craftLifeDay(S, a, g) {
   if (O) { const q = S._g.get(O.q), w = S._g.get(O.g); if (!q || q.dead || !q.home || !w || w.dead || !(w.builds || []).some(b => b.id === O.bid && b.owner && b.owner.id === a.id && !b.closed && b.state !== 'ruin') || S.tick - O.due > 120) delete C.order; }
   if (C.rule && S.tick - C.rule.t > 3600) delete C.rule;
   // «мешок у двери»: once a winter month the poorest house takes a measure, and nobody asks who it was
-  if (C.rule && C.rule.k === 'sack' && S.tick % 30 === 17 && seasonOf(S.tick, S.climate) === 3 && a.wealth > 5) {
+  if (C.rule && C.rule.k === 'sack' && S.tick % 30 === 17 && seasonOf(S.tick, S.climate) === 0 && a.wealth > 5) {
     const m = craftFolk(S, g, a).filter(q => q.wealth < 1 && !unfree(q)).sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0]; if (m) { a.wealth -= 1; m.wealth += 1; bump(m, a, 0.05); C.rule.n = (C.rule.n || 0) + 1; }
   }
 }
@@ -92,7 +92,7 @@ sceneAdd({
   need(S, c, sc, a) { const g = S._g.get(sc.g); return craftOwn(a, g).some(b => b.id === c.bid) ? '' : 'дело больше не ваше'; },
   prep(S, c) { S.scenes.mem[`noise:${c.bid}:${c.N}`] = 1; },
   title: '{N} третью ночь слушает песни из вашей корчмы',
-  why: (S, c) => [`от корчмы до кровати {N.gen} шагов ${c.steps}`, `в этом месяце у вас сидело ${c.cups} ${pl(c.cups, 'гость', 'гостя', 'гостей')}, и слова знают не все`, c.drinks ? '{N} и сам там бывал, но тогда песни были лучше' : '{N} теперь тоже знает все песни. Против воли'],
+  why: (S, c) => [`от корчмы до кровати {N.gen} шагов ${c.steps}`, `в этом месяце у вас сидело ${c.cups} ${pl(c.cups, 'гость', 'гостя', 'гостей')}, и слова знают не все`, c.drinks ? '{N} и {N?сам|сама} там {N?бывал|бывала}, но тогда песни были лучше' : '{N} теперь тоже знает все песни. Против воли'],
   opts: [
     { id: 'a', label: 'Закрывать, когда темнеет', then: 'Поворчат гости. {N} выспится.', do: [['trust', 'N', 'hero', 0.15], ['trustAll', '=all', 'hero', -0.01], ['rest', 'hero', 0.04]], say: 'Гости допивают на улице и поют там. Но уже тише и вразнобой' },
     { id: 'b', label: 'Позвать {N.acc} за стол: одна мера за ваш счёт', then: 'Кто поёт сам, тому не мешает.', need: (S, c, sc, a) => a.wealth >= 1.5, roll: { or: ['{N} запоёт', '{N} обидится'], p: (S, c) => c.p, win: [['spend', 'hero', 1], ['trust', 'N', 'hero', 0.2], ['rep', 'hero', 0.02]], winSay: 'К полуночи {N} поёт громче всех. Теперь не спит дом напротив', lose: [['spend', 'hero', 1], ['trust', 'N', 'hero', -0.06]], loseSay: '{N} съедает всё, что поставили, и говорит, что всё равно громко' } },

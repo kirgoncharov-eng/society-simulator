@@ -120,7 +120,8 @@ for (let i = 0; i < ISL; i++) {
     if ((r.days ?? 999) < (A.days ?? 999)) out.faster++;
     if (r.grain < A.grain) out.poorer++;
     // one man for one day is no field to take hands from
-    if ((A.cal.field || 0) > 4) { out.fieldCmp++; if ((r.cal.field || 0) < A.cal.field) out.offField++; }
+    // and where the card itself takes them from the wood and the craft («хлеба не убудет»), the field is not asked
+    if ((A.cal.field || 0) > 4 && !/хлеба не убудет/.test(r.then)) { out.fieldCmp++; if ((r.cal.field || 0) < A.cal.field) out.offField++; }
   }
   // who leads: with the usual hands
   const R = SIM.restore(snap), sn = new Set(seen); sn.add(x.id); act(R, 'answer', { ask: x.id, opt: 'a' });
