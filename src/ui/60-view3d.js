@@ -2,8 +2,10 @@
 const V3 = {
   on: false, ready: false, loading: false, texAt: 0, texKey: '', terrBaseKey: '', objAt: 0, objKey: '', treeKey: '', wallsKey: '',
   objBuilds: 0, texBuilds: 0, terrBaseBuilds: 0,
-  heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0
+  heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0,
+  atmoTime: 1, atmoLast: 0, atmoScale: 1
 };
+window.__labAtmo = () => ({ time: V3.atmoTime, scale: V3.atmoScale });
 async function loadThree3D() {
   if (window.THREE && window.THREE.OrbitControls) return window.THREE;
   const [T, { OrbitControls }, { RoomEnvironment }] = await Promise.all([
@@ -1599,7 +1601,7 @@ function rebuildStatic(W0, now) {
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
-  V3.air = villageAir3D(V3.air, W0, now, winter, playing, reduce);
+  V3.air = villageAir3D(V3.air, W0, V3.atmoTime * 1000, winter, playing, reduce);
   if (V3.fireWorld !== W0 || V3.fireTick !== W0.tick) {
     V3.fireWorld = W0;
     V3.fireTick = W0.tick;
@@ -2292,13 +2294,15 @@ function updateAtmosphere3D(W0, now) {
   }
 
   // Update animated water shader, seasonal snow, rain wetness, GPU foliage/wheat wind & warm fire/forge/hearth lights
-  if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : now * 0.001;
+  // Driven by V3.atmoTime (decoupled from playing & SIM.step: smoothly breathes at 0.35× when paused or reading a card)
+  const atmoT = V3.atmoTime;
+  if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : atmoT;
   if (V3.wetUniform) V3.wetUniform.value = rainWet;
   if (V3.autumnUniform) V3.autumnUniform.value = autumn ? 1.0 : 0.0;
   if (V3.kit?.wetUniform) V3.kit.wetUniform.value = rainWet;
   if (V3.kit?.windUniform) {
     const wStr = reduce ? 0 : 0.62 + rain * 0.60 + storm * 0.83 - drought * 0.20;
-    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, windX, windZ, wStr);
+    V3.kit.windUniform.value.set(reduce ? 0 : atmoT, windX, windZ, wStr);
   }
   if (V3.kit?.snowUniform) {
     const doy = W0.tick % 360;
@@ -2308,17 +2312,17 @@ function updateAtmosphere3D(W0, now) {
     V3.kit.snowUniform.value = snowK;
   }
   if (V3.kit?.mats?.glow) {
-    const flicker = reduce ? 1 : (0.94 + Math.sin(now * 0.0065) * 0.06);
+    const flicker = reduce ? 1 : (0.94 + Math.sin(atmoT * 6.5) * 0.06);
     const duskBoost = 1.0 + Math.max(night * 1.5, eveningK * 0.7) * 1.25;
     V3.kit.mats.glow.color.setRGB(1.12 * flicker * duskBoost, 0.72 * flicker * duskBoost, 0.26 * flicker * duskBoost);
   }
   if (V3.kit?.mats?.glowVC) {
     // Active smithy forge bellows breathing (warm orange-amber glow pulse, +0 draw calls!)
-    const fPulse = reduce ? 1.0 : (0.86 + Math.sin(now * 0.0052) * 0.14 + Math.sin(now * 0.0137) * 0.06);
+    const fPulse = reduce ? 1.0 : (0.86 + Math.sin(atmoT * 5.2) * 0.14 + Math.sin(atmoT * 13.7) * 0.06);
     V3.kit.mats.glowVC.color.setRGB(1.12 * fPulse, 0.78 * fPulse, 0.44 * fPulse);
   }
   if (V3.nightLights && V3.nightLights.length) {
-    const flick = reduce ? 1 : (0.92 + Math.sin(now * 0.0073) * 0.08);
+    const flick = reduce ? 1 : (0.92 + Math.sin(atmoT * 7.3) * 0.08);
     const hotSpots = [];
     // 1. Active raids / fresh fires & active ceremonial feast bonfires emit warm orange light even at dusk/day!
     for (const r of W0.rites || []) {
@@ -2341,7 +2345,7 @@ function updateAtmosphere3D(W0, now) {
         if (!front || !front.lit) continue;
         const {x,z} = front, d2 = (x-tg.x)**2 + (z-tg.z)**2;
         if (d2 > 120**2) continue;
-        const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(now * 0.006 + x * 1.7);
+        const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(atmoT * 6.0 + x * 1.7);
         hotSpots.push({x,z,yOff: 3.4, pwr: hearthK * 56 * pulse, prio: 1});
       }
       // Guarantee a warm torch/hearth accent near camera target in quiet night scenes so silhouettes stay readable
@@ -2369,7 +2373,7 @@ function updateAtmosphere3D(W0, now) {
   }
   if (V3.waterMat?.uniforms) {
     const wu = V3.waterMat.uniforms; wu.uSimple.value = V3.sky.mat.uniforms.uSimple.value = V3.isMob || V3.picture === 0 ? 1 : 0; // fewer strokes where the machine is slow
-    wu.uTime.value = reduce ? 1.5 : now * 0.001;
+    wu.uTime.value = reduce ? 1.5 : atmoT;
     wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ); wu.uRain.value = rain;
     wu.uSunDir.value.copy(sunDir);
     wu.uSunCol.value.copy(sunCol);
@@ -2415,7 +2419,7 @@ function updateAtmosphere3D(W0, now) {
     V3.precipMat.opacity = snow * 0.76;
     const span = Math.max(180, Math.min(720, dist * 1.15)), topH = 145;
     const wx = windX * 12, wz = windZ * 12;
-    const t0 = reduce ? 0 : now * 0.001;
+    const t0 = reduce ? 0 : atmoT;
     const pos = V3.precip.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 900; i++) {
       const k = i * 4, p = (sd[k + 1] - t0 * 0.018) % 1;
@@ -2453,6 +2457,18 @@ function updateAtmosphere3D(W0, now) {
 function render3D(now) {
   if (V3.ctxLost) return;
   const W0 = S;
+  // Breathing 0.35× slowmo clock (Council #1 — Q1): independent of playing & SIM.step
+  if (!V3.atmoLast) { V3.atmoLast = now; }
+  const atmoDt = Math.min(0.1, Math.max(0, (now - V3.atmoLast) / 1000));
+  V3.atmoLast = now;
+  const atmoFocus = !!($('focus') && !$('focus').hidden);
+  const atmoPaused = !document.body.classList.contains('title-screen') && (!playing || atmoFocus);
+  const wantAtmo = reduce ? 0 : (atmoPaused ? 0.35 : 1.0);
+  V3.atmoScale += (wantAtmo - V3.atmoScale) * Math.min(1, atmoDt * 12);
+  if (Math.abs(wantAtmo - V3.atmoScale) < 0.004) V3.atmoScale = wantAtmo;
+  if (!reduce) V3.atmoTime += atmoDt * V3.atmoScale;
+  const atmoMs = V3.atmoTime * 1000;
+
   if (typeof heroWalkApply === 'function') heroWalkApply(now); // the hero the player leads by hand (63-hero-walk)
   const camDist = V3.cam.position.distanceTo(V3.ctl.target);
   const lod = camDist > 920 ? 0 : camDist > 460 ? 1 : 2;
@@ -2464,12 +2480,12 @@ function render3D(now) {
   const curSeason3D = SIM.seasonOf(W0.tick, W0.climate);
   watchPicture3D(now);
   skyHour3D(W0, now);
-  rebuildStatic(W0, now); flames3D(now);
+  rebuildStatic(W0, now); flames3D(atmoMs);
   updateVillageYards3D(W0, curSeason3D);
   if (typeof updateNatureG6Weather3D === 'function') updateNatureG6Weather3D(W0, curSeason3D);
-  updateAtmosphere3D(W0, now);
+  updateAtmosphere3D(W0, atmoMs);
   meadow3D();
-  glowPools3D(now);
+  glowPools3D(atmoMs);
 
   V3.cam.updateMatrixWorld();
   V3.projMat.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse);
@@ -2703,11 +2719,11 @@ function render3D(now) {
         rArmR = -0.16;
         lArmR = 0.28;
       } else if (act.fishing) {
-        const rodBob = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.09;
+        const rodBob = reduce || !playing ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.09;
         lArmP = -1.04 + rodBob; rArmP = -1.16 + rodBob;
         lArmR = 0.24; rArmR = -0.22;
       } else if (act.crafting) {
-        const whittle = reduce ? 0 : Math.sin(now * 0.009 + a.id) * 0.22;
+        const whittle = reduce || !playing ? 0 : Math.sin(now * 0.009 + a.id) * 0.22;
         lArmP = -0.95; rArmP = -1.05 + whittle;
         lArmR = 0.28; rArmR = -0.26;
       } else if (cargo === 'wood' || cargo === 'food') {
@@ -2719,7 +2735,7 @@ function render3D(now) {
       } else if (carryBucket) {
         rArmP = -0.22; rArmR = 0.24;
       } else if (cheer) {
-        const up = reduce ? 0 : Math.sin(now * 0.008 + a.id) * 0.16; lArmP = -2.7 + up; rArmP = -2.8 - up;
+        const up = reduce || !playing ? 0 : Math.sin(now * 0.008 + a.id) * 0.16; lArmP = -2.7 + up; rArmP = -2.8 - up;
       } else if (fight) {
         lArmP = -1.05; rArmP = -0.8 - hit * 0.7; lArmR = 0.2;
       } else if (domestic) {
@@ -2881,7 +2897,7 @@ function render3D(now) {
   if (V3.smokeSys) {
     const ss = V3.smokeSys, pos = ss.pos, sizes = ss.sizes, alphas = ss.alphas, darks = ss.darks;
     let sm = 0;
-    const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : now / 2400;
+    const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : V3.atmoTime / 2.4;
     const gust = 8 + V3.air.storm * 7;
     const wx = V3.air.x * gust, wz = V3.air.z * gust;
     const emitWisp = (cx, cy, cz, k, salt, rise, puffs = 5, darkK = 0, alphaK = 0.34) => {
@@ -2939,7 +2955,7 @@ function render3D(now) {
   if (V3.emberSys) {
     const es = V3.emberSys, pos = es.pos, sizes = es.sizes, alphas = es.alphas, heat = es.heat;
     let em = 0;
-    const tEm = reduce ? 0.32 : now / 1150;
+    const tEm = reduce ? 0.32 : V3.atmoTime / 1.15;
     const wx = V3.air.x * 4.5, wz = V3.air.z * 4.5;
     const near = Math.max(0.16, Math.min(1, camDist / 190)); // sized for a village seen from afar; from a few steps away a spark is a spark, not a lamp
     const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
@@ -3003,7 +3019,7 @@ function render3D(now) {
   // Gulls over the bays and dark birds over the woods: they beat their wings a few times, then glide
   {
     beastsBegin3D(['bird']); let biB = 0;
-    const tSec = reduce ? 16.0 : now * 0.001;
+    const tSec = reduce ? 16.0 : V3.atmoTime;
     const isNight = dayWatch && dailyNight > 0.45;
     const birdWhite = new THREE.Color(0xffffff), birdDark = new THREE.Color(0x5c5650);
     const nBirds = isNight ? 0 : (lod === 0 ? 14 : 24);
@@ -3026,7 +3042,7 @@ function render3D(now) {
     beastsEnd3D(['bird']);
   }
   { V3.springM.material.color.setHex(W0.frozen ? 0xdce8f0 : 0xffffff); let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) { { const k = sp.big ? 1.12 : 0.92, h = gh(sp.x, sp.y); let y = h; for (let i = 0; i < 6; i++) y = Math.max(y, gh(sp.x + Math.cos(i * 1.047) * 4.6 * k, sp.y + Math.sin(i * 1.047) * 4.6 * k)); setInst(V3.springM, si2++, sp.x, Math.min(y, h + 1.3), sp.y, k); } }
-    V3.springM.count = si2; V3.springM.visible = si2 > 0; V3.springM.instanceMatrix.needsUpdate = true; const n = lod >= 1 ? appendRiverRipples3D(W0, now, 0) : 0; V3.ripples.count = n; V3.ripples.visible = n > 0; V3.ripples.instanceMatrix.needsUpdate = true; }
+    V3.springM.count = si2; V3.springM.visible = si2 > 0; V3.springM.instanceMatrix.needsUpdate = true; const n = lod >= 1 ? appendRiverRipples3D(W0, atmoMs, 0) : 0; V3.ripples.count = n; V3.ripples.visible = n > 0; V3.ripples.instanceMatrix.needsUpdate = true; }
   let bodyCount = vi; const simple = vi;
   if (effectiveMode !== 'centuries' && typeof appendCastleCorvee3D === 'function') {
     [bodyCount, cs] = appendCastleCorvee3D(W0, now, bodyCount, cs);
@@ -3073,7 +3089,7 @@ function render3D(now) {
     }
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
-  heroViewTrees(now); villageMoments(W0, now);
+  heroViewTrees(now); villageMoments(W0, now); placeNearSeaTags3D();
   const windYaw = -V3.air.angle;
   const cloth = V3.villageCloth;
   cloth.count = Math.min(V3.villagePoles.length, cloth.instanceMatrix.count);
@@ -3096,7 +3112,7 @@ function render3D(now) {
     const A = W0._g.get(w.att); if (!band.length || !A) continue;
     let fx = 0, fz = 0; for (const p of band) { fx += p.x; fz += p.y; } fx /= band.length; fz /= band.length;
     const y = gh(fx, fz);
-    const swayP = reduce ? 0 : Math.sin(now * 0.004 + w.id) * 0.04;
+    const swayP = reduce ? 0 : Math.sin(V3.atmoTime * 4.0 + w.id) * 0.04;
     setInst3(V3.poles, f, fx, y + 13, fz, 1, 1, 1, 0, swayP, 0);
     setInst3(V3.flags, f, fx, y + 22.8, fz, 1, 1, 1, windYaw, 0, swayP);
     V3.flags.setColorAt(f, hsl3(A.hue, 4));
@@ -3131,6 +3147,93 @@ function render3D(now) {
   }
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
+function placeNearSeaTags3D() {
+  // Q6: keep the ready boat («Собраться») & neighbor chips completely clear of HUD panels (Вести / Можно сделать / Цель / Герой) on Mac, iPad & iPhone
+  const box = $('villageNear');
+  if (!box || box.hidden || typeof plate === 'undefined' || !plate) return;
+  const tags = box.querySelectorAll('.vm-tag.is-near:not([hidden])');
+  if (!tags.length) return;
+  const pr = plate.getBoundingClientRect();
+  const pw = pr.width, ph = pr.height;
+  if (pw < 100 || ph < 100) return;
+
+  const hud = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(8).slice() : [];
+  const econ = $('campEconomy');
+  if (econ && !econ.hidden) {
+    const er = econ.getBoundingClientRect();
+    if (er.width > 2 && er.height > 2) {
+      hud.push({ x1: er.left - pr.left - 8, y1: er.top - pr.top - 8, x2: er.right - pr.left + 8, y2: er.bottom - pr.top + 8 });
+    }
+  }
+  const hitHud = (x1, y1, x2, y2) => hud.some(h => x1 < h.x2 && x2 > h.x1 && y1 < h.y2 && y2 > h.y1);
+  const placedTags = [];
+  const hitAll = (x1, y1, x2, y2) => hitHud(x1, y1, x2, y2) || placedTags.some(p => x1 < p.x2 + 6 && x2 > p.x1 - 6 && y1 < p.y2 + 6 && y2 > p.y1 - 6);
+
+  for (const n of tags) {
+    const r = n.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    const dxPrev = n._pinDx || 0, dyPrev = n._pinDy || 0;
+    const bw = r.width, bh = r.height, half = bw * 0.5;
+    const bx = r.left - pr.left - dxPrev + half;
+    const by = r.bottom - pr.top - dyPrev;
+    const x0 = Math.max(half + 8, Math.min(pw - half - 8, bx));
+    const y0 = Math.max(bh + 8, Math.min(ph - 8, by));
+
+    const cur = { x1: x0 - half, y1: y0 - bh, x2: x0 + half, y2: y0 };
+    if (!hitAll(cur.x1, cur.y1, cur.x2, cur.y2)) {
+      placedTags.push(cur);
+      continue;
+    }
+
+    // Find every HUD box overlapping the current position and generate clean escape spots right outside them
+    const blockers = hud.filter(h => cur.x1 < h.x2 && cur.x2 > h.x1 && cur.y1 < h.y2 && cur.y2 > h.y1);
+    const minTop = blockers.length ? Math.min(...blockers.map(b => b.y1)) : y0;
+    const maxRight = blockers.length ? Math.max(...blockers.map(b => b.x2)) : x0;
+    const minLeft = blockers.length ? Math.min(...blockers.map(b => b.x1)) : x0;
+    const maxBot = blockers.length ? Math.max(...blockers.map(b => b.y2)) : y0;
+
+    // Also compute the highest top among bottom-left HUD panels (#campNow, #campNote, #campChances, #campAsks, #campHeroCard)
+    let blTop = ph;
+    for (const h of hud) if (h.x1 < pw * 0.55 && h.y2 > ph * 0.45 && h.y1 < blTop) blTop = h.y1;
+    let topEdge = 10;
+    for (const h of hud) if (h.y1 < ph * 0.35 && h.y2 > topEdge && h.y2 < ph * 0.45) topEdge = h.y2;
+
+    const cands = [
+      [x0, minTop - 8],
+      [x0, blTop - 8],
+      [maxRight + half + 10, y0],
+      [maxRight + half + 10, blTop - 8],
+      [minLeft - half - 10, y0],
+      [x0, maxBot + bh + 8],
+      [pw * 0.5, blTop - 8],
+      [pw * 0.5, topEdge + bh + 10],
+      [pw - half - 14, topEdge + bh + 10],
+      [half + 14, topEdge + bh + 10]
+    ];
+
+    let chosen = null;
+    for (const [cx0, cy0] of cands) {
+      const cx = Math.max(half + 8, Math.min(pw - half - 8, cx0));
+      const cy = Math.max(bh + 8, Math.min(ph - 8, cy0));
+      const box2 = { x1: cx - half, y1: cy - bh, x2: cx + half, y2: cy };
+      if (!hitAll(box2.x1, box2.y1, box2.x2, box2.y2)) {
+        chosen = { x: cx, y: cy, box: box2 };
+        break;
+      }
+    }
+    if (!chosen) {
+      const cx = Math.max(half + 8, Math.min(pw - half - 8, pw * 0.5));
+      const cy = Math.max(bh + 8, Math.min(ph - 8, Math.min(blTop - 8, Math.max(topEdge + bh + 10, ph * 0.42))));
+      chosen = { x: cx, y: cy, box: { x1: cx - half, y1: cy - bh, x2: cx + half, y2: cy } };
+    }
+    n.style.transform = `translate(${chosen.x.toFixed(1)}px,${chosen.y.toFixed(1)}px) translate(-50%,-100%)`;
+    n.style.translate = '';
+    n._pinDx = 0;
+    n._pinDy = 0;
+    placedTags.push(chosen.box);
+  }
+}
+
 function labels3D(W0) {
   const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [];
   const placed3D = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(4).slice() : [];

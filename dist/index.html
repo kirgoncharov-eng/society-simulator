@@ -1684,6 +1684,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 }
 .logi-bn-pin:hover{border-color:#7c2015;transform:translate(-50%,-108%)}
 .logi-bn-ring{fill:rgba(176,62,46,.12);stroke:#a8422f;stroke-width:1.8;stroke-dasharray:4 3}
+.logi-bn-lead{stroke:#a8422f;stroke-width:1.35;stroke-dasharray:3 3;opacity:.72;pointer-events:none}
 .ec-pop-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.24)}
 .ec-pop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
 .ec-pop-row span{display:inline-flex;align-items:center;gap:5px;color:#4a3b2a}
@@ -1733,6 +1734,18 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   border:1.3px solid rgba(154,114,54,.64);
   box-shadow:0 5px 16px rgba(34,24,10,.2),inset 0 0 0 1.5px rgba(255,252,244,.7);
   font:500 13px Inter,system-ui,sans-serif;color:#2c2217;font-variant-numeric:tabular-nums;
+  transition:border-color .18s ease,background .18s ease;
+}
+.ctr-date.is-paused{
+  border-color:#9e5f18;
+  background:linear-gradient(180deg,#fbf2dc,#ebd8ae);
+  box-shadow:0 5px 16px rgba(34,24,10,.22),inset 0 0 0 1.5px rgba(255,248,228,.82);
+}
+.ctr-pause{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:1px 6px;border-radius:6px;
+  background:#8f4d14;color:#fff8ea;
+  font:700 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.02em;flex-shrink:0;
 }
 .ctr-date b{font:600 14px "Source Serif 4",Georgia,serif;color:#241a10}
 .ctr-date small{color:#6a5a46;font-size:12px}
@@ -1882,6 +1895,7 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note,body.talk .cam
 .camp-note p{margin:4px 0}
 .camp-note ul{margin:4px 0;padding-left:17px}
 .camp-note .cn-moves{color:#5c4a33;font-size:12px}
+.camp-note .cn-cnt{position:absolute;right:34px;top:9px;padding:1px 7px;border-radius:999px;background:rgba(154,114,54,.16);color:#6e4f1e;font:600 11px/1.35 Inter,system-ui,sans-serif}
 .camp-note .cn-x{position:absolute;right:8px;top:7px;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#7a5a2a;font-size:17px;line-height:1;cursor:pointer}
 .camp-note .cn-x:hover{background:rgba(154,114,54,.16)}
 .camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
@@ -2032,9 +2046,53 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
 .ctd-ff{background:linear-gradient(180deg,#f3d88e,#d7aa52);border-color:#8f621c;color:#241809}
 .ctd-ff:hover{background:linear-gradient(180deg,#f7e0a0,#e0b560)}
 .ctd-ff.active{background:linear-gradient(180deg,#c85b4c,#a6372e);border-color:#782018;color:#fff8ea}
-/* ИВ3: three buttons, no dial */
-.ctd-panel.ctd-three{flex-direction:row;align-items:center;gap:10px;margin-right:0;padding:7px 9px 7px 13px;border-radius:11px;border-right:1.5px solid rgba(154,114,54,.70)}
+/* Q1 (Council #1): live 4-button time dock — ⏸ Пауза · ▶ 1× · ▶▶ 3× · ▶▶▶ 12× */
+.ctd-panel.ctd-three,
+.ctd-panel.ctd-four{flex-direction:row;align-items:center;gap:10px;margin-right:0;padding:7px 9px 7px 13px;border-radius:11px;border-right:1.5px solid rgba(154,114,54,.70)}
+.ctd-panel.ctd-four.is-paused{border-color:#9e5f18;background:linear-gradient(180deg,#fbf2dc 0%,#ebd9b0 100%)}
+.ctd-season.is-paused{color:#7a3e0d}
+.ctd-pbadge{display:inline-flex;align-items:center;justify-content:center;font-style:normal;margin-right:3px;padding:0 5px;border-radius:5px;background:#8f4d14;color:#fff8ea;font:700 10.5px/1.45 Inter,system-ui,sans-serif;vertical-align:1px}
+.ctd-four .ctd-acts{gap:4px}
+.ctd-four .ctd-btn{padding:0 9px;font-variant-numeric:tabular-nums}
+.ctd-btn.ctd-pause.on{background:linear-gradient(180deg,#e9c889,#d4a14a);border-color:#8a5614;color:#241606;box-shadow:inset 0 1px 2px rgba(60,36,8,.18)}
 .ctd-btn.on{background:linear-gradient(180deg,#efe0bd,#e2cc9a);border-color:#8f621c;box-shadow:inset 0 1px 2px rgba(60,40,10,.18)}
+
+/* Q1 Breathing slowmo & focus backdrop veil (desktop 3px blur for text modals/letters/season; warm dim on mobile; crisp zero-blur vignette for live 3D door scenes) */
+.camp-focus-veil{
+  position:fixed;inset:0;z-index:26;pointer-events:none;opacity:0;
+  transition:opacity .24s ease;
+}
+body.campaign:not(.full-ui).talk:not(.stage-on):not(.title-screen):not(.winter-on):not(.woo-town):not(.stroll-on) .camp-focus-veil,
+body.camp-setup.talk:not(.stage-on) .camp-focus-veil{
+  opacity:1;
+  background:radial-gradient(ellipse at 50% 48%,rgba(28,20,10,.06) 28%,rgba(24,16,8,.28) 100%);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+}
+body.stage-on .camp-focus-veil{
+  z-index:84;opacity:1;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  background:radial-gradient(ellipse 74% 74% at 40% 48%,transparent 56%,rgba(28,19,9,.32) 100%);
+}
+body.stage-on #focus.focus{backdrop-filter:none;-webkit-backdrop-filter:none}
+@media (min-width:901px){
+  body.campaign:not(.full-ui) .camp-note,
+  body.campaign:not(.full-ui) .camp-season-report{
+    background:linear-gradient(180deg,rgba(250,244,229,.93) 0%,rgba(239,227,199,.92) 100%);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  }
+}
+@media (max-width:900px){
+  body.campaign:not(.full-ui).talk:not(.stage-on):not(.title-screen):not(.winter-on):not(.woo-town):not(.stroll-on) .camp-focus-veil,
+  body.camp-setup.talk:not(.stage-on) .camp-focus-veil{
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+    background:radial-gradient(ellipse at 50% 45%,rgba(32,22,10,.20) 20%,rgba(20,14,7,.44) 100%);
+  }
+  body.campaign:not(.full-ui) .camp-note,
+  body.campaign:not(.full-ui) .camp-season-report{
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}
+@media (prefers-reduced-motion:reduce){.camp-focus-veil{transition:none}}
 .ctd-disc{
   position:relative;width:82px;height:82px;padding:0;border:0;border-radius:50%;
   background:transparent;cursor:pointer;flex-shrink:0;
@@ -2077,8 +2135,10 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   .ds-pin{max-width:calc(100vw - 24px)}
   .ds-pin span{overflow:hidden;text-overflow:ellipsis}
   .ctd-panel{padding:6px 18px 6px 9px}
-  .ctd-panel.ctd-three{padding:6px 7px}
-  .ctd-three .ctd-btn{padding:0 8px}
+  .ctd-panel.ctd-three,
+  .ctd-panel.ctd-four{padding:5px 6px;gap:4px}
+  .ctd-three .ctd-btn,
+  .ctd-four .ctd-btn{padding:0 7px;font-size:11.5px}
   .ctd-season{display:none}
   .ctd-disc{width:58px;height:58px}
   .ctd-glyph svg{width:15px;height:15px}
@@ -2124,7 +2184,8 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
 /* a finger, not a mouse: the time buttons, the tabs of «Моё дело», the close seals are big enough to hit */
 @media (pointer:coarse){
   .ctd-btn{min-height:40px;padding:0 14px;font-size:13px}
-  .ctd-three .ctd-btn{padding:0 12px}
+  .ctd-three .ctd-btn,
+  .ctd-four .ctd-btn{padding:0 9px;font-size:12px}
   .aim-tab{min-height:36px;padding:0 12px;font-size:12px}
   .ca-opt{min-height:38px}
   .aim-min{width:36px;height:36px;font-size:18px}
@@ -2812,7 +2873,8 @@ button.vm-tag{cursor:pointer;pointer-events:auto}
 .vm-tag.is-death svg{stroke:#4c473e}
 .vm-tag.is-wedding,.vm-tag.is-birth{border-color:#a5721c}
 .vm-tag.is-out{opacity:0}
-.vm-tag.is-near{border-width:2px;padding-right:6px;transition:none;box-shadow:0 3px 10px rgba(40,26,8,.34)}
+.vm-tag.is-near{border-width:2px;padding-right:6px;transition:none;box-shadow:0 3px 10px rgba(40,26,8,.34);max-width:calc(100vw - 24px)}
+.vm-tag.is-near span{overflow:hidden;text-overflow:ellipsis}
 .vm-tag.is-near b{margin-left:3px;padding:4px 10px;border-radius:999px;background:#8b5d19;color:#fff8e6;font-weight:700}
 .vm-tag.is-near:hover b,.vm-tag.is-near:focus-visible b{background:#6d4610}
 .vm-tag.is-near[aria-disabled=true] b{background:transparent;color:#6b5a3c;padding:4px 4px;font-weight:500}
@@ -2843,28 +2905,31 @@ button.vm-tag{cursor:pointer;pointer-events:auto}
 .ds-pin.is-villager{
   padding:3px 9px 3px 7px;font-size:11.5px;
   background:linear-gradient(180deg,rgba(250,245,233,.92),rgba(239,229,205,.90));
-  border-color:rgba(154,116,56,.62);
-  box-shadow:0 3px 10px rgba(24,18,10,.26),inset 0 1px 0 rgba(255,252,244,.75);
+  border-color:rgba(154,116,56,.54);
+  box-shadow:0 3px 10px rgba(24,18,10,.22),inset 0 1px 0 rgba(255,252,244,.75);
 }
 .ds-pin.is-villager .ds-pin-dot{width:6px;height:6px;background:#8c7450;box-shadow:none}
-.ds-pin.is-villager.is-need{border-color:#b24a38;background:linear-gradient(180deg,rgba(253,244,238,.96),rgba(245,226,214,.94))}
-.ds-pin.is-villager.is-ally{border-color:#9e7122;background:linear-gradient(180deg,rgba(254,249,232,.96),rgba(244,230,190,.94))}
-.ds-pin.is-villager.is-waver{border-color:#8a7244}
+/* Q2: 2 clear 3D map signals — golden pin (is-wait = «Ждут ответа») vs quiet tag (is-quiet = «Можно сходить») */
+.ds-pin.is-wait{
+  border:1.8px solid #b87e1a;
+  background:linear-gradient(180deg,#fff6d8 0%,#f2d896 100%);
+  color:#251806;
+  box-shadow:0 0 0 3px rgba(212,154,48,.26),0 5px 15px rgba(44,28,6,.34);
+}
+.ds-pin.is-wait b{color:#231605}
+.ds-pin.is-wait span{color:#5e4012;border-left-color:rgba(138,94,20,.34)}
 .ds-pin-badge{
   display:inline-flex;align-items:center;justify-content:center;
-  width:15px;height:15px;border-radius:50%;font-style:normal;font:700 10px/1 Inter,system-ui,sans-serif;flex-shrink:0;
+  width:16px;height:16px;border-radius:50%;font-style:normal;font:700 10.5px/1 Inter,system-ui,sans-serif;flex-shrink:0;
 }
-.ds-pin.is-need .ds-pin-badge{background:#a6372e;color:#fff7ea}
-.ds-pin.is-ally .ds-pin-badge{background:#c58d2e;color:#fff9ec}
-.ds-pin.is-waver .ds-pin-badge{background:rgba(154,114,54,.24);color:#5c4318}
-.ds-pin.is-villager.is-rival{border-color:#9e2a24;background:linear-gradient(180deg,rgba(254,238,234,.97),rgba(244,210,202,.96));box-shadow:0 4px 14px rgba(132,32,24,.28)}
-.ds-pin.is-rival .ds-pin-badge{background:#9e2a24;color:#fff7ee}
-.ds-pin.is-villager.is-deed{border-width:2px;border-color:#8b5d19;box-shadow:0 0 0 3px rgba(197,141,46,.28),0 4px 14px rgba(32,20,6,.32)}
-.ds-pin.is-deed .ds-pin-badge{background:#8b5d19;color:#fff9ec}
-.ds-pin.is-villager.is-calm{opacity:.62;box-shadow:none;transform:translate(-50%,-115%) scale(.92)}
-.ds-pin.is-villager.is-calm:hover{opacity:1}
-.ds-pin.is-villager.is-away{border-style:dashed;border-color:#8b8170;opacity:.88}
-.ds-pin.is-away .ds-pin-badge{background:rgba(104,96,82,.22);color:#4f4638}
+.ds-pin-badge.is-gold{background:#b87e1a;color:#fff9ec;box-shadow:0 0 0 2px rgba(184,126,26,.22)}
+.ds-pin.is-quiet{
+  opacity:.82;border-color:rgba(140,114,72,.44);
+  background:linear-gradient(180deg,rgba(250,246,237,.88),rgba(239,231,212,.86));
+  box-shadow:0 2px 7px rgba(24,18,10,.16);
+}
+.ds-pin.is-quiet:hover{opacity:1;border-color:#966820}
+.ds-pin.is-quiet .ds-pin-dot{width:6px;height:6px;background:#8c7450;box-shadow:none}
 .ca-pill.ca-rival{border-color:#9e2a24;background:linear-gradient(180deg,#fdf0ec,#f4d4cc);color:#6e1a15}
 .ca-pill.ca-rival .ca-ico{color:#9e2a24}
 .ca-pill.ca-fall{border-color:#9a7236;background:linear-gradient(180deg,#fbf4e2,#eedfba);color:#4d3614}
@@ -3541,9 +3606,11 @@ body.campaign:not(.full-ui) .hero-pane > details.hero-biz > summary > b{margin-b
 }
 
 /* ----- «Сейчас» (49-now): the windows of the campaign share one place above the hero's card, one of them is open ----- */
-.camp-now{position:fixed;left:16px;bottom:var(--now-a,190px);z-index:29;display:flex;gap:6px;flex-wrap:wrap;max-width:min(404px,calc(100vw - 32px))}
+.camp-now{position:fixed;left:16px;bottom:var(--now-a,190px);z-index:29;display:flex;gap:6px;flex-wrap:wrap;max-width:min(450px,calc(100vw - 32px))}
 .camp-now[hidden]{display:none}
-.now-chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 6px 0 12px;border-radius:9px;border:1.2px solid rgba(154,114,54,.5);background:linear-gradient(180deg,rgba(252,246,233,.97),rgba(241,231,206,.96));color:#3a2b19;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(30,22,12,.16)}
+.now-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 6px 0 11px;border-radius:9px;border:1.2px solid rgba(154,114,54,.5);background:linear-gradient(180deg,rgba(252,246,233,.97),rgba(241,231,206,.96));color:#3a2b19;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(30,22,12,.16)}
+.now-chip .now-due{font:600 10.5px/1.2 Inter,system-ui,sans-serif;color:#8a5614;padding:1px 5px;border-radius:999px;background:rgba(184,126,26,.15);white-space:nowrap}
+.now-chip.is-urg .now-due{color:#9a261b;background:rgba(166,58,42,.15)}
 .now-chip b{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:rgba(154,114,54,.2);font:700 12px/20px Inter,system-ui,sans-serif;text-align:center;box-sizing:border-box}
 .now-chip:hover{border-color:#966820}
 .now-chip.on{background:#fffdf7;border-color:#966820}
@@ -3571,6 +3638,8 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
 .aim-more{min-height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#7a5418;font:600 12px Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media(max-width:900px){
   .camp-now,body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:8px}
+  .camp-now{max-width:calc(100vw - 16px);gap:5px}
+  .now-chip{padding:0 5px 0 9px;font-size:12px;gap:5px}
   body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{width:min(404px,calc(100vw - 16px))}
   /* the window ends below «Моё дело», which keeps its title only while a window is open on a phone */
   body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{max-height:max(108px,calc(100vh - var(--now-b,230px) - var(--aim-b,84px)));overflow:auto}
@@ -3989,6 +4058,7 @@ body.full-ui .tale-name,body.full-ui .tale-log-txt{color:var(--ink)}
       <button class="cx" id="cardx" aria-label="Закрыть карточку">×</button>
       <div class="card" id="card"><p class="empty">Нажмите на человека на карте, чтобы проследить за ним: двор, связи, вера и летопись жизни.</p></div>
     </div>
+    <div id="campFocusVeil" class="camp-focus-veil" aria-hidden="true"></div>
     <div class="focus" id="focus" hidden aria-live="polite"></div>
   </div>
 
@@ -66085,7 +66155,7 @@ function aimText(s, who) {
 }
 function aimActHtml(x, main) {
   const cls = `ca-opt${main ? ' is-main' : ''}`, l = esc(x.label);
-  if (x.k === 'work') return `<button type="button" class="${cls}" data-aim-work="${x.opt}" title="Сменить дело сезона">${l}</button>`;
+  if (x.k === 'work') return `<button type="button" class="${cls}" data-aim-work="${x.opt}" title="Сменить работу сезона">${l}</button>`;
   if (x.k === 'cmd') return `<button type="button" class="${cls}" data-hero-cmd="${x.cmd}${x.arg != null ? `:${x.arg}` : ''}"${x.tip ? ` title="${esc(x.tip)}"` : ''}>${l}</button>`;
   if (x.k === 'form') return `<button type="button" class="${cls}" data-hero-form="${x.form}">${l}</button>`;
   if (x.k === 'share') return `<button type="button" class="${cls}" data-hero-share="${x.lvl}">${l}</button>`;
@@ -66117,7 +66187,7 @@ function aimRender() {
   if (el && AIM.key === k) return;
   AIM.key = k;
   const A = SIM.heroAim(S, H.aim || null);
-  if (!el) { el = document.createElement('section'); el.id = 'campAim'; el.className = 'camp-aim'; el.setAttribute('aria-label', 'Моё дело'); hud.appendChild(el); }
+  if (!el) { el = document.createElement('section'); el.id = 'campAim'; el.className = 'camp-aim'; el.setAttribute('aria-label', 'Цель'); hud.appendChild(el); }
   el.hidden = !A;
   if (!A) return;
   el.dataset.aim = A.key;
@@ -66129,7 +66199,7 @@ function aimRender() {
   const due = (A.threats || []).filter(t => t.act && t.act.k === 'oath').map(threat).join(''), threats = (A.threats || []).filter(t => !(t.act && t.act.k === 'oath')).map(threat).join('');
   // разбор 2: the card was rebuilt every day even when nothing in it changed, so a press that spanned the dawn was lost
   // (the button under the mouse was a new one by the time it was let go): the same text keeps the same buttons
-  const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и что с этим сделать. Другую цель можно выбрать внизу">Моё дело <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${aimFolded() ? 'Развернуть' : 'Свернуть'}" aria-label="${aimFolded() ? 'Развернуть' : 'Свернуть'}">${aimFolded() ? '+' : '−'}</button></header>
+  const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и какие шаги помогут. Другую цель можно выбрать внизу">Цель <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${aimFolded() ? 'Развернуть' : 'Свернуть'}" aria-label="${aimFolded() ? 'Развернуть' : 'Свернуть'}">${aimFolded() ? '+' : '−'}</button></header>
     <strong class="aim-title">${esc(A.title)}</strong>
     <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
     ${due ? `<div class="aim-threats aim-due">${due}</div>` : ''}
@@ -66852,9 +66922,9 @@ function chanceConfirmLines(row) {
     });
   }
   if (row.cmd && row.cmd.kind === 'work') {
-    lines.push({ tone: 'info', text: 'Это сменит ваше текущее дело на этот сезон.' });
+    lines.push({ tone: 'info', text: 'Это сменит вашу работу на этот сезон.' });
   } else if (row.cmd && row.cmd.kind === 'answer' && ['roof', 'field', 'learn', 'canvass'].includes(row.k)) {
-    lines.push({ tone: 'info', text: 'Это закроет вопрос выбора дела на сезон.' });
+    lines.push({ tone: 'info', text: 'Это закроет вопрос выбора работы на сезон.' });
   }
   // Highlight grain price / spend before confirming
   const grainKinds = new Set(['word', 'feast', 'dole', 'wed', 'kinbread', 'favor', 'business']);
@@ -66918,7 +66988,7 @@ function chanceRowHtml(row, inPane) {
 
   return `<li class="ch-row${isConfirm ? ' is-confirm' : ''}${draft ? ' is-draft' : ''}" data-ch-id="${esc(row.id)}" data-ch-k="${esc(row.k)}">
     <div class="ch-top">
-      <span class="ch-src">${esc(row.source || 'На уме')}</span>
+      <span class="ch-src">${esc(row.source || 'Можно сделать')}</span>
       ${untilStr ? `<span class="ch-until">${esc(untilStr)}</span>` : ''}
     </div>
     <div class="ch-title">${esc(row.title)}</div>
@@ -66951,7 +67021,7 @@ function heroChancesHtml() {
   const rows = chanceRows(false);
   if (!rows.length) return '';
   return `<details class="rel hero-chances"${CHANCE_UI.paneOpen ? ' open' : ''}>
-    <summary><b>На уме</b> <small class="note">${rows.length}</small></summary>
+    <summary><b>Можно сделать</b> <small class="note">${rows.length}</small></summary>
     <div class="ch-pane-box">${chanceListHtml(rows, true)}</div>
   </details>`;
 }
@@ -66987,7 +67057,7 @@ function chancesTick() {
     box = document.createElement('section');
     box.id = 'campChances';
     box.className = 'camp-chances';
-    box.setAttribute('aria-label', 'На уме');
+    box.setAttribute('aria-label', 'Можно сделать');
     document.body.appendChild(box);
     CHANCE_UI.box = box;
   }
@@ -66996,7 +67066,7 @@ function chancesTick() {
   if (CHANCE_UI.domKey !== domKey) {
     CHANCE_UI.domKey = domKey;
     box.innerHTML = `<header class="ch-head">
-        <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">На уме</em><small class="ch-sub">можно сделать сейчас</small><span class="ch-cnt">${rows.length}</span></div>
+        <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">Можно сделать</em><small class="ch-sub">по желанию</small><span class="ch-cnt">${rows.length}</span></div>
         <button type="button" class="ch-min-btn" data-now-fold title="Свернуть" aria-label="Свернуть">−</button>
       </header>
       <div class="ch-body">${chanceListHtml(rows, false)}</div>`;
@@ -67062,7 +67132,7 @@ function chancePinsFrame() {
   if (!CHANCE_UI.pinBox) {
     CHANCE_UI.pinBox = document.createElement('div');
     CHANCE_UI.pinBox.className = 'chance-pins';
-    CHANCE_UI.pinBox.setAttribute('aria-label', 'Точки «На уме» на карте');
+    CHANCE_UI.pinBox.setAttribute('aria-label', 'Точки «Можно сделать» на карте');
     plate.appendChild(CHANCE_UI.pinBox);
   }
   const keep = new Set(want.map(w => w.id));
@@ -67084,7 +67154,7 @@ function chancePinsFrame() {
     if (el.dataset.lbl !== shortLbl) {
       el.dataset.lbl = shortLbl;
       el.innerHTML = `<span class="chance-pin-dot" aria-hidden="true"></span><span class="chance-pin-pill">${esc(shortLbl)}</span>`;
-      el.title = w.label;
+      el.title = `Можно сходить: ${w.label}. Нажмите, чтобы открыть`;
     }
     let sx, sy;
     if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
@@ -69734,24 +69804,22 @@ window.__labNine = { view: () => S && S.hero ? SIM.nineView(S) : null, state: ()
 // one of them is open: a question first, then the news, then «На уме». The rest are buttons under it with a count.
 // The windows themselves are drawn where they were (49-choice, 49-daylife, 49-chronicle, 49-chances); this module only
 // chooses which of them is seen, and keeps the queue of letters: one letter used to wipe out another unread.
-const NOW = { pick: null, open: '', asks: '', taught: null, bar: null, key: '', live: null, left: 0 };
-const NOW_NEWS = 14000; // a letter nobody touches goes by itself (it stays in the chronicle); hidden, it does not grow old
+const NOW = { pick: null, open: '', asks: '', taught: null, bar: null, key: '', live: null, liveCount: 0, openedAt: 0 };
 
-/* --- the letters --- */
+/* --- the letters (Q2: unread letters never auto-expire and are never truncated to 6) --- */
 const NOTES = [];
-function campNote(html, ms = NOW_NEWS, data = {}) {
-  // the freshest comes first (the page of a year does not wait behind a find of the winter before); one being
-  // read this week is not taken from under the eyes. Beyond six the oldest go
-  const N = { html, ms, data, seed: S && S.seed, t: S ? S.tick : 0 };
-  if (NOTES.length && NOW.live === NOTES[0] && NOW.left < NOW.live.ms && NOW.open === 'news' && N.t - NOW.live.t < 7) NOTES.splice(1, 0, N); else NOTES.unshift(N);
-  NOTES.length = Math.min(NOTES.length, 6);
+function campNote(html, ms = 0, data = {}) {
+  // Freshest letter comes first; if the player is actively reading one (>600ms open), slip new ones right behind it
+  const N = { html, data, seed: S && S.seed, t: S ? S.tick : 0 };
+  const reading = NOTES.length && NOW.live === NOTES[0] && NOW.open === 'news' && NOW.openedAt > 0 && (performance.now() - NOW.openedAt) > 600 && N.t - NOW.live.t < 7;
+  if (reading) NOTES.splice(1, 0, N); else NOTES.unshift(N);
   if (NOW.pick === '-') NOW.pick = null; // what was folded away was the old news
   noteDraw(); nowTick();
 }
-function noteDone() { NOTES.shift(); noteDraw(); nowTick(); }
+function noteDone() { NOTES.shift(); NOW.openedAt = 0; noteDraw(); nowTick(); }
 function noteDraw() {
-  // a letter of another saga, of a day that has not come (a save was loaded) or of last year says nothing now
-  for (let i = NOTES.length - 1; i >= 0; i--) if (!S || NOTES[i].seed !== S.seed || NOTES[i].t > S.tick || S.tick - NOTES[i].t > 360) NOTES.splice(i, 1);
+  // Only drop letters from another saga or from a future day (after loading an earlier save)
+  for (let i = NOTES.length - 1; i >= 0; i--) if (!S || NOTES[i].seed !== S.seed || NOTES[i].t > S.tick) NOTES.splice(i, 1);
   let el = $('campNote');
   const N = NOTES[0];
   if (!el) {
@@ -69760,9 +69828,14 @@ function noteDraw() {
     el.id = 'campNote'; el.className = 'camp-note'; el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
-  if (NOW.live !== (N || null)) {
-    NOW.live = N || null; NOW.left = N ? N.ms : 0;
-    if (N) el.innerHTML = `<button type="button" class="cn-x" data-note-x aria-label="Закрыть" title="Закрыть">×</button>${N.html}`;
+  const nTot = NOTES.length;
+  if (NOW.live !== (N || null) || NOW.liveCount !== nTot) {
+    if (NOW.live !== (N || null)) NOW.openedAt = N ? performance.now() : 0;
+    NOW.live = N || null; NOW.liveCount = nTot;
+    if (N) {
+      const cnt = nTot > 1 ? `<span class="cn-cnt" title="Непрочитанные вести не исчезают сами">1 из ${nTot}</span>` : '';
+      el.innerHTML = `${cnt}<button type="button" class="cn-x" data-note-x aria-label="Прочитано, закрыть" title="Прочитано (убрать из вестей)">×</button>${N.html}`;
+    }
   }
   el.hidden = !N;
 }
@@ -69803,12 +69876,24 @@ function nowBar(has, n, open) {
     document.body.appendChild(el);
   }
   const urg = has.ask && $('campAsks').dataset.urg === '1';
-  const chips = [['ask', 'Решить', 'Ждут вашего ответа. Не ответите в срок — решится без вас'], ['news', 'Вести', 'Что случилось. Прочитанное остаётся в летописи'], ['mind', 'На уме', 'Чем можно заняться прямо сейчас. Это не обязательно']].filter(c => has[c[0]]);
-  const key = chips.map(c => `${c[0]}${n[c[0]]}`).join() + open + urg;
+  let askDue = '';
+  if (has.ask && typeof choiceWaiting === 'function') {
+    const w = choiceWaiting().filter(x => x.side || (typeof CHOICE !== 'undefined' && CHOICE.shown.has(x.id) && CHOICE.open !== x.id));
+    if (w.length) {
+      const minLeft = Math.min(...w.map(x => Math.max(1, Math.round(x.left || 1))));
+      askDue = minLeft <= 1 ? 'сегодня' : `${minLeft} дн.`;
+    }
+  }
+  const chips = [
+    ['ask', 'Ждут ответа', askDue ? `Ждут вашего ответа (ближайший срок: ${askDue}). Не ответите — решится без вас` : 'Просьбы и сцены со сроком. Не ответите в срок — решится без вас', askDue],
+    ['mind', 'Можно сделать', 'Необязательные дела и возможности рядом. Можно сделать прямо сейчас', ''],
+    ['news', 'Вести', 'Непрочитанные письма и события. Не исчезают сами — прочитанное остаётся в летописи', '']
+  ].filter(c => has[c[0]]);
+  const key = chips.map(c => `${c[0]}${n[c[0]]}:${c[3]}`).join() + open + urg;
   el.hidden = !chips.length;
   if (NOW.key !== key) {
     NOW.key = key;
-    el.innerHTML = chips.map(([k, w, tip]) => `<button type="button" class="now-chip is-${k}${open === k ? ' on' : ''}${k === 'ask' && urg ? ' is-urg' : ''}" data-now="${k}" aria-expanded="${open === k}" title="${open === k ? 'Свернуть' : tip}">${w}<b>${n[k]}</b></button>`).join('');
+    el.innerHTML = chips.map(([k, w, tip, due]) => `<button type="button" class="now-chip is-${k}${open === k ? ' on' : ''}${k === 'ask' && urg ? ' is-urg' : ''}" data-now="${k}" aria-expanded="${open === k}" title="${open === k ? 'Свернуть' : tip}"><span>${w}</span>${due ? `<small class="now-due">${esc(due)}</small>` : ''}<b>${n[k]}</b></button>`).join('');
   }
   nowSit(el, chips.length);
 }
@@ -69839,17 +69924,10 @@ function nowSit(el, n) {
   NOW.sizes ??= new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }); NOW.sized ??= new WeakSet();
   for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campTopRight'), $('campAim'), $('campEconomy')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
 }
-// a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
+// Keep «Сейчас» in sync with DOM/world state; unread letters never expire on a timer (Q2)
 setInterval(() => {
   nowTick();
   if (NOW.open === 'mind' && nowEl.mind().getClientRects().length && (NOW.mindFor = (NOW.mindFor || 0) + 250) >= 12000) { NOW.taught = `${S.seed}`; NOW.mindFor = 0; }
-  if (NOW.open !== 'news' || document.hidden) return;
-  const e = nowHas('note') ? $('campNote') : !nowHas('report') && nowHas('voice') ? $('campChronVoice') : null;
-  if (!e || !e.getClientRects().length || e.matches(':hover')) return;
-  if (e.id === 'campChronVoice' && NOW.voice !== CHRON_UI.seenKey) { NOW.voice = CHRON_UI.seenKey; NOW.left = NOW_NEWS; }
-  NOW.left -= 250;
-  if (NOW.left > 0) return;
-  if (e.id === 'campNote') noteDone(); else { CHRON_UI.dismissedKey = CHRON_UI.seenKey; chronicleTick(); nowTick(); }
 }, 250);
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-now],[data-now-fold]');
@@ -75065,8 +75143,10 @@ function householdGesture3D(actor, id, domestic, paired, doing, dt, running, sti
 const V3 = {
   on: false, ready: false, loading: false, texAt: 0, texKey: '', terrBaseKey: '', objAt: 0, objKey: '', treeKey: '', wallsKey: '',
   objBuilds: 0, texBuilds: 0, terrBaseBuilds: 0,
-  heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0
+  heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0,
+  atmoTime: 1, atmoLast: 0, atmoScale: 1
 };
+window.__labAtmo = () => ({ time: V3.atmoTime, scale: V3.atmoScale });
 async function loadThree3D() {
   if (window.THREE && window.THREE.OrbitControls) return window.THREE;
   const [T, { OrbitControls }, { RoomEnvironment }] = await Promise.all([
@@ -76662,7 +76742,7 @@ function rebuildStatic(W0, now) {
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
-  V3.air = villageAir3D(V3.air, W0, now, winter, playing, reduce);
+  V3.air = villageAir3D(V3.air, W0, V3.atmoTime * 1000, winter, playing, reduce);
   if (V3.fireWorld !== W0 || V3.fireTick !== W0.tick) {
     V3.fireWorld = W0;
     V3.fireTick = W0.tick;
@@ -77355,13 +77435,15 @@ function updateAtmosphere3D(W0, now) {
   }
 
   // Update animated water shader, seasonal snow, rain wetness, GPU foliage/wheat wind & warm fire/forge/hearth lights
-  if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : now * 0.001;
+  // Driven by V3.atmoTime (decoupled from playing & SIM.step: smoothly breathes at 0.35× when paused or reading a card)
+  const atmoT = V3.atmoTime;
+  if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : atmoT;
   if (V3.wetUniform) V3.wetUniform.value = rainWet;
   if (V3.autumnUniform) V3.autumnUniform.value = autumn ? 1.0 : 0.0;
   if (V3.kit?.wetUniform) V3.kit.wetUniform.value = rainWet;
   if (V3.kit?.windUniform) {
     const wStr = reduce ? 0 : 0.62 + rain * 0.60 + storm * 0.83 - drought * 0.20;
-    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, windX, windZ, wStr);
+    V3.kit.windUniform.value.set(reduce ? 0 : atmoT, windX, windZ, wStr);
   }
   if (V3.kit?.snowUniform) {
     const doy = W0.tick % 360;
@@ -77371,17 +77453,17 @@ function updateAtmosphere3D(W0, now) {
     V3.kit.snowUniform.value = snowK;
   }
   if (V3.kit?.mats?.glow) {
-    const flicker = reduce ? 1 : (0.94 + Math.sin(now * 0.0065) * 0.06);
+    const flicker = reduce ? 1 : (0.94 + Math.sin(atmoT * 6.5) * 0.06);
     const duskBoost = 1.0 + Math.max(night * 1.5, eveningK * 0.7) * 1.25;
     V3.kit.mats.glow.color.setRGB(1.12 * flicker * duskBoost, 0.72 * flicker * duskBoost, 0.26 * flicker * duskBoost);
   }
   if (V3.kit?.mats?.glowVC) {
     // Active smithy forge bellows breathing (warm orange-amber glow pulse, +0 draw calls!)
-    const fPulse = reduce ? 1.0 : (0.86 + Math.sin(now * 0.0052) * 0.14 + Math.sin(now * 0.0137) * 0.06);
+    const fPulse = reduce ? 1.0 : (0.86 + Math.sin(atmoT * 5.2) * 0.14 + Math.sin(atmoT * 13.7) * 0.06);
     V3.kit.mats.glowVC.color.setRGB(1.12 * fPulse, 0.78 * fPulse, 0.44 * fPulse);
   }
   if (V3.nightLights && V3.nightLights.length) {
-    const flick = reduce ? 1 : (0.92 + Math.sin(now * 0.0073) * 0.08);
+    const flick = reduce ? 1 : (0.92 + Math.sin(atmoT * 7.3) * 0.08);
     const hotSpots = [];
     // 1. Active raids / fresh fires & active ceremonial feast bonfires emit warm orange light even at dusk/day!
     for (const r of W0.rites || []) {
@@ -77404,7 +77486,7 @@ function updateAtmosphere3D(W0, now) {
         if (!front || !front.lit) continue;
         const {x,z} = front, d2 = (x-tg.x)**2 + (z-tg.z)**2;
         if (d2 > 120**2) continue;
-        const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(now * 0.006 + x * 1.7);
+        const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(atmoT * 6.0 + x * 1.7);
         hotSpots.push({x,z,yOff: 3.4, pwr: hearthK * 56 * pulse, prio: 1});
       }
       // Guarantee a warm torch/hearth accent near camera target in quiet night scenes so silhouettes stay readable
@@ -77432,7 +77514,7 @@ function updateAtmosphere3D(W0, now) {
   }
   if (V3.waterMat?.uniforms) {
     const wu = V3.waterMat.uniforms; wu.uSimple.value = V3.sky.mat.uniforms.uSimple.value = V3.isMob || V3.picture === 0 ? 1 : 0; // fewer strokes where the machine is slow
-    wu.uTime.value = reduce ? 1.5 : now * 0.001;
+    wu.uTime.value = reduce ? 1.5 : atmoT;
     wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ); wu.uRain.value = rain;
     wu.uSunDir.value.copy(sunDir);
     wu.uSunCol.value.copy(sunCol);
@@ -77478,7 +77560,7 @@ function updateAtmosphere3D(W0, now) {
     V3.precipMat.opacity = snow * 0.76;
     const span = Math.max(180, Math.min(720, dist * 1.15)), topH = 145;
     const wx = windX * 12, wz = windZ * 12;
-    const t0 = reduce ? 0 : now * 0.001;
+    const t0 = reduce ? 0 : atmoT;
     const pos = V3.precip.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 900; i++) {
       const k = i * 4, p = (sd[k + 1] - t0 * 0.018) % 1;
@@ -77516,6 +77598,18 @@ function updateAtmosphere3D(W0, now) {
 function render3D(now) {
   if (V3.ctxLost) return;
   const W0 = S;
+  // Breathing 0.35× slowmo clock (Council #1 — Q1): independent of playing & SIM.step
+  if (!V3.atmoLast) { V3.atmoLast = now; }
+  const atmoDt = Math.min(0.1, Math.max(0, (now - V3.atmoLast) / 1000));
+  V3.atmoLast = now;
+  const atmoFocus = !!($('focus') && !$('focus').hidden);
+  const atmoPaused = !document.body.classList.contains('title-screen') && (!playing || atmoFocus);
+  const wantAtmo = reduce ? 0 : (atmoPaused ? 0.35 : 1.0);
+  V3.atmoScale += (wantAtmo - V3.atmoScale) * Math.min(1, atmoDt * 12);
+  if (Math.abs(wantAtmo - V3.atmoScale) < 0.004) V3.atmoScale = wantAtmo;
+  if (!reduce) V3.atmoTime += atmoDt * V3.atmoScale;
+  const atmoMs = V3.atmoTime * 1000;
+
   if (typeof heroWalkApply === 'function') heroWalkApply(now); // the hero the player leads by hand (63-hero-walk)
   const camDist = V3.cam.position.distanceTo(V3.ctl.target);
   const lod = camDist > 920 ? 0 : camDist > 460 ? 1 : 2;
@@ -77527,12 +77621,12 @@ function render3D(now) {
   const curSeason3D = SIM.seasonOf(W0.tick, W0.climate);
   watchPicture3D(now);
   skyHour3D(W0, now);
-  rebuildStatic(W0, now); flames3D(now);
+  rebuildStatic(W0, now); flames3D(atmoMs);
   updateVillageYards3D(W0, curSeason3D);
   if (typeof updateNatureG6Weather3D === 'function') updateNatureG6Weather3D(W0, curSeason3D);
-  updateAtmosphere3D(W0, now);
+  updateAtmosphere3D(W0, atmoMs);
   meadow3D();
-  glowPools3D(now);
+  glowPools3D(atmoMs);
 
   V3.cam.updateMatrixWorld();
   V3.projMat.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse);
@@ -77766,11 +77860,11 @@ function render3D(now) {
         rArmR = -0.16;
         lArmR = 0.28;
       } else if (act.fishing) {
-        const rodBob = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.09;
+        const rodBob = reduce || !playing ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.09;
         lArmP = -1.04 + rodBob; rArmP = -1.16 + rodBob;
         lArmR = 0.24; rArmR = -0.22;
       } else if (act.crafting) {
-        const whittle = reduce ? 0 : Math.sin(now * 0.009 + a.id) * 0.22;
+        const whittle = reduce || !playing ? 0 : Math.sin(now * 0.009 + a.id) * 0.22;
         lArmP = -0.95; rArmP = -1.05 + whittle;
         lArmR = 0.28; rArmR = -0.26;
       } else if (cargo === 'wood' || cargo === 'food') {
@@ -77782,7 +77876,7 @@ function render3D(now) {
       } else if (carryBucket) {
         rArmP = -0.22; rArmR = 0.24;
       } else if (cheer) {
-        const up = reduce ? 0 : Math.sin(now * 0.008 + a.id) * 0.16; lArmP = -2.7 + up; rArmP = -2.8 - up;
+        const up = reduce || !playing ? 0 : Math.sin(now * 0.008 + a.id) * 0.16; lArmP = -2.7 + up; rArmP = -2.8 - up;
       } else if (fight) {
         lArmP = -1.05; rArmP = -0.8 - hit * 0.7; lArmR = 0.2;
       } else if (domestic) {
@@ -77944,7 +78038,7 @@ function render3D(now) {
   if (V3.smokeSys) {
     const ss = V3.smokeSys, pos = ss.pos, sizes = ss.sizes, alphas = ss.alphas, darks = ss.darks;
     let sm = 0;
-    const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : now / 2400;
+    const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : V3.atmoTime / 2.4;
     const gust = 8 + V3.air.storm * 7;
     const wx = V3.air.x * gust, wz = V3.air.z * gust;
     const emitWisp = (cx, cy, cz, k, salt, rise, puffs = 5, darkK = 0, alphaK = 0.34) => {
@@ -78002,7 +78096,7 @@ function render3D(now) {
   if (V3.emberSys) {
     const es = V3.emberSys, pos = es.pos, sizes = es.sizes, alphas = es.alphas, heat = es.heat;
     let em = 0;
-    const tEm = reduce ? 0.32 : now / 1150;
+    const tEm = reduce ? 0.32 : V3.atmoTime / 1.15;
     const wx = V3.air.x * 4.5, wz = V3.air.z * 4.5;
     const near = Math.max(0.16, Math.min(1, camDist / 190)); // sized for a village seen from afar; from a few steps away a spark is a spark, not a lamp
     const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
@@ -78066,7 +78160,7 @@ function render3D(now) {
   // Gulls over the bays and dark birds over the woods: they beat their wings a few times, then glide
   {
     beastsBegin3D(['bird']); let biB = 0;
-    const tSec = reduce ? 16.0 : now * 0.001;
+    const tSec = reduce ? 16.0 : V3.atmoTime;
     const isNight = dayWatch && dailyNight > 0.45;
     const birdWhite = new THREE.Color(0xffffff), birdDark = new THREE.Color(0x5c5650);
     const nBirds = isNight ? 0 : (lod === 0 ? 14 : 24);
@@ -78089,7 +78183,7 @@ function render3D(now) {
     beastsEnd3D(['bird']);
   }
   { V3.springM.material.color.setHex(W0.frozen ? 0xdce8f0 : 0xffffff); let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) { { const k = sp.big ? 1.12 : 0.92, h = gh(sp.x, sp.y); let y = h; for (let i = 0; i < 6; i++) y = Math.max(y, gh(sp.x + Math.cos(i * 1.047) * 4.6 * k, sp.y + Math.sin(i * 1.047) * 4.6 * k)); setInst(V3.springM, si2++, sp.x, Math.min(y, h + 1.3), sp.y, k); } }
-    V3.springM.count = si2; V3.springM.visible = si2 > 0; V3.springM.instanceMatrix.needsUpdate = true; const n = lod >= 1 ? appendRiverRipples3D(W0, now, 0) : 0; V3.ripples.count = n; V3.ripples.visible = n > 0; V3.ripples.instanceMatrix.needsUpdate = true; }
+    V3.springM.count = si2; V3.springM.visible = si2 > 0; V3.springM.instanceMatrix.needsUpdate = true; const n = lod >= 1 ? appendRiverRipples3D(W0, atmoMs, 0) : 0; V3.ripples.count = n; V3.ripples.visible = n > 0; V3.ripples.instanceMatrix.needsUpdate = true; }
   let bodyCount = vi; const simple = vi;
   if (effectiveMode !== 'centuries' && typeof appendCastleCorvee3D === 'function') {
     [bodyCount, cs] = appendCastleCorvee3D(W0, now, bodyCount, cs);
@@ -78136,7 +78230,7 @@ function render3D(now) {
     }
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
-  heroViewTrees(now); villageMoments(W0, now);
+  heroViewTrees(now); villageMoments(W0, now); placeNearSeaTags3D();
   const windYaw = -V3.air.angle;
   const cloth = V3.villageCloth;
   cloth.count = Math.min(V3.villagePoles.length, cloth.instanceMatrix.count);
@@ -78159,7 +78253,7 @@ function render3D(now) {
     const A = W0._g.get(w.att); if (!band.length || !A) continue;
     let fx = 0, fz = 0; for (const p of band) { fx += p.x; fz += p.y; } fx /= band.length; fz /= band.length;
     const y = gh(fx, fz);
-    const swayP = reduce ? 0 : Math.sin(now * 0.004 + w.id) * 0.04;
+    const swayP = reduce ? 0 : Math.sin(V3.atmoTime * 4.0 + w.id) * 0.04;
     setInst3(V3.poles, f, fx, y + 13, fz, 1, 1, 1, 0, swayP, 0);
     setInst3(V3.flags, f, fx, y + 22.8, fz, 1, 1, 1, windYaw, 0, swayP);
     V3.flags.setColorAt(f, hsl3(A.hue, 4));
@@ -78194,6 +78288,93 @@ function render3D(now) {
   }
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
+function placeNearSeaTags3D() {
+  // Q6: keep the ready boat («Собраться») & neighbor chips completely clear of HUD panels (Вести / Можно сделать / Цель / Герой) on Mac, iPad & iPhone
+  const box = $('villageNear');
+  if (!box || box.hidden || typeof plate === 'undefined' || !plate) return;
+  const tags = box.querySelectorAll('.vm-tag.is-near:not([hidden])');
+  if (!tags.length) return;
+  const pr = plate.getBoundingClientRect();
+  const pw = pr.width, ph = pr.height;
+  if (pw < 100 || ph < 100) return;
+
+  const hud = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(8).slice() : [];
+  const econ = $('campEconomy');
+  if (econ && !econ.hidden) {
+    const er = econ.getBoundingClientRect();
+    if (er.width > 2 && er.height > 2) {
+      hud.push({ x1: er.left - pr.left - 8, y1: er.top - pr.top - 8, x2: er.right - pr.left + 8, y2: er.bottom - pr.top + 8 });
+    }
+  }
+  const hitHud = (x1, y1, x2, y2) => hud.some(h => x1 < h.x2 && x2 > h.x1 && y1 < h.y2 && y2 > h.y1);
+  const placedTags = [];
+  const hitAll = (x1, y1, x2, y2) => hitHud(x1, y1, x2, y2) || placedTags.some(p => x1 < p.x2 + 6 && x2 > p.x1 - 6 && y1 < p.y2 + 6 && y2 > p.y1 - 6);
+
+  for (const n of tags) {
+    const r = n.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    const dxPrev = n._pinDx || 0, dyPrev = n._pinDy || 0;
+    const bw = r.width, bh = r.height, half = bw * 0.5;
+    const bx = r.left - pr.left - dxPrev + half;
+    const by = r.bottom - pr.top - dyPrev;
+    const x0 = Math.max(half + 8, Math.min(pw - half - 8, bx));
+    const y0 = Math.max(bh + 8, Math.min(ph - 8, by));
+
+    const cur = { x1: x0 - half, y1: y0 - bh, x2: x0 + half, y2: y0 };
+    if (!hitAll(cur.x1, cur.y1, cur.x2, cur.y2)) {
+      placedTags.push(cur);
+      continue;
+    }
+
+    // Find every HUD box overlapping the current position and generate clean escape spots right outside them
+    const blockers = hud.filter(h => cur.x1 < h.x2 && cur.x2 > h.x1 && cur.y1 < h.y2 && cur.y2 > h.y1);
+    const minTop = blockers.length ? Math.min(...blockers.map(b => b.y1)) : y0;
+    const maxRight = blockers.length ? Math.max(...blockers.map(b => b.x2)) : x0;
+    const minLeft = blockers.length ? Math.min(...blockers.map(b => b.x1)) : x0;
+    const maxBot = blockers.length ? Math.max(...blockers.map(b => b.y2)) : y0;
+
+    // Also compute the highest top among bottom-left HUD panels (#campNow, #campNote, #campChances, #campAsks, #campHeroCard)
+    let blTop = ph;
+    for (const h of hud) if (h.x1 < pw * 0.55 && h.y2 > ph * 0.45 && h.y1 < blTop) blTop = h.y1;
+    let topEdge = 10;
+    for (const h of hud) if (h.y1 < ph * 0.35 && h.y2 > topEdge && h.y2 < ph * 0.45) topEdge = h.y2;
+
+    const cands = [
+      [x0, minTop - 8],
+      [x0, blTop - 8],
+      [maxRight + half + 10, y0],
+      [maxRight + half + 10, blTop - 8],
+      [minLeft - half - 10, y0],
+      [x0, maxBot + bh + 8],
+      [pw * 0.5, blTop - 8],
+      [pw * 0.5, topEdge + bh + 10],
+      [pw - half - 14, topEdge + bh + 10],
+      [half + 14, topEdge + bh + 10]
+    ];
+
+    let chosen = null;
+    for (const [cx0, cy0] of cands) {
+      const cx = Math.max(half + 8, Math.min(pw - half - 8, cx0));
+      const cy = Math.max(bh + 8, Math.min(ph - 8, cy0));
+      const box2 = { x1: cx - half, y1: cy - bh, x2: cx + half, y2: cy };
+      if (!hitAll(box2.x1, box2.y1, box2.x2, box2.y2)) {
+        chosen = { x: cx, y: cy, box: box2 };
+        break;
+      }
+    }
+    if (!chosen) {
+      const cx = Math.max(half + 8, Math.min(pw - half - 8, pw * 0.5));
+      const cy = Math.max(bh + 8, Math.min(ph - 8, Math.min(blTop - 8, Math.max(topEdge + bh + 10, ph * 0.42))));
+      chosen = { x: cx, y: cy, box: { x1: cx - half, y1: cy - bh, x2: cx + half, y2: cy } };
+    }
+    n.style.transform = `translate(${chosen.x.toFixed(1)}px,${chosen.y.toFixed(1)}px) translate(-50%,-100%)`;
+    n.style.translate = '';
+    n._pinDx = 0;
+    n._pinDy = 0;
+    placedTags.push(chosen.box);
+  }
+}
+
 function labels3D(W0) {
   const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [];
   const placed3D = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(4).slice() : [];
@@ -80995,10 +81176,17 @@ const LOGISTICS_LAYER = (() => {
     const labParts = [];
     const placed = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(6).slice() : [];
     const pr = plate.getBoundingClientRect();
-    for (const pin of plate.querySelectorAll('.raise-say:not([hidden]), .scene-pin, .chance-pin, .oath-pin, #dayScenePins:not([hidden])>*, .vm-box:not([hidden])>.vm-tag:not([hidden])')) {
-      if (pin.hidden || pin.style.visibility === 'hidden') continue;
+    const econ = $('campEconomy');
+    if (econ && !econ.hidden) {
+      const er = econ.getBoundingClientRect();
+      if (er.width > 1 && er.height > 1) placed.push({ x1: er.left - pr.left - 6, y1: er.top - pr.top - 6, x2: er.right - pr.left + 6, y2: er.bottom - pr.top + 6 });
+    }
+    // Q6: include 3D building memory labels (.l3bmem — «★ Ваша коптильня / Ваш амбар») & village plaques so bottleneck pills never overlap them
+    for (const pin of plate.querySelectorAll('.raise-say:not([hidden]), .scene-pin, .chance-pin, .oath-pin, #dayScenePins:not([hidden])>*, .vm-box:not([hidden])>.vm-tag:not([hidden]), #v3lab:not([hidden])>.l3bmem, #v3lab:not([hidden])>.l3, #v3lab:not([hidden])>.l3landing, #v3lab:not([hidden])>.l3person, #v3lab:not([hidden])>.l3old')) {
+      if (pin.hidden || pin.style.visibility === 'hidden' || pin.style.opacity === '0') continue;
       const r = pin.getBoundingClientRect();
-      if (r.width > 1 && r.height > 1) placed.push({ x1: r.left - pr.left - 3, y1: r.top - pr.top - 3, x2: r.right - pr.left + 3, y2: r.bottom - pr.top + 3 });
+      const padPin = pin.classList && pin.classList.contains('l3bmem') ? 8 : 4;
+      if (r.width > 1 && r.height > 1) placed.push({ x1: r.left - pr.left - padPin, y1: r.top - pr.top - padPin, x2: r.right - pr.left + padPin, y2: r.bottom - pr.top + padPin });
     }
     const hits = (x1, y1, x2, y2, pad = 4) => placed.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
 
@@ -81054,7 +81242,7 @@ const LOGISTICS_LAYER = (() => {
       }
     }
 
-    // 2. Soft spatial bottleneck marker (nudge cleanly around HUD & active pins)
+    // 2. Soft spatial bottleneck marker (nudge cleanly around HUD, active pins & building labels like «★ Ваша коптильня / Ваш амбар»)
     lastBn = lv.bottleneck || null;
     if (lastBn) {
       const bp = projectPt(lastBn.x, lastBn.y, 6, pw, ph, tmpV);
@@ -81062,20 +81250,33 @@ const LOGISTICS_LAYER = (() => {
         const pulseR = (typeof reduce !== 'undefined' && reduce) ? 14 : 13 + Math.sin(now * 0.0045) * 3;
         pathParts.push(`<circle class="logi-bn-ring" cx="${bp.sx.toFixed(1)}" cy="${bp.sy.toFixed(1)}" r="${pulseR.toFixed(1)}"/>`);
         const lbl = shortBnLabel(lastBn);
-        const bw = Math.max(96, lbl.length * 6.4 + 26);
-        const bh = 24;
+        const bw = Math.max(106, lbl.length * 6.9 + 34);
+        const bh = 26;
+        const sideDx = Math.round(bw * 0.56 + 18);
+        const bnOffsets = [
+          [0, -22], [0, 44], [0, -54],
+          [sideDx, -12], [-sideDx, -12],
+          [sideDx, 36], [-sideDx, 36],
+          [0, -84], [0, 76],
+          [sideDx + 10, -48], [-(sideDx + 10), -48],
+          [0, -114], [0, 108]
+        ];
         let bnAt = null;
-        for (const [ox, oy] of [[0, -16], [0, 36], [0, -44], [64, -16], [-64, -16], [0, 64]]) {
+        for (const [ox, oy] of bnOffsets) {
           const lx = Math.max(bw * 0.5 + 10, Math.min(pw - bw * 0.5 - 10, bp.sx + ox));
           const ly = Math.max(bh + 66, Math.min(ph - 62, bp.sy + oy));
           const box = { x1: lx - bw * 0.5, y1: ly - bh, x2: lx + bw * 0.5, y2: ly };
-          if (!hits(box.x1, box.y1, box.x2, box.y2, 3)) {
+          if (!hits(box.x1, box.y1, box.x2, box.y2, 6)) {
             bnAt = { lx, ly, box };
             break;
           }
         }
         if (bnAt) {
           placed.push(bnAt.box);
+          const pyMid = bnAt.ly - bh * 0.5;
+          if (Math.hypot(bnAt.lx - bp.sx, pyMid - bp.sy) > 26) {
+            pathParts.push(`<line class="logi-bn-lead" x1="${bp.sx.toFixed(1)}" y1="${bp.sy.toFixed(1)}" x2="${bnAt.lx.toFixed(1)}" y2="${pyMid.toFixed(1)}"/>`);
+          }
           labParts.push(`<button type="button" class="logi-bn-pin" data-logi-bn style="left:${bnAt.lx.toFixed(0)}px;top:${bnAt.ly.toFixed(0)}px" title="${esc(lastBn.text)}"><span>▲ ${esc(lbl)}</span></button>`);
         }
       }
@@ -83263,42 +83464,55 @@ const DAY_SCENE = (() => {
         + (linkOf(m.id) === 'aim' ? 260 : linkOf(m.id) ? 160 : 0)
         - dist * 0.5;
       const act = shortVillagerActivity(m, g);
-      let badge = '', cls = 'is-villager', sub = act;
+      // Q2: only 2 clear 3D map signals — golden pin (is-wait = «Ждут ответа») vs quiet tag (is-quiet = «Можно сходить») + plain Russian tooltips
+      let isWait = false, cls = 'is-villager', sub = act, tip = '';
       if (isRival) {
-        badge = '⚔';
-        cls = 'is-villager is-rival';
+        isWait = !!(rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.meet != null));
+        cls = isWait ? 'is-villager is-wait' : 'is-villager is-quiet';
         sub = rival.you
           ? (rival.meet != null ? 'Собирает людей против вас' : rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
           : 'Претендент на власть';
+        tip = `${isWait ? 'Ждут ответа' : 'Можно сходить'}: ${m.name} — ${sub.toLowerCase()}. Нажмите, чтобы открыть карточку`;
       } else if (visit && visit.away) {
-        badge = '↗';
-        cls = 'is-villager is-away';
+        cls = 'is-villager is-quiet';
         sub = capFirst(visit.away);
+        tip = `Можно сходить: ${m.name} — ${visit.away}. Нажмите, чтобы открыть карточку`;
       } else if (need) {
-        badge = '!';
-        cls = 'is-villager is-need';
+        isWait = true;
+        cls = 'is-villager is-wait';
         const needTxt = LIVING_NEED[need.k] || (need.text && need.text.length <= 28 ? need.text.toLowerCase() : 'нужна помощь');
         sub = act && act !== 'В деревне' ? `${act} · ${needTxt}` : capFirst(needTxt);
+        tip = `Ждут ответа: ${m.name} просит помощи (${needTxt}). Нажмите, чтобы открыть карточку`;
       } else if (rYard && rival.level !== 'far') {
-        badge = '⚑';
-        cls = 'is-villager is-waver';
+        cls = 'is-villager is-quiet';
         sub = rYard.thin ? `Едва уходит к ${rival.name}` : `За ${rival.name}`;
+        tip = `Можно сходить: ${m.name} склоняется к ${rival.name} — можно поговорить или помочь. Нажмите, чтобы открыть карточку`;
       } else if (isAlly) {
-        badge = '★';
-        cls = 'is-villager is-ally';
+        cls = 'is-villager is-quiet';
         sub = act && act !== 'В деревне' ? `За вас · ${act.toLowerCase()}` : 'За вас на сходе';
+        tip = `Можно сходить: ${m.name} поддерживает вас на сходе. Нажмите, чтобы открыть карточку`;
       } else if (isWaver) {
-        badge = '⚖';
-        cls = 'is-villager is-waver';
+        cls = 'is-villager is-quiet';
         sub = act && act !== 'В деревне' ? `Колеблется · ${act.toLowerCase()}` : 'Колеблется';
+        tip = `Можно сходить: ${m.name} ещё не определился на сходе — можно поговорить или помочь`;
       } else if (pastCue) {
+        cls = 'is-villager is-quiet';
         sub = act && act !== 'В деревне' ? `${pastCue} · ${act.toLowerCase()}` : pastCue;
+        tip = `Можно сходить: ${m.name} (${pastCue.toLowerCase()}). Нажмите, чтобы открыть карточку`;
       }
       const link = linkOf(m.id);
-      if (link === 'aim') { cls += ' is-deed'; if (!badge) { badge = '◆'; sub = act && act !== 'В деревне' ? `По вашему делу · ${act.toLowerCase()}` : 'По вашему делу'; } }
-      else if (link) cls += ' is-deed';
-      else if (!badge && !pastCue) cls += ' is-calm';
-      scored.push({ a: m, prio, badge, cls, sub });
+      if (link === 'aim') {
+        isWait = true;
+        cls = 'is-villager is-wait';
+        if (!sub || sub === act) sub = act && act !== 'В деревне' ? `По вашей цели · ${act.toLowerCase()}` : 'По вашей цели';
+        if (!tip) tip = `Ждут ответа: ${m.name} связан с вашей целью. Нажмите, чтобы открыть карточку`;
+      } else if (link) {
+        cls = 'is-villager is-quiet';
+      } else if (!isWait) {
+        cls = 'is-villager is-quiet';
+      }
+      if (!tip) tip = `Можно сходить: ${m.name}${act ? ` (${act.toLowerCase()})` : ''}. Нажмите, чтобы открыть карточку`;
+      scored.push({ a: m, prio, isWait, cls, sub, tip });
     }
     scored.sort((x, y) => y.prio - x.prio || x.a.id - y.a.id);
     const items = scored.slice(0, 8);
@@ -83376,7 +83590,7 @@ const DAY_SCENE = (() => {
         const hPos = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
         if (hPos) {
           shownIds.add(h.id);
-          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hPos.x.toFixed(0)}px;top:${hPos.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
+          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hPos.x.toFixed(0)}px;top:${hPos.y.toFixed(0)}px" title="Вы — ваш герой${heroSub ? ` (${esc(heroSub)})` : ''}. Нажмите, чтобы вернуть камеру к себе">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b>${heroSub ? `<span>${esc(heroSub)}</span>` : ''}
           </button>`);
         }
@@ -83398,7 +83612,7 @@ const DAY_SCENE = (() => {
       if (!pos) continue;
       shownIds.add(c.a.id);
       neighborShown++;
-      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px">
+      parts.push(`<button type="button" class="ds-pin is-quiet${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="Можно сходить: ${esc(c.a.name)} трудится на общем поле. Нажмите, чтобы подсобить">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
       </button>`);
     }
@@ -83415,10 +83629,10 @@ const DAY_SCENE = (() => {
         if (!pos) continue;
         shownIds.add(item.a.id);
         neighborShown++;
-        const markHtml = item.badge
-          ? `<i class="ds-pin-badge">${item.badge}</i>`
-          : '<i class="ds-pin-dot"></i>';
-        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="Открыть карточку жителя">
+        const markHtml = item.isWait
+          ? '<i class="ds-pin-badge is-gold" aria-hidden="true">✦</i>'
+          : '<i class="ds-pin-dot" aria-hidden="true"></i>';
+        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="${esc(item.tip)}">
           ${markHtml}<b>${esc(item.a.name)}</b><span>${esc(item.sub)}</span>
         </button>`);
       }
@@ -83438,7 +83652,7 @@ const DAY_SCENE = (() => {
       const sp = projectWorld(pv.spot.x, pv.spot.y, 4.6);
       if (sp) {
         const tagTxt = pv.opt && Number.isFinite(pv.opt.until) ? `Выбранный лес · до ${fmtMin(pv.opt.until)}` : 'Выбранный лес';
-        parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(tagTxt)}</div>`);
+        parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px" title="Выбранная вами лесосека на сегодня">${esc(tagTxt)}</div>`);
       }
     }
     // Floating timber stack label / fresh delivery pulse beside hero's shelter
@@ -83460,7 +83674,7 @@ const DAY_SCENE = (() => {
           if (!hit(py + 28) && py + 28 <= hPin - botSafe) py += 28;
           else if (!hit(py - 28) && py - 28 >= topSafe) py -= 28;
         }
-        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px">${esc(lbl)}</div>`);
+        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px" title="Ваш запас брёвен на собственную избу: ${esc(totStr)} из ${needN} возов">${esc(lbl)}</div>`);
       }
     }
 
@@ -86515,6 +86729,58 @@ const CAMP_HUD = (() => {
   let campKey = '';
   let menuOpen = false;
   let slotsModalOpen = false;
+  let campSpeed = 1; // 1 | 3 | 12 (fallback when Claude's speed controller isn't merged yet)
+  const CAMP_SPEED_MS = { 1: 2000, 3: 667, 12: 167 };
+
+  function readCampSpeed() {
+    if (typeof getCampSpeed === 'function') {
+      const s = +getCampSpeed();
+      if (s === 1 || s === 3 || s === 12) return s;
+    }
+    if (typeof PACE !== 'undefined' && typeof PACE.speed === 'number' && (PACE.speed === 1 || PACE.speed === 3 || PACE.speed === 12)) {
+      return PACE.speed;
+    }
+    if (typeof CHOICE !== 'undefined' && typeof CHOICE.speed === 'number' && (CHOICE.speed === 1 || CHOICE.speed === 3 || CHOICE.speed === 12)) {
+      return CHOICE.speed;
+    }
+    if (typeof CHOICE !== 'undefined' && CHOICE.ff) return 12;
+    return campSpeed;
+  }
+
+  function applyCampSpeed(mult) {
+    if (typeof setCampSpeed === 'function') {
+      setCampSpeed(mult);
+      updateCampaignHud(true);
+      return;
+    }
+    if (typeof PACE !== 'undefined' && typeof PACE.set === 'function') {
+      PACE.set(mult);
+      updateCampaignHud(true);
+      return;
+    }
+    if (mult === 0) {
+      if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+      if (typeof ffEnd === 'function') ffEnd();
+      if (playing) $('play')?.click();
+      else if (typeof holdTime === 'function') holdTime(true);
+      updateCampaignHud(true);
+      return;
+    }
+    const target = mult === 12 ? 12 : mult === 3 ? 3 : 1;
+    campSpeed = target;
+    if (typeof choiceAside === 'function') choiceAside();
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+    if (typeof ffEnd === 'function') ffEnd('days');
+    if (typeof campDayMs !== 'undefined' && campDayMs >= 150) {
+      campDayMs = CAMP_SPEED_MS[target];
+    }
+    if (typeof effectiveMode !== 'undefined' && effectiveMode !== 'days' && typeof speedTo === 'function') {
+      speedTo('days');
+    }
+    if (!playing) $('play')?.click();
+    else if (typeof holdTime === 'function') holdTime(false);
+    updateCampaignHud(true);
+  }
 
   function shouldShowTitleOnBoot() {
     try {
@@ -86705,8 +86971,8 @@ const CAMP_HUD = (() => {
     const asks = (S.hero && S.hero.asks) || [];
     const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
     const lbl = d && typeof SEASON_WORK !== 'undefined' && SEASON_WORK[d.args.opt];
-    if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Дело на сезон начнётся на рассвете' };
-    return { text: 'Ждёт дела', tip: 'Нажмите «До следующей сцены» или откройте «Дела и род»' };
+    if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Работа на сезон начнётся на рассвете' };
+    return { text: 'Нет работы', tip: 'Выберите работу сезона в разделе «Ждут ответа» или откройте вкладку «Герой»' };
   }
 
   function activeCampaignSpeed() {
@@ -86729,9 +86995,15 @@ const CAMP_HUD = (() => {
       document.body.classList.remove('camp-setup');
       closeTitleScreen(false);
       document.body.classList.add('drawer-closed');
+      // Default 1× pace (~2 s/day) when Claude's pace controller is not yet merged and tests haven't overridden dayMs
+      if (typeof setCampSpeed !== 'function' && !(typeof PACE !== 'undefined' && typeof PACE.set === 'function')
+        && typeof campDayMs !== 'undefined' && campDayMs === 1000) {
+        campDayMs = CAMP_SPEED_MS[1];
+      }
       if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
     } else if (!isCamp && campWasOn) {
       campWasOn = false;
+      document.body.classList.remove('camp-paused');
       if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
     }
 
@@ -86752,6 +87024,10 @@ const CAMP_HUD = (() => {
     const famCount = (a.spouse ? 1 : 0) + k.grown.length + k.small.length;
     const toast = typeof GUIDE !== 'undefined' ? (GUIDE.toast || '') : '';
     const ffOn = typeof CHOICE !== 'undefined' && !!CHOICE.ff;
+    const focusOpen = !!($('focus') && !$('focus').hidden);
+    const isPaused = !playing || focusOpen;
+    const curMult = readCampSpeed();
+    document.body.classList.toggle('camp-paused', isPaused);
     const spKey = activeCampaignSpeed();
     const wKey = currentWeatherKey();
     const yr = Math.floor(S.tick / 360);
@@ -86795,7 +87071,7 @@ const CAMP_HUD = (() => {
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
-      work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
+      work.text, work.tip, roof.text, famCount, toast, playing, isPaused, curMult, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, typeof HERO_UI !== 'undefined' ? HERO_UI.subtab : '', menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
     ].join('|');
 
@@ -86808,15 +87084,15 @@ const CAMP_HUD = (() => {
     const ribbon = $('campRibbon');
     if (ribbon) {
       if (g && g.home) {
-        ribbon.innerHTML = `<button type="button" class="cr-banner" data-camp="village" title="Перейти к деревне и её истории">
-          <span class="cr-name">${esc(g.name)}</span><span class="cr-dot">·</span><span class="cr-pop">${g.members.length}</span>
+        ribbon.innerHTML = `<button type="button" class="cr-banner" data-camp="village" title="Перейти к деревне и её истории · жителей: ${g.members.length}">
+          <span class="cr-name">${esc(g.name)}</span><span class="cr-dot">·</span><span class="cr-pop" title="Взрослых жителей в деревне">${g.members.length}</span>
         </button>`;
       } else if (g) {
-        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Община ищет место для деревни">
-          <span class="cr-name">«${esc(g.name)}» в пути</span><span class="cr-dot">·</span><span class="cr-pop">${g.members.length}</span>
+        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Община ищет место для деревни · людей: ${g.members.length}">
+          <span class="cr-name">«${esc(g.name)}» в пути</span><span class="cr-dot">·</span><span class="cr-pop" title="Людей в общине">${g.members.length}</span>
         </button>`;
       } else {
-        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow"><span class="cr-name">Свободный путь</span></button>`;
+        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Вы живёте сами по себе — без деревни"><span class="cr-name">Свободный путь</span></button>`;
       }
     }
 
@@ -86854,12 +87130,6 @@ const CAMP_HUD = (() => {
           <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>
         </button>`);
       }
-      if (openOrds > 0) {
-        const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
-        pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
-          <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
-        </button>`);
-      }
       if (pills.length > 2) pills.length = 2; // review 8: the first two; the rest stand in the hero's drawer
       if (toast) pills.push(`<div class="ca-toast">✓ ${esc(toast)}</div>`);
       alerts.innerHTML = pills.join('');
@@ -86868,9 +87138,13 @@ const CAMP_HUD = (() => {
     // 2. Top-Right Date, Weather & Compact Menu
     const clockEl = $('campTopRight');
     if (clockEl) {
+      const dateTip = isPaused
+        ? `${currentWeatherTitle()} · Время на паузе — дни не идут`
+        : `${currentWeatherTitle()} · Время идёт (${curMult}×)`;
       clockEl.innerHTML = `
-        <div class="ctr-date" title="${esc(currentWeatherTitle())}">
-          <span class="ctr-w">${WEATHER_SVG[wKey] || WEATHER_SVG.clear}</span>
+        <div class="ctr-date${isPaused ? ' is-paused' : ''}" title="${esc(dateTip)}">
+          ${isPaused ? '<span class="ctr-pause" aria-label="Пауза" title="Время остановлено — дни не идут">⏸</span>' : ''}
+          <span class="ctr-w" title="Погода: ${esc(currentWeatherTitle())}">${WEATHER_SVG[wKey] || WEATHER_SVG.clear}</span>
           <span class="ctr-txt"><b>Год ${yr}</b> · ${esc(sName)}${clk ? ` <small>${esc(clk)}</small>` : ''}</span>
         </div>
         <div class="ctr-tools">
@@ -86927,9 +87201,14 @@ const CAMP_HUD = (() => {
       }
 
       hud.classList.toggle('has-roof', !!roofProgHtml);
-      hud.classList.toggle('has-intents', drafts > 0);
+      hud.classList.remove('has-intents');
+      const heroNoteCount = drafts + openOrds;
+      const heroBtnTip = [
+        'Мой герой: работа, семья, приказы и права',
+        drafts > 0 ? `на рассвет записано: ${drafts}` : '',
+        openOrds > 0 ? `приказов главы: ${openOrds}` : ''
+      ].filter(Boolean).join(' · ');
       heroCard.innerHTML = `
-        ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">
           <button type="button" class="chc-port" data-camp="follow" title="Перейти камерой к двору героя (C)">${portHtml}<span class="chc-you">Вы</span></button>
           <div class="chc-info">
@@ -86944,19 +87223,20 @@ const CAMP_HUD = (() => {
               <span class="chc-r${roof.warn ? ' warn' : ''}" title="${esc(roof.tip)}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>${esc(roof.text)}
               </span>
-              <span class="chc-r" title="Семья и наследники">
+              <span class="chc-r" title="Семья и наследники: после смерти героя вы продолжите род за взрослым ребёнком">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>${esc(famTxt)}
               </span>
             </div>
             ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
-                ? `<button type="button" class="chc-now is-act" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'На завтра' : 'Дело'}:</em> <span>${esc(work.text)}</span><b>${pendingWork() ? 'ждёт' : 'сменить'}</b></button>`
-                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><span>${esc(work.text)}</span></button>` }
+                ? `<button type="button" class="chc-now is-act" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'На завтра' : 'Работа сезона'}:</em> <span>${esc(work.text)}</span><b>${pendingWork() ? 'ждёт' : 'сменить'}</b></button>`
+                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><em>Работа сезона:</em> <span>${esc(work.text)}</span></button>` }
               <div class="chc-btns">
-                <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
+                <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="${esc(heroBtnTip)}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
                   <span>Герой</span>
+                  ${heroNoteCount > 0 ? `<em class="chc-badge">${heroNoteCount}</em>` : ''}
                 </button>
                 <button type="button" class="chc-ico${openWords ? ' on' : ''}${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Власть, слова и обещания${oathOpen ? ` (${oathOpen} в силе)` : ''}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
@@ -86977,24 +87257,36 @@ const CAMP_HUD = (() => {
         </div>`;
     }
 
-    // 4. Bottom-Right 4-Season Parchment Time Medallion (concept-v2/01-explore-clean.jpg)
+    // 4. Bottom-Right Live 4-Button Time Dock (Council #1 — Q1): ⏸ Пауза · ▶ 1× · ▶▶ 3× · ▶▶▶ 12×
     const timeDock = $('campTimeDock');
     if (timeDock) {
-      // ИВ3 «Время слушается игрока»: three buttons and nothing else — «Пауза», «Идти», «До следующей сцены». The round
-      // dial (a second «Пуск») and «Прожить день» are gone from the main screen: the live day stays in the prologue and in
-      // «Утро Рохи и Миро». A pause by the player's hand holds through every card and letter until he presses «Идти».
-      const going = playing && !ffOn;
+      const m1 = !isPaused && curMult === 1;
+      const m3 = !isPaused && curMult === 3;
+      const m12 = !isPaused && curMult === 12;
       const out = typeof SIM.strollCan === 'function' && V3.on && SIM.strollCan(S).ok;
       timeDock.innerHTML = `
         ${out ? `<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg><span>${g && g.home ? 'Выйти в деревню' : 'Выйти к своим'}${strollWaits() ? `<small>Ждут: ${esc(strollWaits())}</small>` : ''}</span></button>` : ''}
-        <div class="ctd-panel ctd-three">
-          <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
-          <div class="ctd-acts" role="group" aria-label="Время">
-            <button type="button" class="ctd-btn${!playing ? ' on' : ''}" data-camp="pause" aria-pressed="${!playing}" title="Остановить время (Пробел). Остановка держится, пока вы сами не нажмёте «Идти»">Пауза</button>
-            <button type="button" class="ctd-btn${going ? ' on' : ''}" data-camp="go" aria-pressed="${going}" title="Время идёт: день — секунда (Пробел)">Идти</button>
-            <button type="button" class="ctd-btn ctd-ff${ffOn ? ' active' : ''}" data-camp="ff" aria-pressed="${ffOn}" title="Быстро до следующей сцены: решения о вашем деле или события вашей семьи. Остальное соберётся в одно письмо">${ffOn ? 'Мотаем до сцены…' : 'До следующей сцены <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>'}</button>
+        <div class="ctd-panel ctd-four${isPaused ? ' is-paused' : ''}">
+          <span class="ctd-season${isPaused ? ' is-paused' : ''}" title="${isPaused ? 'Время на паузе — дни не идут' : `Текущий сезон и год (${curMult}×)`}">${isPaused ? '<i class="ctd-pbadge" aria-hidden="true">⏸</i> ' : ''}${esc(sName)}, г. ${yr}</span>
+          <div class="ctd-acts" role="group" aria-label="Пульт времени">
+            <button type="button" class="ctd-btn ctd-pause${isPaused ? ' on' : ''}" data-camp="pause" data-pace="0" aria-pressed="${isPaused}" title="Остановить время (Пробел). Дни стоят, мир мягко дышит">⏸ Пауза</button>
+            <button type="button" class="ctd-btn ctd-spd${m1 ? ' on' : ''}" data-camp="go" data-pace="1" aria-pressed="${m1}" title="Живой ход: около 2 секунд на день (Пробел)">▶ 1×</button>
+            <button type="button" class="ctd-btn ctd-spd${m3 ? ' on' : ''}" data-camp="pace:3" data-pace="3" aria-pressed="${m3}" title="Рабочий ход: около 1,5 дня в секунду">▶▶ 3×</button>
+            <button type="button" class="ctd-btn ctd-spd${m12 ? ' on' : ''}" data-camp="pace:12" data-pace="12" aria-pressed="${m12}" title="Тихие недели: около 6 дней в секунду. Остановится перед важным сроком">▶▶▶ 12×</button>
           </div>
         </div>`;
+      // Guard against legacy 49-pace.js interval overwriting «▶ 1×» with «Идти» while keeping data-camp="go" compatible
+      const goBtn = timeDock.querySelector('[data-camp="go"]');
+      if (goBtn) {
+        const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+        if (desc && desc.get && desc.set) {
+          Object.defineProperty(goBtn, 'textContent', {
+            configurable: true,
+            get() { return desc.get.call(this); },
+            set(v) { if (v === 'Идти' || v === 'Идти ▸▸') return; desc.set.call(this, v); }
+          });
+        }
+      }
     }
 
     // Keep drawer quick-tabs in sync when in campaign
@@ -87174,12 +87466,20 @@ const CAMP_HUD = (() => {
           }
           return;
         }
-        if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
-          if (act === 'go' && typeof choiceAside === 'function') choiceAside(); // an open question waits aside, not under a running clock
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          if (typeof ffEnd === 'function') ffEnd();
-          if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
-          updateCampaignHud(true);
+        if (act === 'pause') {
+          applyCampSpeed(0);
+          return;
+        }
+        if (act === 'go' || act === 'pace:1') {
+          applyCampSpeed(1);
+          return;
+        }
+        if (act === 'pace:3') {
+          applyCampSpeed(3);
+          return;
+        }
+        if (act === 'pace:12') {
+          applyCampSpeed(12);
           return;
         }
         if (act === 'play') {
@@ -87358,8 +87658,13 @@ const CAMP_HUD = (() => {
         else if (document.body.classList.contains('camp-setup') && !heroOn()) {
           document.body.classList.remove('camp-setup');
         }
+        updateCampaignHud(false);
       }).observe(box, { attributes: true, childList: true, attributeFilter: ['hidden'] });
     }
+
+    document.addEventListener('keydown', ev => {
+      if (ev.key === ' ' && !ev.repeat) setTimeout(() => updateCampaignHud(false), 0);
+    }, true);
 
     // Periodic lightweight sync with world state (350ms, matching ui() cadence)
     setInterval(() => {

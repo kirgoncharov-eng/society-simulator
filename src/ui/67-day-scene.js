@@ -1603,42 +1603,55 @@ const DAY_SCENE = (() => {
         + (linkOf(m.id) === 'aim' ? 260 : linkOf(m.id) ? 160 : 0)
         - dist * 0.5;
       const act = shortVillagerActivity(m, g);
-      let badge = '', cls = 'is-villager', sub = act;
+      // Q2: only 2 clear 3D map signals — golden pin (is-wait = «Ждут ответа») vs quiet tag (is-quiet = «Можно сходить») + plain Russian tooltips
+      let isWait = false, cls = 'is-villager', sub = act, tip = '';
       if (isRival) {
-        badge = '⚔';
-        cls = 'is-villager is-rival';
+        isWait = !!(rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.meet != null));
+        cls = isWait ? 'is-villager is-wait' : 'is-villager is-quiet';
         sub = rival.you
           ? (rival.meet != null ? 'Собирает людей против вас' : rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
           : 'Претендент на власть';
+        tip = `${isWait ? 'Ждут ответа' : 'Можно сходить'}: ${m.name} — ${sub.toLowerCase()}. Нажмите, чтобы открыть карточку`;
       } else if (visit && visit.away) {
-        badge = '↗';
-        cls = 'is-villager is-away';
+        cls = 'is-villager is-quiet';
         sub = capFirst(visit.away);
+        tip = `Можно сходить: ${m.name} — ${visit.away}. Нажмите, чтобы открыть карточку`;
       } else if (need) {
-        badge = '!';
-        cls = 'is-villager is-need';
+        isWait = true;
+        cls = 'is-villager is-wait';
         const needTxt = LIVING_NEED[need.k] || (need.text && need.text.length <= 28 ? need.text.toLowerCase() : 'нужна помощь');
         sub = act && act !== 'В деревне' ? `${act} · ${needTxt}` : capFirst(needTxt);
+        tip = `Ждут ответа: ${m.name} просит помощи (${needTxt}). Нажмите, чтобы открыть карточку`;
       } else if (rYard && rival.level !== 'far') {
-        badge = '⚑';
-        cls = 'is-villager is-waver';
+        cls = 'is-villager is-quiet';
         sub = rYard.thin ? `Едва уходит к ${rival.name}` : `За ${rival.name}`;
+        tip = `Можно сходить: ${m.name} склоняется к ${rival.name} — можно поговорить или помочь. Нажмите, чтобы открыть карточку`;
       } else if (isAlly) {
-        badge = '★';
-        cls = 'is-villager is-ally';
+        cls = 'is-villager is-quiet';
         sub = act && act !== 'В деревне' ? `За вас · ${act.toLowerCase()}` : 'За вас на сходе';
+        tip = `Можно сходить: ${m.name} поддерживает вас на сходе. Нажмите, чтобы открыть карточку`;
       } else if (isWaver) {
-        badge = '⚖';
-        cls = 'is-villager is-waver';
+        cls = 'is-villager is-quiet';
         sub = act && act !== 'В деревне' ? `Колеблется · ${act.toLowerCase()}` : 'Колеблется';
+        tip = `Можно сходить: ${m.name} ещё не определился на сходе — можно поговорить или помочь`;
       } else if (pastCue) {
+        cls = 'is-villager is-quiet';
         sub = act && act !== 'В деревне' ? `${pastCue} · ${act.toLowerCase()}` : pastCue;
+        tip = `Можно сходить: ${m.name} (${pastCue.toLowerCase()}). Нажмите, чтобы открыть карточку`;
       }
       const link = linkOf(m.id);
-      if (link === 'aim') { cls += ' is-deed'; if (!badge) { badge = '◆'; sub = act && act !== 'В деревне' ? `По вашему делу · ${act.toLowerCase()}` : 'По вашему делу'; } }
-      else if (link) cls += ' is-deed';
-      else if (!badge && !pastCue) cls += ' is-calm';
-      scored.push({ a: m, prio, badge, cls, sub });
+      if (link === 'aim') {
+        isWait = true;
+        cls = 'is-villager is-wait';
+        if (!sub || sub === act) sub = act && act !== 'В деревне' ? `По вашей цели · ${act.toLowerCase()}` : 'По вашей цели';
+        if (!tip) tip = `Ждут ответа: ${m.name} связан с вашей целью. Нажмите, чтобы открыть карточку`;
+      } else if (link) {
+        cls = 'is-villager is-quiet';
+      } else if (!isWait) {
+        cls = 'is-villager is-quiet';
+      }
+      if (!tip) tip = `Можно сходить: ${m.name}${act ? ` (${act.toLowerCase()})` : ''}. Нажмите, чтобы открыть карточку`;
+      scored.push({ a: m, prio, isWait, cls, sub, tip });
     }
     scored.sort((x, y) => y.prio - x.prio || x.a.id - y.a.id);
     const items = scored.slice(0, 8);
@@ -1716,7 +1729,7 @@ const DAY_SCENE = (() => {
         const hPos = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
         if (hPos) {
           shownIds.add(h.id);
-          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hPos.x.toFixed(0)}px;top:${hPos.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
+          parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hPos.x.toFixed(0)}px;top:${hPos.y.toFixed(0)}px" title="Вы — ваш герой${heroSub ? ` (${esc(heroSub)})` : ''}. Нажмите, чтобы вернуть камеру к себе">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b>${heroSub ? `<span>${esc(heroSub)}</span>` : ''}
           </button>`);
         }
@@ -1738,7 +1751,7 @@ const DAY_SCENE = (() => {
       if (!pos) continue;
       shownIds.add(c.a.id);
       neighborShown++;
-      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px">
+      parts.push(`<button type="button" class="ds-pin is-quiet${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="Можно сходить: ${esc(c.a.name)} трудится на общем поле. Нажмите, чтобы подсобить">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
       </button>`);
     }
@@ -1755,10 +1768,10 @@ const DAY_SCENE = (() => {
         if (!pos) continue;
         shownIds.add(item.a.id);
         neighborShown++;
-        const markHtml = item.badge
-          ? `<i class="ds-pin-badge">${item.badge}</i>`
-          : '<i class="ds-pin-dot"></i>';
-        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="Открыть карточку жителя">
+        const markHtml = item.isWait
+          ? '<i class="ds-pin-badge is-gold" aria-hidden="true">✦</i>'
+          : '<i class="ds-pin-dot" aria-hidden="true"></i>';
+        parts.push(`<button type="button" class="ds-pin ${item.cls}" data-ds-villager="${item.a.id}" style="left:${pos.x.toFixed(0)}px;top:${pos.y.toFixed(0)}px" title="${esc(item.tip)}">
           ${markHtml}<b>${esc(item.a.name)}</b><span>${esc(item.sub)}</span>
         </button>`);
       }
@@ -1778,7 +1791,7 @@ const DAY_SCENE = (() => {
       const sp = projectWorld(pv.spot.x, pv.spot.y, 4.6);
       if (sp) {
         const tagTxt = pv.opt && Number.isFinite(pv.opt.until) ? `Выбранный лес · до ${fmtMin(pv.opt.until)}` : 'Выбранный лес';
-        parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(tagTxt)}</div>`);
+        parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px" title="Выбранная вами лесосека на сегодня">${esc(tagTxt)}</div>`);
       }
     }
     // Floating timber stack label / fresh delivery pulse beside hero's shelter
@@ -1800,7 +1813,7 @@ const DAY_SCENE = (() => {
           if (!hit(py + 28) && py + 28 <= hPin - botSafe) py += 28;
           else if (!hit(py - 28) && py - 28 >= topSafe) py -= 28;
         }
-        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px">${esc(lbl)}</div>`);
+        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px" title="Ваш запас брёвен на собственную избу: ${esc(totStr)} из ${needN} возов">${esc(lbl)}</div>`);
       }
     }
 

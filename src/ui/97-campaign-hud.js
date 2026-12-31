@@ -216,6 +216,58 @@ const CAMP_HUD = (() => {
   let campKey = '';
   let menuOpen = false;
   let slotsModalOpen = false;
+  let campSpeed = 1; // 1 | 3 | 12 (fallback when Claude's speed controller isn't merged yet)
+  const CAMP_SPEED_MS = { 1: 2000, 3: 667, 12: 167 };
+
+  function readCampSpeed() {
+    if (typeof getCampSpeed === 'function') {
+      const s = +getCampSpeed();
+      if (s === 1 || s === 3 || s === 12) return s;
+    }
+    if (typeof PACE !== 'undefined' && typeof PACE.speed === 'number' && (PACE.speed === 1 || PACE.speed === 3 || PACE.speed === 12)) {
+      return PACE.speed;
+    }
+    if (typeof CHOICE !== 'undefined' && typeof CHOICE.speed === 'number' && (CHOICE.speed === 1 || CHOICE.speed === 3 || CHOICE.speed === 12)) {
+      return CHOICE.speed;
+    }
+    if (typeof CHOICE !== 'undefined' && CHOICE.ff) return 12;
+    return campSpeed;
+  }
+
+  function applyCampSpeed(mult) {
+    if (typeof setCampSpeed === 'function') {
+      setCampSpeed(mult);
+      updateCampaignHud(true);
+      return;
+    }
+    if (typeof PACE !== 'undefined' && typeof PACE.set === 'function') {
+      PACE.set(mult);
+      updateCampaignHud(true);
+      return;
+    }
+    if (mult === 0) {
+      if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+      if (typeof ffEnd === 'function') ffEnd();
+      if (playing) $('play')?.click();
+      else if (typeof holdTime === 'function') holdTime(true);
+      updateCampaignHud(true);
+      return;
+    }
+    const target = mult === 12 ? 12 : mult === 3 ? 3 : 1;
+    campSpeed = target;
+    if (typeof choiceAside === 'function') choiceAside();
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+    if (typeof ffEnd === 'function') ffEnd('days');
+    if (typeof campDayMs !== 'undefined' && campDayMs >= 150) {
+      campDayMs = CAMP_SPEED_MS[target];
+    }
+    if (typeof effectiveMode !== 'undefined' && effectiveMode !== 'days' && typeof speedTo === 'function') {
+      speedTo('days');
+    }
+    if (!playing) $('play')?.click();
+    else if (typeof holdTime === 'function') holdTime(false);
+    updateCampaignHud(true);
+  }
 
   function shouldShowTitleOnBoot() {
     try {
@@ -406,8 +458,8 @@ const CAMP_HUD = (() => {
     const asks = (S.hero && S.hero.asks) || [];
     const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
     const lbl = d && typeof SEASON_WORK !== 'undefined' && SEASON_WORK[d.args.opt];
-    if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Дело на сезон начнётся на рассвете' };
-    return { text: 'Ждёт дела', tip: 'Нажмите «До следующей сцены» или откройте «Дела и род»' };
+    if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Работа на сезон начнётся на рассвете' };
+    return { text: 'Нет работы', tip: 'Выберите работу сезона в разделе «Ждут ответа» или откройте вкладку «Герой»' };
   }
 
   function activeCampaignSpeed() {
@@ -430,9 +482,15 @@ const CAMP_HUD = (() => {
       document.body.classList.remove('camp-setup');
       closeTitleScreen(false);
       document.body.classList.add('drawer-closed');
+      // Default 1× pace (~2 s/day) when Claude's pace controller is not yet merged and tests haven't overridden dayMs
+      if (typeof setCampSpeed !== 'function' && !(typeof PACE !== 'undefined' && typeof PACE.set === 'function')
+        && typeof campDayMs !== 'undefined' && campDayMs === 1000) {
+        campDayMs = CAMP_SPEED_MS[1];
+      }
       if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
     } else if (!isCamp && campWasOn) {
       campWasOn = false;
+      document.body.classList.remove('camp-paused');
       if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
     }
 
@@ -453,6 +511,10 @@ const CAMP_HUD = (() => {
     const famCount = (a.spouse ? 1 : 0) + k.grown.length + k.small.length;
     const toast = typeof GUIDE !== 'undefined' ? (GUIDE.toast || '') : '';
     const ffOn = typeof CHOICE !== 'undefined' && !!CHOICE.ff;
+    const focusOpen = !!($('focus') && !$('focus').hidden);
+    const isPaused = !playing || focusOpen;
+    const curMult = readCampSpeed();
+    document.body.classList.toggle('camp-paused', isPaused);
     const spKey = activeCampaignSpeed();
     const wKey = currentWeatherKey();
     const yr = Math.floor(S.tick / 360);
@@ -496,7 +558,7 @@ const CAMP_HUD = (() => {
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
-      work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
+      work.text, work.tip, roof.text, famCount, toast, playing, isPaused, curMult, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, typeof HERO_UI !== 'undefined' ? HERO_UI.subtab : '', menuOpen, atYard, V3.on ? strollWaits() + SIM.strollCan(S).ok : ''
     ].join('|');
 
@@ -509,15 +571,15 @@ const CAMP_HUD = (() => {
     const ribbon = $('campRibbon');
     if (ribbon) {
       if (g && g.home) {
-        ribbon.innerHTML = `<button type="button" class="cr-banner" data-camp="village" title="Перейти к деревне и её истории">
-          <span class="cr-name">${esc(g.name)}</span><span class="cr-dot">·</span><span class="cr-pop">${g.members.length}</span>
+        ribbon.innerHTML = `<button type="button" class="cr-banner" data-camp="village" title="Перейти к деревне и её истории · жителей: ${g.members.length}">
+          <span class="cr-name">${esc(g.name)}</span><span class="cr-dot">·</span><span class="cr-pop" title="Взрослых жителей в деревне">${g.members.length}</span>
         </button>`;
       } else if (g) {
-        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Община ищет место для деревни">
-          <span class="cr-name">«${esc(g.name)}» в пути</span><span class="cr-dot">·</span><span class="cr-pop">${g.members.length}</span>
+        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Община ищет место для деревни · людей: ${g.members.length}">
+          <span class="cr-name">«${esc(g.name)}» в пути</span><span class="cr-dot">·</span><span class="cr-pop" title="Людей в общине">${g.members.length}</span>
         </button>`;
       } else {
-        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow"><span class="cr-name">Свободный путь</span></button>`;
+        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Вы живёте сами по себе — без деревни"><span class="cr-name">Свободный путь</span></button>`;
       }
     }
 
@@ -555,12 +617,6 @@ const CAMP_HUD = (() => {
           <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>
         </button>`);
       }
-      if (openOrds > 0) {
-        const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
-        pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
-          <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
-        </button>`);
-      }
       if (pills.length > 2) pills.length = 2; // review 8: the first two; the rest stand in the hero's drawer
       if (toast) pills.push(`<div class="ca-toast">✓ ${esc(toast)}</div>`);
       alerts.innerHTML = pills.join('');
@@ -569,9 +625,13 @@ const CAMP_HUD = (() => {
     // 2. Top-Right Date, Weather & Compact Menu
     const clockEl = $('campTopRight');
     if (clockEl) {
+      const dateTip = isPaused
+        ? `${currentWeatherTitle()} · Время на паузе — дни не идут`
+        : `${currentWeatherTitle()} · Время идёт (${curMult}×)`;
       clockEl.innerHTML = `
-        <div class="ctr-date" title="${esc(currentWeatherTitle())}">
-          <span class="ctr-w">${WEATHER_SVG[wKey] || WEATHER_SVG.clear}</span>
+        <div class="ctr-date${isPaused ? ' is-paused' : ''}" title="${esc(dateTip)}">
+          ${isPaused ? '<span class="ctr-pause" aria-label="Пауза" title="Время остановлено — дни не идут">⏸</span>' : ''}
+          <span class="ctr-w" title="Погода: ${esc(currentWeatherTitle())}">${WEATHER_SVG[wKey] || WEATHER_SVG.clear}</span>
           <span class="ctr-txt"><b>Год ${yr}</b> · ${esc(sName)}${clk ? ` <small>${esc(clk)}</small>` : ''}</span>
         </div>
         <div class="ctr-tools">
@@ -628,9 +688,14 @@ const CAMP_HUD = (() => {
       }
 
       hud.classList.toggle('has-roof', !!roofProgHtml);
-      hud.classList.toggle('has-intents', drafts > 0);
+      hud.classList.remove('has-intents');
+      const heroNoteCount = drafts + openOrds;
+      const heroBtnTip = [
+        'Мой герой: работа, семья, приказы и права',
+        drafts > 0 ? `на рассвет записано: ${drafts}` : '',
+        openOrds > 0 ? `приказов главы: ${openOrds}` : ''
+      ].filter(Boolean).join(' · ');
       heroCard.innerHTML = `
-        ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">
           <button type="button" class="chc-port" data-camp="follow" title="Перейти камерой к двору героя (C)">${portHtml}<span class="chc-you">Вы</span></button>
           <div class="chc-info">
@@ -645,19 +710,20 @@ const CAMP_HUD = (() => {
               <span class="chc-r${roof.warn ? ' warn' : ''}" title="${esc(roof.tip)}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>${esc(roof.text)}
               </span>
-              <span class="chc-r" title="Семья и наследники">
+              <span class="chc-r" title="Семья и наследники: после смерти героя вы продолжите род за взрослым ребёнком">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>${esc(famTxt)}
               </span>
             </div>
             ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
-                ? `<button type="button" class="chc-now is-act" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'На завтра' : 'Дело'}:</em> <span>${esc(work.text)}</span><b>${pendingWork() ? 'ждёт' : 'сменить'}</b></button>`
-                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><span>${esc(work.text)}</span></button>` }
+                ? `<button type="button" class="chc-now is-act" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'На завтра' : 'Работа сезона'}:</em> <span>${esc(work.text)}</span><b>${pendingWork() ? 'ждёт' : 'сменить'}</b></button>`
+                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><em>Работа сезона:</em> <span>${esc(work.text)}</span></button>` }
               <div class="chc-btns">
-                <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
+                <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="${esc(heroBtnTip)}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
                   <span>Герой</span>
+                  ${heroNoteCount > 0 ? `<em class="chc-badge">${heroNoteCount}</em>` : ''}
                 </button>
                 <button type="button" class="chc-ico${openWords ? ' on' : ''}${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Власть, слова и обещания${oathOpen ? ` (${oathOpen} в силе)` : ''}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
@@ -678,24 +744,36 @@ const CAMP_HUD = (() => {
         </div>`;
     }
 
-    // 4. Bottom-Right 4-Season Parchment Time Medallion (concept-v2/01-explore-clean.jpg)
+    // 4. Bottom-Right Live 4-Button Time Dock (Council #1 — Q1): ⏸ Пауза · ▶ 1× · ▶▶ 3× · ▶▶▶ 12×
     const timeDock = $('campTimeDock');
     if (timeDock) {
-      // ИВ3 «Время слушается игрока»: three buttons and nothing else — «Пауза», «Идти», «До следующей сцены». The round
-      // dial (a second «Пуск») and «Прожить день» are gone from the main screen: the live day stays in the prologue and in
-      // «Утро Рохи и Миро». A pause by the player's hand holds through every card and letter until he presses «Идти».
-      const going = playing && !ffOn;
+      const m1 = !isPaused && curMult === 1;
+      const m3 = !isPaused && curMult === 3;
+      const m12 = !isPaused && curMult === 12;
       const out = typeof SIM.strollCan === 'function' && V3.on && SIM.strollCan(S).ok;
       timeDock.innerHTML = `
         ${out ? `<button type="button" class="ctd-walk" data-stroll title="Пройти по деревне самому: подойти к людям, поговорить, помочь (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12 8l-3 5 4 3 1 5M12 8l4 3 3 1M9 13l-3 7M9 9L6 11"/></svg><span>${g && g.home ? 'Выйти в деревню' : 'Выйти к своим'}${strollWaits() ? `<small>Ждут: ${esc(strollWaits())}</small>` : ''}</span></button>` : ''}
-        <div class="ctd-panel ctd-three">
-          <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
-          <div class="ctd-acts" role="group" aria-label="Время">
-            <button type="button" class="ctd-btn${!playing ? ' on' : ''}" data-camp="pause" aria-pressed="${!playing}" title="Остановить время (Пробел). Остановка держится, пока вы сами не нажмёте «Идти»">Пауза</button>
-            <button type="button" class="ctd-btn${going ? ' on' : ''}" data-camp="go" aria-pressed="${going}" title="Время идёт: день — секунда (Пробел)">Идти</button>
-            <button type="button" class="ctd-btn ctd-ff${ffOn ? ' active' : ''}" data-camp="ff" aria-pressed="${ffOn}" title="Быстро до следующей сцены: решения о вашем деле или события вашей семьи. Остальное соберётся в одно письмо">${ffOn ? 'Мотаем до сцены…' : 'До следующей сцены <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>'}</button>
+        <div class="ctd-panel ctd-four${isPaused ? ' is-paused' : ''}">
+          <span class="ctd-season${isPaused ? ' is-paused' : ''}" title="${isPaused ? 'Время на паузе — дни не идут' : `Текущий сезон и год (${curMult}×)`}">${isPaused ? '<i class="ctd-pbadge" aria-hidden="true">⏸</i> ' : ''}${esc(sName)}, г. ${yr}</span>
+          <div class="ctd-acts" role="group" aria-label="Пульт времени">
+            <button type="button" class="ctd-btn ctd-pause${isPaused ? ' on' : ''}" data-camp="pause" data-pace="0" aria-pressed="${isPaused}" title="Остановить время (Пробел). Дни стоят, мир мягко дышит">⏸ Пауза</button>
+            <button type="button" class="ctd-btn ctd-spd${m1 ? ' on' : ''}" data-camp="go" data-pace="1" aria-pressed="${m1}" title="Живой ход: около 2 секунд на день (Пробел)">▶ 1×</button>
+            <button type="button" class="ctd-btn ctd-spd${m3 ? ' on' : ''}" data-camp="pace:3" data-pace="3" aria-pressed="${m3}" title="Рабочий ход: около 1,5 дня в секунду">▶▶ 3×</button>
+            <button type="button" class="ctd-btn ctd-spd${m12 ? ' on' : ''}" data-camp="pace:12" data-pace="12" aria-pressed="${m12}" title="Тихие недели: около 6 дней в секунду. Остановится перед важным сроком">▶▶▶ 12×</button>
           </div>
         </div>`;
+      // Guard against legacy 49-pace.js interval overwriting «▶ 1×» with «Идти» while keeping data-camp="go" compatible
+      const goBtn = timeDock.querySelector('[data-camp="go"]');
+      if (goBtn) {
+        const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+        if (desc && desc.get && desc.set) {
+          Object.defineProperty(goBtn, 'textContent', {
+            configurable: true,
+            get() { return desc.get.call(this); },
+            set(v) { if (v === 'Идти' || v === 'Идти ▸▸') return; desc.set.call(this, v); }
+          });
+        }
+      }
     }
 
     // Keep drawer quick-tabs in sync when in campaign
@@ -875,12 +953,20 @@ const CAMP_HUD = (() => {
           }
           return;
         }
-        if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
-          if (act === 'go' && typeof choiceAside === 'function') choiceAside(); // an open question waits aside, not under a running clock
-          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
-          if (typeof ffEnd === 'function') ffEnd();
-          if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
-          updateCampaignHud(true);
+        if (act === 'pause') {
+          applyCampSpeed(0);
+          return;
+        }
+        if (act === 'go' || act === 'pace:1') {
+          applyCampSpeed(1);
+          return;
+        }
+        if (act === 'pace:3') {
+          applyCampSpeed(3);
+          return;
+        }
+        if (act === 'pace:12') {
+          applyCampSpeed(12);
           return;
         }
         if (act === 'play') {
@@ -1059,8 +1145,13 @@ const CAMP_HUD = (() => {
         else if (document.body.classList.contains('camp-setup') && !heroOn()) {
           document.body.classList.remove('camp-setup');
         }
+        updateCampaignHud(false);
       }).observe(box, { attributes: true, childList: true, attributeFilter: ['hidden'] });
     }
+
+    document.addEventListener('keydown', ev => {
+      if (ev.key === ' ' && !ev.repeat) setTimeout(() => updateCampaignHud(false), 0);
+    }, true);
 
     // Periodic lightweight sync with world state (350ms, matching ui() cadence)
     setInterval(() => {
