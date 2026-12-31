@@ -165,8 +165,23 @@ function logisticsView(S, g) {
     shops.push({ bid: b.id, kind: b.kind, name: SHOP_NAME[b.kind], x: b.x, y: b.y,
       ownerId: b.owner.id, isHero: S.hero?.id === b.owner.id, state: b.state,
       processedSeason: v?.processedSeason || 0, earnedSeason: v?.earnedSeason || 0,
-      managerName: v ? manager : manager ? S._a.get(manager.who)?.name || null : null, idleWhy: v?.idleWhy || '' });
+      managerName: v ? manager : manager ? S._a.get(manager.who)?.name || null : null, idleWhy: v?.idleWhy || '',
+      ...(b.familyWork ? { supply: b.supply ? structuredClone(b.supply) : null, marketOrder: b.marketOrder ? {...b.marketOrder} : null,
+        lastSupply: b.lastSupply ? {...b.lastSupply} : null, fuelStock: b.fuelStock || 0, cash: b.cash || 0, lifetime: v.lifetime } : {}) });
     const batch = b.lastBatch, op = v && familyOperator(S, g, b);
+    const trip=b.supply?.trip, supplier=b.supply && S._a.get(b.supply.who), neighbor=trip && S._g.get(trip.to);
+    if(trip && supplier?.visit?.why==='familySupply' && neighbor?.home) {
+      const there=point(neighbor.home,neighbor.name);
+      add(trip.back && trip.amount>0 ? b.supply.kind==='wool'?'wool':'fish' : 'trade',
+        trip.back?there:home,trip.back?home:there,1,trip.back?'Сырьё в пути к делу':'Поставщик идёт за сырьём');
+    }
+    const supply = b.lastSupply;
+    if (supply && S.tick-supply.t<7 && supply.amount>0) {
+      const worker = supply.who && S._a.get(supply.who);
+      const source = supply.kind==='freshFood' ? foodStore : home;
+      add(supply.kind==='freshFood'?'fish':supply.kind==='wool'?'wool':'wood', source, place(b), 1,
+        'Поставка сырья в дело' + (worker ? ' — '+worker.name : ''));
+    }
     if (batch?.processed > 0 && S.tick - batch.t < 30 && op?.worker && !g.thin) {
       const at = place(b);
       if (b.kind === 'smokehouse') {

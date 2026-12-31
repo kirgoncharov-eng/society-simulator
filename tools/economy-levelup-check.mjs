@@ -1,6 +1,7 @@
 // Stock at each month end. Fork the same island to play an ordinary free adult.
 // No orders, added resources or hand-picked prosperous households in the control.
 import assert from 'node:assert/strict';
+import { mapOrder } from './by-map.mjs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -13,7 +14,7 @@ const require = createRequire(import.meta.url), M = require('../dist/sim.cjs');
 const temp = mkdtempSync(join(tmpdir(), 'phase-b-'));
 const internal = join(temp, 'sim.cjs');
 writeFileSync(internal, readFileSync(new URL('../dist/sim.cjs', import.meta.url), 'utf8').replace(
-  'return { logisticsView,', 'return { _check: { foodSpoilage, businessCmd, familyFairTrade, familyNeighborSale, familyCargoDeliver, removeAgent, tavernMonth }, logisticsView,'));
+  'return { logisticsView,', 'return { _check: { foodSpoilage, businessCmd, familyFairTrade, familyNeighborSale, familyCargoDeliver, removeAgent, tavernMonth, familySupplyDay }, logisticsView,'));
 const T = require(internal);
 rmSync(temp, { recursive: true, force: true });
 const F = T._check;
@@ -83,6 +84,55 @@ function checkConversion(world, gid, bid) {
   const manager = S._a.get(hand.id);
   a.visit = { g: other.id, x: other.home.x, y: other.home.y };
   const snapshot = T.serialize(S), control = T.restore(snapshot), cg = control._g.get(gid), cb = cg.builds.find(x => x.id === bid);
+  // Q4: explicit raw purchase, a forged quote, recurring delivery, and pure views.
+  if (isSmoke || cloth) {
+    const Q = T.restore(snapshot), qg = Q._g.get(gid), qb = qg.builds.find(x => x.id === bid),
+      qa = Q._a.get(a.id), qm = Q._a.get(manager.id);
+    delete qa.visit;
+    const field = isSmoke ? 'freshFood' : 'wool', product = isSmoke ? 'curedFood' : 'cloth';
+    const command = op => T.heroBusiness(Q).owned.find(x => x.bid === bid).actions.find(x => x.cmd.args.op === op)?.cmd.args;
+    const cash = () => qg.grain + qa.wealth + qm.wealth;
+    const raw = qg[field], goods = qg[product], beforeCash = cash(), wood = qg.wood;
+    const purchase = command('procure'); assert.ok(purchase);
+    assert.equal(F.businessCmd(Q, {...purchase, amount: purchase.amount+1}).ok, false);
+    assert.ok(F.businessCmd(Q,purchase).ok);
+    near(qg[field], raw-purchase.amount); near(qg[product],goods+purchase.amount*(isSmoke?1:2));
+    near(cash(),beforeCash); near(qg.wood,wood-(isSmoke?purchase.amount*0.1:0));
+    assert.ok(!F.businessCmd(Q,purchase).ok);
+    const supplier = qg.members.map(id=>Q._a.get(id)).find(m=>m!==qa&&m!==qm&&m.age>=18&&!m.bond&&!m.thrall&&!m.captive&&m.id!==qg.leader);
+    assert.ok(supplier); supplier.job=cloth?'herd':'fish'; supplier.trust[qa.id]=0.5;
+    const deal = T.heroBusiness(Q).owned.find(x=>x.bid===bid).actions.find(x=>x.cmd.args.op==='supply'&&x.cmd.args.who===supplier.id);
+    assert.ok(deal, 'нет договора с доступным поставщиком '+b.kind);
+    {
+      assert.ok(F.businessCmd(Q,deal.cmd.args).ok);
+      Q.tick+=7; const raw0=qg[field], cash0=cash()+supplier.wealth, p0=qb.processed;
+      F.familySupplyDay(Q,qa,qg,qb);
+      assert.ok(qb.processed>p0); assert.ok(qg[field]<raw0);
+      near(cash()+supplier.wealth,cash0);
+      const after=T.serialize(Q); F.familySupplyDay(Q,qa,qg,qb); assert.equal(T.serialize(Q),after);
+      checkLogistics(Q,qg); assert.ok(qb.familyBook.total.purchased>0 && qb.lastSupply.who===supplier.id);
+      if (isSmoke) {
+        // No local catch: actual journey, real stock at the far end, then real cargo home.
+        const dest=Q._g.get(other.id);
+        qg.treasury-=qg.freshFood; qg.freshFood=0;
+        dest.thin=0; dest.grain=dest.members.length*5+30; dest.freshFood=8; dest.curedFood=0; dest.treasury=dest.grain+8;
+        // This fixture starts at the destination of an already approved trip.
+        // Coordinates model arrival; the integration replay below uses only real steps.
+        supplier.visit={g:dest.id,x:dest.home.x,y:dest.home.y,t0:Q.tick,why:'familySupply'};
+        supplier.x=dest.home.x; supplier.y=dest.home.y; qb.supply.trip={to:dest.id,t:Q.tick,back:false,amount:0};
+        const total=()=>qg.treasury+dest.treasury+qa.wealth+qm.wealth+supplier.wealth+(qb.supply.trip?.amount||0);
+        const all=total(), old=dest.freshFood;
+        F.familySupplyDay(Q,qa,qg,qb);
+        assert.ok(qb.supply.trip.amount>0); near(old-dest.freshFood,qb.supply.trip.amount); near(total(),all);
+        supplier.x=qg.home.x;supplier.y=qg.home.y;
+        const p=qb.processed;F.familySupplyDay(Q,qa,qg,qb);
+        assert.ok(qb.processed>p); near(total(),all); assert.ok(!qb.supply.trip);
+        const closed=T.serialize(Q);F.familySupplyDay(Q,qa,qg,qb);assert.equal(T.serialize(Q),closed);
+        checkLogistics(Q,qg);
+      }
+    }
+  }
+
   control.hero.shops = [];
   const money = () => a.wealth + manager.wealth + g.treasury;
   const prev = { processed: b.processed, earned: b.earned, paid: b.familyBook.total.paid, money: money(), cloth: g.cloth, wool: g.wool, aw: a.wealth, mw: manager.wealth };
@@ -243,6 +293,115 @@ function business(world, seed, index) {
   checkConversion(S, gid, bid);
   kinds.add(kind);
 }
+function runMidgame(seed,role,exact=false,policy='batch') {
+const S=M.newWorld(seed,{}), out={seed,role,model:M.MODEL.v,cards:[],halts:[],orders:[],shops:[],heirs:[],annual:[],foundBlocks:{},errors:[],death:null};
+const pre=role==='owner'?1080:role.startsWith('heir')?9000:6;
+while(S.tick<pre)M.step(S);
+const home=a=>S._g.get(a.group), kids=id=>S.agents.filter(a=>(a.mother===id||a.father===id||a.parents?.includes(id))&&a.age>=16).sort((a,b)=>b.age-a.age||a.id-b.id), eligible=a=>a.age>=18&&home(a)?.home&&!a.captive&&!a.thrall&&!a.bond&&!a.car&&!a.war;
+let h;
+if(role==='owner'){
+ for(const a of S.agents.filter(a=>eligible(a)&&home(a).leader!==a.id).sort((a,b)=>b.wealth-a.wealth||a.id-b.id)){M.setHero(S,a.id);S.hero.decide=1;if(M.businessCanFound(S).some(x=>x.cmd)){h=a;break;}}
+}else if(role==='heirshop'){
+ const pool=S.agents.filter(a=>eligible(a)&&home(a).leader!==a.id&&kids(a.id).length&&a.life-a.age>=2&&a.life-a.age<=12).sort((a,b)=>(a.life-a.age)-(b.life-b.age)||a.id-b.id);
+ for(const a of pool){M.setHero(S,a.id);S.hero.decide=1;if(M.businessCanFound(S).some(x=>x.cmd)){h=a;break;}}
+}else if(role==='heir'){
+ h=S.agents.filter(a=>eligible(a)&&kids(a.id).length).sort((a,b)=>(a.life-a.age)-(b.life-b.age)||a.id-b.id)[0];
+}else h=S.agents.filter(a=>a.group&&a.age>=18&&a.age<34&&(role==='chief'?a.role==='leader':a.role!=='leader'&&a.spouse)).sort((a,b)=>a.age-b.age||a.id-b.id)[0];
+if(!h)throw Error('no hero'); M.setHero(S,h.id); const start=S.tick; out.start={tick:start,id:h.id,name:h.name,age:h.age,life:h.life,group:h.group,role:h.role,wealth:h.wealth,children:kids(h.id).map(x=>x.id)};
+let lastAlive, checkedReturn=false; let n=0, end=start+7200, pending=[], seen=new Set(), stops=new Set(), last=new Map(), initialFound=false, inherited=false, yStart=start;
+const cmd=(kind,args,log=true)=>{const id=`diag${++n}`,ok=M.queueDayIntent(S,{id,day:S.tick,revision:1,kind,args});if(ok)pending.push({id,t:S.tick,kind,args,log});else if(log)out.orders.push({t:S.tick,kind,op:args.op,k:args.kind||args.k,ok:false,why:'queue rejected'});return ok;};
+const snapshot=()=>{const a=S._a.get(S.hero.id);return {id:S.hero.id,group:a?.group,role:a?.role,age:a?.age,wealth:a?.wealth,house:a?.house,mem:Object.keys(S.hero.mem||{}).length,ev:Object.keys(S.hero.ev||{}).length,task:S.hero.task?.k,aim:S.hero.aim?.key??S.hero.aim,logs:S.hero.logs||0,shops:S.groups.flatMap(g=>(g.builds||[]).filter(b=>b.familyWork&&b.owner?.id===S.hero.id).map(b=>({g:g.id,id:b.id,k:b.kind,state:b.state,p:b.processed,e:b.earned,book:b.familyBook?.total,rep:b.familyBook?.reputation,absentee:!!b.absentee}))),craft:S.hero.craft?{sales:S.hero.craft.sales,folk:S.hero.craft.folk?.length,buyer:S.hero.craft.buyer,legacy:!!S.hero.craft.legacy,levy:!!S.hero.craft.levy,pupil:!!S.hero.craft.pupil}:null,managers:S.hero.shops?.length||0,line:S.hero.line?.length||0};};
+cmd('decide',{on:true});
+for(;S.tick<end && (!exact || S.tick<=10942);){
+ if(S.hero.dead){const k=kids(S.hero.id)[0];const before=snapshot();if(!k){out.death={tick:S.tick,hero:S.hero.id,children:S.kids.filter(k=>k.mo===S.hero.id||k.fa===S.hero.id).length};break;}const t=S.tick; M.setHero(S,k.id,true); const after=snapshot();out.heirs.push({t,before,lastAlive,after});cmd('decide',{on:true});if(role.startsWith('heir')&&!inherited){inherited=true;yStart=t;end=t+7200;}}
+ const a=S._a.get(S.hero.id); if(!a)throw Error('no living hero');
+ const g=home(a), H=S.hero;
+ if((S.tick-yStart)%360===0||!out.annual.length)out.annual.push({t:S.tick,...snapshot(),village:g?.members.length});
+ for(const t of H.halts||[]){const id=H.id+':'+t;if(!stops.has(id)){stops.add(id);out.halts.push({t,grave:(H.graves||[]).includes(t)});}}
+ for(const x of M.heroAsks(S).asks){if(x.sent)continue; const sc=S.scenes?.open.find(q=>q.ask===x.id),key=sc?.key||x.k, token=H.id+':'+x.id; if(!seen.has(token)){seen.add(token);out.cards.push({t:S.tick,opened:sc?.t??S.tick,hero:H.id,key,title:x.title,side:!!x.side});}
+  const o=x.opts.find(o=>o[0]===(x.k==='season'?'roof':x.def))||x.opts[0];if(o)cmd('answer',{ask:x.id,opt:o[0],keep:x.k==='season'},false);
+ }
+ // Every month make a legal business action; owner prioritizes the existing operation; other roles try founding too, unless chief.
+ if(H.decide&&(S.tick%30===12||role==='owner'&&!initialFound||(!exact&&(!role.startsWith('heir')||inherited)&&S.tick%7===2))){
+   const v=M.heroBusiness(S), owned=v.owned.filter(b=>b.state!=='building');
+   if(v.owned.length===0&&g?.home&&(S.tick%30===12||role==='owner'&&!initialFound)){const f=M.businessCanFound(S), row=f.filter(x=>x.cmd&&(exact||!initialFound||x.income>0)).sort((a,b)=>b.income-a.income)[0];if(row){cmd(row.cmd.kind,row.cmd.args);initialFound=true;}else {initialFound=true;for(const x of f)out.foundBlocks[x.no]=(out.foundBlocks[x.no]||0)+1;}}
+   else if(owned.length){
+     const after=!exact&&(!role.startsWith('heir')||inherited), b=owned.find(b=>!b.manager&&b.hands.some(m=>m.share))||owned.find(b=>b.expand);
+     let c=b?.expand||b?.hands.find(m=>m.share)?.share;
+     if(after && !c) {
+       const actions=owned.flatMap(b=>b.actions||[]); 
+       const priority=policy==='contract'?['return','collect','supply','buyFuel','procure','batch','serve','upkeep','market']:['return','collect','procure','batch','serve','supply','market','upkeep','buyFuel'];
+       c=priority.map(op=>actions.find(x=>x.cmd.args.op===op)?.cmd).find(Boolean);
+     }
+     if(policy==='niche' && after && !c && g?.home && v.owned.length<2 && S.tick%30===12) {
+       const row=M.businessCanFound(S).filter(x=>x.cmd&&x.income>0).sort((a,b)=>b.income-a.income)[0];
+       if(row)c=row.cmd;
+     }
+     if(c)cmd(c.kind,c.args);
+   }
+ }
+ if(H.decide&&S.tick%90===48&&g?.home){const c=mapOrder(M,S);if(c){if(g.leader!==a.id&&a.wealth>8)c.grain=1;cmd('raise',c);}}
+ if(H.decide&&S.tick%30===29){for(const g of S.groups)for(const b of g.builds||[]){if(!b.familyWork||b.owner?.id!==a.id||b.closed||!['standing','worn'].includes(b.state))continue; const key=b.id, v=M.heroBusiness(S).owned.find(x=>x.bid===b.id&&x.where.g===g.id),prev=last.get(key);if(prev)out.shops.push({t:S.tick,hero:a.id,key,kind:b.kind,processed:(b.processed||0)-prev.p,earned:(b.earned||0)-prev.e,why:b.idleWhy||v?.idleWhy||'',state:b.state,manager:!!v?.manager});last.set(key,{p:b.processed||0,e:b.earned||0});}}
+ if(role==='heirshop') lastAlive=snapshot();
+ if(exact && [10583,10619,10644,10942].includes(S.tick)) {
+   const title='building:82:smokehouse:20', own=M.heroBusiness(S).owned.find(b=>b.bid===title);
+   assert.equal(H.id,149); assert.ok(!a.group); assert.ok(own,'title at '+S.tick);
+   assert.equal(own.where.g,S.tick<10644?82:139);
+   const b=S._g.get(own.where.g).builds.find(x=>x.id===title);
+   assert.equal(b.owner.id,149); assert.ok(b.familyBook.total.processed>0);
+   assert.ok(own.actions.length||own.sell||own.exit||own.returnWhy);
+   checkLogistics(S,S._g.get(own.where.g));
+   const R=T.restore(M.serialize(S));
+   assert.deepEqual(T.heroBusiness(R).owned.find(x=>x.bid===title),own);
+   if(S.tick===10583) {
+     const management=own.actions.find(x=>x.cmd.args.op==='delegate')?.cmd||own.sell?.cmd||own.exit?.cmd;
+     assert.ok(management,'no actionable remote management'); assert.ok(F.businessCmd(R,management.args).ok);
+     if(own.exit) {
+       const E=T.restore(M.serialize(S)), B=E._g.get(82).builds.find(x=>x.id===title);
+       const before=structuredClone(B.familyBook.total);
+       assert.ok(F.businessCmd(E,own.exit.cmd.args).ok); assert.equal(B.closed,E.tick);
+       assert.equal(B.familyBook.total.processed,before.processed);
+     }
+   }
+   console.log('36757',S.tick,'без общины, дело',own.where.g,title,'книга',b.familyBook.total.processed);
+ }
+ if(exact && S.tick>=10644 && !checkedReturn) {
+   const row=M.heroBusiness(S).owned.find(x=>x.bid==='building:82:smokehouse:20');
+   const cmd=row?.actions.find(x=>x.cmd.args.op==='return')?.cmd;
+   if(cmd) {
+     const R=T.restore(M.serialize(S)), A=R._a.get(H.id), xy=[A.x,A.y];
+     assert.ok(F.businessCmd(R,cmd.args).ok);
+     assert.deepEqual([A.x,A.y],xy,'возвращение не должно переносить человека мгновенно');
+     assert.equal(A.group,row.where.g);checkedReturn=true;
+     console.log('36757',S.tick,'пешее возвращение в',A.group);
+   }
+ }
+ M.step(S);
+ for(const p of pending){const r=S.intentResults?.[p.id]?.result;if(p.log)out.orders.push({t:p.t,kind:p.kind,op:p.args.op,k:p.args.kind||p.args.k,ok:!!r?.ok,why:r?.why||'',said:r?.said||'',bid:r?.bid});else if(!r?.ok)out.errors.push({t:p.t,kind:p.kind,why:r?.why||'no result'});}pending=[];
+ 
+}
+if(exact) assert.ok(checkedReturn,'не проверена доступная команда возвращения');
+out.end=S.tick;out.final=snapshot();out.yStart=yStart;out.inherited=inherited;return out;
+}
+if (process.argv.includes('--midgame')) {
+  const cases=[[5000,'resident'],[12919,'owner'],[20838,'chief'],[84190,'heir'],[36757,'heirshop']];
+  for (const [seed,role] of cases) {
+    if (process.argv[3] && !process.argv[3].startsWith('--') && process.argv[3]!==role) continue;
+    const policy=process.argv.find(x=>x.startsWith('--policy='))?.slice(9)||'batch';
+    const out=runMidgame(seed,role,false,policy);
+    const years=Array(17).fill(0), seasons=Array(68).fill(0), accepted=out.orders.filter(o=>o.ok&&o.t>=out.yStart+1080&&o.t<out.yStart+7200);
+    for(const o of accepted){years[Math.floor((o.t-out.yStart)/360)-3]++;seasons[Math.floor((o.t-out.yStart)/90)-12]++;}
+    const shops=out.shops.filter(o=>o.t>=out.yStart+1080&&o.t<out.yStart+7200), idle=shops.filter(o=>o.processed<=0);
+    const direct=accepted.filter(o=>['procure','batch','buyFuel','serve','upkeep','collect','hire','expand','sell','exit'].includes(o.op));
+    const active=new Set(shops.map(o=>Math.floor((o.t-out.yStart)/90)-12));
+    const directSeasons=new Set(direct.map(o=>Math.floor((o.t-out.yStart)/90)-12));
+    const outputSeasons=new Set(shops.filter(o=>o.processed>0).map(o=>Math.floor((o.t-out.yStart)/90)-12));
+    console.log(JSON.stringify({seed,role,policy,emptyDirectSeasons:68-directSeasons.size,ownedEmptyDirectSeasons:[...active].filter(x=>!directSeasons.has(x)).length,ownedNoOutputSeasons:[...active].filter(x=>!outputSeasons.has(x)).length,emptyYears:years.filter(x=>!x).length,emptySeasons:seasons.filter(x=>!x).length,accepted:accepted.length,idle:idle.length,months:shops.length,noCatch:idle.filter(o=>o.why.includes('улова')).length,end:out.end,orders:out.orders,shops:out.shops}));
+  }
+  process.exit(0);
+}
+runMidgame(36757,'heirshop',true);
+
 for (const [i, seed] of seeds.entries()) {
   const S = M.newWorld(seed, {}), sample = [], at15 = [];
   let short = false;

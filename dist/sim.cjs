@@ -806,6 +806,7 @@ function leave(S, a, why) {
 
 function dissolve(S, g, silent) {
   if (g.dead) return;
+  if (S.hero && g.builds?.some(b => b.familyWork)) familyVillageGone(S, g);
   g.dead = true;
   // Л4: a village gone leaves its coppice and orchards to the land
   for (const k of g.coppice || []) S.occ[k.c] = 0; for (const o of g.orchards || []) S.occ[o.c] = 0; g.coppice = null; g.orchards = null;
@@ -4526,8 +4527,23 @@ function logisticsView(S, g) {
     shops.push({ bid: b.id, kind: b.kind, name: SHOP_NAME[b.kind], x: b.x, y: b.y,
       ownerId: b.owner.id, isHero: S.hero?.id === b.owner.id, state: b.state,
       processedSeason: v?.processedSeason || 0, earnedSeason: v?.earnedSeason || 0,
-      managerName: v ? manager : manager ? S._a.get(manager.who)?.name || null : null, idleWhy: v?.idleWhy || '' });
+      managerName: v ? manager : manager ? S._a.get(manager.who)?.name || null : null, idleWhy: v?.idleWhy || '',
+      ...(b.familyWork ? { supply: b.supply ? structuredClone(b.supply) : null, marketOrder: b.marketOrder ? {...b.marketOrder} : null,
+        lastSupply: b.lastSupply ? {...b.lastSupply} : null, fuelStock: b.fuelStock || 0, cash: b.cash || 0, lifetime: v.lifetime } : {}) });
     const batch = b.lastBatch, op = v && familyOperator(S, g, b);
+    const trip=b.supply?.trip, supplier=b.supply && S._a.get(b.supply.who), neighbor=trip && S._g.get(trip.to);
+    if(trip && supplier?.visit?.why==='familySupply' && neighbor?.home) {
+      const there=point(neighbor.home,neighbor.name);
+      add(trip.back && trip.amount>0 ? b.supply.kind==='wool'?'wool':'fish' : 'trade',
+        trip.back?there:home,trip.back?home:there,1,trip.back?'Сырьё в пути к делу':'Поставщик идёт за сырьём');
+    }
+    const supply = b.lastSupply;
+    if (supply && S.tick-supply.t<7 && supply.amount>0) {
+      const worker = supply.who && S._a.get(supply.who);
+      const source = supply.kind==='freshFood' ? foodStore : home;
+      add(supply.kind==='freshFood'?'fish':supply.kind==='wool'?'wool':'wood', source, place(b), 1,
+        'Поставка сырья в дело' + (worker ? ' — '+worker.name : ''));
+    }
     if (batch?.processed > 0 && S.tick - batch.t < 30 && op?.worker && !g.thin) {
       const at = place(b);
       if (b.kind === 'smokehouse') {
@@ -13702,11 +13718,11 @@ function shopGrain(v) {
   return String(n).replace('.', ',') + ' ' + (Number.isInteger(n) ? pl(Math.abs(n), 'мера', 'меры', 'мер') : 'меры');
 }
 const SHOP_PAY = { wage: 'четверть меры вперёд каждые 30 дней', share: 'пятая часть выручки' };
-const shopOpen = b => b && (MILL_WORKS.has(b.kind) || b.familyWork) && b.owner?.type === 'family' && b.state !== 'ruin' && !b.closed;
+const shopOpen = b => b && (MILL_WORKS.has(b.kind) || b.familyWork) && b.owner?.type === 'family' && !['ruin', 'burned'].includes(b.state) && !b.closed;
 const shopHere = (S, a, m) => dayAvailable(S, a, m) && m.age >= 18;
 function shopHolding(S, a, h) {
   const g = S._g.get(h.g), b = g && !g.dead && g.builds?.find(x => x.id === h.bid);
-  return a && shopOpen(b) && b.owner.id === a.id && (a.group === h.g || b.familyWork && b.absentee) ? b : null;
+  return a && shopOpen(b) && b.owner.id === a.id && (a.group === h.g || b.familyWork) ? b : null;
 }
 function shopBusy(S, id) {
   const H = S.hero, a = H?.shops?.length && !H.dead && S._a.get(H.id);
@@ -13770,9 +13786,9 @@ function shopLine(S, b, text, who) {
 }
 function heroBusiness(S) {
   const a = heroDeciding(S), g = a && S._g.get(a.group), H = S.hero, owned = [], offers = [];
-  if (!g?.home || g.dead || a.age < 18 || unfree(a)) return { owned, offers };
+  if (!a || a.age < 18 || unfree(a)) return { owned, offers };
   const here = !awayOf(S, a);
-  for (const b of g.builds || []) {
+  for (const b of g?.home && !g.dead ? g.builds || [] : []) {
     if (!shopOpen(b)) continue;
     const owner = ownerOf(S, b);
     if (!owner || owner.group !== g.id || owner.age < 18 || unfree(owner)) continue;
@@ -13821,20 +13837,27 @@ function heroBusiness(S) {
       manager: m && shopHere(S, a, m) ? { id: m.id, name: m.name, pay: h.pay, terms: SHOP_PAY[h.pay], nextPay: h.pay === 'wage' ? h.nextPay : null } : null,
       release: here && h ? cmd('release', { who: h.who }) : null,
       expand: expansion && here && shopHere(S, a, m) && !b.service && !item.worn && a.wealth >= 4 ? cmd('expand', { who: m.id, price: 4 }) : null,
-      sell: (!b.familyWork || b.kind === 'tavern') && here && !pledged && buyer ? { id: buyer.id, name: buyer.name, price: bid, cmd: cmd('sell', { who: buyer.id, price: bid }) } : null,
-      exit: (!b.familyWork || b.kind === 'tavern') && here && !pledged ? { title: b.kind === 'mill' ? 'Отдать мельницу общине без платы' : 'Закрыть дело навсегда', cmd: cmd('exit') } : null });
+      sell: here && !pledged && !b.supply?.trip && buyer ? { id: buyer.id, name: buyer.name, price: bid, cmd: cmd('sell', { who: buyer.id, price: bid }) } : null,
+      exit: here && !pledged && !b.supply?.trip ? { title: b.kind === 'mill' ? 'Отдать мельницу общине без платы' : 'Закрыть дело навсегда', cmd: cmd('exit') } : null, ...(b.familyWork ? familyActions(S, g, b, a, cmd) : {}) });
   }
   for (const o of S.groups) if (o !== g && o.home && !o.dead) for (const b of o.builds || []) {
     if (!b.familyWork || !shopOpen(b) || b.owner.id !== a.id) continue;
     const r = H.daylife?.current.books?.find(x => x.g === o.id && x.bid === b.id);
     const net = H.daylife?.balances?.find(x => x.g === o.id && x.bid === b.id)?.net || 0;
-    owned.push({ bid: b.id, kind: b.kind, title: SHOP_NAME[b.kind], owner: a.id, name: a.name,
+    const cmd = (op, args = {}) => ({ kind: 'business', args: { by: a.id, g: o.id, bid: b.id, op, owner: a.id, rev: b.saleRev || 0, ...args } });
+    const h = H.shops?.find(x => x.g === o.id && x.bid === b.id), m = h && S._a.get(h.who);
+    const manager = familyManagerHere(S, o, a, m) ? { id: m.id, name: m.name, pay: h.pay, terms: SHOP_PAY[h.pay], nextPay: h.nextPay } : null;
+    const buyer = manager && familyRemoteBuyer(S, o, b, a);
+    owned.push({ bid: b.id, kind: b.kind, title: SHOP_NAME[b.kind], owner: a.id, name: a.name, remote: true, village: o.name,
       where: { g: o.id, x: b.x, y: b.y }, state: b.state, progress: b.prog / b.need,
       processed: b.processed, earned: b.earned, ...familySeasonView(S, o, b),
       balance: dayRound(net + (r ? shopBalance(r) : 0)), current: r ? shopTotals(r) : null,
-      hands: [], manager: null, release: null, expand: null, sell: null, exit: null });
+      hands: [], manager, release: !awayOf(S, a) && manager ? cmd('release', { who: manager.id }) : null, expand: null,
+      sell: !awayOf(S, a) && !b.supply?.trip && buyer ? { id: buyer.m.id, name: buyer.m.name, price: buyer.price, cmd: cmd('sell', { who: buyer.m.id, price: buyer.price }) } : null,
+      exit: !awayOf(S, a) && !b.supply?.trip && manager ? { title: 'Поручить управляющему закрыть дело', cmd: cmd('exit') } : null,
+      ...familyActions(S, o, b, a, cmd) });
   }
-  return { owned, offers };
+  return { owned, offers, lost: (H.familyLost || []).map(x => structuredClone(x)) };
 }
 function shopTransfer(b, buyer, seller, price) {
   buyer.wealth -= price;
@@ -13846,9 +13869,9 @@ function shopTransfer(b, buyer, seller, price) {
 // Never turn a stale offer into a different transfer, even with two intents on one day.
 function businessCmd(S, o) {
   if (o.op === 'found') return foundBusiness(S, o);
-  const view = heroBusiness(S), rows = view.owned.find(x => x.bid === o.bid);
+  const view = heroBusiness(S), rows = view.owned.find(x => x.bid === o.bid && x.where.g === o.g);
   const choices = rows ? [rows.release, rows.expand, rows.sell?.cmd, rows.exit?.cmd,
-    ...rows.hands.flatMap(p => [p.wage, p.share])] : view.offers.flatMap(x => [x.cmd, x.contest?.cmd]);
+    ...rows.hands.flatMap(p => [p.wage, p.share]), ...(rows.actions || []).map(x => x.cmd)] : view.offers.flatMap(x => [x.cmd, x.contest?.cmd]);
   const match = choices.find(c => c && Object.keys(c.args).length === Object.keys(o).length &&
     Object.entries(c.args).every(([k, v]) => o[k] === v));
   if (!match) return { ok: false, why: 'Условия изменились. Проверьте хозяина, цену, запас и свободные руки.' };
@@ -13870,6 +13893,7 @@ function businessCmd(S, o) {
     for (const p of [a, m, seller]) bio(S, p, 'deal', text, ev.id);
     return { ok: true, won, said: text, bid: b.id };
   }
+  if (b.familyWork && ['return', 'batch', 'procure', 'buyFuel', 'supply', 'market', 'delegate', 'serve', 'upkeep', 'collect'].includes(o.op)) return familyAction(S, a, g, b, o);
   const r = shopBook(S, a, g, b);
   let text;
   if (o.op === 'hire') {
@@ -13881,18 +13905,20 @@ function businessCmd(S, o) {
     a.wealth -= o.price; m.wealth += o.price; r.cost += o.price; b.service = true;
     text = `${m.name} получает ${fmtM(o.price)}, чтобы ${rows.expansion.toLowerCase()}. Теперь можно обслужить вдвое больше людей.`;
   } else {
-    if (H.shops) H.shops = H.shops.filter(x => x.bid !== b.id || x.g !== g.id);
-    if (o.op === 'release') { if (b.familyWork && m?.job === 'craft') m.job = 'gather'; text = `${m.name} больше не ведёт ${acc}.`; }
+    if (H.shops) { if (b.familyWork) for (const h of H.shops.filter(h => h.bid === b.id && h.g === g.id)) { const w = S._a.get(h.who); if (w?.job === 'craft') w.job = 'gather'; } H.shops = H.shops.filter(x => x.bid !== b.id || x.g !== g.id); }
+    if (o.op === 'release') { if (b.familyWork) familyCancelSupply(S,b); if (b.familyWork && m?.job === 'craft') m.job = 'gather'; text = `${m.name} больше не ведёт ${acc}.`; }
     if (o.op === 'buy' || o.op === 'sell') {
       const buy = o.op === 'buy', seller = buy ? m : a, buyer = buy ? a : m;
       shopTransfer(b, buyer, seller, o.price);
       if (buy) r.cost += o.price; else r.sold += o.price;
+      if (b.familyWork) { if (!buy && b.cash) { a.wealth+=b.cash; familyBookAdd(S,b,{withdrawn:b.cash}); b.cash=0; } delete b.supply; delete b.marketOrder; delete b.remoteMandate; familyBookAdd(S, b, buy ? { cost: o.price } : { assetSold: o.price }); }
       text = `${buyer.name} покупает ${acc} у ${nameCase(seller, 'genitive')} за ${fmtM(o.price)} зерна.`;
     }
     if (o.op === 'exit') {
       if (b.kind === 'mill') b.owner = { type: 'community', id: g.id };
       else b.closed = S.tick;
-      text = `${a.name} ${b.kind === 'mill' ? 'передаёт мельницу общине' : 'закрывает корчму'}.`;
+      if (b.familyWork) { if (b.cash) { a.wealth+=b.cash; familyBookAdd(S,b,{withdrawn:b.cash}); b.cash=0; } delete b.supply; delete b.marketOrder; delete b.remoteMandate; familyBookAdd(S, b, {}); }
+      text = `${a.name} ${b.kind === 'mill' ? 'передаёт мельницу общине' : 'закрывает ' + acc}.`;
     }
   }
   b.saleRev = (b.saleRev || 0) + 1;
@@ -13907,7 +13933,7 @@ function businessCmd(S, o) {
 // including tolls from neighbouring villages. Never credit the base income twice.
 function shopReceipt(S, g, b, amount, clients) {
   const a = heroDeciding(S);
-  if (!a || !shopOpen(b) || b.owner.id !== a.id || a.group !== g.id && !(b.familyWork && b.absentee)) return;
+  if (!a || !shopOpen(b) || b.owner.id !== a.id || a.group !== g.id && !b.familyWork) return;
   const H = S.hero;
   if (!H.daylife) daylifeStart(S, a).current.grain -= amount;
   const r = shopBook(S, a, g, b);
@@ -13954,6 +13980,7 @@ function shopsDay(S) {
   H.shops = H.shops.filter(h => {
     const m = S._a.get(h.who), b = shopHolding(S, a, h);
     if (!b || (b.familyWork ? !familyManagerHere(S, S._g.get(h.g), a, m) : !shopHere(S, a, m))) {
+      if (b?.familyWork) familyCancelSupply(S,b);
       if (m?.job === 'craft' && FOUND_SHOPS.includes(h.kind)) m.job = 'gather';
       const why = !b ? 'дело закрылось или сменило хозяина' : !m ? 'управляющий умер' : 'управляющий больше не на месте';
       shopLine(S, { id: h.bid, kind: h.kind }, `${SHOP_NAME[h.kind]}. Поручение снято — ${why}.`, h.who);
@@ -13964,6 +13991,7 @@ function shopsDay(S) {
     if (S.tick < h.nextPay) return true;
     if (a.wealth < 0.25) {
       bump(m, a, -0.2);
+      if (b.familyWork) familyCancelSupply(S,b);
       if (b.familyWork && m.job === 'craft') m.job = 'gather';
       shopLine(S, b, `${m.name} уходит. На новый месяц платы не хватило.`, m.id);
       return false;
@@ -13974,6 +14002,11 @@ function shopsDay(S) {
     if (b.familyWork) familyBookAdd(S, b, { paid: 0.25 });
     return true;
   });
+  // The contract books real stock throughout the month, not a fictitious monthly haul.
+  if (H.decide) for (const h of H.shops) {
+    const g = S._g.get(h.g), b = g && shopHolding(S, a, h);
+    if (b?.familyWork) { familyLegacy(S,b); familySupplyDay(S, a, g, b); }
+  }
 }
 
 // A family can start with its own logs or buy the missing loads at the yard price.
@@ -14085,8 +14118,8 @@ function familyBookAdd(S, b, amounts) {
     B.current = familyBlank(key);
   }
   for (const k of Object.keys(amounts)) {
-    B.current[k] += amounts[k];
-    B.total[k] += amounts[k];
+    B.current[k] = (B.current[k] || 0) + amounts[k];
+    B.total[k] = (B.total[k] || 0) + amounts[k];
   }
   return B;
 }
@@ -14114,7 +14147,7 @@ function familyIdle(S, g, b, op = familyOperator(S, g, b)) {
   if (g.thin) return 'Деревня голодает.';
   if (b.kind === 'smokehouse') {
     if ((g.freshFood || 0) < 0.1) return 'Нет свежего улова.';
-    if ((g.wood || 0) < 2) return 'Нет дров для копчения.';
+    if ((g.wood || 0) < 2 && (b.fuelStock || 0) < 0.4) return 'Нет дров для копчения.';
   } else if (b.kind === 'loom') {
     if ((g.wool || 0) < 0.1) return 'Нет шерсти.';
     if (Math.min((g.treasury - g.members.length) * 2, (g.grain || 0) * 2) < 0.1) return 'Нет зерна для платы.';
@@ -14142,7 +14175,14 @@ function familyReceipt(S, g, b, op, processed, earned, traded = 0) {
   if (processed) b.lastBatch = { t: S.tick, worker: op.worker.id, processed, earned, traded };
   if (deciding(S, op.owner)) {
     shopBook(S, op.owner, g, b);
-    if (earned) shopReceipt(S, g, b, earned, []);
+    if (earned) {
+      const before = op.owner.wealth;
+      shopReceipt(S, g, b, earned, []);
+      if (b.remoteMandate && op.manager?.id === b.remoteMandate.who) {
+        const net = Math.max(0, earned + op.owner.wealth - before);
+        op.owner.wealth -= net; b.cash = (b.cash || 0) + net;
+      }
+    }
   }
 }
 // Before salt and spoilage. The processed fish and cloth are subsets of the village
@@ -14161,7 +14201,7 @@ function familyProcess(S, g, fresh, grain) {
     if (b.kind === 'smokehouse') {
       x = Math.min(fresh - smoked - share, 3 + g.members.length * 0.6);
       if (x < 0.1) { b.idleWhy = 'Нет свежего улова.'; continue; }
-      g.wood -= 0.4;
+      if ((b.fuelStock || 0) >= 0.4) b.fuelStock -= 0.4; else g.wood -= 0.4;
       fee = x / 10;
       smoked += x - fee;
       b.kept = (b.kept || 0) + x - fee;
@@ -14185,11 +14225,12 @@ function familyProcess(S, g, fresh, grain) {
 }
 
 function familyAwaitHeir(S, b) {
-  return b.familyWork && (S.hero?.id === b.owner.id && !S._a.has(b.owner.id) || b.absentee && S._a.has(b.owner.id));
+  return b.familyWork && (S.hero?.id === b.owner.id || b.absentee && S._a.has(b.owner.id));
 }
 function familyShopInherit(S, H0, H) {
   const a = S._a.get(H.id);
   if (!a || S._a.has(H0.id)) return;
+  if (H0.familyLost) H.familyLost = H0.familyLost.map(x => ({ ...structuredClone(x), owner: a.id }));
   const inherited = new Set();
   for (const g of S.groups) for (const b of g.builds || []) {
     if (!b.familyWork || !shopOpen(b) || b.owner.id !== H0.id) continue;
@@ -14198,6 +14239,12 @@ function familyShopInherit(S, H0, H) {
     b.owner = { type: 'family', id: a.id };
     b.saleRev = (b.saleRev || 0) + 1;
     delete b.keepShop;
+    familyCancelSupply(S,b); delete b.marketOrder; delete b.remoteMandate;
+    b.inheritedFrom = { id: H0.id, t: S.tick };
+    if (H0.craft) {
+      const dead = personOf(S, H0.id);
+      if (dead) (H.familyLegacy ||= []).push({ of:H0.id,name:dead.name,sex:dead.sex,bid:b.id,k:b.kind,buyer:H0.craft.buyer||0,folk:(H0.craft.folk||[]).slice() });
+    }
     inherited.add(g.id + ':' + b.id);
     bio(S, a, 'inherit', `Наследует ${SHOP_ACC[b.kind]} вместе с книгой дела.`);
     const h = H0.shops?.find(x => x.g === g.id && x.bid === b.id);
@@ -14227,7 +14274,7 @@ function familyWorkerAt(S, g, m) {
 function familyFairTrade(S, fair, villages) {
   for (const g of villages) {
     if (!g.familyWorks || g.thin) continue;
-    for (const b of g.builds || []) {
+    for (const b of g.builds.slice().sort((a,b)=>Number(b.marketOrder?.until>S.tick)-Number(a.marketOrder?.until>S.tick))) {
       if (!b.familyWork || !['smokehouse', 'loom'].includes(b.kind) || !shopOpen(b) || b.state === 'building') continue;
       const op = familyOperator(S, g, b);
       if (!op.worker) continue;
@@ -14242,7 +14289,7 @@ function familyFairTrade(S, fair, villages) {
         if (to === g || to.thin || to.dead || (S.hostility[key(g.id, to.id)] || 0) > 0.5) continue;
         const price = cloth ? 2 : 1.25, tn = to.members.length;
         const need = cloth ? tn * 0.6 - (to.cloth || 0) : tn * 0.6 - (to.curedFood || 0);
-        const amount = Math.min(surplus, need, 3, Math.max(0, to.treasury - tn * 3) / price, Math.max(0, to.grain || 0) / price);
+        const amount = Math.min(surplus, need, b.marketOrder?.until>S.tick ? 5 : 3, Math.max(0, to.treasury - tn * 3) / price, Math.max(0, to.grain || 0) / price);
         if (amount < 0.25) continue;
         const payment = amount * price, commission = payment * 0.2;
         to.grain -= payment; to.treasury -= payment;
@@ -14252,6 +14299,7 @@ function familyFairTrade(S, fair, villages) {
         b.inventory = Math.min(stock, b.inventory || 0) - amount;
         op.owner.wealth += commission;
         familyReceipt(S, g, b, op, 0, commission, amount);
+        familyMarketFilled(S, b, amount);
         b.lastTrade = { t: S.tick, fair: fair.id, to: to.id, amount, kind: cloth ? 'cloth' : 'fish', worker: op.worker.id };
         note(S, 'trade', `${SHOP_NAME[b.kind]} в «${g.name}» продаёт ${shopGrain(amount)} ${cloth ? 'ткани' : 'копчёного'} на торжище. Покупатель — «${to.name}».`,
           fair.x, fair.y, g.hue, { who: [op.owner.id, op.worker.id], gs: [g.id, to.id] });
@@ -14275,7 +14323,7 @@ function familyNeighborSale(S, g, visitor) {
     const reserve = cloth ? n * 0.65 : n * 0.25;
     const need = buyer.members.length * 0.6 - (buyer[k] || 0);
     const amount = Math.min(b.inventory || 0, stock - reserve, cloth ? Infinity : g.treasury - n * 3,
-      need, (visitor.wealth - 4) / price, 2);
+      need, (visitor.wealth - 4) / price, b.marketOrder?.until>S.tick ? 3 : 2);
     if (amount < 0.25) continue;
     const payment = price * amount, commission = payment * 0.2;
     visitor.wealth -= payment;
@@ -14286,6 +14334,7 @@ function familyNeighborSale(S, g, visitor) {
     op.owner.wealth += commission;
     c.familyCargo = { kind: k, amount, bid: b.id, from: g.id };
     familyReceipt(S, g, b, op, 0, commission, amount);
+    familyMarketFilled(S, b, amount);
     b.lastTrade = { t: S.tick, to: buyer.id, amount, kind: cloth ? 'cloth' : 'fish', worker: op.worker.id };
     note(S, 'trade', `${visitor.name} покупает ${shopGrain(amount)} ${cloth ? 'ткани' : 'копчёного'} в «${g.name}» и везёт домой.`,
       b.x, b.y, g.hue, { who: [op.owner.id, visitor.id], gs: [g.id, buyer.id] });
@@ -14298,6 +14347,290 @@ function familyCargoDeliver(g, c) {
   g[cargo.kind] = (g[cargo.kind] || 0) + cargo.amount;
   if (cargo.kind === 'curedFood') g.treasury += cargo.amount;
   delete c.familyCargo;
+}
+
+// Q4: actual public stock, not a second copy of the same catch. A paid batch
+// buys raw material and sells the preserved product back to the store in
+// the same transaction. A toll batch simply processes the community's goods.
+const FAMILY_RAW = { smokehouse: 'freshFood', loom: 'wool' };
+const FAMILY_RAW_WORD = { freshFood: 'свежего улова', wool: 'шерсти', wood: 'дров' };
+function familyRemoteBuyer(S, g, b, a) {
+  const price = Math.max(1, Math.floor(8 * (1 - 0.6 * (b.wear || 0))));
+  const m = g.members.map(id => S._a.get(id)).find(m => familyManagerHere(S, g, a, m) &&
+    !daylifeBusy(S, m.id) && m.wealth >= price + 4 && (m.trust[a.id] || 0) >= -0.25);
+  return m && { m, price };
+}
+function familyReturnWhy(S, a, g) {
+  if (a.group === g.id || awayOf(S, a) || unfree(a) || a.guide || a.robber) return 'Сейчас нельзя отправиться в дорогу.';
+  if (!reach(S, a.x, a.y, g.home.x, g.home.y)) return 'Нет сухого пути к деревне.';
+  if (S._g.get(a.group)?.leader === a.id) return 'Глава не уходит от своих.';
+  const J = asylumJudge(S, a, g, true);
+  return J.ok && g.treasury >= (g.members.length + 1) * 2 ? '' : J.why[0] || 'В деревне мало хлеба.';
+}
+function familyStock(g, k) {
+  if (k === 'freshFood') return Math.max(0, Math.min(g.freshFood || 0, g.treasury - (g.grain || 0) - (g.curedFood || 0)));
+  return Math.max(0, g[k] || 0);
+}
+const familyQty = x => Math.floor(Math.max(0, x) * 100 + 1e-9) / 100;
+function familyBatchTerms(S, g, b, a, paid, supplier) {
+  const k = FAMILY_RAW[b.kind], op = familyOperator(S, g, b);
+  if (!k || !op.worker || g.thin || (b.lastOrderBatch ?? -Infinity) + 7 > S.tick) return null;
+  const smoke = k === 'freshFood', wood = smoke ? (b.fuelStock || 0) + Math.max(0, (g.wood || 0) - 2) : Infinity;
+  const rawPrice = smoke ? 0.6 : 0.2, salePrice = smoke ? 1 : 0.5;
+  const wage = supplier ? 0.04 : 0;
+  const amount = familyQty(Math.min(familyStock(g, k), smoke ? 3 : 1.5, smoke ? wood / 0.1 : Infinity,
+    paid ? Math.max(0, a.wealth - 2) / (rawPrice + wage) : Infinity,
+    paid ? Math.max(0, Math.min(g.grain || 0, g.treasury - g.members.length * 2)) / (salePrice - rawPrice) :
+      smoke ? Infinity : Math.max(0, Math.min(g.grain || 0, g.treasury - g.members.length)) * 2));
+  if (amount < 0.25) return null;
+  return { k, amount, price: paid ? amount * rawPrice : 0, earned: paid ? amount * salePrice : amount * (smoke ? 0.1 : 0.5), wage: amount * wage, op };
+}
+function familySuppliers(S, g, b, a) {
+  const jobs = b.kind === 'loom' ? ['herd'] : ['fish', 'gather', 'wood'];
+  return g.members.map(id => S._a.get(id)).filter(m => familyManagerHere(S, g, a, m) &&
+    jobs.includes(m.job) && !daylifeBusy(S, m.id) && (m.trust[a.id] || 0) >= -0.25);
+}
+function familyActions(S, g, b, a, cmd) {
+  const remote = a.group !== g.id, op = familyOperator(S, g, b), actions = [];
+  const add = (title, kind, args = {}) => actions.push({ title, cmd: cmd(kind, args) });
+  const returnWhy = remote ? familyReturnWhy(S, a, g) : '';
+  if (!awayOf(S,a) && (b.cash||0)>0 && (!remote || dist(a,b)<30)) add('Забрать из кассы '+shopGrain(b.cash)+' зерна', 'collect', {amount:b.cash});
+  if (remote && !returnWhy) add('Вернуться в «' + g.name + '» пешком', 'return');
+  if (remote && op.manager && !awayOf(S, a) && b.remoteMandate?.who !== op.manager.id)
+    add('Оставить дело управляющему за прежнюю плату', 'delegate', { who: op.manager.id });
+  if (awayOf(S, a) || !op.worker || remote && !op.manager) return { actions, remote, village: g.name, returnWhy, cash:b.cash||0, fuelStock:b.fuelStock||0, supply:b.supply?structuredClone(b.supply):null, marketOrder:b.marketOrder?{...b.marketOrder}:null };
+  if (FAMILY_RAW[b.kind]) {
+    const k = FAMILY_RAW[b.kind], terms = familyBatchTerms(S, g, b, a, false), purchase = familyBatchTerms(S, g, b, a, true);
+    if (terms) add('Переработать ' + shopGrain(terms.amount) + ' ' + FAMILY_RAW_WORD[k] + ' за долю', 'batch', { amount: terms.amount });
+    if (purchase) add('Купить и переработать ' + shopGrain(purchase.amount) + ' ' + FAMILY_RAW_WORD[k] + ' за ' + shopGrain(purchase.price), 'procure', { amount: purchase.amount, price: purchase.price });
+    if (b.kind === 'smokehouse' && (b.fuelStock || 0) < 0.4 && a.wealth >= 3) {
+      const fuel = familyQty(Math.min(3, Math.max(0, (g.wood||0)-2), a.wealth-2));
+      if (fuel>=0.5) add('Купить '+shopGrain(fuel)+' дров для следующих партий', 'buyFuel', { amount: fuel, price: fuel });
+    }
+    // Only the local working manager can execute a recurring supply order.
+    const supply = b.supply;
+    if (op.manager && !supply?.trip && !(supply?.until > S.tick && familySuppliers(S,g,b,a).some(m => m.id === supply.who)) && a.wealth >= 3)
+      for (const m of familySuppliers(S, g, b, a).slice(0, 4))
+        add('Договориться с ' + nameCase(m, 'instrumental') + ' о поставках на 90 дней (плата за доставленную меру)', 'supply', { who: m.id });
+    const field = b.kind === 'loom' ? 'cloth' : 'curedFood';
+    const reserve = g.members.length * (field === 'cloth' ? 0.65 : 0.25);
+    if (!(b.marketOrder?.until > S.tick) && Math.min(b.inventory || 0, (g[field] || 0) - reserve) >= 0.25 &&
+      S.groups.some(o => o !== g && o.home && !o.dead && !o.thin && (S.hostility[key(g.id,o.id)] || 0) <= 0.5 && (o[field] || 0) < o.members.length * 0.6))
+      add('Отдать партию на ближайший торг или приезжему купцу', 'market');
+  } else if (b.kind === 'tavern' && !remote && familyServing(S,g,b,a).length)
+    add('Заказать варку и подать пиво гостям', 'serve');
+  if (!remote && b.state === 'worn' && op.manager && a.wealth >= 3 && g.wood >= 2)
+    add('Починить изношенное дело: два бревна и две меры зерна', 'upkeep', { who: op.manager.id, price: 2 });
+  return { actions, remote, village: g.name, returnWhy, supply: b.supply ? structuredClone(b.supply) : null,
+    marketOrder: b.marketOrder ? { ...b.marketOrder } : null, cash: b.cash || 0, fuelStock: b.fuelStock || 0 };
+}
+function familyServing(S,g,b,a) {
+  if (g.thin || (b.lastServe ?? -Infinity) + 14 > S.tick || !familyOperator(S,g,b).worker) return [];
+  const n = Math.min(4, Math.floor(Math.min(g.grain || 0, g.treasury) / 0.07));
+  return g.members.map(id=>S._a.get(id)).filter(m=>m && m!==a && m.age>=16 && m.wealth>=4.15 && !awayOf(S,m) && !unfree(m)).slice(0,n);
+}
+function familyActionLine(S, a, g, b, said, who) {
+  shopBook(S, a, g, b);
+  shopLine(S, b, said, who);
+  const ev = note(S, 'deal', said, b.x, b.y, g.hue, { who: who ? [a.id,who] : [a.id], gs:[g.id], causes:b.ev?[b.ev]:[] });
+  bio(S, a, 'deal', said, ev.id);
+  return { ok:true, said, bid:b.id };
+}
+function familyOrderBatch(S,g,b,a,terms,paid,supplier) {
+  const {k,amount,price,earned,wage,op}=terms, smoke=k==='freshFood', field=smoke?'curedFood':'cloth';
+  // All amounts in the offer were checked against the live stock immediately
+  // before this call. The same fresh food is debited once; cured is added once.
+  const r=shopBook(S,a,g,b);
+  if (paid) {
+    a.wealth -= price+wage;
+    g.grain = (g.grain || 0) + price - earned;
+    g.treasury += price - earned;
+    if (supplier) supplier.wealth += wage;
+    r.cost += price; r.paid += wage;
+    familyBookAdd(S,b,{cost:price,paid:wage,purchased:amount});
+  } else {
+    g.treasury -= earned;
+    if (!smoke) g.grain -= earned;
+  }
+  g[k] -= amount;
+  const output=smoke ? amount-(paid?0:earned) : amount*2;
+  g[field]=(g[field]||0)+output;
+  if (smoke) {
+    const fuel=amount*0.1, own=Math.min(b.fuelStock||0,fuel);
+    if (own) b.fuelStock-=own;
+    g.wood-=fuel-own;
+    // A paid batch returns the whole purchased food; a toll batch pays
+    // the owner in the tenth already subtracted from the cured output.
+    // In both cases treasury represents the same physical stock.
+    b.kept=(b.kept||0)+output;
+  } else b.made=(b.made||0)+output;
+  b.inventory=(b.inventory||0)+output;
+  a.wealth+=earned;
+  familyReceipt(S,g,b,op,amount,earned);
+  b.lastOrderBatch=S.tick;
+  b.lastSupply={t:S.tick,kind:k,amount,price,who:supplier?.id||null,worker:op.worker.id};
+  return familyActionLine(S,a,g,b,(supplier?supplier.name+' доставляет ':paid?'Куплено ':'Переработано ')+shopGrain(amount)+' '+FAMILY_RAW_WORD[k]+'. Выпуск — '+shopGrain(output)+', поступило '+shopGrain(earned)+' зерна.',supplier?.id);
+}
+// A hired supplier is an actual traveller. On the road the cargo is held
+// only in the order, not in either village; it is bought at the destination
+// and credited exactly once when the supplier is physically back.
+function familyCancelSupply(S,b) {
+  const c=b.supply;
+  if (!c) return;
+  const m=S._a.get(c.who);
+  if (c.trip?.amount) familyBookAdd(S,b,{lostCargo:c.trip.amount});
+  if (m?.visit?.why==='familySupply' && !m.visit.back) visitBack(S,m);
+  delete b.supply;
+}
+function familySupplyDay(S,a,g,b) {
+  const c=b.supply;
+  if (!c) return;
+  const m=S._a.get(c.who), k=c.kind;
+  if (c.trip) {
+    const trip=c.trip, dest=S._g.get(trip.to);
+    if (!m || m.group!==g.id || unfree(m) || m.war || m.car || m.escape) {
+      familyBookAdd(S,b,trip.amount?{lostCargo:trip.amount}:{});
+      delete c.trip; c.until=S.tick; return;
+    }
+    if (trip.back && dist(m,g.home)<24) {
+      if (trip.amount>0) {
+        const amount=trip.amount, smoke=k==='freshFood', gross=amount*(smoke?1:0.5), wage=amount*0.04;
+        // The buyer's grain must exist when the cargo arrives. If it
+        // cannot pay the full price, the owner bears the loss.
+        const earned=Math.max(0,Math.min(gross,g.grain||0,g.treasury)), w=Math.min(wage,Math.max(0,a.wealth-2));
+        const op=familyOperator(S,g,b), wood=(b.fuelStock||0)+Math.max(0,g.wood-2);
+        const processed=op.worker&&!g.thin&&(!smoke||wood>=amount*0.1);
+        const field=processed?(smoke?'curedFood':'cloth'):k, output=processed&&!smoke?amount*2:amount;
+        g[field]=(g[field]||0)+output;
+        if (smoke) g.treasury+=amount;
+        g.grain-=earned; g.treasury-=earned; a.wealth+=earned-w; m.wealth+=w;
+        const r=shopBook(S,a,g,b);r.paid+=w;familyBookAdd(S,b,{paid:w,purchased:amount});
+        if(processed) {
+          if(smoke){const fuel=amount*0.1, own=Math.min(b.fuelStock||0,fuel);if(own)b.fuelStock-=own;g.wood-=fuel-own;b.kept=(b.kept||0)+output;}
+          else b.made=(b.made||0)+output;
+          b.inventory=(b.inventory||0)+output;familyReceipt(S,g,b,op,amount,earned);b.lastOrderBatch=S.tick;
+        } else { familyBookAdd(S,b,{earned});b.earned+=earned;r.receipts+=earned; }
+        b.lastSupply={t:S.tick,kind:k,amount,price:trip.price,who:m.id,from:trip.to,worker:op.worker?.id||null};
+        familyActionLine(S,a,g,b,m.name+' возвращается с '+shopGrain(amount)+' '+FAMILY_RAW_WORD[k]+'. '+(processed?'Партия переработана.':'Сырьё сдано в общий запас.'),m.id);
+      }
+      delete c.trip;c.next=S.tick+7;return;
+    }
+    if (!m.visit || m.visit.why!=='familySupply') { if(trip.amount)familyBookAdd(S,b,{lostCargo:trip.amount});delete c.trip;c.next=S.tick+7;return; }
+    if (!trip.back && (!dest?.home || m.visit.back || dist(m,dest.home)<24)) {
+      if(dest?.home&&!dest.dead&&!dest.thin&&!m.visit.back&&dist(m,dest.home)<24) {
+        const rate=k==='freshFood'?0.6:0.2, amount=familyQty(Math.min(3,familyStock(dest,k),Math.max(0,a.wealth-2)/rate,
+          k==='freshFood'?Math.max(0,dest.treasury-dest.members.length*2):Infinity));
+        if(amount>=0.25) {
+          const price=amount*rate;
+          dest[k]-=amount; if(k==='freshFood')dest.treasury-=amount;
+          dest.grain=(dest.grain||0)+price;dest.treasury+=price;a.wealth-=price;
+          trip.amount=amount;trip.price=price;shopBook(S,a,g,b).cost+=price;familyBookAdd(S,b,{cost:price});
+        }
+      }
+      trip.back=true;visitBack(S,m);
+    }
+    return;
+  }
+  if (c.until<=S.tick || c.next>S.tick || !familySuppliers(S,g,b,a).some(p=>p.id===c.who)) return;
+  const t=familyBatchTerms(S,g,b,a,true,m);
+  if (t) { familyOrderBatch(S,g,b,a,t,true,m);c.next=S.tick+7;return; }
+  if (!m || m.load>0 || m.energy<0.35 || a.wealth<3 || g.thin || (k==='freshFood' && (b.fuelStock||0)+(g.wood||0)<0.3)) return;
+  const other=S.groups.filter(o=>o!==g&&o.home&&!o.dead&&!o.thin&&dist(g.home,o.home)<=380&&
+    (S.hostility[key(g.id,o.id)]||0)<0.45&&familyStock(o,k)>=0.5&&reach(S,g.home.x,g.home.y,o.home.x,o.home.y))
+    .sort((p,q)=>dist(g.home,p.home)-dist(g.home,q.home)||p.id-q.id)[0];
+  if(other){c.trip={to:other.id,t:S.tick,back:false,amount:0};visitGo(S,m,other,'familySupply');}
+  else c.next=S.tick+3;
+}
+function familyMarketFilled(S,b,amount) {
+  if (b.marketOrder?.until>S.tick) {
+    b.marketOrder.filled=(b.marketOrder.filled||0)+amount;
+    b.marketOrder.until=S.tick;
+    familyBookAdd(S,b,{orderedTrade:amount});
+  }
+}
+function familyAction(S,a,g,b,o) {
+  let said, who=o.who;
+  if (o.op==='return') {
+    familyLegacy(S,b);
+    const r=a.group ? moveCmd(S,{by:a.id,to:g.id}) : asylumCmd(S,{by:a.id,to:g.id});
+    if (!r.ok || r.moved===false || a.group!==g.id) return {ok:false,why:r.why||'В деревню не приняли.'};
+    // join() sets relocation; no coordinates are assigned by this command.
+    return familyActionLine(S,a,g,b,'Вы направляетесь в «'+g.name+'» к своему делу.');
+  }
+  if (o.op==='collect') {
+    a.wealth+=o.amount; b.cash-=o.amount; familyBookAdd(S,b,{withdrawn:o.amount});
+    said='Из кассы дела взято '+shopGrain(o.amount)+' зерна.';
+  } else if (o.op==='delegate') {
+    b.remoteMandate={who:o.who,t:S.tick};
+    said='Управляющий ведёт дело за прежнюю плату, чистая выручка хранится в кассе при деле до вашего возвращения.';
+  } else if (o.op==='batch'||o.op==='procure') {
+    const t=familyBatchTerms(S,g,b,a,o.op==='procure');
+    return familyOrderBatch(S,g,b,a,t,o.op==='procure',null);
+  } else if (o.op==='buyFuel') {
+    a.wealth-=o.price; g.grain=(g.grain||0)+o.price; g.treasury+=o.price; g.wood-=o.amount;
+    b.fuelStock=(b.fuelStock||0)+o.amount;
+    shopBook(S,a,g,b).cost+=o.price; familyBookAdd(S,b,{cost:o.price,fuelBought:o.amount});
+    b.lastSupply={t:S.tick,kind:'wood',amount:o.amount,price:o.price,who:null};
+    said='Куплено '+shopGrain(o.amount)+' дров, отложено у коптильни.';
+  } else if (o.op==='supply') {
+    b.supply={who:o.who,until:S.tick+90,next:S.tick,kind:FAMILY_RAW[b.kind]};
+    said=S._a.get(o.who).name+' обязуется доставлять сырьё из общего запаса или ходить за ним к соседям до 90 дней; плата только за доставленное.';
+  } else if (o.op==='market') {
+    b.marketOrder={t:S.tick,until:S.tick+90,filled:0};
+    said='Партия ждёт ближайшего торжища или купца: только если у соседей есть спрос и зерно.';
+  } else if (o.op==='serve') {
+    const guests=familyServing(S,g,b,a), gross=guests.length*0.08, grain=guests.length*0.07;
+    for (const m of guests) m.wealth-=0.15;
+    // The grain used in brewing is replaced by the customers' payment.
+    g.grain-=grain; g.treasury-=grain; g.grain+=grain; g.treasury+=grain;
+    a.wealth+=gross;
+    familyReceipt(S,g,b,familyOperator(S,g,b),grain,gross);
+    b.lastServe=S.tick;
+    said='Пиво подано '+guests.length+' гостям. Выручка — '+shopGrain(gross)+' зерна.';
+  } else if (o.op==='upkeep') {
+    const m=S._a.get(who); a.wealth-=o.price; m.wealth+=o.price; g.wood-=2;
+    b.due=Math.max(S.tick,b.due)+Math.floor(360*b.life*0.25); b.state='standing'; b.mends=(b.mends||0)+1;
+    shopBook(S,a,g,b).cost+=o.price; familyBookAdd(S,b,{cost:o.price});
+    said=m.name+' чинит дело за две меры зерна и два бревна.';
+  }
+  b.saleRev=(b.saleRev||0)+1;
+  return familyActionLine(S,a,g,b,said,who);
+}
+function familyLegacy(S,b) {
+  const H=S.hero, L=H.familyLegacy?.find(x=>x.bid===b.id);
+  if (L && H.craft && !H.craft.legacy) H.craft.legacy={...L,folk:L.folk.slice()};
+}
+// When two communities merge the site itself does not move. Keep the title on
+// the original coordinates if the successor can actually work the site, just
+// like its nearby fields. If the village genuinely vanishes, retain the final
+// book as a loss, never manufacture a working building or a sale.
+function familyVillageGone(S,g) {
+  const H=S.hero;
+  if (!H) return;
+  for (const b of g.builds||[]) {
+    if (!b.familyWork || b.owner?.id!==H.id || !shopOpen(b)) continue;
+    const next=S._g.get(S.arch?.[g.id]?.into), good=next?.home && !next.dead && dist(b,next.home)<=280 &&
+      reach(S,b.x,b.y,next.home.x,next.home.y) && (b.state!=='building'||!next.familySite);
+    const a=S._a.get(H.id);
+    if (good) {
+      next.builds.push(b);
+      next.familyWorks=true;
+      if (b.state==='building') next.familySite=b.id;
+      b.absentee=a?.group!==next.id;
+      b.saleRev=(b.saleRev||0)+1;
+      for (const h of H.shops||[]) if(h.g===g.id&&h.bid===b.id) h.g=next.id;
+      for (const r of [...(H.daylife?.balances||[]),...(H.daylife?.current.books||[])]) if(r.g===g.id&&r.bid===b.id) r.g=next.id;
+      familyCancelSupply(S,b); delete b.marketOrder;
+      refreshBuildViews(next); S._walkingBuildings=null; S._fpTaken=null;
+      if(a) familyActionLine(S,a,next,b,'«'+g.name+'» вошла в «'+next.name+'». '+SHOP_NAME[b.kind]+' осталась на прежнем месте; право и книга сохранены.');
+    } else {
+      familyCancelSupply(S,b);
+      const loss={bid:b.id,kind:b.kind,owner:H.id,village:g.name,where:{g:g.id,x:b.x,y:b.y},t:S.tick,state:'lost',
+        why:next?'Старая постройка слишком далеко от новой деревни.':'Деревня распалась, дело осталось без общины.',familyBook:b.familyBook?structuredClone(b.familyBook):null,processed:b.processed,earned:b.earned,cash:b.cash||0,fuelStock:b.fuelStock||0};
+      (H.familyLost ||= []).push(loss);
+      if(a) familyActionLine(S,a,g,b,SHOP_NAME[b.kind]+'. '+loss.why+' Книга сохранена.');
+    }
+  }
 }
 // «На уме» — только чтение. Не создаём просьб и не разыгрываем исход заранее.
 // Выбрать = отправить обычную команду. Идентификатор не раскрывает имя незнакомого места.
@@ -41853,8 +42186,8 @@ function stageDayIntent(S, command, cancelled) {
 // Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
 // intentions gives one world.
 const HERO_CMD = {
-  business: { args: { by: 'id', g: 'id', bid: 'text', kind: FOUND_SHOPS, x: 'num', y: 'num', ang: 'num', op: ['found', 'buy', 'match', 'sell', 'hire', 'release', 'expand', 'exit'],
-    owner: 'id', rev: 'id', who: 'id', price: 'num', pay: ['wage', 'share'] }, run: businessCmd },
+  business: { args: { by: 'id', g: 'id', bid: 'text', kind: FOUND_SHOPS, x: 'num', y: 'num', ang: 'num', op: ['found', 'buy', 'match', 'sell', 'hire', 'release', 'expand', 'exit', 'return', 'batch', 'procure', 'buyFuel', 'supply', 'market', 'delegate', 'serve', 'upkeep', 'collect'],
+    amount: 'num', owner: 'id', rev: 'id', who: 'id', price: 'num', pay: ['wage', 'share'] }, run: businessCmd },
   // Ш6: an explicit instruction for one matter, or appointment to one duty.
   daylife: { args: { by: 'id', rule: Object.keys(DAY_RULE), limit: 'num', duty: Object.keys(DAY_DUTY), who: 'id', off: 'bool' }, run: daylifeCmd },
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
