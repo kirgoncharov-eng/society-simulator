@@ -161,6 +161,9 @@ transformed.z += uWind.z * wShift;`;
   const applySnowShader = (mat, cap = 0.88, windAmp = 0, windY0 = 0.0, windY1 = 1.6, windFreq = 1.0, foliageDapple = false) => {
     if (!mat) return mat;
     if (isMob) { windAmp = 0; foliageDapple = false; } // a phone gets the snow on roofs and trees, without the wind and the brushwork
+    const snowKey = `snow:${Math.round(cap * 20)}:${windAmp > 0 ? 1 : 0}:${foliageDapple ? 1 : 0}`;
+    const prevKeyFn = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => (prevKeyFn ? prevKeyFn.call(mat) + '|' : '') + snowKey;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uSnow = snowUniform;
       shader.uniforms.uRainWet = wetUniform;
@@ -219,6 +222,9 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
 
   const applyWindShader = (mat, windAmp = 0.35, windY0 = 0.05, windY1 = 1.0, freq = 1.0, isBanner = false) => {
     if (isMob || !mat) return mat;
+    const windKey = `wind:${Math.round(windAmp * 20)}:${isBanner ? 1 : 0}`;
+    const prevKeyFn = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => (prevKeyFn ? prevKeyFn.call(mat) + '|' : '') + windKey;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uWind = windUniform;
       shader.vertexShader = shader.vertexShader
@@ -238,6 +244,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
     // Vertex-colored variants (multiplies glTF COLOR_0 baked AO & accents with instanceColor & bumpMap!)
     leaf: matFn({ color: new T.Color(1.42, 1.42, 1.30), map: leafSheet3D(T), alphaTest: 0.30, vertexColors: true }, 0.92),
     paint: applySnowShader(matFn({ map: yardSheet3D(T), vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.32 }, 0.96), 0.83), // the sheet of 18-yard-forms
+    siteEarth: applySnowShader(matFn({ map: yardSheet3D(T), vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.26 }, 0.98), 0.32), // trampled muddy work clearing stays visible in winter
     glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false, fog: false })
   };
 
@@ -423,12 +430,57 @@ function buildGenericRuin3D(B, w, d, state, P) {
   }
 }
 
+function houseVariant3D(hh) {
+  if (!hh || hh.kind === 'hut' || hh.kind === 'hall') return 0;
+  const idStr = String(hh.id || '');
+  let h = (Math.round((hh.x || 0) * 11) * 73856093) ^ (Math.round((hh.y || 0) * 17) * 19349663) ^ ((hh.built || 0) * 83492791);
+  for (let i = 0; i < idStr.length; i++) h = (Math.imul(h, 31) + idStr.charCodeAt(i)) | 0;
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
+  return (h >>> 0) % 3;
+}
+function houseVariantPitch3D(v) { return v === 1 ? 1.14 : v === 2 ? 0.92 : 1.06; }
+
+// Organic uneven trampled-earth construction ground with wood chips & scattered working logs (replaces sharp rectangular earthBox!)
+function putTrampledSite3D(B, w, d, P, seed, isStone = false) {
+  let s = ((Math.round((B.x || 0) * 31) * 73856093) ^ (Math.round((B.z || 0) * 47) * 19349663) ^ (seed * 2654435761)) >>> 0;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  // One seamless scalloped trampled-earth clearing form (never a sharp rectangle or discrete white donuts!)
+  const sitePool = typeof formSitePool3D === 'function' ? formSitePool3D(B.kit, isStone) : null;
+  if (sitePool) {
+    B.put(sitePool, 0, 0.02, 0, w * 1.12, 1.0, d * 1.12, P.earth, (rnd() - 0.5) * 0.45);
+  }
+  // Scattered wood chips / bark shavings (or stone spalls for masonry sites) around work edges
+  const nChips = isStone ? 8 : 14;
+  for (let i = 0; i < nChips; i++) {
+    const ang = (i / nChips) * 6.283 + (rnd() - 0.5) * 0.45;
+    const rad = 0.24 + rnd() * 0.34;
+    const cx = Math.cos(ang) * w * rad, cz = Math.sin(ang) * d * rad;
+    if (isStone) {
+      const sr = 0.34 + rnd() * 0.42;
+      B.put('stoneBox', cx, 0.14, cz, sr, sr * 0.46, sr * 0.84, i % 2 ? P.rubble : P.stone, rnd() * 6.28, (rnd() - 0.5) * 0.16, (rnd() - 0.5) * 0.16);
+    } else {
+      B.put('woodBox', cx, 0.13, cz, 0.42 + rnd() * 0.54, 0.08 + rnd() * 0.05, 0.16 + rnd() * 0.16, i % 3 ? P.sitePatch : P.siteTimber, rnd() * 6.28, (rnd() - 0.5) * 0.12, (rnd() - 0.5) * 0.12);
+    }
+  }
+  // 2-3 casually angled hewn logs lying near the work perimeter
+  const nLogs = isStone ? 1 : 3;
+  for (let i = 0; i < nLogs; i++) {
+    const side = i === 0 ? -1 : i === 1 ? 1 : 0;
+    const lx = side ? side * (w * 0.40 + rnd() * 1.0) : (rnd() - 0.5) * w * 0.45;
+    const lz = side ? (rnd() - 0.5) * d * 0.52 : (d * 0.44 + rnd() * 0.85);
+    const len = Math.min(Math.max(w, d) * 0.50, 2.7 + rnd() * 1.8);
+    const rLog = 0.36 + rnd() * 0.14;
+    B.put('woodCyl', lx, rLog * 0.52 + 0.06, lz, rLog, len, rLog, i % 2 ? P.siteTimber : P.logWall, (rnd() - 0.5) * 1.4, Math.PI * 0.5, 0);
+  }
+}
+
 function defaultSite3D(B, st, ctx) {
   const { width: w, depth: d } = buildFootprint(st);
   const P = ctx.P;
   const frac = Math.max(0, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));
   const isBoat = st.kind === 'boat' || st.kind === 'fboat' || st.kind === 'ship';
   const isStone = st.kind === 'well' || st.kind === 'kiln' || st.kind === 'furnace' || st.kind === 'salt' || st.kind === 'castle' || st.kind === 'tower';
+  const siteSeed = (st.need || 11) * 17 + (st.kind ? st.kind.charCodeAt(0) : 3);
 
   // Helper: neat stack of fresh honey-pine logs/planks beside the site
   const putSupplyStack = (sx, sz, count) => {
@@ -442,7 +494,7 @@ function defaultSite3D(B, st, ctx) {
 
   if (isBoat) {
     // Boatbuilding stocks: keel -> curved oak ribs -> planked strakes -> thwarts
-    B.put('earthBox', 0, 0.14, 0, w * 1.15, 0.28, d * 1.1, P.earth);
+    putTrampledSite3D(B, w * 1.12, d * 1.08, P, siteSeed, false);
     for (const dx of [-w * 0.34, 0, w * 0.34]) {
       B.put('woodBox', dx, 0.38, 0, 0.55, 0.48, d * 0.72, P.palisade);
     }
@@ -482,7 +534,7 @@ function defaultSite3D(B, st, ctx) {
   if (isStone) {
     // Stone/earth construction: staked clearing -> rising stone courses -> timber cap
     const fh = st.kind === 'castle' || st.kind === 'tower' ? 8.2 : 4.2;
-    B.put('earthBox', 0, 0.16, 0, w * 1.06, 0.32, d * 1.06, P.earth);
+    putTrampledSite3D(B, w * 1.04, d * 1.04, P, siteSeed + 3, true);
     for (const dx of [-w * 0.48, w * 0.48]) for (const dz of [-d * 0.48, d * 0.48]) {
       B.put('woodCyl', dx, 1.15, dz, 0.24, 2.3, 0.24, P.palisade);
     }
@@ -511,8 +563,8 @@ function defaultSite3D(B, st, ctx) {
   const fh = st.kind === 'house' && st.hk === 'hall' ? 7.6 : st.kind === 'house' && st.hk === 'hut' ? 3.2 : 5.4;
   const hw = w * 0.46, hd = d * 0.46;
 
-  // Stage 0 (0-100%): Leveled earth pad, 4 corner foundation stones & corner marking stakes
-  B.put('earthBox', 0, 0.16, 0, w * 1.08, 0.32, d * 1.08, P.earth);
+  // Stage 0 (0-100%): Uneven trampled earth clearing with wood chips & scattered logs, 4 corner foundation stones & marking stakes
+  putTrampledSite3D(B, w * 1.06, d * 1.06, P, siteSeed + 7, false);
   for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) {
     B.put('stoneBox', dx, 0.38, dz, 1.25, 0.72, 1.25, P.stone);
     if (frac < 0.35) B.put('woodCyl', dx * 1.14, 1.05, dz * 1.14, 0.22, 2.1, 0.22, P.palisade);
@@ -932,15 +984,16 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     B.put(formPool3D(B.kit, 'roofed hut', p => paintHut3D(p, 7.0, 6.4)), 0, 0, 0, fitSc * 1.12, fitSc * 1.12 * (worn ? 0.85 : 1), fitSc * 1.12, tint, faceFlip, tiltX, tiltZ);
   } else {
     const lw = spec.alongZ ? rawD : rawW, ld = spec.alongZ ? rawW : rawD, H = spec.isHall ? 6.4 : spec.alongZ ? 4.6 : 5.6, k = spec.isHall ? 1.12 : 1, sx0 = lw * fitSc, sz0 = ld * fitSc;
+    const hVar = houseVariant3D(hh), hPitch = houseVariantPitch3D(hVar);
     // smoke leaves by the ridge of a straw roof and by a low chimney where the roof does not burn
     const lx = 0.18 * sx0 * Math.cos(yaw0) + (mat.roofType === 'thatch' ? 0 : 0.22 * sz0) * Math.sin(yaw0), lz = 0.18 * sx0 * Math.sin(yaw0) - (mat.roofType === 'thatch' ? 0 : 0.22 * sz0) * Math.cos(yaw0);
-    const top = (H + ld * 0.53 + 0.9) * fitSc, [x, z] = B.pt(lx, lz), offset = sz0 / 2 + 1.15, [fx, fz] = B.pt(-offset * Math.sin(yaw0), offset * Math.cos(yaw0));
+    const top = (H + ld * (hPitch * 0.5) + 0.9) * fitSc, [x, z] = B.pt(lx, lz), offset = sz0 / 2 + 1.15, [fx, fz] = B.pt(-offset * Math.sin(yaw0), offset * Math.cos(yaw0));
     B.kit.flues.set(hh.id, { x, y: B.y + top, z, front: { x: fx, z: fz, lit: ctx.nightGlow } });
     if (own) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow, fitSc, rc, ctx.W0?.tick || 0);
     else {
       const tick = ctx.W0?.tick || 0, winter = ctx.W0 && SIM.seasonOf(tick, ctx.W0.climate) === 0, roll = (Math.abs(Math.round(hh.x * 7 + hh.y * 3)) % 11) / 10;
       const wallTint = worn ? new T.Color(0x9b9182) : formAge3D(T, hh.earth ? 'daub' : 'wall', (tick - (hh.built || 0)) / 360, 60, roll);
-      putHouse3D(B, { w: lw, d: ld, H, k, roof: mat.roofType, daub: !!hh.earth, near, torn: mat.roofType === 'thatch' ? roofTorn3D(hh, tick, winter) : 0, s: fitSc * (worn ? 0.94 : 1), yaw: yaw0, rx: tiltX, rz: tiltZ, wallTint, roofTint: worn ? new T.Color(0xa09482) : formAge3D(T, mat.roofType, roofYears3D(hh, tick), 26, 1 - roll) });
+      putHouse3D(B, { w: lw, d: ld, H, k, roof: mat.roofType, daub: !!hh.earth, near, variant: hVar, pitch: hPitch, torn: mat.roofType === 'thatch' ? roofTorn3D(hh, tick, winter) : 0, s: fitSc * (worn ? 0.94 : 1), yaw: yaw0, rx: tiltX, rz: tiltZ, wallTint, roofTint: worn ? new T.Color(0xa09482) : formAge3D(T, mat.roofType, roofYears3D(hh, tick), 26, 1 - roll) });
       if (ctx.nightGlow && (ctx.lod ?? 2) >= 1) for (const side of [-1, 1]) { const u = side * lw * 0.31 * fitSc, v = (ld / 2 + 0.42) * fitSc; B.put('glowBox', u * Math.cos(yaw0) - v * Math.sin(yaw0), Math.min(3.18 * k, H * 0.62) * fitSc, u * Math.sin(yaw0) + v * Math.cos(yaw0), 1.5 * fitSc, 0.58 * fitSc, 0.08, null, yaw0); }
     }
   }
@@ -1337,7 +1390,7 @@ registerBuildingKind('extend', {
     const ex = h.x + bd.x * (fp.depth / 2 + 2), ez = h.y + bd.y * (fp.depth / 2 + 2);
     const eh = h.kind === 'hall' ? 8.5 : h.kind === 'long' ? 4.8 : 5.8;
     const eb = makeLocalBuilder3D(B.kit, ex, ez, ha);
-    eb.put('earthBox', 0, 0.2, 0, fp.width, 0.4, 4, P.siteTimber);
+    putTrampledSite3D(eb, fp.width * 0.96, 4.2, P, 131, false);
     for (const dx of [-fp.width * 0.44, fp.width * 0.44]) for (const dz of [-1.6, 1.6]) {
       eb.put('woodBox', dx, eh * 0.5, dz, 0.7, eh, 0.7, P.siteTimber, 0, 0, 0, true);
     }
@@ -1363,7 +1416,7 @@ registerBuildingKind('rebuild', {
     const rx0 = h.x + side.x * dir, rz0 = h.y + side.y * dir, ha = houseAngle2D(h, g);
     const fh = st.hk === 'hall' ? 9.2 : st.hk === 'hut' ? 2.4 : 6.0;
     const rb = makeLocalBuilder3D(B.kit, rx0, rz0, ha);
-    rb.put('earthBox', 0, 0.2, 0, w, 0.4, d, P.siteTimber);
+    putTrampledSite3D(rb, w * 0.98, d * 0.98, P, 157, false);
     for (const dx of [-w * 0.44, w * 0.44]) for (const dz of [-d * 0.44, d * 0.44]) {
       rb.put('woodBox', dx, fh * 0.5, dz, 0.8, fh, 0.8, P.siteTimber, 0, 0, 0, true);
     }
@@ -1389,7 +1442,7 @@ registerBuildingKind('yardOut', {
     const ob = lay && lay.out.find(o => o.kind === st.part);
     if (!ob) return;
     const yb = makeLocalBuilder3D(B.kit, ob.x, ob.y, ob.angle || 0);
-    yb.put('earthBox', 0, 0.2, 0, ob.width, 0.4, ob.depth, P.siteTimber);
+    putTrampledSite3D(yb, ob.width * 0.98, ob.depth * 0.98, P, 181, false);
     yb.put('woodBox', 0, 1.8, 0, ob.width * 0.85, 3.0, ob.depth * 0.85, P.sitePatch);
   },
   site2D(c, st, { g }) {

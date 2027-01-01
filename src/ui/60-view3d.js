@@ -78,23 +78,34 @@ function buildHeights(W0) {
     }
     let h = s / (w || 1);
     const inland = Math.max(0, Math.min(1, (landW / (w || 1) - 0.55) / 0.45));
-    // Expressive rolling northern island swells + sculpted craggy mountain ridges (never a flat pancake!)
+    // Expressive rolling northern island swells + sculpted granite massifs with broad ledges & planar spurs
     const swell = Math.sin(x * 0.014 + sd) * Math.cos(z * 0.013 - sd * 0.7) * 2.9
       + Math.sin((x + z) * 0.022 - sd) * 1.45;
     const ridge = Math.sin(x * 0.033 + z * 0.019 + sd) * 0.95 + Math.cos(z * 0.029 - x * 0.015) * 0.95;
     const coastCurve = Math.sin(x * 0.055 + z * 0.037) * 0.35 + Math.cos(x * 0.031 - z * 0.061) * 0.30;
+    const triW = v => { const f = ((v % 2) + 2) % 2; return 1 - Math.abs(f - 1); };
+    const ledgeStep = (hv, stp, warp) => {
+      const q = (hv + warp) / stp, fl = Math.floor(q), u = q - fl;
+      const sm = u <= 0.16 ? 0 : u >= 0.84 ? 1 : (u - 0.16) / 0.68;
+      return (fl + sm * sm * (3 - 2 * sm)) * stp - warp;
+    };
     if (sculpted && h > WATER_Y + 0.6) {
-      const rock = Math.max(0, Math.min(1, (h - 25) / 65));
-      const folds = Math.sin(x * 0.035 + z * 0.051 + 2 * Math.sin(z * 0.021 - sd))
-        + 0.55 * Math.cos(x * 0.072 - z * 0.044 + sd);
-      const strata = Math.sin(h * 0.34 + x * 0.058 - z * 0.034 + folds);
-      h = Math.max(WATER_Y + 0.55, h + ((swell * 0.23 + ridge * 0.34) +
-        rock * (folds * 9.0 + strata * 2.6)) * inland);
-    } else if (h > 9.5) {
-      const hillK = Math.min(1, (h - 9.5) / 24);
-      const crag1 = 1 - Math.abs(Math.sin(x * 0.044 - z * 0.031 + sd) * Math.cos(z * 0.039 + x * 0.027));
-      const crag2 = Math.sin(x * 0.088 + z * 0.071) * Math.cos(z * 0.082 - x * 0.063);
-      h += swell * 0.8 + ridge * (1.1 + hillK * 1.9) + (crag1 * 6.5 + crag2 * 2.6) * hillK;
+      const rock = Math.max(0, Math.min(1, (h - 22) / 55));
+      const spurA = triW(x * 0.011 + z * 0.0085 + sd * 0.35) - 0.5;
+      const spurB = triW(x * 0.016 - z * 0.0135 - sd * 0.25) - 0.5;
+      const warpL = Math.sin(x * 0.015 + sd) * 3.8 + Math.cos(z * 0.017 - sd * 0.6) * 3.4;
+      const rawS = h + ((swell * 0.23 + ridge * 0.30) + rock * (spurA * 14.0 + spurB * 7.5)) * inland;
+      const steppedS = ledgeStep(rawS, 12.5, warpL);
+      h = Math.max(WATER_Y + 0.55, rawS * (1 - rock * 0.55) + steppedS * (rock * 0.55));
+    } else if (h > 10.5) {
+      const hillK = Math.min(1, (h - 10.5) / 22);
+      const hillK2 = hillK * hillK;
+      const spur1 = triW(x * 0.0145 - z * 0.0115 + sd * 0.4) - 0.42;
+      const spur2 = triW(x * 0.0235 + z * 0.0185 - sd * 0.3) - 0.46;
+      const rawHill = h + swell * 0.65 + ridge * (0.9 + hillK * 1.1) + (spur1 * 11.5 + spur2 * 5.2) * hillK;
+      const warpH = Math.sin(x * 0.016 + sd * 0.8) * 3.4 + Math.cos(z * 0.018 - sd * 0.5) * 3.1;
+      const steppedH = ledgeStep(rawHill, 10.5, warpH);
+      h = rawHill * (1 - hillK2 * 0.58) + steppedH * (hillK2 * 0.58);
     } else if (h > WATER_Y + 0.6) {
       h += Math.max(-1.6, swell * inland) + ridge * (0.45 + 0.45 * inland) + coastCurve;
       if (h < WATER_Y + 0.55) h = WATER_Y + 0.55;
@@ -487,39 +498,68 @@ function makeParticleTex(T) {
   return tex;
 }
 function makeGardenBedGeo(T) {
-  // Sculpted medieval furrowed kitchen garden (low split-log frame + 4 tilled loam soil ridges + leafy cabbage/herb clusters, snow-ready!)
+  // Organic rounded-edge kitchen garden plot strictly inside 7.2 x 5.0 bounds: soft loam mound, curved log/stone border, tapered furrows & leafy cabbage puffs
   const pos = [], norm = [], col = [];
-  const pushBox = (cx, cy, cz, sx, sy, sz, cr, cg, cb) => {
-    const g0 = new T.BoxGeometry(sx, sy, sz);
+  const pushGeo = (g0, cx, cy, cz, sx, sy, sz, cr, cg, cb, ry = 0) => {
     const nonIdx = g0.index ? g0.toNonIndexed() : g0;
     const pa = nonIdx.attributes.position, na = nonIdx.attributes.normal;
+    const c = Math.cos(ry), s = Math.sin(ry);
     for (let i = 0; i < pa.count; i++) {
-      pos.push(pa.getX(i) + cx, pa.getY(i) + cy, pa.getZ(i) + cz);
-      norm.push(na.getX(i), na.getY(i), na.getZ(i));
-      const shade = na.getY(i) > 0.5 ? 1.06 : 0.82;
+      const px = pa.getX(i) * sx, py = pa.getY(i) * sy, pz = pa.getZ(i) * sz;
+      const nx = na.getX(i), ny = na.getY(i), nz = na.getZ(i);
+      pos.push(cx + px * c - pz * s, cy + py, cz + px * s + pz * c);
+      norm.push(nx * c - nz * s, ny, nx * s + nz * c);
+      const shade = ny > 0.45 ? 1.06 : ny < -0.2 ? 0.72 : 0.86;
       col.push(cr * shade, cg * shade, cb * shade);
     }
     if (nonIdx !== g0) nonIdx.dispose();
-    g0.dispose();
   };
-  // Low weathered split-log edging around 7.2 x 5.0 plot
-  pushBox(0, 0.14, -2.45, 7.3, 0.28, 0.26, 0.26, 0.18, 0.11);
-  pushBox(0, 0.14,  2.45, 7.3, 0.28, 0.26, 0.26, 0.18, 0.11);
-  pushBox(-3.55, 0.14, 0, 0.26, 0.28, 5.1, 0.26, 0.18, 0.11);
-  pushBox( 3.55, 0.14, 0, 0.26, 0.28, 5.1, 0.26, 0.18, 0.11);
-  // Tilled dark-loam base + 4 raised soil ridges
-  pushBox(0, 0.05, 0, 7.0, 0.12, 4.7, 0.14, 0.095, 0.058);
+  // Soft rounded stadium-shaped raised dark-loam bed (16-segment superellipse strictly within 7.0 x 4.8)
+  const baseGeo = new T.CylinderGeometry(0.90, 1.0, 1.0, 16, 1, false);
+  {
+    const pa = baseGeo.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const a = Math.atan2(z, x), r = Math.hypot(x, z);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const rx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.72) * r * 3.45;
+      const rz = Math.sign(sa) * Math.pow(Math.abs(sa), 0.72) * r * 2.35;
+      pa.setXYZ(i, rx, y * 0.16 + 0.08, rz);
+    }
+    baseGeo.computeVertexNormals();
+  }
+  pushGeo(baseGeo, 0, 0, 0, 1, 1, 1, 0.145, 0.098, 0.060);
+  baseGeo.dispose();
+  // Low rustic rounded border stones & short split logs following the curved perimeter (zero 90deg corners!)
+  const rockG = new T.IcosahedronGeometry(0.28, 0);
+  const nRim = 16;
+  for (let i = 0; i < nRim; i++) {
+    const a = (i / nRim) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    const rx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.72) * 3.48;
+    const rz = Math.sign(sa) * Math.pow(Math.abs(sa), 0.72) * 2.36;
+    const k = 0.85 + ((i * 7) % 4) * 0.11;
+    const isStone = i % 3 === 0;
+    pushGeo(rockG, rx, 0.12, rz, isStone ? 1.15 * k : 1.55 * k, 0.58 * k, 0.88 * k,
+      isStone ? 0.28 : 0.25, isStone ? 0.26 : 0.175, isStone ? 0.23 : 0.105, -a + Math.PI * 0.5);
+  }
+  // 4 gently tapered pillowed soil furrows + rounded leafy cabbage/herb rosettes
+  const furrowG = new T.CylinderGeometry(0.30, 0.42, 1.0, 10, 1, false);
+  furrowG.rotateZ(Math.PI * 0.5);
+  const puffG = new T.IcosahedronGeometry(0.26, 0);
   for (let r = 0; r < 4; r++) {
-    const rz = -1.62 + r * 1.08;
-    pushBox(0, 0.16, rz, 6.4, 0.18, 0.58, 0.18, 0.125, 0.075);
-    // Clustered kitchen herbs / cabbages nestled along the furrow
-    for (let k = 0; k < 5; k++) {
-      const kx = -2.45 + k * 1.22 + ((r % 2) * 0.28 - 0.14);
-      const sz = 0.44 + ((r * 3 + k) % 3) * 0.09;
-      const gVar = ((r + k) % 2) ? [0.16, 0.28, 0.09] : [0.21, 0.33, 0.11];
-      pushBox(kx, 0.30, rz, sz, sz * 0.52, sz * 0.92, gVar[0], gVar[1], gVar[2]);
+    const rz = -1.50 + r * 1.00;
+    const rowLen = (r === 0 || r === 3) ? 5.15 : 5.95;
+    pushGeo(furrowG, 0, 0.17, rz, rowLen, 0.42, 0.76, 0.18, 0.125, 0.075);
+    const nPlants = (r === 0 || r === 3) ? 4 : 5;
+    for (let k = 0; k < nPlants; k++) {
+      const u = nPlants > 1 ? (k / (nPlants - 1) - 0.5) : 0;
+      const kx = u * (rowLen - 1.15) + ((r % 2) * 0.18 - 0.09);
+      const sz = 0.86 + ((r * 3 + k) % 3) * 0.18;
+      const gVar = ((r + k) % 2) ? [0.16, 0.28, 0.095] : [0.21, 0.33, 0.115];
+      pushGeo(puffG, kx, 0.31, rz + (((k * 5 + r) % 3) - 1) * 0.06, sz, sz * 0.66, sz * 0.94, gVar[0], gVar[1], gVar[2], k * 1.1 + r);
     }
   }
+  rockG.dispose(); furrowG.dispose(); puffG.dispose();
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('normal', new T.BufferAttribute(new Float32Array(norm), 3));
@@ -632,9 +672,14 @@ uniform float uAutumn, uSnowG;
 varying vec3 vGndWPos;
 varying vec3 vGndWNorm;
 float gHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+vec2 gHash22(vec2 p){vec3 p3=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));p3+=dot(p3,p3.yzx+33.33);return fract((p3.xx+p3.yz)*p3.zy);}
 float gNoise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gHash2(i),gHash2(i+vec2(1.0,0.0)),f.x),mix(gHash2(i+vec2(0.0,1.0)),gHash2(i+vec2(1.0,1.0)),f.x),f.y);}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
 vec2 gWP = vGndWPos.xz;
+vec3 gFlatN = normalize(cross(dFdx(vGndWPos), dFdy(vGndWPos)));
+if (gFlatN.y < 0.0) gFlatN = -gFlatN;
+vec3 gRockFacetN = vGndWNorm;
+float gRockBlend = 0.0;
 // Winter wind-carved snowdrifts (calibrated for linear HDR lighting!): soft cream crests vs rich blue-lilac hollows (#6e829c)
 if (uSnowG > 0.01) {
   float drift = gNoise2(gWP * 0.017 + vec2(4.1, 1.7)) * 0.62 + gNoise2(gWP * 0.046 - vec2(2.3, 8.5)) * 0.38;
@@ -647,42 +692,73 @@ if (uSnowG > 0.01) {
   float trackK = smoothstep(0.06, 0.42, 1.0 - lumG);
   diffuseColor.rgb = mix(diffuseColor.rgb, snowBase * (1.0 - trackK * 0.30), 0.84 * uSnowG);
 }
-float gSlope = 1.0 - clamp(vGndWNorm.y, 0.0, 1.0);
-float cliffK = smoothstep(0.15, 0.38, gSlope) * smoothstep(-1.0, 4.5, vGndWPos.y);
-if (cliffK > 0.05) {
-  // Banner Saga sculptural granite monoliths (calibrated for linear HDR!): large calm rock planes, moss & scree (ZERO zebra stripes/cracks!)
+float gTilt = length(vGndWNorm.xz);
+float gHigh = smoothstep(12.0, 23.0, vGndWPos.y);
+float cliffK = clamp(max(smoothstep(0.22, 0.48, gTilt), gHigh * smoothstep(0.14, 0.34, gTilt)), 0.0, 1.0) * smoothstep(3.0, 7.5, vGndWPos.y);
+if (cliffK > 0.04) {
+  // Banner Saga sculpted granite ledges & cleaved planes: broad calm anisotropic rock slabs, ZERO Voronoi web, ZERO zebra stripes, ZERO ink!
   float ry = vGndWPos.y;
-  vec2 rw = gWP * 0.016 + vec2(ry * 0.012, -ry * 0.008);
-  float nA = gNoise2(rw);
-  float nB = gNoise2(gWP * 0.036 + vec2(-ry * 0.020, 5.7));
-  float ridgeA = 1.0 - abs(nA * 2.0 - 1.0);
-  float ridgeB = 1.0 - abs(nB * 2.0 - 1.0);
-  // Broad stepped value planes so cliff faces read as painted angular rock forms
-  float planeVal = smoothstep(0.18, 0.84, ridgeA * 0.64 + ridgeB * 0.36);
-  float facetDir = dot(vGndWNorm, normalize(vec3(-0.72, 0.42, 0.54)));
-  float sunFacet = smoothstep(-0.18, 0.68, facetDir + (nA - 0.5) * 0.68);
-  vec3 deepSlate = vec3(0.030, 0.040, 0.056);
-  vec3 midGranite = vec3(0.070, 0.076, 0.088);
-  vec3 warmLichen = vec3(0.130, 0.114, 0.086);
-  vec3 rock = mix(deepSlate, midGranite, smoothstep(0.12, 0.62, planeVal));
-  rock = mix(rock, warmLichen, smoothstep(0.38, 0.88, sunFacet * 0.72 + planeVal * 0.38));
-  // Subtle broad cleft darkening where large rock planes meet (not horizontal stripes!)
-  rock *= 0.82 + 0.28 * smoothstep(0.12, 0.55, ridgeA);
-  // Warm grey-umber scree / talus apron grounding the foot of the cliff
-  float screeK = smoothstep(18.5, 4.0, ry) * smoothstep(0.56, 0.14, gSlope);
-  rock = mix(rock, mix(vec3(0.095, 0.082, 0.062), vec3(0.145, 0.126, 0.096), planeVal), screeK * 0.72);
-  // Deep northern olive-moss shelves clinging to gentler rock shoulders (summer/autumn)
-  float mossNoise = gNoise2(gWP * 0.025 + vec2(19.2, -11.4)) * 0.62 + gNoise2(gWP * 0.058 + 5.1) * 0.38;
-  float mossK = smoothstep(0.46, 0.16, gSlope) * smoothstep(0.40, 0.68, mossNoise) * (1.0 - uSnowG);
-  rock = mix(rock, mix(vec3(0.055, 0.078, 0.032), vec3(0.095, 0.118, 0.046), sunFacet), mossK * 0.78);
-  // Winter dramatic blue-slate granite with soft blue-lilac snow ledges on upper shoulders
+  vec2 rwarp = vec2(gNoise2(gWP * 0.018 + vec2(3.1, 1.7)) - 0.5, gNoise2(gWP * 0.018 + vec2(17.4, 8.9)) - 0.5) * 0.72;
+  // Gently tilted anisotropic rock-block space (~36x22 world-unit broad granite slabs, never circular cells or horizontal bands)
+  vec2 rotP = mat2(0.93, -0.37, 0.37, 0.93) * gWP;
+  vec2 sp = vec2(rotP.x * 0.026, rotP.y * 0.042 + ry * 0.026) + rwarp;
+  vec2 si = floor(sp), sf = fract(sp);
+  float d1 = 8.0, d2 = 8.0;
+  vec2 id1 = si, id2 = si;
+  for (int y0 = -1; y0 <= 1; y0++) {
+    for (int x0 = -1; x0 <= 1; x0++) {
+      vec2 g0 = vec2(float(x0), float(y0));
+      vec2 cid = si + g0;
+      vec2 o = gHash22(cid) * 0.72 + 0.14;
+      vec2 diff = g0 + o - sf;
+      float d = dot(diff, diff);
+      if (d < d1) { d2 = d1; id2 = id1; d1 = d; id1 = cid; }
+      else if (d < d2) { d2 = d; id2 = cid; }
+    }
+  }
+  float edgeD = sqrt(d2) - sqrt(d1);
+  // Crisp painterly bevel between adjacent rock planes (NO dark web lines along Voronoi borders!)
+  float bevel = smoothstep(0.0, 0.14, edgeD);
+  vec2 h1 = gHash22(id1 + 7.3);
+  vec2 h2 = gHash22(id2 + 7.3);
+  vec2 hMix = mix((h1 + h2) * 0.5, h1, bevel);
+  float h3 = mix(0.5 * (gHash2(id1 + 19.1) + gHash2(id2 + 19.1)), gHash2(id1 + 19.1), bevel);
+  // Broad granite slab normal: smooth terrain normal + decisive per-slab plane tilt (zero low-poly grid triangles!)
+  vec3 baseN = normalize(mix(vGndWNorm, gFlatN, 0.08));
+  vec3 tiltOff = vec3((hMix.x - 0.5) * 1.06, (hMix.y - 0.44) * 0.46, (h3 - 0.5) * 1.06);
+  vec3 slabN = normalize(baseN + tiltOff * (0.48 + 0.44 * cliffK));
+  // Decisive Banner Saga 3-tone gouache granite planes: cool deep slate, mid granite, warm sunlit lichen stone
+  float sunKey = dot(slabN, normalize(vec3(-0.68, 0.44, 0.56)));
+  float facetLit = smoothstep(-0.20, 0.56, sunKey);
+  float slabUp = clamp(slabN.y, 0.0, 1.0);
+  float slabVal = mix(hMix.y, facetLit, 0.76);
+  vec3 deepSlate = vec3(0.028, 0.040, 0.064);
+  vec3 midGranite = vec3(0.074, 0.084, 0.100);
+  vec3 warmStone = vec3(0.158, 0.140, 0.106);
+  vec3 rock = mix(deepSlate, midGranite, smoothstep(0.18, 0.46, slabVal));
+  rock = mix(rock, warmStone, smoothstep(0.52, 0.80, facetLit * 0.82 + hMix.x * 0.20));
+  // Subtle broad scree/talus apron grounding the mountain foot into the meadow
+  float screeK = smoothstep(15.5, 5.5, ry) * smoothstep(0.64, 0.22, gTilt);
+  rock = mix(rock, mix(vec3(0.094, 0.084, 0.064), vec3(0.138, 0.124, 0.094), facetLit), screeK * 0.62);
+  // Calm northern olive-moss shelves clinging to flatter upper rock ledges (summer/autumn)
+  float mossN = gNoise2(gWP * 0.024 + vec2(19.2, -11.4)) * 0.65 + gNoise2(gWP * 0.056 + 5.1) * 0.35;
+  float mossK = smoothstep(0.66, 0.88, slabUp) * smoothstep(0.36, 0.66, mossN) * (1.0 - uSnowG);
+  rock = mix(rock, mix(vec3(0.050, 0.074, 0.032), vec3(0.096, 0.118, 0.048), facetLit), mossK * 0.84);
+  // Winter sculpted blue-slate granite cliffs with clean snow-draped ledges on flatter upper faces
   if (uSnowG > 0.01) {
-    vec3 wRock = mix(vec3(0.042, 0.058, 0.098), vec3(0.115, 0.148, 0.215), smoothstep(0.15, 0.84, planeVal * 0.58 + sunFacet * 0.42));
-    float ledgeSnow = smoothstep(0.38, 0.14, gSlope) * smoothstep(0.34, 0.66, planeVal + 0.12);
-    wRock = mix(wRock, mix(vec3(0.24, 0.30, 0.44), vec3(0.48, 0.54, 0.64), sunFacet), ledgeSnow * 0.90);
+    vec3 wDeep = vec3(0.036, 0.054, 0.098);
+    vec3 wMid = vec3(0.114, 0.148, 0.218);
+    vec3 wRock = mix(wDeep, wMid, smoothstep(0.16, 0.72, facetLit * 0.78 + hMix.y * 0.22));
+    float ledgeSnow = smoothstep(0.70, 0.88, slabUp) * smoothstep(0.28, 0.62, hMix.y + 0.18);
+    vec3 wSnow = mix(vec3(0.22, 0.29, 0.43), vec3(0.49, 0.55, 0.65), facetLit);
+    wRock = mix(wRock, wSnow, ledgeSnow * 0.92);
     rock = mix(rock, wRock, uSnowG);
   }
-  diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(0.14, 0.56, cliffK + (nA - 0.5) * 0.24) * 0.96);
+  float maskNoise = (gNoise2(gWP * 0.028 + vec2(4.2, -6.7)) - 0.5) * 0.20;
+  float rockMask = smoothstep(0.10, 0.46, cliffK + maskNoise) * 0.97;
+  diffuseColor.rgb = mix(diffuseColor.rgb, rock, rockMask);
+  gRockFacetN = slabN;
+  gRockBlend = rockMask * 0.90;
 }
 // Dark wet shoreline margin & organic tideline (Bad North / Townscaper)
 float aboveW = vGndWPos.y - (${WATER_Y.toFixed(2)});
@@ -753,6 +829,10 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   float mudGloss = mix(0.60, 0.14, smoothstep(0.38, 0.76, pn) * (0.35 + 0.65 * eW));
   roughnessFactor = mix(roughnessFactor, mudGloss, uRainWet * (0.55 + 0.45 * eW));
 }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if (gRockBlend > 0.01) {
+  normal = normalize(mix(normal, normalize(mat3(viewMatrix) * gRockFacetN), gRockBlend));
+}`)
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
     };
   } else {
@@ -779,11 +859,14 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     V3.scene.add(m); return m;
   };
 
-  // Living forest (Л1 + Г6: multi-tier spruces, slender birches, multi-cluster broadleaves, rowans with autumn berries)
+  // Living forest (Л1 + Г6: 3 northern spruce silhouettes, slender birches, multi-cluster broadleaves, rowans with autumn berries)
   const painted = (rough = 0.94, more = {}) => lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), ...more }, rough), land = (k, n, cast = true, recv = false, mat = painted()) => mk(landForm3D(T, k), mat, n, cast, recv); // things from 18-land-forms
-  const pineGeoG = needleSpruce3D(T);
-  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.30 }, 0.91), 3000, true, true);
-  V3.trunks = land('spruceTrunk', 3200);
+  const pineGeoG = needleSpruce3D(T, 0);
+  const pineMatG = lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.30 }, 0.91);
+  V3.trees = mk(pineGeoG, pineMatG, 1800, true, true);
+  V3.treesB = mk(needleSpruce3D(T, 1), pineMatG, 1200, true, true);
+  V3.treesC = mk(needleSpruce3D(T, 2), pineMatG, 900, true, true);
+  V3.trunks = land('spruceTrunk', 3600);
   V3.bushes = mk(makeBroadleafCrownGeo3D(T), lam(0xffffff, { vertexColors: true, map: leafSheet3D(T), alphaTest: 0.30 }, 0.92), 2800, true, true);
   V3.stumps = mk(cutStump3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T) }, 0.94), 2600, false, true);
   V3.hills = mk(boulders3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), side: T.DoubleSide }, 0.94), 1400, true, true);
@@ -807,8 +890,8 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
       V3.kit.pools.foliage.mesh.receiveShadow = false; // leaves do not blacken the leaves behind them
     }
   }
-  // Selective ink (ART_BIBLE): zero ink lines on terrain, rocks, wildflowers, stumps & foliage
-  for (const m0 of [V3.hills?.material, V3.flora?.material, V3.stumps?.material, V3.trees?.material, V3.bushes?.material, V3.trunks?.material, V3.kit.pools?.foliage?.mesh?.material, V3.g6?.birchCrowns?.material, V3.g6?.birchTrunks?.material]) {
+  // Selective ink (ART_BIBLE): zero ink lines on terrain, rocks, wildflowers, reeds, shrubs, stumps & foliage
+  for (const m0 of [V3.hills?.material, V3.flora?.material, V3.stumps?.material, V3.trees?.material, V3.bushes?.material, V3.trunks?.material, V3.kit.pools?.foliage?.mesh?.material, V3.g6?.birchCrowns?.material, V3.g6?.birchTrunks?.material, V3.g6?.rowanCrowns?.material, V3.g6?.rowanTrunks?.material, V3.g6?.shrubs?.material, V3.g6?.flowers?.material, V3.g6?.stones?.material, V3.g6?.shoreReeds?.material]) {
     if (m0) softPen3D(m0, 0.0);
   }
   if (V3.kit.applyWindShader) {
@@ -1008,7 +1091,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.scene.add(V3.hoverRing);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.flora, V3.hull, V3.sail]) {
+  for (const m of [V3.trees, V3.treesB, V3.treesC, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.flora, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   setupVillageFade3D(T);
@@ -1051,7 +1134,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
       if (rSpot && DAY_SCENE.onRiverSpotClick && DAY_SCENE.onRiverSpotClick(rSpot)) return;
     }
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick) {
-      const treeTargets = [V3.trees, V3.trunks, V3.g6?.birchTrunks, V3.g6?.birchCrowns].filter(Boolean);
+      const treeTargets = [V3.trees, V3.treesB, V3.treesC, V3.trunks, V3.g6?.birchTrunks, V3.g6?.birchCrowns].filter(Boolean);
       const hitTree = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
       const pt = hitTree ? hitTree.point : (hitG ? hitG.point : null);
       if (pt && DAY_SCENE.onForestClick(pt.x, pt.z, !!hitTree)) return;
@@ -1202,13 +1285,14 @@ function paint3DGroundBase(W0, out, season) {
           b = b * (1 - heathK) + heatherRGB[2] * heathK;
         }
 
-        // Exposed northern granite-slate cliff faces on steep slopes & high mountain crests!
+        // Exposed northern granite-slate cliff faces on steep slopes & high mountain crests (also crisp on mobile!)
         const slope = Math.hypot(hx, hz);
-        const rockK = Math.max(0, Math.min(0.84, (slope - 0.24) * 1.45 + Math.max(0, h - 26) * 0.030));
+        const rockK = Math.max(0, Math.min(0.88, (slope - 0.22) * 1.65 + Math.max(0, h - 20) * 0.036));
         if (rockK > 0.01) {
-          r = r * (1 - rockK) + rockRGB[0] * rockK;
-          g = g * (1 - rockK) + rockRGB[1] * rockK;
-          b = b * (1 - rockK) + rockRGB[2] * rockK;
+          const facetTone = ndl > 0.52 ? 1.14 : ndl < 0.24 ? 0.72 : 0.94;
+          r = r * (1 - rockK) + rockRGB[0] * facetTone * rockK;
+          g = g * (1 - rockK) + rockRGB[1] * facetTone * rockK;
+          b = b * (1 - rockK) + rockRGB[2] * (ndl < 0.24 ? 0.84 : facetTone * 0.97) * rockK;
         }
 
         if (mountainIsland && h > 14) {
@@ -1776,6 +1860,17 @@ function paint3DTexture(W0) {
       }
       t.restore();
     }
+    // Soft uneven trampled-earth wash beneath non-field construction sites (blends organic mounds into meadow/snow)
+    if (g.site && g.site.kind !== 'field' && g.site.kind !== 'palisade' && g.site.x != null) {
+      const fpS = typeof buildFootprint === 'function' ? buildFootprint(g.site) : { width: 10, depth: 10 };
+      const rad = Math.max(fpS.width, fpS.depth) * 0.78 + 3.5;
+      const sg = t.createRadialGradient(g.site.x, g.site.y, rad * 0.16, g.site.x, g.site.y, rad);
+      sg.addColorStop(0, winter ? 'rgba(112,126,148,0.44)' : 'rgba(110,86,56,0.52)');
+      sg.addColorStop(0.58, winter ? 'rgba(136,148,168,0.24)' : 'rgba(142,118,82,0.30)');
+      sg.addColorStop(1, winter ? 'rgba(136,148,168,0)' : 'rgba(142,118,82,0)');
+      t.fillStyle = sg;
+      t.beginPath(); t.arc(g.site.x, g.site.y, rad, 0, Math.PI * 2); t.fill();
+    }
     // Active field clearing/plowing site — soft feathered turned soil & wavy furrows
     if (g.site && g.site.kind === 'field') {
       const frac = Math.max(0.18, Math.min(1, (g.site.prog || 0) / Math.max(1, g.site.need || 40)));
@@ -1816,14 +1911,15 @@ function paint3DTexture(W0) {
     }
   }
 
-  // Subtle soft radial contact-shadow pools under non-stump trees (Bad North grounding, 0 extra draw calls!)
+  // Clean soft radial contact-shadow pools under all non-stump tree canopies (Bad North grounding, 0 extra draw calls!)
   if (V3.treeSpots && V3.treeSpots.length) {
     for (const sp of V3.treeSpots) {
       if (sp.isStump) continue;
-      const sr = (sp.r || 1.4) * 2.8;
-      const sg = t.createRadialGradient(sp.x, sp.z, sr * 0.14, sp.x, sp.z, sr);
-      sg.addColorStop(0, winter ? 'rgba(84,102,132,0.24)' : 'rgba(42,50,38,0.22)');
-      sg.addColorStop(1, winter ? 'rgba(84,102,132,0)' : 'rgba(42,50,38,0)');
+      const sr = Math.min(9.5, Math.max(2.6, (sp.r || 1.4) * 3.15));
+      const sg = t.createRadialGradient(sp.x, sp.z, sr * 0.12, sp.x, sp.z, sr);
+      sg.addColorStop(0, winter ? 'rgba(68,86,118,0.29)' : 'rgba(32,42,28,0.29)');
+      sg.addColorStop(0.58, winter ? 'rgba(78,96,126,0.14)' : 'rgba(38,48,32,0.13)');
+      sg.addColorStop(1, winter ? 'rgba(78,96,126,0)' : 'rgba(38,48,32,0)');
       t.fillStyle = sg;
       t.beginPath(); t.arc(sp.x, sp.z, sr, 0, Math.PI * 2); t.fill();
     }
@@ -1949,8 +2045,10 @@ function rebuildStatic(W0, now) {
           const h2 = (hh ^ (k * 1597334677)) >>> 0;
           const x = ci * 20 + 2 + (h2 % 16), z = cj * 20 + 2 + ((h2 >>> 8) % 16);
           if (clearGap(x, z, 3.5) < 0) continue;
+          const slH = Math.hypot(gh(x + 3, z) - gh(x - 3, z), gh(x, z + 3) - gh(x, z - 3)) / 6;
+          if (slH > 0.52) continue;
           const s = 0.68 + ((h2 >>> 16) % 6) * 0.11;
-          setInst3(V3.hills, hi, x, gh(x, z) - 0.55, z, s * 1.18, s * (0.68 + (k % 2) * 0.24), s * 0.96, (h2 % 628) / 100);
+          setInst3(V3.hills, hi, x, gh(x, z) - 0.85, z, s * 1.18, s * (0.68 + (k % 2) * 0.24), s * 0.96, (h2 % 628) / 100);
           const shade = 0.34 + ((h2 >>> 20) % 12) / 100;
           rockBase.setRGB(shade * 0.94, shade * 0.95, shade * 0.92);
           V3.hills.setColorAt(hi++, rockBase);
@@ -1984,8 +2082,8 @@ function rebuildStatic(W0, now) {
     V3.hills.count = hi; V3.hills.visible = hi > 0;
     if (hi > 0) { V3.hills.instanceMatrix.needsUpdate = true; V3.hills.instanceColor.needsUpdate = true; }
 
-    // 2. Forests with automatic clearings around houses/streets + Г6 slender birches, jagged spruces, multi-cluster broadleaves & rowans!
-    let ti = 0, trI = 0, bi0 = 0, st0 = 0, brT = 0, brC = 0;
+    // 2. Living forest massifs with forest edge (опушка), woodland clearings (поляны), 3 spruce silhouettes & ~0.7-1.7 height spread!
+    let ti = 0, tiB = 0, tiC = 0, trI = 0, bi0 = 0, st0 = 0, brT = 0, brC = 0;
     const tc = new THREE.Color();
     const barkPine = new THREE.Color(0x5c432d), barkBirch = new THREE.Color(0xffffff), barkOak = new THREE.Color(0x6b5038);
     // Muted smoky northern pine-olive & dusty evergreen spruces (zero plastic emerald!)
@@ -2017,9 +2115,21 @@ function rebuildStatic(W0, now) {
         : [0x446438, 0x527240, 0x3a5830];
     const hasForest = Array.isArray(W0.forest) && W0.forest.length === 2500;
     const useG6Trees = !!V3.g6;
+    const stageAt = idx => (hasForest ? W0.forest[idx] : (W0.ter[idx] === 'f' ? (W0.wood[idx] > 0 ? 5 : 2) : 0));
+    const forestNbrs = c => {
+      const ci = c % 50, cj = (c / 50) | 0;
+      let n = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = ci + di, nj = cj + dj;
+        if (ni >= 0 && ni < 50 && nj >= 0 && nj < 50 && stageAt(nj * 50 + ni) >= 4) n++;
+      }
+      return n;
+    };
+    const sdTree = ((W0.seed || 1) % 313) * 0.19;
     for (let c = 0; c < 2500; c++) {
       if (coppiceCells && coppiceCells.has(c)) continue;
-      const stage = hasForest ? W0.forest[c] : (W0.ter[c] === 'f' ? (W0.wood[c] > 0 ? 5 : 2) : 0);
+      const stage = stageAt(c);
       if (stage < 2) continue;
       if (stage === 2) {
         for (let i = 0; i < 2 && st0 < 2600; i++) {
@@ -2032,6 +2142,8 @@ function rebuildStatic(W0, now) {
         for (let i = 0; i < 2 && bi0 < 2800; i++) {
           const x = (c % 50) * 20 + 4 + ((c * 29 + i * 41) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 19 + i * 37) % 12);
           if (clearGap(x, z, 0.5) < 0) continue;
+          const sl3 = Math.hypot(gh(x + 2.5, z) - gh(x - 2.5, z), gh(x, z + 2.5) - gh(x, z - 2.5)) / 5;
+          if (sl3 > 0.32) continue;
           const s = 0.44 + ((c * 7 + i) % 4) * 0.06;
           setInst3(V3.bushes, bi0, x, gh(x, z) - 0.15, z, s * 0.92, s * 0.62, s * 0.90, (c + i) * 1.4);
           tc.setHex(scrubPal[(c + i) % scrubPal.length]);
@@ -2040,84 +2152,142 @@ function rebuildStatic(W0, now) {
         }
       } else {
         const mature = stage >= 5;
+        const nbrs = forestNbrs(c);
+        const deepWood = nbrs >= 5;
         const maxStock = mature ? 60 : 26;
-        const maxTrees = mature ? 3 : 2;
+        // Denser multi-tree stands in mature massif hearts, lighter organic skirts at the forest edge
+        const maxTrees = mature ? (deepWood ? 4 : 3) : 2;
         const cnt = Math.max(1, Math.round(maxTrees * Math.min(1, (W0.wood[c] || 1) / maxStock)));
+        const cellCx = (c % 50) * 20 + 10, cellCz = Math.floor(c / 50) * 20 + 10;
+        // Organic grove center inside cell so trees clump into living stands instead of a flat grid
+        const groveOx = Math.sin(c * 1.37 + sdTree) * 3.8, groveOz = Math.cos(c * 1.71 - sdTree) * 3.8;
         for (let i = 0; i < maxTrees; i++) {
-          const x = (c % 50) * 20 + 3 + ((c * 31 + i * 47) % 14), z = Math.floor(c / 50) * 20 + 3 + ((c * 17 + i * 29) % 14);
+          const hh = ((c * 2654435761) ^ ((i + 1) * 1597334677)) >>> 0;
+          const angC = (hh % 628) / 100;
+          const radC = (i === 0 ? 1.8 : 4.2 + ((hh >>> 8) % 6) * 1.15);
+          const x = Math.max(8, Math.min(992, cellCx + groveOx + Math.cos(angC) * radC));
+          const z = Math.max(8, Math.min(992, cellCz + groveOz + Math.sin(angC) * radC));
           const gap = clearGap(x, z, 1.8);
-          const h0 = gh(x, z), var0 = ((c * 13 + i * 7) % 5) * 0.10;
+          const h0 = gh(x, z);
+          if (h0 < WATER_Y + 0.7) continue;
+          const slT = Math.hypot(gh(x + 3, z) - gh(x - 3, z), gh(x, z + 3) - gh(x, z - 3)) / 6;
+          if (slT > 0.44) continue;
+          const rand01 = ((hh >>> 14) % 100) / 100;
           if (gap < 0) {
             if (gap > -3.5 && st0 < 2600 && ((c + i) % 2 === 0)) {
-              setInst(V3.stumps, st0++, x, h0 + 0.85, z, 0.8 + var0 * 0.3, (c + i));
+              setInst(V3.stumps, st0++, x, h0 + 0.85, z, 0.8 + rand01 * 0.25, (c + i));
               treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
             }
             continue;
           }
+          // Natural woodland glades (поляны) inside large massifs so forests breathe with sunlit openings
+          const gladeField = Math.sin(x * 0.038 + z * 0.026 + sdTree) * Math.cos(z * 0.034 - x * 0.024 - sdTree);
+          if (deepWood && gladeField < -0.50 && i > 0) {
+            if (i === 1 && bi0 < 2800 && (hh % 3) === 0) {
+              const bs = 0.48 + rand01 * 0.22;
+              setInst3(V3.bushes, bi0, x, h0 - 0.12, z, bs, bs * 0.65, bs, angC);
+              tc.setHex(scrubPal[(c + i) % scrubPal.length]);
+              V3.bushes.setColorAt(bi0++, tc);
+            }
+            continue;
+          }
           if (i < cnt) {
-            // Rich northern birch + mixed broadleaf edge near clearings/riverbanks & young woods (concept-v2!)
-            const edgeWood = gap < 26;
+            // Expressive forest edge (опушка): birches & broadleaf domes frame the massif border; tall varied spruces anchor the heart
+            const edgeWood = !deepWood || gap < 28;
             const isLeaf = mature
-              ? (((c * 17 + i * 11) % (edgeWood ? 2 : 4)) === 0)
-              : (edgeWood && ((c * 19 + i * 7) % 2 === 0));
-            const isBirch = isLeaf && (edgeWood ? ((c * 23 + i * 13) % 3 !== 0) : ((c * 23 + i * 13) % 2 === 0));
+              ? (edgeWood ? ((hh % 5) < 3) : ((hh % 6) === 0))
+              : (edgeWood && ((hh % 2) === 0));
+            const isBirch = isLeaf && (edgeWood ? ((hh >>> 3) % 3 !== 0) : ((hh >>> 3) % 2 === 0));
+            // Wide natural height spread (~0.70 to 1.70): patriarchs inside the massif, stepped younger trees on the опушка
+            const baseScale = mature
+              ? (deepWood ? (0.86 + rand01 * 0.82) : (0.72 + rand01 * 0.64))
+              : (0.68 + rand01 * 0.44);
+            const yStretch = 0.92 + (((hh >>> 22) % 7) / 6) * 0.22;
+            const yaw = ((hh >>> 4) % 628) / 100;
             if (isBirch && useG6Trees && brT < 1400) {
-              // Slender white-bark birch with hand-painted lenticels & airy cascading golden/green canopy!
-              const s = (mature ? 0.90 : 0.72) + var0 * (mature ? 0.72 : 0.45);
-              const yaw = ((c * 17 + i * 31) % 628) / 100;
-              setInst3(V3.g6.birchTrunks, brT, x, h0, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, yaw);
+              const s = Math.min(1.52, baseScale * 0.96);
+              setInst3(V3.g6.birchTrunks, brT, x, h0, z, s * 0.94, s * yStretch, s * 0.94, yaw);
               V3.g6.birchTrunks.setColorAt(brT++, barkBirch);
-              treeSpots.push({ x, z, r: 1.35, isStump: false, cell: c });
+              treeSpots.push({ x, z, r: 1.45 * s, isStump: false, cell: c });
               if (!winter && brC < 1400) {
-                setInst3(V3.g6.birchCrowns, brC, x, h0, z, s * 1.05, s * (0.96 + ((c + i) % 3) * 0.08), s * 1.05, yaw);
+                setInst3(V3.g6.birchCrowns, brC, x, h0, z, s * 1.04, s * yStretch, s * 1.04, yaw);
                 tc.setHex(birchPal[(c + i) % birchPal.length]);
                 if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
                 V3.g6.birchCrowns.setColorAt(brC++, tc);
               }
-            } else if (isLeaf && bi0 < 2800 && trI < 3200) {
-              const s = (mature ? 0.90 : 0.70) + var0 * (mature ? 0.85 : 0.50);
-              // Proportional slender trunk under multi-cluster broadleaf crown (zero telephone-pole trunks!)
-              setInst3(V3.trunks, trI, x, h0, z, s * 0.56, s * 1.32, s * 0.56, (c + i));
+            } else if (isLeaf && bi0 < 2800 && trI < 3600) {
+              const s = Math.min(1.56, baseScale * 0.98);
+              setInst3(V3.trunks, trI, x, h0, z, s * 0.54, s * 1.32 * yStretch, s * 0.54, yaw);
               V3.trunks.setColorAt(trI++, barkOak);
-              treeSpots.push({ x, z, r: 1.45, isStump: false, cell: c });
-              setInst3(V3.bushes, bi0, x, h0 + 5.2 * s, z, s * 1.12, s * 1.18, s * 1.08, (c + i) * 0.9);
+              treeSpots.push({ x, z, r: 1.65 * s, isStump: false, cell: c });
+              setInst3(V3.bushes, bi0, x, h0 + 5.2 * s * yStretch, z, s * 1.14, s * 1.16 * yStretch, s * 1.10, yaw * 0.9);
               tc.setHex(leafPal[(c + i) % leafPal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
               V3.bushes.setColorAt(bi0++, tc);
-            } else if (ti < 3000 && trI < 3200) {
-              const s = mature ? (0.92 + var0 * 0.98) : (0.54 + var0 * 0.42);
-              setInst3(V3.trunks, trI, x, h0, z, s * 0.64, s * 0.92, s * 0.64, (c + i));
-              V3.trunks.setColorAt(trI++, barkPine);
-              treeSpots.push({ x, z, r: 1.55, isStump: false, cell: c });
-              setInst3(V3.trees, ti, x, h0 + 1.5 * s, z, s * 0.98, s * (1.02 + ((c + i) % 3) * 0.10), s * 0.98, (c + i) * 1.3);
-              tc.setHex(pinePal[(c + i) % pinePal.length]);
-              if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
-              V3.trees.setColorAt(ti++, tc);
+            } else if (trI < 3600) {
+              const s = Math.max(0.70, Math.min(1.70, baseScale));
+              // Choose among 3 northern spruce silhouettes: 0=tall spire, 1=broad sweeping fir, 2=wind-shaped pine/spruce
+              const rollV = (hh >>> 10) % 10;
+              let vKind = edgeWood
+                ? (rollV < 4 ? 2 : rollV < 7 ? 0 : 1)
+                : (rollV < 4 ? 0 : rollV < 8 ? 1 : 2);
+              const pool = vKind === 1 && tiB < 1200 ? V3.treesB : vKind === 2 && tiC < 900 ? V3.treesC : ti < 1800 ? V3.trees : (tiB < 1200 ? V3.treesB : V3.treesC);
+              const pIdx = pool === V3.treesB ? tiB : pool === V3.treesC ? tiC : ti;
+              if (pIdx < pool.instanceMatrix.count) {
+                setInst3(V3.trunks, trI, x, h0, z, s * 0.60, s * (vKind === 2 ? 1.24 : 0.94) * yStretch, s * 0.60, yaw);
+                V3.trunks.setColorAt(trI++, barkPine);
+                treeSpots.push({ x, z, r: (vKind === 1 ? 1.85 : 1.50) * s, isStump: false, cell: c });
+                const sxz = s * (0.94 + ((hh >>> 18) % 4) * 0.05);
+                setInst3(pool, pIdx, x, h0 + 1.35 * s, z, sxz, s * yStretch, sxz, yaw);
+                tc.setHex(pinePal[(c + i + vKind) % pinePal.length]);
+                if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
+                pool.setColorAt(pIdx, tc);
+                if (pool === V3.treesB) tiB++; else if (pool === V3.treesC) tiC++; else ti++;
+              }
             }
           } else if (st0 < 2600) {
-            setInst(V3.stumps, st0++, x, h0 + 0.9, z, 0.85 + var0 * 0.4, (c + i));
+            setInst(V3.stumps, st0++, x, h0 + 0.9, z, 0.85 + rand01 * 0.35, (c + i));
             treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
           }
         }
       }
     }
-    // Berry & hunting groves (W0.nodes) as clustered 3D orchard/shrub trees (respecting village clearings)
+    // Berry & hunting groves (W0.nodes) as layered natural copses (central shade tree + tucked understory shrubs, respecting slopes & clearings)
     for (const nd of W0.nodes || []) {
       if (nd.kind === 'fish') continue;
       for (let i = 0; i < 6 && bi0 < 2800; i++) {
-        const a = i * 1.047 + nd.id, r = i ? 12.5 : 0;
-        const bx = nd.x + Math.cos(a) * r, bz = nd.y + Math.sin(a) * r, s = i ? 0.55 : 0.72;
-        if (clearGap(bx, bz, 0.5) < 0) continue;
-        setInst3(V3.bushes, bi0, bx, gh(bx, bz) + 0.2 * s, bz, s * 0.95, s * 0.82, s * 0.95, a);
-        tc.setHex(winter ? 0x7c8f88 : season === 3 ? 0xb86636 : 0x4b8744);
-        if (!C.dark) tc.offsetHSL(0, 0.04, 0.06);
-        V3.bushes.setColorAt(bi0++, tc);
+        const a = i * 1.047 + nd.id, r = i ? (7.5 + (i % 2) * 3.8) : 0;
+        const bx = nd.x + Math.cos(a) * r, bz = nd.y + Math.sin(a) * r;
+        const by = gh(bx, bz);
+        if (by < WATER_Y + 1.2 || by > 20 || clearGap(bx, bz, 0.8) < 0) continue;
+        const slN = Math.hypot(gh(bx + 2.5, bz) - gh(bx - 2.5, bz), gh(bx, bz + 2.5) - gh(bx, bz - 2.5)) / 5;
+        if (slN > 0.24) continue;
+        if (i === 0 && trI < 3600) {
+          const ts = 0.88 + (nd.id % 5) * 0.10;
+          setInst3(V3.trunks, trI, bx, by, bz, ts * 0.50, ts * 1.15, ts * 0.50, a);
+          V3.trunks.setColorAt(trI++, barkOak);
+          setInst3(V3.bushes, bi0, bx, by + 4.4 * ts, bz, ts * 1.06, ts * 1.04, ts * 1.02, a);
+          tc.setHex(leafPal[nd.id % leafPal.length]);
+          if (!C.dark) tc.offsetHSL(0, 0.02, 0.03);
+          V3.bushes.setColorAt(bi0++, tc);
+          treeSpots.push({ x: bx, z: bz, r: 1.55 * ts, isStump: false, cell: -1 });
+        } else {
+          const s = 0.48 + ((nd.id + i) % 4) * 0.08;
+          setInst3(V3.bushes, bi0, bx, by + 0.15 * s, bz, s * 0.96, s * 0.74, s * 0.94, a);
+          tc.setHex(winter ? 0x728480 : season === 3 ? 0xb46a38 : 0x4b7d42);
+          if (!C.dark) tc.offsetHSL(0, 0.03, 0.04);
+          V3.bushes.setColorAt(bi0++, tc);
+        }
       }
     }
-    V3.trees.count = ti; V3.trunks.count = trI; V3.bushes.count = bi0; V3.stumps.count = st0;
+    V3.trees.count = ti; V3.trees.visible = ti > 0;
+    V3.treesB.count = tiB; V3.treesB.visible = tiB > 0;
+    V3.treesC.count = tiC; V3.treesC.visible = tiC > 0;
+    V3.trunks.count = trI; V3.bushes.count = bi0; V3.stumps.count = st0;
     V3.treeSpots = treeSpots;
     if (typeof rebuildObstacles3D === 'function') rebuildObstacles3D(W0);
-    for (const m of [V3.trees, V3.trunks, V3.bushes, V3.stumps]) {
+    for (const m of [V3.trees, V3.treesB, V3.treesC, V3.trunks, V3.bushes, V3.stumps]) {
+      if (!m) continue;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -2149,10 +2319,10 @@ function rebuildStatic(W0, now) {
           const h2 = (hh ^ ((k + 1) * 2654435761)) >>> 0;
           const x = ci * 20 + 2 + (h2 % 16), z = cj * 20 + 2 + ((h2 >>> 8) % 16);
           const h0 = gh(x, z);
-          if (h0 < WATER_Y + 1.4 || h0 > 32) continue;
+          if (h0 < WATER_Y + 1.4 || h0 > 19.5 || t0 === 'h') continue;
           // Skip steep cliff faces & cleared village interiors/fields/streets
           const sl = Math.hypot(gh(x + 3, z) - gh(x - 3, z), gh(x, z + 3) - gh(x, z - 3)) / 6;
-          if (sl > 0.34 || clearGap(x, z, -1.2) < 0) continue;
+          if (sl > 0.22 || clearGap(x, z, -1.2) < 0) continue;
           const s = (winter ? 0.65 : 0.85) + ((h2 >>> 16) % 6) * 0.14;
           setInst3(V3.flora, fi, x, h0, z, s, s * (0.85 + ((h2 >>> 20) % 4) * 0.12), s, (h2 % 628) / 100);
           const pal = h0 > 13.5 ? heatherPal : meadowPal;
@@ -2261,7 +2431,8 @@ function rebuildStatic(W0, now) {
         if (ent && !isLong) { const ex = ent.x - hh.x, ey = ent.y - hh.y; if (ex * (-sa) + ey * ca < 0) faceFlip = Math.PI; }
         const yawW = hAng + (isLong ? Math.PI / 2 : faceFlip), cw = Math.cos(yawW), sw = Math.sin(yawW);
         const toW = (u, v) => [hx + u * cw - v * sw, hz + u * sw + v * cw];
-        const loftY = hy + Hw + ld * 0.53 * 0.36;
+        const hPitch = typeof houseVariantPitch3D === 'function' && typeof houseVariant3D === 'function' ? houseVariantPitch3D(houseVariant3D(hh)) : 1.06;
+        const loftY = hy + Hw + ld * (hPitch * 0.5) * 0.36;
         // Seat warm amber glow cleanly inside the real gable loft openings & front window frames
         for (const sg of [-1, 1]) {
           const [gx, gz] = toW(sg * (lw * 0.5 + 0.40 * ks), 0);
@@ -3708,7 +3879,7 @@ function updateHoverRing3D(e) {
     }
     // 4. Forest tree in campaign mode (signals clickable «Лесосека»)
     if (tx == null && typeof heroOn === 'function' && heroOn() && camDist < 480) {
-      const treeTargets = [V3.trees, V3.trunks, V3.g6?.birchTrunks, V3.g6?.birchCrowns].filter(Boolean);
+      const treeTargets = [V3.trees, V3.treesB, V3.treesC, V3.trunks, V3.g6?.birchTrunks, V3.g6?.birchCrowns].filter(Boolean);
       const hitT = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
       if (hitT) { tx = hitT.point.x; tz = hitT.point.z; rad = 5.4; hex = 0x6ea052; }
     }

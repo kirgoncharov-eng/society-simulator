@@ -94,29 +94,50 @@ function leafyBush3D(T) {
   ], { leaves: 170, size: 0.225, droop: 0.2, seed: 31, card: true, core: 0.72 });
 }
 
-// A spruce of drooping boughs: each bough is a folded blade, dark at the trunk and light at the tip.
-function needleSpruce3D(T) {
-  const r = leafRandom3D(91), m = leafMesh3D(T), col = new T.Color(0xffffff), up = new T.Vector3(0, 1, 0), tiers = 9;
+// Three northern spruce silhouettes: 0=tall spire spruce, 1=broad sweeping old-growth fir, 2=wind-shaped boreal pine/spruce
+function needleSpruce3D(T, variant = 0) {
+  const r = leafRandom3D(91 + variant * 137), m = leafMesh3D(T), col = new T.Color(0xffffff), up = new T.Vector3(0, 1, 0);
+  const isBroad = variant === 1, isWind = variant === 2;
+  const tiers = isWind ? 6 : isBroad ? 8 : 9;
+  const yStart = isWind ? 5.2 : isBroad ? 2.1 : 2.5;
+  const ySpan = isWind ? 9.4 : isBroad ? 10.8 : 12.1;
+  const maxReach = isBroad ? 5.45 : isWind ? 4.65 : 4.25;
+  const topY = isWind ? 16.4 : isBroad ? 15.8 : 18.2;
+  const coreR = isBroad ? 2.85 : isWind ? 1.85 : 2.25;
+  const coreH = isWind ? 10.6 : isBroad ? 12.6 : 14.4;
+  const coreMid = yStart + coreH * 0.44;
   const heart = new T.ConeGeometry(1, 1, 7, 1, true).toNonIndexed();
   { const p = heart.attributes.position, c = new T.Color(0xffffff);
-    const ids = []; for (let i = 0; i < p.count; i++) { const v = new T.Vector3(p.getX(i) * 2.5, p.getY(i) * 13.6 + 8.2, p.getZ(i) * 2.5); ids.push(m.vert(v, new T.Vector3(p.getX(i), 0.35, p.getZ(i)).normalize(), c, 0.46)); }
+    const ids = []; for (let i = 0; i < p.count; i++) { const v = new T.Vector3(p.getX(i) * coreR, p.getY(i) * coreH + coreMid, p.getZ(i) * coreR); ids.push(m.vert(v, new T.Vector3(p.getX(i), 0.35, p.getZ(i)).normalize(), c, 0.45)); }
     for (let i = 0; i < ids.length; i += 3) m.face(ids[i], ids[i + 1], ids[i + 2], new T.Vector3(p.getX(i) + p.getX(i + 1), 0.2, p.getZ(i) + p.getZ(i + 1))); }
   heart.dispose(); m.solidUv(0.75, 0.42);
   for (let t = 0; t < tiers; t++) {
-    const f = t / (tiers - 1), y = 2.6 + f * 11.6, reach = 4.55 * (1 - f * 0.80), n = Math.round(13 - f * 6);
+    const f = t / (tiers - 1);
+    // Expressive horizontal whorl rhythm (subtle tier clustering so silhouette reads as layered boughs, not a smooth cone)
+    const tierStep = f + (isBroad ? Math.sin(f * Math.PI * 3) * 0.025 : isWind ? Math.sin(f * Math.PI * 2) * 0.03 : 0);
+    const y = yStart + Math.max(0, Math.min(1, tierStep)) * ySpan;
+    const taper = isBroad ? (1 - Math.pow(f, 1.18) * 0.80) : isWind ? (1 - Math.pow(f, 1.45) * 0.62) : (1 - f * 0.84);
+    const reach = maxReach * taper * (t === 0 && isBroad ? 1.08 : 1.0);
+    const n = Math.max(5, Math.round((isWind ? 9 : 11) - f * 5));
     for (let i = 0; i < n; i++) {
-      const a = (i + (t % 2) * 0.5) / n * Math.PI * 2 + (r() - 0.5) * 0.26, len = reach * (0.84 + r() * 0.30), dir = new T.Vector3(Math.cos(a), 0, Math.sin(a)), side = new T.Vector3(-dir.z, 0, dir.x);
-      const w = len * 0.34 + 0.22, drop = len * (0.36 + r() * 0.14), nn = dir.clone().multiplyScalar(0.95).addScaledVector(up, 0.62).normalize(), k = 0.86 + (r() - 0.5) * 0.22 + f * 0.10;
-      const root = m.vert(dir.clone().multiplyScalar(0.12).setY(y + 0.75), new T.Vector3(dir.x, 0.22, dir.z).normalize(), col, k * 0.55, 0.75, 0.01);
+      if (isWind && t < 2 && r() < 0.26) continue; // airy lower wind-broken gaps
+      const a = (i + (t % 2) * 0.5) / n * Math.PI * 2 + (r() - 0.5) * 0.30;
+      const windBias = isWind ? (1.0 + 0.28 * Math.cos(a - 0.4)) : (1.0 + (isBroad ? 0.10 * Math.sin(a * 2 + t) : 0));
+      const len = reach * windBias * (0.82 + r() * 0.32), dir = new T.Vector3(Math.cos(a), 0, Math.sin(a)), side = new T.Vector3(-dir.z, 0, dir.x);
+      const w = len * (isBroad ? 0.38 : 0.34) + 0.22;
+      const drop = len * ((isBroad ? 0.43 : isWind ? 0.24 : 0.36) + r() * 0.14);
+      const nn = dir.clone().multiplyScalar(0.95).addScaledVector(up, isWind ? 0.72 : 0.62).normalize(), k = 0.84 + (r() - 0.5) * 0.24 + f * 0.12;
+      const root = m.vert(dir.clone().multiplyScalar(0.12).setY(y + 0.75), new T.Vector3(dir.x, 0.22, dir.z).normalize(), col, k * 0.54, 0.75, 0.01);
       const ridge = m.vert(dir.clone().multiplyScalar(len * 0.56).setY(y + 0.36 - drop * 0.36), nn, col, k * 0.94, 0.75, 0.56);
-      const l = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x + side.x * 0.7, 0.22, dir.z + side.z * 0.7).normalize(), col, k * 0.80, 0.51, 0.60);
-      const q = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, -w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x - side.x * 0.7, 0.22, dir.z - side.z * 0.7).normalize(), col, k * 0.76, 0.99, 0.60);
-      const tip = m.vert(dir.clone().multiplyScalar(len).setY(y - drop), new T.Vector3(dir.x, 0.42, dir.z).normalize(), col, k * 1.16, 0.75, 0.99);
+      const l = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x + side.x * 0.7, 0.22, dir.z + side.z * 0.7).normalize(), col, k * 0.79, 0.51, 0.60);
+      const q = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, -w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x - side.x * 0.7, 0.22, dir.z - side.z * 0.7).normalize(), col, k * 0.75, 0.99, 0.60);
+      const tip = m.vert(dir.clone().multiplyScalar(len).setY(y - drop), new T.Vector3(dir.x, 0.42, dir.z).normalize(), col, k * 1.15, 0.75, 0.99);
       m.face(root, l, ridge, up); m.face(root, ridge, q, up); m.face(ridge, l, tip, up); m.face(ridge, tip, q, up);
     }
   }
-  const top = m.vert(new T.Vector3(0, 17.0, 0), up, col, 1.1, 0.75, 0.42);
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2, p = x => new T.Vector3(Math.cos(x) * 0.72, 14.2, Math.sin(x) * 0.72), d = new T.Vector3(Math.cos((a + b) / 2), 0.3, Math.sin((a + b) / 2)); m.face(m.vert(p(a), d, col, 0.8, 0.75, 0.42), m.vert(p(b), d, col, 0.8, 0.75, 0.42), top, d); }
+  const tipX = isWind ? 0.38 : 0, tipR = isBroad ? 0.95 : isWind ? 1.15 : 0.64, tipBase = isBroad ? 13.0 : isWind ? 14.3 : 14.8;
+  const top = m.vert(new T.Vector3(tipX, topY, 0), up, col, 1.1, 0.75, 0.42);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2, p = x => new T.Vector3(tipX * 0.5 + Math.cos(x) * tipR, tipBase, Math.sin(x) * tipR), d = new T.Vector3(Math.cos((a + b) / 2), 0.3, Math.sin((a + b) / 2)); m.face(m.vert(p(a), d, col, 0.8, 0.75, 0.42), m.vert(p(b), d, col, 0.8, 0.75, 0.42), top, d); }
   return m.done(T);
 }
 

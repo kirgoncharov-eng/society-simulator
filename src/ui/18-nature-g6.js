@@ -305,7 +305,7 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
   }
   if (kit?.applyWindShader) {
     kit.applyWindShader(flowerMat, 0.18, 0.04, 0.85, 1.35, false);
-    kit.applyWindShader(reedMat, 0.34, 0.08, 2.4, 1.28, false); if (!isMob) softPen3D(reedMat, 0.14);
+    kit.applyWindShader(reedMat, 0.34, 0.08, 2.4, 1.28, false);
     kit.applyWindShader(rowanBerryMat, 0.10, 3.0, 8.5, 0.92, false);
   }
 
@@ -462,17 +462,19 @@ function buildNatureG6Static3D(W0, season, clearGap) {
       const x = h0x + Math.cos(ang) * rad, z = h0z + Math.sin(ang) * rad;
       if (x < 14 || x > 986 || z < 14 || z > 986) continue;
       const y = gh(x, z);
-      if (y < WATER_Y + 1.4 || y > 26) continue;
+      const slR = Math.hypot(gh(x + 2.5, z) - gh(x - 2.5, z), gh(x, z + 2.5) - gh(x, z - 2.5)) / 5;
+      if (y < WATER_Y + 1.4 || y > 20 || slR > 0.22) continue;
       const gap = clearGap(x, z, 2.2);
       if (gap < 0.8 || gap > 24) continue;
       if (isPointInsideOtherBuilding3D(x, z, null, 2.8)) continue;
       if (usedRowan.some(p => Math.hypot(p.x - x, p.z - z) < 13)) continue;
       usedRowan.push({ x, z });
-      const s = 0.84 + ((hh >>> 18) % 6) * 0.065;
+      const s = 0.78 + ((hh >>> 18) % 9) * 0.072;
       const yaw = (hh % 628) / 100;
       setInst3(g6.rowanTrunks, rti, x, y, z, s, s, s, yaw);
       col.setHex(0xffffff);
       g6.rowanTrunks.setColorAt(rti++, col);
+      if (Array.isArray(V3.treeSpots)) V3.treeSpots.push({ x, z, r: 1.55 * s, isStump: false, cell: -1 });
       if (!winter) {
         setInst3(g6.rowanCrowns, rci, x, y, z, s, s * (0.94 + ((hh >>> 22) % 3) * 0.06), s, yaw);
         col.setHex(rowanCrownPal[(hh >>> 4) % rowanCrownPal.length]);
@@ -531,7 +533,8 @@ function buildNatureG6Static3D(W0, season, clearGap) {
           const sx = p.x + nx * 1.15, sz = p.y + nz * 1.15;
           if (!gate || Math.hypot(sx - gate.x, sz - gate.y) > 3.6) {
             const sy = gh(sx, sz);
-            if (sy > WATER_Y + 0.7 && !isPointInsideOtherBuilding3D(sx, sz, null, 0.9)) {
+            const slS = Math.hypot(gh(sx + 2, sz) - gh(sx - 2, sz), gh(sx, sz + 2) - gh(sx, sz - 2)) / 4;
+            if (sy > WATER_Y + 0.7 && sy < 20 && slS < 0.26 && !isPointInsideOtherBuilding3D(sx, sz, null, 0.9)) {
               const sc = 0.78 + (hh % 5) * 0.14;
               setInst3(g6.shrubs, shI, sx, sy - 0.05, sz, sc, sc * (0.82 + ((hh >>> 4) % 4) * 0.10), sc, (hh % 628) / 100);
               col.setHex(shrubPal[(hh >>> 6) % shrubPal.length]);
@@ -596,10 +599,14 @@ setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (hh % 628) / 100);
             g6.stones.setColorAt(stI++, col);
           }
           if (shI < 2400 && (hh % 7) === 0 && clearGap(x, z, 1.4) >= 0) {
-            const sc = 0.72 + ((hh >>> 10) % 4) * 0.16;
-            setInst3(g6.shrubs, shI, x + nx * side * 1.1, y - 0.04, z + nz * side * 1.1, sc, sc * 0.88, sc, (hh % 628) / 100);
-            col.setHex(shrubPal[(hh >>> 14) % shrubPal.length]);
-            g6.shrubs.setColorAt(shI++, col);
+            const bx = x + nx * side * 1.1, bz = z + nz * side * 1.1, by = gh(bx, bz);
+            const slL = Math.hypot(gh(bx + 2, bz) - gh(bx - 2, bz), gh(bx, bz + 2) - gh(bx, bz - 2)) / 4;
+            if (by > WATER_Y + 0.8 && by < 20 && slL < 0.24) {
+              const sc = 0.72 + ((hh >>> 10) % 4) * 0.16;
+              setInst3(g6.shrubs, shI, bx, by - 0.04, bz, sc, sc * 0.88, sc, (hh % 628) / 100);
+              col.setHex(shrubPal[(hh >>> 14) % shrubPal.length]);
+              g6.shrubs.setColorAt(shI++, col);
+            }
           }
         }
       }
@@ -629,15 +636,26 @@ setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (h2 % 628) / 100);
         g6.flowers.setColorAt(flI++, col);
       }
     }
-    // Natural bushes along clearings, meadow edges & hillsides
-    if (shI < 2400 && (hh % 3) === 0) {
-      const x = ci * 20 + 3 + (hh % 14), z = cj * 20 + 3 + ((hh >>> 8) % 14);
-      const y = gh(x, z);
-      if (y > WATER_Y + 1.5 && y < 28 && clearGap(x, z, 0.8) >= 0) {
-        const sc = 0.82 + ((hh >>> 14) % 5) * 0.18;
-        setInst3(g6.shrubs, shI, x, y - 0.05, z, sc, sc * 0.88, sc, (hh % 628) / 100);
-        col.setHex(shrubPal[(hh >>> 18) % shrubPal.length]);
-        g6.shrubs.setColorAt(shI++, col);
+    // Grouped hedgerow & meadow-edge bush copses (never lone bushes on steep mountain slopes or scattered dots!)
+    if (shI < 2400 && t0 !== 'h' && (hh % 6) === 0) {
+      const bx0 = ci * 20 + 4 + (hh % 12), bz0 = cj * 20 + 4 + ((hh >>> 8) % 12);
+      const by0 = gh(bx0, bz0);
+      const sl0 = Math.hypot(gh(bx0 + 2.5, bz0) - gh(bx0 - 2.5, bz0), gh(bx0, bz0 + 2.5) - gh(bx0, bz0 - 2.5)) / 5;
+      if (by0 > WATER_Y + 1.5 && by0 < 19.5 && sl0 < 0.20 && clearGap(bx0, bz0, 1.4) >= 0) {
+        const nCl = 2 + ((hh >>> 12) % 2);
+        for (let k = 0; k < nCl && shI < 2400; k++) {
+          const hk = (hh ^ ((k + 1) * 1597334677)) >>> 0;
+          const ang = (hk % 628) / 100, dist = k === 0 ? 0 : 1.7 + ((hk >>> 8) % 5) * 0.45;
+          const x = bx0 + Math.cos(ang) * dist, z = bz0 + Math.sin(ang) * dist;
+          const y = gh(x, z);
+          const slk = Math.hypot(gh(x + 2.5, z) - gh(x - 2.5, z), gh(x, z + 2.5) - gh(x, z - 2.5)) / 5;
+          if (y > WATER_Y + 1.4 && y < 19.5 && slk < 0.20 && clearGap(x, z, 0.9) >= 0) {
+            const sc = (k === 0 ? 0.96 : 0.68) + ((hk >>> 14) % 5) * 0.14;
+            setInst3(g6.shrubs, shI, x, y - 0.05, z, sc, sc * (0.82 + ((hk >>> 20) % 4) * 0.09), sc, (hk % 628) / 100);
+            col.setHex(shrubPal[(hk >>> 18) % shrubPal.length]);
+            g6.shrubs.setColorAt(shI++, col);
+          }
+        }
       }
     }
     // Scattered mossy field stones & shore pebbles
@@ -661,8 +679,9 @@ setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (h2 % 628) / 100);
   // D. Shoreline & riverbank reeds + cattails (тростник у воды) + wet waterline rocks (камни)
   // Trace exact waterline contour gh(x,z) === WATER_Y + 0.15 between land and adjacent water cells!
   let rdI = 0;
+  // Muted dry winter reeds (weathered warm straw-taupe — zero glaring white frost spikes, never dark charcoal!)
   const reedPal = winter
-    ? [0x9a947c, 0x8a846e]
+    ? [0xa89d86, 0x948b78, 0xb4a78e]
     : autumn
       ? [0xc8a450, 0xb69044, 0x9e8c46]
       : spring
@@ -716,8 +735,8 @@ setInst3(g6.flowers, flI, x, y, z, sc, sc, sc, (h2 % 628) / 100);
           }
           continue;
         }
-        const sc = 0.92 + ((h2 >>> 18) % 6) * 0.14;
-        setInst3(g6.shoreReeds, rdI, wx, Math.max(WATER_Y - 0.22, wy - 0.05), wz, sc, sc * (0.92 + ((h2 >>> 22) % 4) * 0.12), sc, (h2 % 628) / 100);
+        const sc = (0.92 + ((h2 >>> 18) % 6) * 0.14) * (winter ? 0.84 : 1.0);
+        setInst3(g6.shoreReeds, rdI, wx, Math.max(WATER_Y - 0.22, wy - 0.05), wz, sc, sc * (winter ? 0.78 : 0.92 + ((h2 >>> 22) % 4) * 0.12), sc, (h2 % 628) / 100);
         col.setHex(reedPal[(h2 >>> 5) % reedPal.length]);
         g6.shoreReeds.setColorAt(rdI++, col);
         // Second smaller companion reed tuft slightly shoreward for natural reed-bed depth
@@ -860,6 +879,7 @@ function getNatureG6CullMeshes3D() {
   const g6 = V3.g6;
   if (!g6) return [];
   return [
+    V3.treesB, V3.treesC,
     g6.birchTrunks, g6.birchCrowns, g6.rowanTrunks, g6.rowanCrowns, g6.rowanBerries,
     g6.shrubs, g6.flowers, g6.stones, g6.puddles, g6.shoreReeds, g6.jetties
   ].filter(Boolean);
