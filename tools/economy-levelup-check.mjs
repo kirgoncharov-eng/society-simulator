@@ -202,8 +202,8 @@ function checkConversion(world, gid, bid) {
         kb.supply.kind='freshFood';kb.supply.trip={to:kg.id,node:spot.id,t:K.tick,back:false,amount:0};
         km.visit={g:kg.id,x:spot.x,y:spot.y,t0:K.tick,why:'familySupply'};km.x=spot.x;km.y=spot.y;
         const money0=kg.treasury+ka.wealth+km.wealth+K._a.get(qm.id).wealth, before=kb.processed;
-        for(let i=0;i<3;i++){K.tick++;F.familySupplyDay(K,ka,kg,kb);if(i===0){const once=T.serialize(K);F.familySupplyDay(K,ka,kg,kb);assert.equal(T.serialize(K),once);}}
-        const haul=kb.supply.trip;assert.ok(haul.back&&haul.amount>0&&haul.pay>0);
+        for(let i=0;i<5&&!kb.supply.trip.back;i++){K.tick++;F.familySupplyDay(K,ka,kg,kb);if(i===0){const once=T.serialize(K);F.familySupplyDay(K,ka,kg,kb);assert.equal(T.serialize(K),once);}}
+        const haul=kb.supply.trip;assert.ok(haul.back&&haul.amount>0&&haul.amount<=4&&haul.pay>0);
         near(spot.amt+haul.amount,5);near(kb.processed,before);near(kg.freshFood,0);near(kg.treasury+ka.wealth+km.wealth+K._a.get(qm.id).wealth+haul.pay,money0);
         km.x=kg.home.x;km.y=kg.home.y;F.familySupplyDay(K,ka,kg,kb);
         near(kb.processed-before,haul.amount);near(kg.curedFood,haul.amount);near(spot.amt+kg.curedFood,5);

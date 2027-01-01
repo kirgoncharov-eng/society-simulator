@@ -14574,20 +14574,22 @@ function familySupplyDay(S,a,g,b) {
     }
     if(trip.node!=null && !trip.back) {
       // Coastal fishing grounds already carry a finite regenerating food
-      // stock in the base world. A paid shore collector works up to three
+      // stock in the base world. A paid shore collector works up to five
       // days at that node, without also doing ordinary village work.
       const node=nodeOf(S,trip.node);
       const permitted=node?.kind==='fish' && usable(S,cellAt(node.x,node.y),g);
       if(trip.workedAt===S.tick) return;
       if(!m.visit.back && permitted && dist(m,node)<24 && !g.thin && S.weather?.kind!=='storm') {
         trip.workedAt=S.tick;
-        const amount=familyQty(Math.min(node.amt,0.105*HAUL*jobSkill(m,'gather')*m.energy,Math.max(0,a.wealth-2)/0.6));
+        // Same village work rate as the ordinary gatherer, with a single
+        // person's carry capacity and actual time away from other work.
+        const amount=familyQty(Math.min(node.amt,0.105*HAUL*jobSkill(m,'gather')*m.energy*(1+S.params.synergy*4*(1-Math.exp(-(g.members.length-1)/6)))/(1+g.entropy),CAP.food-trip.amount,Math.max(0,a.wealth-2)/0.6));
         if(amount>0) {
           node.amt-=amount;trip.amount+=amount;trip.pay=(trip.pay||0)+amount*0.6;
           a.wealth-=amount*0.6;m.energy=Math.max(0,m.energy-0.003);
           trip.workDays=(trip.workDays||0)+1;
         }
-        if(amount<=0 || trip.workDays>=3 || node.amt<0.25) {trip.back=true;visitBack(S,m);}
+        if(amount<=0 || trip.workDays>=5 || trip.amount>=CAP.food-0.01 || node.amt<0.25) {trip.back=true;visitBack(S,m);}
       } else if(!permitted || m.visit.back || S.tick-trip.t>12 || g.thin) {trip.back=true;visitBack(S,m);}
       return;
     }
