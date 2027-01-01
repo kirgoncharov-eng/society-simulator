@@ -5,7 +5,7 @@
 // Supports Codex's SIM.logisticsView(S, g) contract with a strict read-only fallback over g & S.
 // Zero WebGL draw calls added (screen-projected 3D terrain-following SVG arcs + overlap-free parchment pills).
 // Q4: your own shops, here and in another village: the road of a supplier to the neighbours and back (only while he is
-// really walking it), and a small tag by the shop: its cash, its firewood, who delivers, a batch waiting for a buyer.
+// really walking it), to the forest for firewood or to the shore for a catch, and a small tag by the shop: its cash, its firewood, who delivers, a batch waiting for a buyer.
 
 const LOGISTICS_LAYER = (() => {
   let enabled = false;
@@ -283,13 +283,22 @@ const LOGISTICS_LAYER = (() => {
       const shop = v && v.shops.find(x => x.bid === own.bid);
       if (!shop) continue;
       const trip = shop.supply && shop.supply.trip, to = trip && S._g.get(trip.to), same = (p, q) => q && p.x === q.x && p.y === q.y;
-      const road = to && to.home && v.flows.find(f => f.note === (trip.back ? 'Сырьё в пути к делу' : 'Поставщик идёт за сырьём') && same(trip.back ? f.from : f.to, to.home));
-      if (og !== g) for (const f of v.flows) if (f === road || same(f.to, shop) || same(f.from, shop)) flows.push(f);
+      let road = to && to.home && v.flows.find(f => f.note === (trip.back ? 'Сырьё в пути к делу' : 'Поставщик идёт за сырьём') && same(trip.back ? f.from : f.to, to.home));
+      // the forest and the shore are not flows of the engine's view: their place is in the trip itself
+      const node = trip && trip.node != null && (S.nodes || []).find(x => x.id === trip.node), far = node || trip && trip.cell != null && cellPt(trip.cell);
+      if (!road && far && og.home && S._a.get(shop.supply.who)?.visit?.why === 'familySupply') {
+        const a = { x: og.home.x, y: og.home.y }, b = { x: far.x, y: far.y };
+        road = { from: trip.back ? b : a, to: trip.back ? a : b, kind: 'trade', workers: 1, active: true, note: '' };
+      }
+      // the view paints any load as a catch: the trip knows better
+      if (road) road = { ...road, kind: trip.back && trip.amount > 0 ? { wool: 'wool', wood: 'wood' }[trip.kind || shop.supply.kind] || 'fish' : 'trade', of: road };
+      if (og !== g) for (const f of v.flows) if (same(f.to, shop) || same(f.from, shop)) flows.push(f);
       const sp = bizSupplyView({ ...own, supply: shop.supply });
-      if (road && !trips.has(road)) trips.set(road, sp);
+      if (road && ![...trips.keys()].some(f => f.of === road.of)) trips.set(road, sp);
       shops.push({ own, shop, road, sp, mk: bizMarketView({ ...own, marketOrder: shop.marketOrder }) });
     }
-    return { flows: [...trips.keys(), ...flows.filter(f => !trips.has(f))], shops, trips };
+    const taken = new Set([...trips.keys()].map(f => f.of));
+    return { flows: [...trips.keys(), ...flows.filter(f => !taken.has(f))], shops, trips };
   }
 
   function ensureDom() {
@@ -408,7 +417,7 @@ const LOGISTICS_LAYER = (() => {
       const dist = Math.hypot(f.to.x - f.from.x, f.to.y - f.from.y);
       const peakLift = Math.min(18, 4.5 + dist * 0.055);
       const pts = [];
-      const steps = 8;
+      const steps = trip ? 24 : 8; // a far road: its visible part must have a place for the words
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const wx = f.from.x + (f.to.x - f.from.x) * t;

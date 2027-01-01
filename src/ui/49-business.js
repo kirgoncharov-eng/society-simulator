@@ -16,7 +16,7 @@ const BIZ_UI = {
   lostOpen: false   // the archive of lost shops is unfolded
 };
 const BIZ_QUICK = new Set(['batch', 'serve', 'market', 'collect']);
-const BIZ_RAW = { freshFood: ['улов', 'улова', 'уловом'], wool: ['шерсть', 'шерсти', 'шерстью'] };
+const BIZ_RAW = { freshFood: ['улов', 'улова', 'уловом'], wool: ['шерсть', 'шерсти', 'шерстью'], wood: ['дрова', 'дров', 'дровами'] };
 const BIZ_OUT = { smokehouse: 'копчёного', loom: 'ткани' };
 const BIZ_FEW = 30; // how many days an ended contract or a sold batch is still worth a line
 
@@ -71,23 +71,27 @@ function bizName(id, cas) {
 }
 
 /* ----- Q4: what the family business has and where its people are, in plain words ----- */
-// the supplier: where he is now (road) and how long the bargain holds (deal)
+// the supplier: where he is now (road) and how long the bargain holds (deal). He walks to the neighbours, and for a
+// smokehouse to the forest for firewood and to the shore for a catch too: trip.cell and trip.node say so
 function bizSupplyView(own) {
   const sp = own && own.supply;
   if (!sp) return null;
-  const name = bizName(sp.who) || 'Поставщик', raw = BIZ_RAW[sp.kind] || ['сырьё', 'сырья', 'сырьём'];
-  const trip = sp.trip || null, left = sp.until - S.tick;
+  const name = bizName(sp.who) || 'Поставщик', trip = sp.trip || null, left = sp.until - S.tick;
+  const load = BIZ_RAW[trip && trip.kind || sp.kind] || ['сырьё', 'сырья', 'сырьём'], goods = own.kind === 'smokehouse' ? 'улов и дрова' : own.kind === 'loom' ? 'шерсть' : 'сырьё';
   let road = '', short = '';
   if (trip) {
-    const to = S._g.get(trip.to), there = to ? `в «${to.name}»` : 'к соседям', back = to ? `из «${to.name}»` : 'от соседей';
-    if (!trip.back) { road = `${name} идёт ${there} за ${raw[2]}`; short = `${name} идёт за ${raw[2]}`; }
-    else if (trip.amount > 0) { road = `${name} несёт ${back} ${bizFmtM(trip.amount)} ${raw[1]}`; short = `${name} несёт ${raw[0]}`; }
+    const g = S._g.get(trip.to);
+    const [there, back] = trip.cell != null ? ['в лес', 'из леса'] : trip.node != null ? ['на берег', 'с берега'] : g ? [`в «${g.name}»`, `из «${g.name}»`] : ['к соседям', 'от соседей'];
+    if (!trip.back && trip.workDays > 0) { road = `${name} ловит рыбу на берегу, есть уже ${bizFmtM(trip.amount)}`; short = `${name} ловит рыбу на берегу`; }
+    else if (!trip.back) { road = `${name} идёт ${there} за ${load[2]}`; short = `${name} идёт за ${load[2]}`; }
+    else if (trip.amount > 0) { road = `${name} несёт ${back} ${bizFmtM(trip.amount)} ${load[1]}`; short = `${name} несёт ${load[0]}`; }
     else { road = `${name} возвращается ${back} с пустыми руками`; short = `${name} идёт назад ни с чем`; }
   } else if (left <= -BIZ_FEW) return null;
-  else if (left > 0) short = `${name} доставляет ${raw[0]}`;
-  const deal = left > 0 ? `${name} доставляет ${raw[0]}, уговор ещё на ${bizDays(left)}`
-    : trip ? 'уговор закончился, это последний поход' : `уговор закончился: ${name} больше не доставляет ${raw[0]}`;
-  return { name, road, short, deal, on: left > 0, paid: trip && trip.back && trip.amount > 0 && trip.price > 0 ? `за него отдано ${bizFmtM(trip.price)} зерна` : '' };
+  else if (left > 0) short = `${name} доставляет ${goods}`;
+  const deal = left > 0 ? `${name} доставляет ${goods}, уговор ещё на ${bizDays(left)}`
+    : trip ? 'уговор закончился, это последний поход' : `уговор закончился: ${name} больше ничего не доставляет`;
+  const paid = trip && trip.amount > 0 ? [trip.price > 0 ? `куплено за ${bizFmtM(trip.price)} зерна` : '', trip.pay > 0 ? `за работу получит ${bizFmtM(trip.pay)}` : ''].filter(Boolean).join(', ') : '';
+  return { name, road, short, deal, on: left > 0, paid };
 }
 function bizMarketView(own) {
   const m = own && own.marketOrder;
@@ -236,7 +240,7 @@ function bizConfig(gid, bid, kind, extra, fresh) {
   return { cmd: act.cmd, label: act.title, quick: BIZ_QUICK.has(o.op), warn: {
     procure: [`Вы отдаёте ${bizFmtM(o.price)} зерна за сырьё.`, 'Готовое сразу забирает деревня и платит за него вам.'],
     buyFuel: [`Вы отдаёте ${bizFmtM(o.price)} зерна.`, 'Дрова лягут отдельно у коптильни и пойдут только на копчение.'],
-    supply: [own.supply && own.supply.until > S.tick && own.supply.who !== o.who ? `Нынешний уговор с ${bizName(own.supply.who, 'instrumental')} на этом закончится.` : '', `Плата только за то, что ${who} и правда принесёт.`, `Если своего ${raw[1]} в деревне нет, ${who} может пойти к соседям и купить его за ваше зерно.`],
+    supply: [own.supply && own.supply.until > S.tick && own.supply.who !== o.who ? `Нынешний уговор с ${bizName(own.supply.who, 'instrumental')} на этом закончится.` : '', `Плата только за то, что ${who} и правда принесёт.`, own.kind === 'smokehouse' ? `Не хватит в деревне улова или дров, ${who} пойдёт за ними к соседям, в лес или на берег. Купленное и работа оплачиваются вашим зерном.` : `Не хватит в деревне ${raw[1]}, ${who} пойдёт к соседям и купит её за ваше зерно.`],
     upkeep: [`Вы отдаёте ${bizFmtM(o.price)} зерна: ${who} получает их за починку. Брёвна берут из общего запаса.`],
     delegate: ['Выручка за вычетом платы будет копиться в кассе при деле, пока вы не вернётесь.'],
     return: [`Вы уходите с нынешнего места и идёте пешком${typeof heroA === 'function' && heroA()?.spouse ? ', семья с вами' : ''}.`, 'Последнее слово за деревней: могут и не принять.']
@@ -393,7 +397,7 @@ function bizBookHtml(own) {
 }
 const bizNum = v => String(Math.round((v || 0) * 100) / 100).replace('.', ',');
 function bizBookMore(L) {
-  const t = [[L.purchased, 'куплено сырья'], [L.fuelBought, 'куплено дров'], [L.traded, 'продано соседям'], [L.withdrawn, 'взято из кассы'], [L.lostCargo, 'пропало в дороге']]
+  const t = [[L.purchased, 'куплено сырья'], [L.caught, 'поймано на берегу'], [L.fuelBought, 'куплено дров'], [L.fuelGathered, 'собрано дров в лесу'], [L.traded, 'продано соседям'], [L.withdrawn, 'взято из кассы'], [L.lostCargo, 'пропало в дороге']]
     .filter(([v]) => v > 0.005).map(([v, w]) => `${w} ${bizNum(v)}`).join(', ');
   return t ? `За всё время ${t}.` : '';
 }

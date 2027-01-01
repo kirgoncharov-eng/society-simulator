@@ -1,11 +1,11 @@
 // «Своё дело» на экране (Q4, 49-business, 49-shop-card, 64-logistics-layer). node tools/business-ui-check.mjs [папка для снимков]
 // The worlds are played in Node with real orders (found, hire, supply, market, batch, move away), saved, and opened on the page
-// itself through its own «open a save», on a Mac, an iPad and an iPhone screen (a little over a minute). Checked there: every new field of
+// itself through its own «open a save», on a Mac, an iPad and an iPhone screen (about a minute and a half). Checked there: every new field of
 // SIM.heroBusiness(S) is told in plain words; every button sends exactly the engine's own command; the dawn answers it; the
-// supplier's road and the shop's tag stand in «Потоки»; a lost shop is in the archive; nothing lies on anything else and
+// supplier's road (to neighbours, to the shore, to the forest) and the shop's tag stand in «Потоки»; a lost shop is in the archive; nothing lies on anything else and
 // nothing leaves the screen; looking changes nothing in the world; no errors.
-// Two states are set by hand, because honest play takes years to reach them: the five years after leaving are over (so that
-// the family may return), and the village of a shop is gone.
+// Two states are set by hand, because honest play takes years to reach them: the five years after leaving are over and the
+// village has bread to spare (so that the family may return), and the village of a shop is gone.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,8 +22,8 @@ const OPS = ['batch', 'procure', 'buyFuel', 'supply', 'market', 'serve', 'upkeep
 const inner = mkdtempSync(join(tmpdir(), 'biz-'));
 function worlds() {
   const W = {}, keep = (k, S) => { W[k] = SIM.serialize(S); };
-  const play = kind => {
-    const S = SIM.newWorld(20838, {});
+  const play = (kind, seed = 20838) => {
+    const S = SIM.newWorld(seed, {});
     while (S.tick < 1080) SIM.step(S);
     let n = 0;
     const q = (k, args) => { const id = `b${++n}`; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind: k, args }); return id; };
@@ -46,13 +46,22 @@ function worlds() {
   assert.ok(order(own().hands.find(h => h.share).share)?.ok, 'управляющий не нанят');
   // a worn shop: the building's own state, the order to mend it is real
   const old = SIM.restore(SIM.serialize(S)); old._g.get(own().where.g).builds.find(b => b.id === own().bid).state = 'worn'; keep('worn', old);
-  for (let i = 0; i < 400 && !(own().supply?.trip?.amount > 0); i++) {
+  const way = o => { const t = o().supply?.trip; return !t || !(t.amount > 0) ? '' : t.cell != null ? t.back ? 'forest' : '' : t.node != null ? t.back ? '' : 'shore' : t.back ? 'trip' : ''; };
+  for (let i = 0; i < 600 && !(way(own) === 'trip' && own().marketOrder?.until > S.tick && own().fuelStock > 0); i++) {
     if (!W.market && act('market')) keep('market', S);
     const c = act('supply') || act('buyFuel') || i % 7 === 0 && act('batch') || act('market');
     if (c) order(c.cmd); else day();
   }
-  assert.ok(own().supply?.trip?.amount > 0 && own().marketOrder && own().fuelStock > 0, 'поставщик так и не пошёл к соседям'); keep('trip', S);
+  assert.equal(way(own), 'trip', 'поставщик так и не пошёл к соседям'); keep('trip', S);
   for (let i = 0; i < 60 && own().supply?.trip; i++) day();
+  // another island, where the supplier also catches fish on the shore and gathers firewood in the forest
+  const w = play('smokehouse', 12919); w.order(w.own().hands.find(h => h.share).share);
+  for (let i = 0; i < 900 && !(W.shore && W.forest); i++) {
+    const k = way(w.own); if (k && k !== 'trip' && !W[k]) keep(k, w.S);
+    const c = w.act('supply') || i % 50 === 0 && w.act('buyFuel') || i % 7 === 0 && w.act('batch') || w.act('market');
+    if (c) w.order(c.cmd); else w.day();
+  }
+  assert.ok(W.shore && W.forest, `на берег или в лес так и не пошли: ${Object.keys(W)}`);
   const me = S._a.get(S.hero.id), from = me.group;
   for (const g of S.groups.filter(g => g.home && !g.dead && g.id !== from)) { q('move', { by: me.id, to: g.id }); day(); if (me.group === g.id) break; }
   for (let i = 0; i < 20; i++) day();
@@ -62,6 +71,7 @@ function worlds() {
   assert.ok(own().cash > 0, 'касса пуста'); keep('remote', S);
   const back = SIM.restore(SIM.serialize(S));
   for (const a of back.agents) if (a.quit) delete a.quit[from]; // the whole family had left
+  { const g = back._g.get(from); g.grain += 30; g.treasury += 30; g.thin = 0; } // and there is bread for three more
   assert.ok(SIM.heroBusiness(back).owned[0].actions.some(a => a.cmd.args.op === 'return'), 'дорога домой не открылась'); keep('back', back);
   const file = join(inner, 'sim-inner.cjs'), text = readFileSync(need.resolve('../dist/sim.cjs'), 'utf8'), open = text.replace('return { logisticsView,', 'return { _dissolve: dissolve, logisticsView,');
   assert.notEqual(open, text);
@@ -178,8 +188,8 @@ async function looks({ p, open, own, text, fly, clean, small, big, has, where, s
   const road = [`${who} несёт из «${to}» ${n(o.supply.trip.amount)}`, 'уговор ещё на', 'партия копчёного ждёт торга', o.manager.name];
   t = await text('#shopCard3D'); has(t, [...road, 'Свои дрова', n(o.fuelStock)], 'дорога, малая карточка');
   await clean('малая карточка, поставщик в пути');
-  const way = await p.evaluate(s => [{ back: 0, amount: 0 }, { back: 1, amount: 0 }].map(t => bizSupplyView({ ...s, supply: { ...s.supply, trip: { ...s.supply.trip, ...t } } }).road), o);
-  assert.deepEqual(way, [`${who} идёт в «${to}» за уловом`, `${who} возвращается из «${to}» с пустыми руками`]);
+  const words = await p.evaluate(s => [{ back: 0, amount: 0 }, { back: 1, amount: 0 }].map(t => bizSupplyView({ ...s, supply: { ...s.supply, trip: { ...s.supply.trip, ...t } } }).road), o);
+  assert.deepEqual(words, [`${who} идёт в «${to}» за уловом`, `${who} возвращается из «${to}» с пустыми руками`]);
   await p.evaluate(() => { window.__labShopCard.close(); window.__labLogistics.on(); });
   await p.waitForSelector('.logi-pill.is-trip');
   t = await text('.logi-pill.is-trip'); has(t, [who, 'несёт'], 'потоки');
@@ -249,7 +259,18 @@ const done = await Promise.all([
     assert.deepEqual(OPS.filter(k => !did.has(k)), [], 'не все распоряжения нажаты');
     for (const k of ['sell', 'exit']) assert.ok(did.has(k), k);
   }, true),
-  one('iPhone', phone, W, looks),
+  one('iPhone', phone, W, async c => {
+    await looks(c);
+    const { p, open, own, text, fly, clean, small, has, say } = c;
+    for (const [k, road, short] of [['shore', 'ловит рыбу на берегу, есть уже', 'ловит рыбу на берегу'], ['forest', 'несёт из леса', 'несёт дрова']]) {
+      await open(k); const o = await own();
+      await fly(o.where); await small(o); has(await text('#shopCard3D'), [road, n(o.supply.trip.amount), `за работу получит ${n(o.supply.trip.pay)}`, 'доставляет улов и дрова'], k); await clean(k === 'shore' ? 'берег' : 'лес');
+      await p.evaluate(() => { window.__labShopCard.close(); window.__labLogistics.on(); });
+      // the road is named on its visible part, or by the shop when that part is too short
+      await p.waitForFunction(w => [...document.querySelectorAll('.logi-pill.is-trip,.logi-shop')].some(e => e.textContent.includes(w)) && document.querySelector('.logi-path.is-trip'), short); await clean(k === 'shore' ? 'потоки, берег' : 'потоки, лес');
+    }
+    say('берег и лес');
+  }),
   one('iPad', pad, W, looks),
   one('Mac', { viewport: { width: 1440, height: 900 } }, W, looks)
 ]);

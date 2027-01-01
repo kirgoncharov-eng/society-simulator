@@ -18269,7 +18269,7 @@ function heroBusiness(S) {
     const hands = [];
     if (here && !h) for (const id of g.members) {
       const p = S._a.get(id);
-      if (!shopHere(S, a, p) || daylifeBusy(S, id) || b.familyWork && p.role === 'leader' || p.bond || (p.trust[a.id] || 0) < -0.25) continue;
+      if (!shopHere(S, a, p) || daylifeBusy(S, id) || familySupplierReserved(S,null,id) || b.familyWork && p.role === 'leader' || p.bond || (p.trust[a.id] || 0) < -0.25) continue;
       hands.push({ id, name: p.name, skill: p.skill, terms: { ...SHOP_PAY }, wage: a.wealth >= 0.25 ? cmd('hire', { who: id, pay: 'wage' }) : null, share: cmd('hire', { who: id, pay: 'share' }) });
     }
     const service = b.kind === 'mill' ? 'Развозить муку' : b.kind === 'tavern' ? 'Подавать горячую еду' : null;
@@ -18826,10 +18826,33 @@ function familyBatchTerms(S, g, b, a, paid, supplier) {
   if (amount < 0.25) return null;
   return { k, amount, price: paid ? amount * rawPrice : 0, earned: paid ? amount * salePrice : amount * (smoke ? 0.1 : 0.5), wage: amount * wage, op };
 }
+// The contract belongs to a person, not to today's village job assignment.
+// A field worker can carry a load on an agreed day, but must not be promised
+// to two family businesses or taken away from another delegated duty.
+function familySupplierReserved(S,b,id) {
+  return (S.hero?.shops || []).some(h => {
+    const g=S._g.get(h.g), other=g && buildingById(g,h.bid), c=other?.supply;
+    return other!==b && c?.who===id && (c.trip || c.until>S.tick);
+  });
+}
+function familySupplierAvailable(S,g,b,a,m) {
+  return familyManagerHere(S,g,a,m) && !daylifeBusy(S,m.id) && !familySupplierReserved(S,b,m.id) &&
+    !(m.rite?.until>S.tick) && (m.trust[a.id]||0)>=-0.25;
+}
 function familySuppliers(S, g, b, a) {
-  const jobs = b.kind === 'loom' ? ['herd'] : ['fish', 'gather', 'wood'];
-  return g.members.map(id => S._a.get(id)).filter(m => familyManagerHere(S, g, a, m) &&
-    jobs.includes(m.job) && !daylifeBusy(S, m.id) && (m.trust[a.id] || 0) >= -0.25);
+  const jobs = b.kind === 'loom' ? ['herd', 'gather', 'farm'] : ['fish', 'gather', 'wood', 'farm'];
+  return g.members.map(id => S._a.get(id)).filter(m => familySupplierAvailable(S,g,b,a,m) && jobs.includes(m.job))
+    .sort((p,q)=>jobs.indexOf(p.job)-jobs.indexOf(q.job)||p.id-q.id);
+}
+// A household's heating reserve is not a shop's stock. Logs and actual
+// firewood can both be bought, but only above the village's protected reserve.
+function familyFuelOffer(S,g,a,limit=3) {
+  const logs=familyQty(Math.min(limit,Math.max(0,(g.wood||0)-2),Math.max(0,a.wealth-2)));
+  if(logs>=0.5) return {field:'wood',amount:logs,price:logs};
+  const cold=seasonOf(S.tick,S.climate)===0 || seasonOf(S.tick+14,S.climate)===0;
+  const excess=Math.max(0,(g.fuel||0)-hearthDemand(S,g,cold)*(cold?14:7)-(g.wattleNeed?1:0));
+  const fuel=familyQty(Math.min(limit,excess,Math.max(0,a.wealth-2)/0.5));
+  return fuel>=0.5?{field:'fuel',amount:fuel,price:fuel*0.5}:null;
 }
 function familyActions(S, g, b, a, cmd) {
   const remote = a.group !== g.id, op = familyOperator(S, g, b), actions = [];
@@ -18845,14 +18868,14 @@ function familyActions(S, g, b, a, cmd) {
     if (terms) add('Переработать ' + shopGrain(terms.amount) + ' ' + FAMILY_RAW_WORD[k] + ' за долю', 'batch', { amount: terms.amount });
     if (purchase) add('Купить и переработать ' + shopGrain(purchase.amount) + ' ' + FAMILY_RAW_WORD[k] + ' за ' + shopGrain(purchase.price), 'procure', { amount: purchase.amount, price: purchase.price });
     if (b.kind === 'smokehouse' && (b.fuelStock || 0) < 0.4 && a.wealth >= 3) {
-      const fuel = familyQty(Math.min(3, Math.max(0, (g.wood||0)-2), a.wealth-2));
-      if (fuel>=0.5) add('Купить '+shopGrain(fuel)+' дров для следующих партий', 'buyFuel', { amount: fuel, price: fuel });
+      const fuel = familyFuelOffer(S,g,a);
+      if (fuel) add('Купить '+shopGrain(fuel.amount)+' дров для следующих партий за '+shopGrain(fuel.price)+' зерна', 'buyFuel', { amount: fuel.amount, price: fuel.price });
     }
     // Only the local working manager can execute a recurring supply order.
     const supply = b.supply;
-    if (op.manager && !supply?.trip && !(supply?.until > S.tick && familySuppliers(S,g,b,a).some(m => m.id === supply.who)) && a.wealth >= 3)
+    if (op.manager && !supply?.trip && !(supply?.until > S.tick && S._a.get(supply.who)?.group===g.id && !unfree(S._a.get(supply.who))) && a.wealth >= 3)
       for (const m of familySuppliers(S, g, b, a).slice(0, 4))
-        add('Договориться с ' + nameCase(m, 'instrumental') + ' о поставках на 90 дней (плата за доставленную меру)', 'supply', { who: m.id });
+        add('Договориться с ' + nameCase(m, 'instrumental') + ' о поставках на 90 дней (сырьё и, для коптильни, дрова; плата за доставленное)', 'supply', { who: m.id });
     const field = b.kind === 'loom' ? 'cloth' : 'curedFood';
     const reserve = g.members.length * (field === 'cloth' ? 0.65 : 0.25);
     if (!(b.marketOrder?.until > S.tick) && Math.min(b.inventory || 0, (g[field] || 0) - reserve) >= 0.25 &&
@@ -18919,67 +18942,154 @@ function familyCancelSupply(S,b) {
   const c=b.supply;
   if (!c) return;
   const m=S._a.get(c.who);
-  if (c.trip?.amount) familyBookAdd(S,b,{lostCargo:c.trip.amount});
+  if (c.trip) familySupplyLost(S,b,c.trip);
   if (m?.visit?.why==='familySupply' && !m.visit.back) visitBack(S,m);
   delete b.supply;
+}
+// The worker's promised wage is held in the travelling order, never paid
+// until delivery. If the load is lost the wage returns to the business purse.
+function familySupplyLost(S,b,trip) {
+  if(trip.amount) familyBookAdd(S,b,{lostCargo:trip.amount});
+  if(trip.pay) { b.cash=(b.cash||0)+trip.pay; trip.pay=0; }
+}
+function familyFuelDelivered(S,a,g,b,m,trip) {
+  b.fuelStock=(b.fuelStock||0)+trip.amount;
+  m.wealth+=trip.pay||0;
+  shopBook(S,a,g,b).paid+=trip.pay||0;
+  familyBookAdd(S,b,{paid:trip.pay||0,fuelDelivered:trip.amount,[trip.cell!=null?'fuelGathered':'fuelBought']:trip.amount});
+  b.lastSupply={t:S.tick,kind:'wood',amount:trip.amount,price:trip.price||0,who:m.id,from:trip.to,cell:trip.cell};
+  familyActionLine(S,a,g,b,m.name+' приносит '+shopGrain(trip.amount)+' дров к коптильне. Плата — '+shopGrain(trip.pay||0)+' зерна.',m.id);
 }
 function familySupplyDay(S,a,g,b) {
   const c=b.supply;
   if (!c) return;
-  const m=S._a.get(c.who), k=c.kind;
+  const m=S._a.get(c.who), k=FAMILY_RAW[b.kind];
   if (c.trip) {
-    const trip=c.trip, dest=S._g.get(trip.to);
-    if (!m || m.group!==g.id || unfree(m) || m.war || m.car || m.escape) {
-      familyBookAdd(S,b,trip.amount?{lostCargo:trip.amount}:{});
-      delete c.trip; c.until=S.tick; return;
+    const trip=c.trip, dest=S._g.get(trip.to), wood=trip.kind==='wood';
+    if (!m || m.group!==g.id || unfree(m) || m.war || m.car || m.escape || m.relocation) {
+      familySupplyLost(S,b,trip); if(m?.visit?.why==='familySupply'&&!m.visit.back) visitBack(S,m); delete c.trip; c.kind=k; c.until=S.tick; return;
     }
     if (trip.back && dist(m,g.home)<24) {
-      if (trip.amount>0) {
+      if (trip.amount>0 && wood) familyFuelDelivered(S,a,g,b,m,trip);
+      else if (trip.amount>0) {
         const amount=trip.amount, smoke=k==='freshFood', gross=amount*(smoke?1:0.5), wage=amount*0.04;
         // The buyer's grain must exist when the cargo arrives. If it
         // cannot pay the full price, the owner bears the loss.
-        const earned=Math.max(0,Math.min(gross,g.grain||0,g.treasury)), w=Math.min(wage,Math.max(0,a.wealth-2));
-        const op=familyOperator(S,g,b), wood=(b.fuelStock||0)+Math.max(0,g.wood-2);
-        const processed=op.worker&&!g.thin&&(!smoke||wood>=amount*0.1);
+        const earned=Math.max(0,Math.min(gross,g.grain||0,g.treasury)), w=trip.node!=null?(trip.pay||0):Math.min(wage,Math.max(0,a.wealth-2));
+        const op=familyOperator(S,g,b), fuel=(b.fuelStock||0)+Math.max(0,g.wood-2);
+        const processed=op.worker&&!g.thin&&(!smoke||fuel>=amount*0.1);
         const field=processed?(smoke?'curedFood':'cloth'):k, output=processed&&!smoke?amount*2:amount;
         g[field]=(g[field]||0)+output;
         if (smoke) g.treasury+=amount;
-        g.grain-=earned; g.treasury-=earned; a.wealth+=earned-w; m.wealth+=w;
-        const r=shopBook(S,a,g,b);r.paid+=w;familyBookAdd(S,b,{paid:w,purchased:amount});
+        g.grain-=earned; g.treasury-=earned; a.wealth+=earned-(trip.node!=null?0:w); m.wealth+=w;
+        const r=shopBook(S,a,g,b);r.paid+=w;familyBookAdd(S,b,{paid:w,[trip.node!=null?'caught':'purchased']:amount});
         if(processed) {
           if(smoke){const fuel=amount*0.1, own=Math.min(b.fuelStock||0,fuel);if(own)b.fuelStock-=own;g.wood-=fuel-own;b.kept=(b.kept||0)+output;}
           else b.made=(b.made||0)+output;
           b.inventory=(b.inventory||0)+output;familyReceipt(S,g,b,op,amount,earned);b.lastOrderBatch=S.tick;
         } else { familyBookAdd(S,b,{earned});b.earned+=earned;r.receipts+=earned; }
-        b.lastSupply={t:S.tick,kind:k,amount,price:trip.price,who:m.id,from:trip.to,worker:op.worker?.id||null};
+        b.lastSupply={t:S.tick,kind:k,amount,price:trip.price,who:m.id,from:trip.to,node:trip.node,worker:op.worker?.id||null};
         familyActionLine(S,a,g,b,m.name+' возвращается с '+shopGrain(amount)+' '+FAMILY_RAW_WORD[k]+'. '+(processed?'Партия переработана.':'Сырьё сдано в общий запас.'),m.id);
       }
-      delete c.trip;c.next=S.tick+7;return;
+      delete c.trip;c.kind=k;c.next=S.tick+(wood?1:7);return;
     }
-    if (!m.visit || m.visit.why!=='familySupply') { if(trip.amount)familyBookAdd(S,b,{lostCargo:trip.amount});delete c.trip;c.next=S.tick+7;return; }
+    if (!m.visit || m.visit.why!=='familySupply') { familySupplyLost(S,b,trip);delete c.trip;c.kind=k;c.next=S.tick+7;return; }
+    if(trip.cell!=null && !trip.back) {
+      // Same movement as a visit, but the real destination is the legal
+      // forest cell. One day's gathering, no yield until physically there.
+      const point=cellCenter(trip.cell);
+      if(!m.visit.back && dist(m,point)<24 && !g.thin && !S.occ[trip.cell] && usable(S,trip.cell,g) && !forestClosed(S,trip.cell,g)) {
+        const cap=familyQty(Math.min(1.5,forestAvailable(S,trip.cell,true),0.29*HAUL*(0.5+m.skill)*m.energy,Math.max(0,a.wealth-2)/0.2));
+        if(cap>=0.25) {
+          trip.amount=cutWood(S,g,trip.cell,cap,true);trip.pay=trip.amount*0.2;
+          a.wealth-=trip.pay;m.energy=Math.max(0,m.energy-0.005);
+          S.stats.fuelCut=(S.stats.fuelCut||0)+trip.amount;
+        }
+        trip.back=true;visitBack(S,m);
+      } else if(m.visit.back || S.tick-trip.t>12) {trip.back=true;visitBack(S,m);}
+      return;
+    }
+    if(trip.node!=null && !trip.back) {
+      // Coastal fishing grounds already carry a finite regenerating food
+      // stock in the base world. A paid shore collector works up to five
+      // days at that node, without also doing ordinary village work.
+      const node=nodeOf(S,trip.node);
+      const permitted=node?.kind==='fish' && usable(S,cellAt(node.x,node.y),g);
+      if(trip.workedAt===S.tick) return;
+      if(!m.visit.back && permitted && dist(m,node)<24 && !g.thin && S.weather?.kind!=='storm') {
+        trip.workedAt=S.tick;
+        // Same village work rate as the ordinary gatherer, with a single
+        // person's carry capacity and actual time away from other work.
+        const amount=familyQty(Math.min(node.amt,0.105*HAUL*jobSkill(m,'gather')*m.energy*(1+S.params.synergy*4*(1-Math.exp(-(g.members.length-1)/6)))/(1+g.entropy),CAP.food-trip.amount,Math.max(0,a.wealth-2)/0.6));
+        if(amount>0) {
+          node.amt-=amount;trip.amount+=amount;trip.pay=(trip.pay||0)+amount*0.6;
+          a.wealth-=amount*0.6;m.energy=Math.max(0,m.energy-0.003);
+          trip.workDays=(trip.workDays||0)+1;
+        }
+        if(amount<=0 || trip.workDays>=5 || trip.amount>=CAP.food-0.01 || node.amt<0.25) {trip.back=true;visitBack(S,m);}
+      } else if(!permitted || m.visit.back || S.tick-trip.t>12 || g.thin) {trip.back=true;visitBack(S,m);}
+      return;
+    }
     if (!trip.back && (!dest?.home || m.visit.back || dist(m,dest.home)<24)) {
-      if(dest?.home&&!dest.dead&&!dest.thin&&!m.visit.back&&dist(m,dest.home)<24) {
-        const rate=k==='freshFood'?0.6:0.2, amount=familyQty(Math.min(3,familyStock(dest,k),Math.max(0,a.wealth-2)/rate,
-          k==='freshFood'?Math.max(0,dest.treasury-dest.members.length*2):Infinity));
-        if(amount>=0.25) {
-          const price=amount*rate;
-          dest[k]-=amount; if(k==='freshFood')dest.treasury-=amount;
-          dest.grain=(dest.grain||0)+price;dest.treasury+=price;a.wealth-=price;
-          trip.amount=amount;trip.price=price;shopBook(S,a,g,b).cost+=price;familyBookAdd(S,b,{cost:price});
+      if(dest?.home&&!dest.dead&&!dest.thin&&!m.visit.back&&dist(m,dest.home)<24&&(S.hostility[key(g.id,dest.id)]||0)<0.45) {
+        if(wood) {
+          // Requote on arrival, leaving wood for building and heat for homes.
+          const offer=familyFuelOffer(S,dest,{wealth:2+Math.max(0,a.wealth-2)/1.2},2);
+          if(offer && a.wealth>=2+offer.price+offer.amount*0.1) {
+            dest[offer.field]-=offer.amount;dest.grain=(dest.grain||0)+offer.price;dest.treasury+=offer.price;
+            trip.amount=offer.amount;trip.price=offer.price;trip.pay=offer.amount*0.1;trip.source=offer.field;
+            a.wealth-=trip.price+trip.pay;shopBook(S,a,g,b).cost+=trip.price;familyBookAdd(S,b,{cost:trip.price});
+          }
+        } else {
+          const rate=k==='freshFood'?0.6:0.2, amount=familyQty(Math.min(3,familyStock(dest,k),Math.max(0,a.wealth-2)/rate,
+            k==='freshFood'?Math.max(0,dest.treasury-dest.members.length*2):Infinity));
+          if(amount>=0.25) {
+            const price=amount*rate;
+            dest[k]-=amount; if(k==='freshFood')dest.treasury-=amount;
+            dest.grain=(dest.grain||0)+price;dest.treasury+=price;a.wealth-=price;
+            trip.amount=amount;trip.price=price;shopBook(S,a,g,b).cost+=price;familyBookAdd(S,b,{cost:price});
+          }
         }
       }
       trip.back=true;visitBack(S,m);
     }
     return;
   }
-  if (c.until<=S.tick || c.next>S.tick || !familySuppliers(S,g,b,a).some(p=>p.id===c.who)) return;
+  if (c.until<=S.tick || c.next>S.tick || !familySupplierAvailable(S,g,b,a,m)) return;
   const t=familyBatchTerms(S,g,b,a,true,m);
   if (t) { familyOrderBatch(S,g,b,a,t,true,m);c.next=S.tick+7;return; }
-  if (!m || m.load>0 || m.energy<0.35 || a.wealth<3 || g.thin || (k==='freshFood' && (b.fuelStock||0)+(g.wood||0)<0.3)) return;
-  const other=S.groups.filter(o=>o!==g&&o.home&&!o.dead&&!o.thin&&dist(g.home,o.home)<=380&&
-    (S.hostility[key(g.id,o.id)]||0)<0.45&&familyStock(o,k)>=0.5&&reach(S,g.home.x,g.home.y,o.home.x,o.home.y))
+  if (m.load>0 || m.energy<0.35 || a.wealth<3 || g.thin || !familyOperator(S,g,b).worker) return;
+  const smoke=k==='freshFood', fuelShort=smoke&&(b.fuelStock||0)<0.4&&(g.wood||0)<2.3;
+  if(fuelShort) {
+    const local=familyFuelOffer(S,g,{wealth:2+Math.max(0,a.wealth-2)/1.08});
+    if(local && a.wealth>=2+local.price+local.amount*0.04) {
+      const wage=local.amount*0.04;g[local.field]-=local.amount;
+      g.grain=(g.grain||0)+local.price;g.treasury+=local.price;a.wealth-=local.price+wage;
+      shopBook(S,a,g,b).cost+=local.price;familyBookAdd(S,b,{cost:local.price});
+      familyFuelDelivered(S,a,g,b,m,{to:g.id,amount:local.amount,price:local.price,pay:wage});c.next=S.tick+1;return;
+    }
+  }
+  const other=(kind)=>S.groups.filter(o=>o!==g&&o.home&&!o.dead&&!o.thin&&dist(g.home,o.home)<=380&&
+    (S.hostility[key(g.id,o.id)]||0)<0.45&&(kind==='wood'?familyFuelOffer(S,o,a):familyStock(o,kind)>=0.5&&(kind!=='freshFood'||o.treasury-o.members.length*2>=0.5))&&reach(S,g.home.x,g.home.y,o.home.x,o.home.y))
     .sort((p,q)=>dist(g.home,p.home)-dist(g.home,q.home)||p.id-q.id)[0];
-  if(other){c.trip={to:other.id,t:S.tick,back:false,amount:0};visitGo(S,m,other,'familySupply');}
+  if(fuelShort) {
+    const source=other('wood');
+    if(source){c.trip={kind:'wood',to:source.id,t:S.tick,back:false,amount:0};c.kind='wood';visitGo(S,m,source,'familySupply');return;}
+    const cell=nearestForest(S,g.home,g,true);
+    if(cell!=null){const point=cellCenter(cell);if(reach(S,m.x,m.y,point.x,point.y)){
+      c.trip={kind:'wood',to:g.id,cell,t:S.tick,back:false,amount:0};c.kind='wood';visitGo(S,m,g,'familySupply');Object.assign(m.visit,point);return;
+    }}
+  }
+  // Even if the village has no fuel, a load of fresh food can still be sold
+  // to the common store. Do not call this a processed batch without fuel.
+  const source=other(k);
+  const shore=smoke && !S.frozen && S.weather?.kind!=='storm' && S.nodes.filter(n=>n.kind==='fish'&&n.amt>=0.5&&dist(g.home,n)<=240&&
+    usable(S,cellAt(n.x,n.y),g)&&reach(S,g.home.x,g.home.y,n.x,n.y))
+    .sort((p,q)=>dist(g.home,p)-dist(g.home,q)||p.id-q.id)[0];
+  // A neighbouring stock is preferred unless the working shore is nearer.
+  if(shore && (!source || dist(g.home,shore)+40<dist(g.home,source.home)) && reach(S,m.x,m.y,shore.x,shore.y)) {
+    c.trip={to:g.id,node:shore.id,t:S.tick,back:false,amount:0};c.kind=k;visitGo(S,m,g,'familySupply');m.visit.x=shore.x;m.visit.y=shore.y;
+  } else if(source){c.trip={to:source.id,t:S.tick,back:false,amount:0};c.kind=k;visitGo(S,m,source,'familySupply');}
   else c.next=S.tick+3;
 }
 function familyMarketFilled(S,b,amount) {
@@ -19008,14 +19118,15 @@ function familyAction(S,a,g,b,o) {
     const t=familyBatchTerms(S,g,b,a,o.op==='procure');
     return familyOrderBatch(S,g,b,a,t,o.op==='procure',null);
   } else if (o.op==='buyFuel') {
-    a.wealth-=o.price; g.grain=(g.grain||0)+o.price; g.treasury+=o.price; g.wood-=o.amount;
+    const fuel=familyFuelOffer(S,g,a);
+    a.wealth-=o.price; g.grain=(g.grain||0)+o.price; g.treasury+=o.price; g[fuel.field]-=o.amount;
     b.fuelStock=(b.fuelStock||0)+o.amount;
     shopBook(S,a,g,b).cost+=o.price; familyBookAdd(S,b,{cost:o.price,fuelBought:o.amount});
     b.lastSupply={t:S.tick,kind:'wood',amount:o.amount,price:o.price,who:null};
     said='Куплено '+shopGrain(o.amount)+' дров, отложено у коптильни.';
   } else if (o.op==='supply') {
     b.supply={who:o.who,until:S.tick+90,next:S.tick,kind:FAMILY_RAW[b.kind]};
-    said=S._a.get(o.who).name+' обязуется доставлять сырьё из общего запаса или ходить за ним к соседям до 90 дней; плата только за доставленное.';
+    said=S._a.get(o.who).name+' обязуется доставлять сырьё из общего запаса или ходить за ним к соседям до 90 дней. Для коптильни также ходит за дровами и на рыбное место; плата только за доставленное.';
   } else if (o.op==='market') {
     b.marketOrder={t:S.tick,until:S.tick+90,filled:0};
     said='Партия ждёт ближайшего торжища или купца: только если у соседей есть спрос и зерно.';
@@ -67602,7 +67713,7 @@ const BIZ_UI = {
   lostOpen: false   // the archive of lost shops is unfolded
 };
 const BIZ_QUICK = new Set(['batch', 'serve', 'market', 'collect']);
-const BIZ_RAW = { freshFood: ['улов', 'улова', 'уловом'], wool: ['шерсть', 'шерсти', 'шерстью'] };
+const BIZ_RAW = { freshFood: ['улов', 'улова', 'уловом'], wool: ['шерсть', 'шерсти', 'шерстью'], wood: ['дрова', 'дров', 'дровами'] };
 const BIZ_OUT = { smokehouse: 'копчёного', loom: 'ткани' };
 const BIZ_FEW = 30; // how many days an ended contract or a sold batch is still worth a line
 
@@ -67657,23 +67768,27 @@ function bizName(id, cas) {
 }
 
 /* ----- Q4: what the family business has and where its people are, in plain words ----- */
-// the supplier: where he is now (road) and how long the bargain holds (deal)
+// the supplier: where he is now (road) and how long the bargain holds (deal). He walks to the neighbours, and for a
+// smokehouse to the forest for firewood and to the shore for a catch too: trip.cell and trip.node say so
 function bizSupplyView(own) {
   const sp = own && own.supply;
   if (!sp) return null;
-  const name = bizName(sp.who) || 'Поставщик', raw = BIZ_RAW[sp.kind] || ['сырьё', 'сырья', 'сырьём'];
-  const trip = sp.trip || null, left = sp.until - S.tick;
+  const name = bizName(sp.who) || 'Поставщик', trip = sp.trip || null, left = sp.until - S.tick;
+  const load = BIZ_RAW[trip && trip.kind || sp.kind] || ['сырьё', 'сырья', 'сырьём'], goods = own.kind === 'smokehouse' ? 'улов и дрова' : own.kind === 'loom' ? 'шерсть' : 'сырьё';
   let road = '', short = '';
   if (trip) {
-    const to = S._g.get(trip.to), there = to ? `в «${to.name}»` : 'к соседям', back = to ? `из «${to.name}»` : 'от соседей';
-    if (!trip.back) { road = `${name} идёт ${there} за ${raw[2]}`; short = `${name} идёт за ${raw[2]}`; }
-    else if (trip.amount > 0) { road = `${name} несёт ${back} ${bizFmtM(trip.amount)} ${raw[1]}`; short = `${name} несёт ${raw[0]}`; }
+    const g = S._g.get(trip.to);
+    const [there, back] = trip.cell != null ? ['в лес', 'из леса'] : trip.node != null ? ['на берег', 'с берега'] : g ? [`в «${g.name}»`, `из «${g.name}»`] : ['к соседям', 'от соседей'];
+    if (!trip.back && trip.workDays > 0) { road = `${name} ловит рыбу на берегу, есть уже ${bizFmtM(trip.amount)}`; short = `${name} ловит рыбу на берегу`; }
+    else if (!trip.back) { road = `${name} идёт ${there} за ${load[2]}`; short = `${name} идёт за ${load[2]}`; }
+    else if (trip.amount > 0) { road = `${name} несёт ${back} ${bizFmtM(trip.amount)} ${load[1]}`; short = `${name} несёт ${load[0]}`; }
     else { road = `${name} возвращается ${back} с пустыми руками`; short = `${name} идёт назад ни с чем`; }
   } else if (left <= -BIZ_FEW) return null;
-  else if (left > 0) short = `${name} доставляет ${raw[0]}`;
-  const deal = left > 0 ? `${name} доставляет ${raw[0]}, уговор ещё на ${bizDays(left)}`
-    : trip ? 'уговор закончился, это последний поход' : `уговор закончился: ${name} больше не доставляет ${raw[0]}`;
-  return { name, road, short, deal, on: left > 0, paid: trip && trip.back && trip.amount > 0 && trip.price > 0 ? `за него отдано ${bizFmtM(trip.price)} зерна` : '' };
+  else if (left > 0) short = `${name} доставляет ${goods}`;
+  const deal = left > 0 ? `${name} доставляет ${goods}, уговор ещё на ${bizDays(left)}`
+    : trip ? 'уговор закончился, это последний поход' : `уговор закончился: ${name} больше ничего не доставляет`;
+  const paid = trip && trip.amount > 0 ? [trip.price > 0 ? `куплено за ${bizFmtM(trip.price)} зерна` : '', trip.pay > 0 ? `за работу получит ${bizFmtM(trip.pay)}` : ''].filter(Boolean).join(', ') : '';
+  return { name, road, short, deal, on: left > 0, paid };
 }
 function bizMarketView(own) {
   const m = own && own.marketOrder;
@@ -67822,7 +67937,7 @@ function bizConfig(gid, bid, kind, extra, fresh) {
   return { cmd: act.cmd, label: act.title, quick: BIZ_QUICK.has(o.op), warn: {
     procure: [`Вы отдаёте ${bizFmtM(o.price)} зерна за сырьё.`, 'Готовое сразу забирает деревня и платит за него вам.'],
     buyFuel: [`Вы отдаёте ${bizFmtM(o.price)} зерна.`, 'Дрова лягут отдельно у коптильни и пойдут только на копчение.'],
-    supply: [own.supply && own.supply.until > S.tick && own.supply.who !== o.who ? `Нынешний уговор с ${bizName(own.supply.who, 'instrumental')} на этом закончится.` : '', `Плата только за то, что ${who} и правда принесёт.`, `Если своего ${raw[1]} в деревне нет, ${who} может пойти к соседям и купить его за ваше зерно.`],
+    supply: [own.supply && own.supply.until > S.tick && own.supply.who !== o.who ? `Нынешний уговор с ${bizName(own.supply.who, 'instrumental')} на этом закончится.` : '', `Плата только за то, что ${who} и правда принесёт.`, own.kind === 'smokehouse' ? `Не хватит в деревне улова или дров, ${who} пойдёт за ними к соседям, в лес или на берег. Купленное и работа оплачиваются вашим зерном.` : `Не хватит в деревне ${raw[1]}, ${who} пойдёт к соседям и купит её за ваше зерно.`],
     upkeep: [`Вы отдаёте ${bizFmtM(o.price)} зерна: ${who} получает их за починку. Брёвна берут из общего запаса.`],
     delegate: ['Выручка за вычетом платы будет копиться в кассе при деле, пока вы не вернётесь.'],
     return: [`Вы уходите с нынешнего места и идёте пешком${typeof heroA === 'function' && heroA()?.spouse ? ', семья с вами' : ''}.`, 'Последнее слово за деревней: могут и не принять.']
@@ -67979,7 +68094,7 @@ function bizBookHtml(own) {
 }
 const bizNum = v => String(Math.round((v || 0) * 100) / 100).replace('.', ',');
 function bizBookMore(L) {
-  const t = [[L.purchased, 'куплено сырья'], [L.fuelBought, 'куплено дров'], [L.traded, 'продано соседям'], [L.withdrawn, 'взято из кассы'], [L.lostCargo, 'пропало в дороге']]
+  const t = [[L.purchased, 'куплено сырья'], [L.caught, 'поймано на берегу'], [L.fuelBought, 'куплено дров'], [L.fuelGathered, 'собрано дров в лесу'], [L.traded, 'продано соседям'], [L.withdrawn, 'взято из кассы'], [L.lostCargo, 'пропало в дороге']]
     .filter(([v]) => v > 0.005).map(([v, w]) => `${w} ${bizNum(v)}`).join(', ');
   return t ? `За всё время ${t}.` : '';
 }
@@ -82820,7 +82935,7 @@ function heroWalkPlace3D() {
 // Supports Codex's SIM.logisticsView(S, g) contract with a strict read-only fallback over g & S.
 // Zero WebGL draw calls added (screen-projected 3D terrain-following SVG arcs + overlap-free parchment pills).
 // Q4: your own shops, here and in another village: the road of a supplier to the neighbours and back (only while he is
-// really walking it), and a small tag by the shop: its cash, its firewood, who delivers, a batch waiting for a buyer.
+// really walking it), to the forest for firewood or to the shore for a catch, and a small tag by the shop: its cash, its firewood, who delivers, a batch waiting for a buyer.
 
 const LOGISTICS_LAYER = (() => {
   let enabled = false;
@@ -83098,13 +83213,22 @@ const LOGISTICS_LAYER = (() => {
       const shop = v && v.shops.find(x => x.bid === own.bid);
       if (!shop) continue;
       const trip = shop.supply && shop.supply.trip, to = trip && S._g.get(trip.to), same = (p, q) => q && p.x === q.x && p.y === q.y;
-      const road = to && to.home && v.flows.find(f => f.note === (trip.back ? 'Сырьё в пути к делу' : 'Поставщик идёт за сырьём') && same(trip.back ? f.from : f.to, to.home));
-      if (og !== g) for (const f of v.flows) if (f === road || same(f.to, shop) || same(f.from, shop)) flows.push(f);
+      let road = to && to.home && v.flows.find(f => f.note === (trip.back ? 'Сырьё в пути к делу' : 'Поставщик идёт за сырьём') && same(trip.back ? f.from : f.to, to.home));
+      // the forest and the shore are not flows of the engine's view: their place is in the trip itself
+      const node = trip && trip.node != null && (S.nodes || []).find(x => x.id === trip.node), far = node || trip && trip.cell != null && cellPt(trip.cell);
+      if (!road && far && og.home && S._a.get(shop.supply.who)?.visit?.why === 'familySupply') {
+        const a = { x: og.home.x, y: og.home.y }, b = { x: far.x, y: far.y };
+        road = { from: trip.back ? b : a, to: trip.back ? a : b, kind: 'trade', workers: 1, active: true, note: '' };
+      }
+      // the view paints any load as a catch: the trip knows better
+      if (road) road = { ...road, kind: trip.back && trip.amount > 0 ? { wool: 'wool', wood: 'wood' }[trip.kind || shop.supply.kind] || 'fish' : 'trade', of: road };
+      if (og !== g) for (const f of v.flows) if (same(f.to, shop) || same(f.from, shop)) flows.push(f);
       const sp = bizSupplyView({ ...own, supply: shop.supply });
-      if (road && !trips.has(road)) trips.set(road, sp);
+      if (road && ![...trips.keys()].some(f => f.of === road.of)) trips.set(road, sp);
       shops.push({ own, shop, road, sp, mk: bizMarketView({ ...own, marketOrder: shop.marketOrder }) });
     }
-    return { flows: [...trips.keys(), ...flows.filter(f => !trips.has(f))], shops, trips };
+    const taken = new Set([...trips.keys()].map(f => f.of));
+    return { flows: [...trips.keys(), ...flows.filter(f => !taken.has(f))], shops, trips };
   }
 
   function ensureDom() {
@@ -83223,7 +83347,7 @@ const LOGISTICS_LAYER = (() => {
       const dist = Math.hypot(f.to.x - f.from.x, f.to.y - f.from.y);
       const peakLift = Math.min(18, 4.5 + dist * 0.055);
       const pts = [];
-      const steps = 8;
+      const steps = trip ? 24 : 8; // a far road: its visible part must have a place for the words
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const wx = f.from.x + (f.to.x - f.from.x) * t;
