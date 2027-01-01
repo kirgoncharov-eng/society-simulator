@@ -4,8 +4,8 @@
 // SIM.heroBusiness(S) is told in plain words; every button sends exactly the engine's own command; the dawn answers it; the
 // supplier's road (to neighbours, to the shore, to the forest) and the shop's tag stand in «Потоки»; a lost shop is in the archive; nothing lies on anything else and
 // nothing leaves the screen; looking changes nothing in the world; no errors.
-// Two states are set by hand, because honest play takes years to reach them: the five years after leaving are over and the
-// village has bread to spare (so that the family may return), and the village of a shop is gone.
+// Four states are set by hand, because honest play takes years to reach them: a shop is worn; the five years after leaving
+// are over and the village has bread to spare (so that the family may return); the village of a shop is gone.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
