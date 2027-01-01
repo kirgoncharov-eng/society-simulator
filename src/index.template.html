@@ -1579,15 +1579,28 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 
 /* Phase B: Compact 3D Shop / Own-Building Card (#shopCard3D, 49-shop-card.js) */
 .shop-card3d{
-  position:absolute;z-index:27;width:min(282px,calc(100% - 20px));
-  padding:11px 12px 11px;border-radius:12px;
+  position:absolute;z-index:27;width:min(300px,calc(100% - 20px));box-sizing:border-box;
+  display:flex;flex-direction:column;padding:11px 12px 11px;border-radius:12px;
   background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);
   border:1.5px solid rgba(154,114,54,.72);color:#2c241b;
   box-shadow:0 14px 34px rgba(28,20,8,.30),inset 0 0 0 1.5px rgba(255,252,244,.74);
   font:400 12.5px/1.4 Inter,system-ui,sans-serif;pointer-events:auto;
 }
 .shop-card3d[hidden]{display:none}
-.sc3-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.sc3-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:0 -6px;padding:0 6px}
+.shop-card3d .biz-far,.shop-card3d .biz-fb{margin:0 0 7px}
+.shop-card3d .biz-men{margin-top:8px}
+.sc3-fold{display:block;width:100%;margin-top:7px;padding:4px 0;min-height:28px;border:0;background:none;color:#6c4818;font:600 11.5px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.sc3-fold::before{content:'▸ '}
+.sc3-fold[aria-expanded=true]::before{content:'▾ '}
+.sc3-deal{padding-bottom:2px}
+.sc3-lost .biz-hnums,.sc3-lost .biz-hfact{margin-top:5px}
+[data-under-card]{visibility:hidden!important}
+/* narrow screens: a sheet between the top bar and the hero's card; the windows it would lie on wait under it */
+.shop-card3d.is-sheet{z-index:30;width:min(460px,calc(100% - 20px))}
+@media (max-width:900px){body.shop-card-on :is(#campAim,#campAsks,#campNote,#campSeasonReport,#campChronVoice,#campChances){visibility:hidden!important}}
+@media (pointer:coarse){.sc3-x{width:34px;height:34px;min-height:34px;font-size:18px}.sc3-btn{min-height:40px}.sc3-fold{min-height:38px}}
+.sc3-hd{display:flex;flex-shrink:0;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
 .sc3-title-wrap{min-width:0}
 .sc3-title{margin:0;font:700 15.5px/1.18 "Source Serif 4",Georgia,serif;color:#241a10}
 .sc3-owner{margin:2px 0 0;font-size:11.5px;color:#68553d}
@@ -1619,7 +1632,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   margin:4px 0 8px;padding:5px 8px;border-radius:7px;
   background:rgba(166,55,46,.10);border-left:3px solid #a8422f;font-size:11.5px;color:#6b2117;
 }
-.sc3-acts{display:flex;gap:6px;margin-top:8px}
+.sc3-acts{display:flex;flex-shrink:0;gap:6px;margin-top:8px}
 .sc3-btn{
   flex:1;min-height:30px;padding:4px 10px;border-radius:8px;cursor:pointer;
   font:600 12px/1.2 Inter,system-ui,sans-serif;border:1px solid rgba(154,114,54,.52);
@@ -1637,6 +1650,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .logi-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .logi-halo{fill:none;stroke:rgba(250,244,229,.58);stroke-linecap:round}
 .logi-path{fill:none;stroke-linecap:round;stroke-dasharray:8 6;animation:logiFlow 1.7s linear infinite}
+.logi-path.is-trip{stroke-dasharray:2 9;animation-duration:2.6s}
 .logi-path.is-idle{stroke-dasharray:4 7;opacity:.45;animation:none}
 @keyframes logiFlow{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.logi-path{animation:none}}
@@ -1648,6 +1662,17 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   font:600 10.5px/1.25 Inter,system-ui,sans-serif;white-space:nowrap;
   box-shadow:0 2px 8px rgba(24,18,10,.20);
 }
+.logi-pill.is-trip{border-width:1.8px;padding:3px 9px;background:rgba(255,250,238,.97);font-size:11.5px}
+.logi-shop{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;box-sizing:border-box;
+  width:max-content;min-height:0;padding:4px 9px;border-radius:9px;text-align:left;
+  background:rgba(255,250,238,.96);border:1.3px solid rgba(154,114,54,.78);color:#3d3022;
+  font:500 11px/1.35 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(24,18,10,.22);
+}
+.logi-shop b{color:#241a10}
+.logi-shop :is(b,span){display:block;white-space:nowrap}
+.logi-shop:hover{border-color:#7c5620;background:#fffcf4}
+.logi-shop-lead{stroke:#f3dfae;stroke-width:1.5;stroke-dasharray:3 3;opacity:.9;pointer-events:none}
 .logi-pill i{width:7px;height:7px;border-radius:50%;background:var(--lc,#9a7236);flex-shrink:0}
 .logi-pill em{font-style:normal;color:#6c563a;font-weight:500}
 .logi-bn-pin{
@@ -3553,7 +3578,7 @@ body .biz-btn.is-main,body.campaign:not(.full-ui) #card .biz-btn.is-main,body.ca
 body .biz-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) #card .biz-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-main:hover:not(:disabled){background:linear-gradient(180deg,#ddb466,#bf8b38)}
 body .biz-btn.is-ghost,body.campaign:not(.full-ui) #card .biz-btn.is-ghost,body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-ghost{background:rgba(255,250,238,.82);color:#5c4427}
 body .biz-btn.is-danger,body.campaign:not(.full-ui) #card .biz-btn.is-danger,body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-danger{border-color:#8b2c1d;background:linear-gradient(180deg,#bd4532,#9d2e1e);color:#fff8f2}
-.biz-confirm{margin-top:4px;padding:8px 9px;border-radius:9px;border:1.2px solid rgba(180,122,34,.62);background:linear-gradient(180deg,#fffaf0,#f7ebd0)}
+.biz-confirm{margin-top:4px;scroll-margin:6px;padding:8px 9px;border-radius:9px;border:1.2px solid rgba(180,122,34,.62);background:linear-gradient(180deg,#fffaf0,#f7ebd0)}
 .biz-c-title{font:700 12.5px/1.3 "Source Serif 4",Georgia,serif;color:#271c10;margin-bottom:4px}
 .biz-c-list{margin:0 0 7px;padding-left:16px;font:500 11.5px/1.38 Inter,system-ui,sans-serif;color:#6f3912}
 .biz-c-acts{display:flex;gap:6px;flex-wrap:wrap}
@@ -3575,6 +3600,26 @@ body.campaign:not(.full-ui) .hero-pane > details.hero-biz > summary > b{margin-b
 .biz-hmain{font:500 12.5px/1.3 Inter,system-ui,sans-serif;color:#2b2116}
 .biz-hmain small{color:#725d42}
 .biz-hnums{font:500 11.5px/1.25 Inter,system-ui,sans-serif;color:#5a4831}
+.biz-hnums.is-idle{color:#7e2f1c}
+.biz-hfact{font:400 11.5px/1.35 Inter,system-ui,sans-serif;color:#4a3b28}
+.biz-tag{display:inline-block;padding:1px 6px;border-radius:999px;border:1px solid rgba(154,114,54,.42);background:rgba(154,114,54,.12);font-size:11px;color:#5c482e}
+.biz-hrow .biz-btn{align-self:flex-start;margin-top:2px}
+.biz-far{margin:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(92,112,128,.38);background:rgba(112,138,156,.13);font:500 11.5px/1.4 Inter,system-ui,sans-serif;color:#33454f}
+.biz-state{margin:0;font:400 12.5px/1.4 Inter,system-ui,sans-serif;color:#2b2116}
+.biz-state b{color:#26532c}
+.biz-state.is-idle b{color:#8c2e1c}
+.biz-state.is-build b{color:#6e460c}
+.biz-men{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.biz-men>span{flex:1 0 100%;font:400 11.5px/1.35 Inter,system-ui,sans-serif;color:#4a3b28}
+body .biz-btn:disabled{opacity:.5;cursor:default}
+.biz-book{width:100%;border-collapse:collapse;font:400 12px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#2b2116}
+.biz-book th{font-weight:500;text-align:left;color:#5a4831;padding:3px 4px 3px 0}
+.biz-book thead th{font-size:11px;text-align:right;padding:0 0 3px 6px}
+.biz-book td{text-align:right;padding:3px 0 3px 6px;border-top:1px solid rgba(154,114,54,.18)}
+.biz-book tbody th{border-top:1px solid rgba(154,114,54,.18)}
+.biz-book thead td{border-top:0}
+.biz-lost{margin-top:8px}
+.biz-lost>summary{cursor:pointer;padding:4px 0;font:600 12px/1.3 Inter,system-ui,sans-serif;color:#5c4427}
 @media (pointer:coarse),(max-width:1024px){
   body .biz-btn,body.campaign:not(.full-ui) #card .biz-btn,body.campaign:not(.full-ui) .drawer-shell .biz-btn{min-height:38px;padding:6px 12px}
   .biz-sel{height:38px}
