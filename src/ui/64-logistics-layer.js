@@ -4,6 +4,8 @@
 // and a soft spatial marker for the village's main bottleneck.
 // Supports Codex's SIM.logisticsView(S, g) contract with a strict read-only fallback over g & S.
 // Zero WebGL draw calls added (screen-projected 3D terrain-following SVG arcs + overlap-free parchment pills).
+// Q4: your own shops, here and in another village: the road of a supplier to the neighbours and back (only while he is
+// really walking it), and a small tag by the shop: its cash, its firewood, who delivers, a batch waiting for a buyer.
 
 const LOGISTICS_LAYER = (() => {
   let enabled = false;
@@ -12,8 +14,10 @@ const LOGISTICS_LAYER = (() => {
   let labs = null;
   let rafOn = false;
   let lastFrameAt = 0;
-  let cacheKey = '';
-  let cachedView = null;
+  const views = new Map(); // village → the view of this very day: the hero's shops may stand in two villages
+  let viewsOf = '';
+  let lastLabs = '';
+  const sizes = new Map(); // a pill's real width and height by its words, measured once
   let lastBn = null;
 
   // Warm natural «Сто зим» palette (no neon)
@@ -26,6 +30,12 @@ const LOGISTICS_LAYER = (() => {
     tools: { color: '#5c6670', name: 'Орудия' },
     trade: { color: '#b57822', name: 'Торг' }
   };
+
+  // places around a building, the nearest first: a tag takes the first free one
+  const NEAR = [];
+  for (let y = -264; y <= 264; y += 12) for (let x = -300; x <= 300; x += 20) NEAR.push([x, y]);
+  NEAR.sort((a, b) => Math.hypot(a[0], a[1] * 1.4) - Math.hypot(b[0], b[1] * 1.4));
+  const NEAR_ROAD = NEAR.slice(0, 140);
 
   const SHOP_KINDS = new Set(['smokehouse', 'loom', 'tavern', 'mill']);
 
@@ -241,24 +251,45 @@ const LOGISTICS_LAYER = (() => {
 
   function readView(S0, g) {
     if (!S0 || !g || !g.home) return { flows: [], shops: [], bottleneck: null };
-    const k = `${S0.seed}:${S0.tick}:${g.id}:${(g.builds || []).length}:${(g.fields || []).length}:${g.site ? g.site.kind : ''}`;
-    if (cacheKey === k && cachedView) return cachedView;
-    cacheKey = k;
+    const day = `${S0.seed}:${S0.tick}`;
+    if (viewsOf !== day) { views.clear(); viewsOf = day; }
+    const k = `${g.id}:${(g.builds || []).length}:${(g.fields || []).length}:${g.site ? g.site.kind : ''}`;
+    let v = views.get(k);
+    if (v && v.S0 === S0) return v.view;
+    v = { S0, view: null };
+    views.set(k, v);
     if (typeof SIM !== 'undefined' && typeof SIM.logisticsView === 'function') {
       try {
         const raw = SIM.logisticsView(S0, g);
         if (raw && typeof raw === 'object' && Array.isArray(raw.flows)) {
-          cachedView = {
+          return v.view = {
             flows: raw.flows.filter(f => f && f.from && f.to),
             shops: Array.isArray(raw.shops) ? raw.shops : buildFallbackShops(S0, g),
             bottleneck: raw.bottleneck && Number.isFinite(raw.bottleneck.x) && Number.isFinite(raw.bottleneck.y) ? raw.bottleneck : null
           };
-          return cachedView;
         }
       } catch (e) {}
     }
-    cachedView = buildFallbackView(S0, g);
-    return cachedView;
+    return v.view = buildFallbackView(S0, g);
+  }
+
+  // The hero's own shops with what the engine says of them, and every flow to draw: the village's, then those of a shop
+  // left in another village. A supplier's road is a flow the engine confirms; here it only gets its words and comes first.
+  function ownView(g, lv) {
+    const flows = lv.flows.slice(), shops = [], trips = new Map();
+    for (const own of typeof bizView === 'function' ? bizView().owned : []) {
+      if (!own.actions) continue;
+      const og = own.where.g === g.id ? g : S._g.get(own.where.g), v = og === g ? lv : og && readView(S, og);
+      const shop = v && v.shops.find(x => x.bid === own.bid);
+      if (!shop) continue;
+      const trip = shop.supply && shop.supply.trip, to = trip && S._g.get(trip.to), same = (p, q) => q && p.x === q.x && p.y === q.y;
+      const road = to && to.home && v.flows.find(f => f.note === (trip.back ? 'Сырьё в пути к делу' : 'Поставщик идёт за сырьём') && same(trip.back ? f.from : f.to, to.home));
+      if (og !== g) for (const f of v.flows) if (f === road || same(f.to, shop) || same(f.from, shop)) flows.push(f);
+      const sp = bizSupplyView({ ...own, supply: shop.supply });
+      if (road && !trips.has(road)) trips.set(road, sp);
+      shops.push({ own, shop, road, sp, mk: bizMarketView({ ...own, marketOrder: shop.marketOrder }) });
+    }
+    return { flows: [...trips.keys(), ...flows.filter(f => !trips.has(f))], shops, trips };
   }
 
   function ensureDom() {
@@ -276,6 +307,23 @@ const LOGISTICS_LAYER = (() => {
     svg = wrap.querySelector('#logisticsPaths');
     labs = wrap.querySelector('#logisticsLabels');
     return true;
+  }
+
+  function sizeOf(html) {
+    let z = sizes.get(html);
+    if (!z) {
+      if (sizes.size > 400) sizes.clear();
+      const box = document.createElement('div');
+      box.className = 'logi-labs';
+      box.style.visibility = 'hidden';
+      box.innerHTML = html;
+      wrap.appendChild(box);
+      const q = box.firstElementChild;
+      z = { w: Math.ceil(q.offsetWidth) + 1, h: Math.ceil(q.offsetHeight) + 1 };
+      box.remove();
+      if (z.w > 1) sizes.set(html, z);
+    }
+    return z;
   }
 
   function projectPt(x, y, lift, pw, ph, tmpV) {
@@ -332,9 +380,9 @@ const LOGISTICS_LAYER = (() => {
     const labParts = [];
     const placed = typeof PIN_LAYOUT !== 'undefined' && PIN_LAYOUT.hudRects ? PIN_LAYOUT.hudRects(6).slice() : [];
     const pr = plate.getBoundingClientRect();
-    const econ = $('campEconomy');
-    if (econ && !econ.hidden) {
-      const er = econ.getBoundingClientRect();
+    for (const q of document.querySelectorAll('#campEconomy,#raiseBtn,[data-stroll],#shopCard3D')) {
+      if (q.hidden) continue;
+      const er = q.getBoundingClientRect();
       if (er.width > 1 && er.height > 1) placed.push({ x1: er.left - pr.left - 6, y1: er.top - pr.top - 6, x2: er.right - pr.left + 6, y2: er.bottom - pr.top + 6 });
     }
     // Q6: include 3D building memory labels (.l3bmem — «★ Ваша коптильня / Ваш амбар») & village plaques so bottleneck pills never overlap them
@@ -346,9 +394,17 @@ const LOGISTICS_LAYER = (() => {
     }
     const hits = (x1, y1, x2, y2, pad = 4) => placed.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
 
-    // 1. Soft curved arcs for active village flows
-    for (const f of lv.flows) {
-      const st = KIND_STYLE[f.kind] || KIND_STYLE.wood;
+    const mine = ownView(g, lv), narrow = pw < 700, told = new Set(), later = [];
+    const free = (cx, cy, z) => {
+      const x1 = cx - z.w * 0.5, y1 = cy - z.h * 0.5, x2 = x1 + z.w, y2 = y1 + z.h;
+      if (x1 < 8 || x2 > pw - 8 || y1 < 8 || y2 > ph - 8 || hits(x1, y1, x2, y2, 4)) return false;
+      placed.push({ x1, y1, x2, y2 });
+      return true;
+    };
+
+    // 1. Soft curved arcs for active village flows; the road of your own supplier comes first and is drawn firmer
+    for (const f of mine.flows) {
+      const st = KIND_STYLE[f.kind] || KIND_STYLE.wood, trip = mine.trips.get(f);
       const dist = Math.hypot(f.to.x - f.from.x, f.to.y - f.from.y);
       const peakLift = Math.min(18, 4.5 + dist * 0.055);
       const pts = [];
@@ -374,29 +430,51 @@ const LOGISTICS_LAYER = (() => {
       const last = pts[pts.length - 1];
       d += ` L${last.sx.toFixed(1)},${last.sy.toFixed(1)}`;
 
-      const sw = f.active ? Math.min(3.4, 2.0 + Math.min(4, f.workers || 0) * 0.3) : 1.7;
+      const sw = trip ? 3.4 : f.active ? Math.min(3.4, 2.0 + Math.min(4, f.workers || 0) * 0.3) : 1.7;
       pathParts.push(`<path class="logi-halo" d="${d}" stroke-width="${(sw + 2.4).toFixed(1)}"/>`);
-      pathParts.push(`<path class="logi-path${f.active ? '' : ' is-idle'}" d="${d}" stroke="${st.color}" stroke-width="${sw.toFixed(1)}" marker-end="url(#logiArr_${KIND_STYLE[f.kind] ? f.kind : 'wood'})"/>`);
+      pathParts.push(`<path class="logi-path${f.active ? '' : ' is-idle'}${trip ? ' is-trip' : ''}" d="${d}" stroke="${st.color}" stroke-width="${sw.toFixed(1)}" marker-end="url(#logiArr_${KIND_STYLE[f.kind] ? f.kind : 'wood'})"/>`);
       pathParts.push(`<circle cx="${pts[0].sx.toFixed(1)}" cy="${pts[0].sy.toFixed(1)}" r="3.2" fill="${st.color}" stroke="rgba(250,244,229,.88)" stroke-width="1.3"/>`);
 
-      // Midpoint label pill along the visible on-screen portion of the arc (de-conflicted against HUD & pins)
-      const visPts = pts.filter(p => p.sx > 76 && p.sx < pw - 76 && p.sy > 72 && p.sy < ph - 72);
-      const mid = visPts.length ? visPts[Math.floor(visPts.length / 2)] : pts[Math.floor(pts.length / 2)];
-      if (mid && mid.sx > 48 && mid.sx < pw - 48 && mid.sy > 68 && mid.sy < ph - 66) {
-        const lbl = f.note || (f.from.label && f.to.label ? `${f.from.label} → ${f.to.label}` : st.name);
-        const wTxt = f.workers > 0 ? ` · ${f.workers}` : '';
-        const bw = Math.max(58, (lbl.length + wTxt.length) * 6.3 + 22);
-        const bh = 21;
-        const lx = Math.max(bw * 0.5 + 12, Math.min(pw - bw * 0.5 - 12, mid.sx));
-        const ly = mid.sy;
-        const x1 = lx - bw * 0.5, y1 = ly - bh * 0.5, x2 = lx + bw * 0.5, y2 = ly + bh * 0.5;
-        if (!hits(x1, y1, x2, y2, 4)) {
-          placed.push({ x1, y1, x2, y2 });
-          const tip = [lbl, f.workers > 0 ? `занято: ${f.workers}` : '', f.active ? 'поток идёт' : 'сейчас тихо'].filter(Boolean).join(' · ');
-          labParts.push(`<span class="logi-pill" style="--lc:${st.color};left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px" title="${esc(tip)}"><i></i>${esc(lbl)}${f.workers > 0 ? ` <em>· ${f.workers}</em>` : ''}</span>`);
+      // Label pill on the visible part of the arc: from its middle outwards, the first place free of HUD, pins and other pills
+      const vis = pts.filter(p => p.sx > 12 && p.sx < pw - 12 && p.sy > 12 && p.sy < ph - 12);
+      if (!vis.length) continue;
+      const mid = (vis.length - 1) * 0.5, order = vis.map((p, i) => [Math.abs(i - mid), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      const lbl = f.note || (f.from.label && f.to.label ? `${f.from.label} → ${f.to.label}` : st.name);
+      const words = trip ? narrow ? [trip.short] : [trip.road, trip.short] : [lbl];
+      const tip = trip ? `${trip.road}${trip.paid ? `, ${trip.paid}` : ''}. ${trip.deal}` : [lbl, f.workers > 0 ? `занято: ${f.workers}` : '', f.active ? 'поток идёт' : 'сейчас тихо'].filter(Boolean).join(' · ');
+      const label = () => { for (const w of words) {
+        const pill = at => `<span class="logi-pill${trip ? ' is-trip' : ''}" style="--lc:${st.color}${at}" title="${esc(tip)}"><i></i>${esc(w)}${!trip && f.workers > 0 ? ` <em>· ${f.workers}</em>` : ''}</span>`;
+        const z = sizeOf(pill(''));
+        for (const p of trip ? order : order.slice(0, 5)) for (const [dx, dy] of trip ? NEAR_ROAD : [[0, 0], [0, -20], [0, 20]]) {
+          const lx = Math.max(z.w * 0.5 + 10, Math.min(pw - z.w * 0.5 - 10, p.sx + dx)), ly = p.sy + dy;
+          if (!free(lx, ly, z)) continue;
+          labParts.push(pill(`;left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px`));
+          if (trip) told.add(f);
+          return;
         }
+      } };
+      if (trip) label(); else later.push(label); // your own people and your own shop are named before the rest
+    }
+
+    // 1b. What your own shop has and waits for, by the shop itself
+    for (const { own, shop, road, sp, mk } of mine.shops) {
+      const facts = [shop.cash > 0 ? `касса ${bizFmtM(shop.cash)}` : '', shop.fuelStock > 0.005 ? `дрова ${bizFmtM(shop.fuelStock)}` : '',
+        sp && sp.short && !(road && told.has(road)) ? sp.short : '', mk && mk.on ? mk.short : ''].filter(Boolean);
+      const at = facts.length ? projectPt(shop.x, shop.y, 6, pw, ph, tmpV) : null;
+      if (!at || at.sx < 10 || at.sx > pw - 10 || at.sy < 10 || at.sy > ph - 10) continue;
+      const tag = pos => `<button type="button" class="logi-shop" data-logi-shop="${own.where.g}|${esc(own.bid)}" style="${pos}"><b>${esc(shop.name || own.title)}</b> ${facts.map(t => `<span>${esc(t)}</span>`).join(' ')}</button>`;
+      const z = sizeOf(tag('')), up = z.h * 0.5;
+      for (const [ox, oy] of NEAR) {
+        if (Math.abs(ox) < z.w * 0.5 + 8 && Math.abs(oy) < up + 12) continue; // not on the shop itself
+        const lx = Math.max(z.w * 0.5 + 10, Math.min(pw - z.w * 0.5 - 10, at.sx + ox)), ly = at.sy + oy;
+        if (!free(lx, ly, z)) continue;
+        if (Math.hypot(lx - at.sx, ly - at.sy) > up + 30) pathParts.push(`<line class="logi-shop-lead" x1="${at.sx.toFixed(1)}" y1="${at.sy.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}"/>`);
+        labParts.push(tag(`left:${lx.toFixed(0)}px;top:${ly.toFixed(0)}px`));
+        break;
       }
     }
+
+    for (const label of later) label();
 
     // 2. Soft spatial bottleneck marker (nudge cleanly around HUD, active pins & building labels like «★ Ваша коптильня / Ваш амбар»)
     lastBn = lv.bottleneck || null;
@@ -406,8 +484,8 @@ const LOGISTICS_LAYER = (() => {
         const pulseR = (typeof reduce !== 'undefined' && reduce) ? 14 : 13 + Math.sin(now * 0.0045) * 3;
         pathParts.push(`<circle class="logi-bn-ring" cx="${bp.sx.toFixed(1)}" cy="${bp.sy.toFixed(1)}" r="${pulseR.toFixed(1)}"/>`);
         const lbl = shortBnLabel(lastBn);
-        const bw = Math.max(106, lbl.length * 6.9 + 34);
-        const bh = 26;
+        const bnPin = pos => `<button type="button" class="logi-bn-pin" data-logi-bn style="${pos}" title="${esc(lastBn.text)}"><span>▲ ${esc(lbl)}</span></button>`;
+        const { w: bw, h: bh } = sizeOf(bnPin(''));
         const sideDx = Math.round(bw * 0.56 + 18);
         const bnOffsets = [
           [0, -22], [0, 44], [0, -54],
@@ -433,13 +511,14 @@ const LOGISTICS_LAYER = (() => {
           if (Math.hypot(bnAt.lx - bp.sx, pyMid - bp.sy) > 26) {
             pathParts.push(`<line class="logi-bn-lead" x1="${bp.sx.toFixed(1)}" y1="${bp.sy.toFixed(1)}" x2="${bnAt.lx.toFixed(1)}" y2="${pyMid.toFixed(1)}"/>`);
           }
-          labParts.push(`<button type="button" class="logi-bn-pin" data-logi-bn style="left:${bnAt.lx.toFixed(0)}px;top:${bnAt.ly.toFixed(0)}px" title="${esc(lastBn.text)}"><span>▲ ${esc(lbl)}</span></button>`);
+          labParts.push(bnPin(`left:${bnAt.lx.toFixed(0)}px;top:${bnAt.ly.toFixed(0)}px`));
         }
       }
     }
 
     svg.innerHTML = pathParts.join('');
-    labs.innerHTML = labParts.join('');
+    const html = labParts.join('');
+    if (html !== lastLabs) labs.innerHTML = lastLabs = html; // a pill that did not move stays itself: it can be pressed
   }
 
   function setEnabled(next) {
@@ -448,7 +527,8 @@ const LOGISTICS_LAYER = (() => {
     enabled = v;
     if (typeof ECONOMY_BAR !== 'undefined' && ECONOMY_BAR.update) ECONOMY_BAR.update(true);
     if (enabled) {
-      cacheKey = '';
+      views.clear();
+      sizes.clear();
       lastFrameAt = 0;
       if (!rafOn) {
         rafOn = true;
@@ -457,7 +537,7 @@ const LOGISTICS_LAYER = (() => {
     } else if (wrap) {
       wrap.hidden = true;
       if (svg) svg.innerHTML = '';
-      if (labs) labs.innerHTML = '';
+      if (labs) labs.innerHTML = lastLabs = '';
     }
     return enabled;
   }
@@ -482,6 +562,15 @@ const LOGISTICS_LAYER = (() => {
       }
     }
   });
+
+  // the camera may drift and move the tags between press and release: catch the press, as for the village plaques
+  document.addEventListener('pointerdown', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-logi-shop]');
+    if (!t || typeof SHOP_CARD === 'undefined') return;
+    ev.preventDefault(); ev.stopPropagation();
+    const [gid, bid] = t.dataset.logiShop.split('|');
+    SHOP_CARD.open(+gid, bid);
+  }, true);
 
   window.__labLogistics = {
     on: () => setEnabled(true),
